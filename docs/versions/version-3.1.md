@@ -32,6 +32,12 @@ Below Y=256, powered Flight targets **72 kb/h** at the takeoff limit and rises t
 
 
 On a landing approach the aircraft slows itself. Within 30 blocks of the ground, averaged over the last few ticks, the speed target eases down to the 43.2 kb/h takeoff speed near touchdown. Pulling up into a climb, or flying higher than 30 blocks above the ground, returns to the normal speed.
+## Maxwell Drive models
+
+On Forge, the Maxwell Drive's Engine tab has a **Model** selector with two new looks besides the Classic housing: **Exposed Bell** and **Armored Bell**. Each is drawn for its exact size, from 3 × 3 × 4 to 9 × 9 × 12, so inlets, the fuel gauge and the mounting faces line up at every size. The choice is cosmetic and is saved with the drive, on the ground and on vehicles. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).
+
+![Maxwell Drive models](../multiblocks/maxwell-drive/models.png)
+
 ## Maxwell Drive fuel
 
 Each running drive burns **100 mB per minute per thrust unit** at full throttle when the craft is at its takeoff limit. A lighter craft burns less: 85% of the burn follows effective weight ÷ takeoff limit, so an almost empty craft burns 15% of the full rate. Analog throttle still scales thrust and burn together. A placed drive fired by redstone burns at the full rate.

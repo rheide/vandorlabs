@@ -66,6 +66,10 @@ On Forge 1.12.2, a powered Thermal Dynamics fluid servo also fills its fluiduct 
 
 Right-click the formed drive or use the Configurizer to open its **Engine** and **Redstone** tabs. The Engine tab shows the tank level and has a **Purge Tank** button that discards its contents.
 
+On Forge, **Model** chooses the drive's appearance: **Classic** (the armored housing), **Exposed Bell** (a deep flared bell with exposed feed pipes and pump housings) or **Armored Bell** (a shallower bell behind armor cheeks with louvers and amber stripes). Left-click selects the next model and right-click the previous one. The model is cosmetic: thrust, weight, collision, inlets and gauge do not change. Each bell model is drawn for its exact size, so its inlet surrounds and four mounting faces stay one block across at every size.
+
+![Maxwell Drive models: Classic, Exposed Bell and Armored Bell at all five sizes](models.png)
+
 - **Activation: Disabled** lets the drive run automatically during powered Flight and its takeoff roll.
 - **Activation: Redstone ON** uses the stronger of the physical input and any assigned receiving channel. **Activation: Redstone OFF** inverts that signal.
 - **Signal: Digital** applies full thrust when the effective signal is positive. **Signal: Analog** scales thrust and consumption from 0 to 15. On Forge, full throttle burns 100 mB per minute per thrust unit at the takeoff limit and less when the craft is lightly loaded; on NeoForge it uses 1 mB every 10 seconds per drive. Full throttle produces a yellow-white afterburner plume.

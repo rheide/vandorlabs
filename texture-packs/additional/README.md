@@ -56,3 +56,10 @@ The supplied mirrorable glass door artwork is included at 128×256 and
 256×512. Right leaves mirror the left artwork. Models keep the transparent
 openings and use the shipped glass reflection material in a separate pane
 pass, matching Programmable Glass.
+
+## Maxwell Drive bell materials
+
+`blocks/longburn_drive/maxwell_v2/` holds the sixteen material sprites used by the
+Exposed Bell and Armored Bell Maxwell Drive models. They are 64×64 logical-pixel
+artwork; the supplied 256×256 copies were nearest-neighbor enlargements and were
+reduced losslessly. They are model materials only, not selectable finishes.

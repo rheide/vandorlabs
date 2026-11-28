@@ -58,6 +58,8 @@ public final class UniversalConstructorModelCache {
             }
             if(spec.hasChip()&&spec.state_models==null)for(String path:new String[]{"static.obj","active/static.obj"})register(spec.design,path,new ResourceLocation(DOMAIN,"block/"+spec.model+"/"+path));
             if(spec.design.equals("longburn_drive"))for(String path:new String[]{"maxwell_body.obj","drive_lights.obj","active/drive_lights.obj"})register(spec.design,path,new ResourceLocation(DOMAIN,"block/"+spec.model+"/"+path));
+            if(spec.design.equals("longburn_drive"))for(int model=1;model<com.vandorlabs.drives.MaxwellModels.COUNT;model++)for(int width:com.vandorlabs.drives.MaxwellEngine.widths())
+                for(String path:new String[]{com.vandorlabs.drives.MaxwellModels.body(model,width),com.vandorlabs.drives.MaxwellModels.lights(model,width)})register(spec.design,path,new ResourceLocation(DOMAIN,"block/"+spec.model+"/"+path));
             if(spec.design.equals("meridian_core"))for(String path:new String[]{"active/drive_body.obj","active/drive_lights.obj"})register(spec.design,path,new ResourceLocation(DOMAIN,"block/"+spec.model+"/"+path));
         }
         MinecraftForge.EVENT_BUS.register(EVENTS);

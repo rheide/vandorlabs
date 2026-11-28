@@ -22,6 +22,13 @@ public final class MaxwellEngineTest {
         }
         require(MaxwellEngine.sizedDryMass(3) == 160 && Math.abs(MaxwellEngine.sizedDryMass(9) - 120 * 27) < 1e-9, "size table endpoints");
 
+        require(MaxwellModels.clamp(-1) == MaxwellModels.CLASSIC && MaxwellModels.clamp(MaxwellModels.COUNT) == MaxwellModels.CLASSIC
+                && MaxwellModels.clamp(MaxwellModels.ARMORED_BELL) == MaxwellModels.ARMORED_BELL, "unknown saved models load as Classic");
+        require(MaxwellModels.folder(MaxwellModels.CLASSIC) == null, "Classic keeps the stretched body");
+        require(MaxwellModels.body(MaxwellModels.EXPOSED_BELL, 9).equals("maxwell_v2/01_exposed_bell/9x9x12/body_minecraft.obj")
+                && MaxwellModels.lights(MaxwellModels.ARMORED_BELL, 3).equals("maxwell_v2/03_armored_bell/3x3x4/lights_minecraft.obj"),
+                "exact-size asset paths follow the supported drive sizes");
+
         long full = MaxwellEngine.burnMicroUnits(3, 15, 1);
         require(Math.abs(full * 1200.0 / micro - FlightTuning.MAXWELL_BURN_PER_MINUTE) < .01, "a 3 x 3 x 4 at the takeoff limit burns the per-minute rate");
         require(MaxwellEngine.burnMicroUnits(3, 0, 1) == 0 && MaxwellEngine.burnMicroUnits(3, 15, 0) == 1, "no throttle burns nothing; any throttle burns something");

@@ -1,0 +1,87 @@
+newmtl mount
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd vandorlabs:blocks/longburn_drive/maxwell_v2/mount
+
+newmtl pipe
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd vandorlabs:blocks/longburn_drive/maxwell_v2/pipe
+
+newmtl silver
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd vandorlabs:blocks/longburn_drive/maxwell_v2/silver
+
+newmtl gunmetal
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd vandorlabs:blocks/longburn_drive/maxwell_v2/gunmetal
+
+newmtl pipe_panel
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd vandorlabs:blocks/longburn_drive/maxwell_v2/pipe_panel
+
+newmtl clamp
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd vandorlabs:blocks/longburn_drive/maxwell_v2/clamp
+
+newmtl steel
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd vandorlabs:blocks/longburn_drive/maxwell_v2/steel
+
+newmtl dark
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd vandorlabs:blocks/longburn_drive/maxwell_v2/dark
+
+newmtl amber
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd vandorlabs:blocks/longburn_drive/maxwell_v2/amber
+
+newmtl bronze
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd vandorlabs:blocks/longburn_drive/maxwell_v2/bronze
+
+newmtl inner_bronze
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd vandorlabs:blocks/longburn_drive/maxwell_v2/inner_bronze

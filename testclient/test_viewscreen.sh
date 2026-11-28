@@ -411,6 +411,9 @@ case "${1:-}" in
         elif [ "$TARGET" = canopy-stretch ]; then
             PREFIX=canopy-stretch
             export VANDOR_LABS_CANOPY_STRETCH_ONLY=true VANDOR_LABS_LARGE_CANOPY_CHECKS_ONLY=true
+        elif [ "$TARGET" = maxwell-models ]; then
+            PREFIX=maxwell_model_
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.maxwellModelChecksOnly=true"
         elif [ "$TARGET" = large-door-tiling ]; then
             PREFIX=large_door_tiling-
             export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.largeDoorTilingChecksOnly=true"
@@ -1382,6 +1385,10 @@ PYIMAGE
     if [ "$TARGET" = canopy-stretch ]; then
         grep -q 'canopy-stretch PASS' "$RUN_OUT/client.log"
         test -s "$RUN_OUT/canopy-stretch-canopy.png" && test -s "$RUN_OUT/canopy-stretch-long.png"
+        exit 0
+    fi
+    if [ "$TARGET" = maxwell-models ]; then
+        grep -q 'maxwell-models PASS' "$RUN_OUT/client.log"
         exit 0
     fi
     if [ "$TARGET" = large-door-tiling ]; then

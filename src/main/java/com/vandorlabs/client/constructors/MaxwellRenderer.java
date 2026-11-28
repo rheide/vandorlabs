@@ -2,6 +2,7 @@ package com.vandorlabs.client.constructors;
 
 import com.vandorlabs.blocks.FrameMachineDesign;
 import com.vandorlabs.drives.MaxwellEngine;
+import com.vandorlabs.drives.MaxwellModels;
 import com.vandorlabs.machines.CoreLayout;
 import com.vandorlabs.tiles.TileEntityConstructor;
 import net.minecraft.client.Minecraft;
@@ -12,7 +13,7 @@ import net.minecraft.util.EnumFacing;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.BlockPos;
 
-/** Stretches the armored body and mounts the instruments to individual cells. */
+/** Draws the selected body (Classic stretched, others exact-size) and mounts the instruments to individual cells. */
 final class MaxwellRenderer {
     private static final String BODY = "longburn_drive/maxwell_body.obj";
     private static final String IDLE = "longburn_drive/drive_lights.obj";
@@ -22,6 +23,15 @@ final class MaxwellRenderer {
     private static final String BAR = "vandorlabs:blocks/longburn_drive/maxwell_gauge_bar";
     private static final int FULL_LIGHT = 0x00F000F0;
     private static final int BARS = 8;
+    private static final int[] WIDTHS = MaxwellEngine.widths();
+    /** Exact-size body and light keys per [model][size index]; Classic stays null. */
+    private static final String[][] BODIES = new String[MaxwellModels.COUNT][WIDTHS.length], LIGHTS = new String[MaxwellModels.COUNT][WIDTHS.length];
+    static {
+        for (int model = 1; model < MaxwellModels.COUNT; model++) for (int i = 0; i < WIDTHS.length; i++) {
+            BODIES[model][i] = MaxwellEngine.DESIGN + "/" + MaxwellModels.body(model, WIDTHS[i]);
+            LIGHTS[model][i] = MaxwellEngine.DESIGN + "/" + MaxwellModels.lights(model, WIDTHS[i]);
+        }
+    }
 
     private MaxwellRenderer() {}
 
@@ -36,11 +46,20 @@ final class MaxwellRenderer {
         double widthScale = shape.width / (double) spec.width;
         double depthScale = shape.depth / (double) spec.depth;
         int level = tile.maxwellActiveLevel();
+        int size = sizeIndex(shape.width), model = MaxwellModels.clamp(tile.driveSettings().model);
+        if (model != MaxwellModels.CLASSIC && size >= 0 && shape.depth == MaxwellEngine.depth(shape.width)) {
+            // Exact-size asset at unit scale: inlet surrounds and mounting faces stay one block across.
+            UniversalConstructorModelCache.getByKey(BODIES[model][size]).emitScaled(buffer, x, y, z, front, shape.width, shape.depth,
+                    light, 1, 1, 1, 1);
+            UniversalConstructorModelCache.getByKey(LIGHTS[model][size]).emitScaled(buffer, x, y, z, front, shape.width, shape.depth,
+                    level == 0 ? light : FULL_LIGHT, level == 0 ? .35F : .4F + level * .04F, 1, 1, 1);
+        } else {
         UniversalConstructorModelCache.getByKey(BODY).emitScaled(buffer, x, y, z, front, spec.width, spec.depth,
                 light, 1, widthScale, widthScale, depthScale);
         UniversalConstructorModelCache.getByKey(level == 0 ? IDLE : ACTIVE).emitScaled(buffer, x, y, z, front,
                 spec.width, spec.depth, level == 0 ? light : FULL_LIGHT, level == 0 ? .35F : .4F + level * .04F,
                 widthScale, widthScale, depthScale);
+        }
 
         // The TESR is based at the rotated model origin; instruments use actual block positions.
         BlockPos offset = tile.renderOriginOffset();
@@ -61,6 +80,11 @@ final class MaxwellRenderer {
             double bottom = (-21 + 6 * i) * .875 / 64;
             face(buffer, bar, gauge, front, x, y, z, -.26, .26, bottom, bottom + 4 * .875 / 64, FULL_LIGHT, .002);
         }
+    }
+
+    private static int sizeIndex(int width) {
+        for (int i = 0; i < WIDTHS.length; i++) if (WIDTHS[i] == width) return i;
+        return -1;
     }
 
     private static void face(BufferBuilder buffer, TextureAtlasSprite tex, BlockPos at, EnumFacing face,
