@@ -44,7 +44,11 @@ public final class SceneProfile {
     private static final int SETTLE_TIMEOUT=Integer.getInteger("vandorlabs.sceneProfileSettleTimeout",600);
     private static final String LABEL=System.getProperty("vandorlabs.sceneProfileLabel","run");
 
-    private enum Stage{MENU,LOADING,SETTLE,LEAD,NATURAL,SAMPLE,TIMING,ABLATION,DONE}
+    private enum Stage{MENU,LOADING,SETTLE,LEAD,NATURAL,SAMPLE,TIMING,ABLATION,SHOTS,DONE}
+    /** Optional close-ups after profiling: "cameraX,Y,Z,targetX,Y,Z;..." each captured with door chunk baking on and off. */
+    private static final String SHOTS=System.getProperty("vandorlabs.sceneProfileShots","");
+    private static double[] camera;
+    private static int shot,shotStep;
     private static final int SAMPLE_SECONDS=Integer.getInteger("vandorlabs.sceneProfileSampleSeconds",15);
     private static Stage stage=Stage.MENU;
     private static int menuTicks,serverPlacements;
@@ -103,7 +107,8 @@ public final class SceneProfile {
         }
         // Re-send the camera to the integrated server until the player has arrived there.
         if(stage==Stage.SETTLE&&(serverPlacements==0||mc.player.getDistanceSq(CAMERA[0],CAMERA[1],CAMERA[2])>1&&serverPlacements<40&&mc.world.getTotalWorldTime()%20==0))place(mc);
-        mc.player.setLocationAndAngles(CAMERA[0],CAMERA[1],CAMERA[2],(float)CAMERA[3],(float)CAMERA[4]);
+        double[] c=camera==null?CAMERA:camera;
+        mc.player.setLocationAndAngles(c[0],c[1],c[2],(float)c[3],(float)c[4]);
         mc.player.prevRotationYaw=mc.player.rotationYaw;mc.player.prevRotationPitch=mc.player.rotationPitch;
         mc.player.motionX=mc.player.motionY=mc.player.motionZ=0;
         if(mc.playerController.getCurrentGameType()!=GameType.SPECTATOR)mc.playerController.setGameType(GameType.SPECTATOR);
@@ -118,7 +123,8 @@ public final class SceneProfile {
             world.getGameRules().setOrCreateGameRule("doMobSpawning","false");
             world.setWorldTime(TIME);world.getWorldInfo().setRaining(false);world.getWorldInfo().setThundering(false);
             EntityPlayerMP player=mc.getIntegratedServer().getPlayerList().getPlayerByUsername(mc.player.getName());
-            if(player!=null){player.setGameType(GameType.SPECTATOR);player.connection.setPlayerLocation(CAMERA[0],CAMERA[1],CAMERA[2],(float)CAMERA[3],(float)CAMERA[4]);}
+            double[] c=camera==null?CAMERA:camera;
+            if(player!=null){player.setGameType(GameType.SPECTATOR);player.connection.setPlayerLocation(c[0],c[1],c[2],(float)c[3],(float)c[4]);}
         });
     }
 
@@ -139,6 +145,7 @@ public final class SceneProfile {
             case SAMPLE:if(now-stageStart>SAMPLE_SECONDS*1_000_000_000L){Sampler.stop(output,LABEL);stage=Stage.TIMING;stageStart=System.nanoTime();Timed.STATS.clear();Timed.frames=0;Timed.timing=true;}break;
             case TIMING:Timed.frames++;if(now-stageStart>TIMING_SECONDS*1_000_000_000L)finishTiming(now);break;
             case ABLATION:ablation(mc,now,interval);break;
+            case SHOTS:shots(mc,now);break;
             default:break;
         }
     }
@@ -216,6 +223,7 @@ public final class SceneProfile {
         double server=0;for(long t:mc.getIntegratedServer().tickTimeArray)server+=t/1E6;
         line("server_tick_ms_mean",String.format(Locale.ROOT,"%.3f",server/mc.getIntegratedServer().tickTimeArray.length));
         line("renders_end",mc.renderGlobal.getDebugInfoRenders());
+        line("door_chunk",DoorChunkBake.diagnostics());
         net.minecraft.util.ScreenShotHelper.saveScreenshot(output,"scene-"+LABEL+".png",mc.displayWidth,mc.displayHeight,mc.getFramebuffer());
         System.out.println("[vandorlabs] scene-profile natural fps="+String.format(Locale.ROOT,"%.2f",intervals.size()/seconds)+" p50="+ms(pct(sorted,.5)));
         // Stack sampling forces safepoints, so it gets its own window after the frame-rate one.
@@ -249,7 +257,7 @@ public final class SceneProfile {
     }
 
     private static void ablation(Minecraft mc,long now,long interval){
-        if(ablationIndex>=groups.size()){finish(mc);return;}
+        if(ablationIndex>=groups.size()){if(SHOTS.isEmpty())finish(mc);else{stage=Stage.SHOTS;shot=0;shotStep=0;stageStart=now;}return;}
         // Skip the first half second of each window so cached geometry settles.
         if(now-stageStart>500_000_000L&&interval>0){windowNanos+=interval;windowFrames++;}
         if(now-stageStart<ABLATE_SECONDS*1_000_000_000L)return;
@@ -262,6 +270,25 @@ public final class SceneProfile {
             Timed.OMITTED.clear();ablationOmitted=false;ablationIndex++;
         }
         stageStart=now;windowNanos=windowFrames=0;
+    }
+
+    /** Each close-up: settle, capture baked, return doors to their renderer, capture again. */
+    private static void shots(Minecraft mc,long now){
+        String[] specs=SHOTS.split(";");
+        if(shot>=specs.length){DoorChunkBake.setEnabled(true);camera=null;finish(mc);return;}
+        long waited=now-stageStart;
+        if(shotStep==0){
+            String[] p=specs[shot].split(",");double[] v=new double[6];for(int i=0;i<6;i++)v[i]=Double.parseDouble(p[i].trim());
+            double dx=v[3]-v[0],dy=v[4]-v[1],dz=v[5]-v[2];
+            camera=new double[]{v[0],v[1],v[2],Math.toDegrees(Math.atan2(-dx,dz)),Math.toDegrees(-Math.atan2(dy,Math.sqrt(dx*dx+dz*dz)))};
+            place(mc);shotStep=1;stageStart=now;return;
+        }
+        if(shotStep==1&&waited>6_000_000_000L&&mc.renderGlobal.hasNoChunkUpdates()){shot(mc,"baked");DoorChunkBake.setEnabled(false);shotStep=2;stageStart=now;return;}
+        if(shotStep==2&&waited>4_000_000_000L&&mc.renderGlobal.hasNoChunkUpdates()){shot(mc,"tesr");DoorChunkBake.setEnabled(true);shotStep=0;shot++;stageStart=now;}
+    }
+    private static void shot(Minecraft mc,String kind){
+        line("shot_"+shot+"_"+kind,DoorChunkBake.diagnostics());
+        net.minecraft.util.ScreenShotHelper.saveScreenshot(output,"shot-"+shot+"-"+kind+".png",mc.displayWidth,mc.displayHeight,mc.getFramebuffer());
     }
 
     private static void finish(Minecraft mc){
