@@ -109,9 +109,10 @@ public class TileEntityAnimatedScreenSelector extends TileEntity implements Reds
     @Override public boolean shouldRenderInPass(int pass) {
         if(pass!=0 && pass!=1)return false;
         if(fluids.any() && pass==1)return true;
-        // A plain flat wall whose prepared geometry is already in its chunk section needs no opaque pass.
+        // A wall or diagonal glass whose prepared geometry is already in its chunk section needs
+        // neither pass: the section holds its opaque parts and its translucent glazing.
         com.vandorlabs.blocks.WallChunkState preparedWall=wallChunk;
-        if(pass==0&&preparedWall!=null&&preparedWall.settled()&&preparedWall.revision==settingsRevision&&preparedWall.meta==getBlockMetadata())return false;
+        if(preparedWall!=null&&preparedWall.settled()&&preparedWall.revision==settingsRevision&&preparedWall.meta==getBlockMetadata())return false;
         // Chunk-meshed housings are the most numerous tiles and never own a porthole;
         // reject them before the retained-porthole lookup that every pass would repeat.
         net.minecraft.block.Block block = getBlockType();

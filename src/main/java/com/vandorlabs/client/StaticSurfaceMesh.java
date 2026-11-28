@@ -217,13 +217,16 @@ final class StaticSurfaceMesh {
         }
     }
     /** {@link #drawPlaced} as block-local vertex records (position, colour, UV, unused) for chunk quads. */
-    int[] placedRecords(double x,double y,double z,int rotation){
+    int[] placedRecords(double x,double y,double z,int rotation){return placedRecords(x,y,z,rotation,1F);}
+    /** Placed records whose vertex alpha carries a glazing opacity. */
+    int[] placedRecords(double x,double y,double z,int rotation,float opacity){
+        int colour=(Math.round(Math.max(0,Math.min(1,opacity))*255)<<24)|0xFFFFFF;
         int[] out=new int[vertices.length/8*7];
         for(int i=0,o=0;i<vertices.length;i+=8,o+=7){
             double a=vertices[i]/16D,b=vertices[i+1]/16D,c=vertices[i+2]/16D,rx=a,rz=c;
             switch(rotation){case 1:rx=c;rz=1-a;break;case 2:rx=1-a;rz=1-c;break;case 3:rx=1-c;rz=a;break;default:break;}
             out[o]=Float.floatToRawIntBits((float)(x+rx));out[o+1]=Float.floatToRawIntBits((float)(y+b));out[o+2]=Float.floatToRawIntBits((float)(z+rz));
-            out[o+3]=-1;out[o+4]=Float.floatToRawIntBits(vertices[i+3]);out[o+5]=Float.floatToRawIntBits(vertices[i+4]);out[o+6]=0;
+            out[o+3]=colour;out[o+4]=Float.floatToRawIntBits(vertices[i+3]);out[o+5]=Float.floatToRawIntBits(vertices[i+4]);out[o+6]=0;
         }
         return out;
     }

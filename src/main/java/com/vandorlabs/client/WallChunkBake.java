@@ -36,7 +36,9 @@ public final class WallChunkBake {
     }
 
     static boolean eligible(TileEntityAnimatedScreenSelector tile,IBlockState state){
-        if(!enabled||state.getBlock().getClass()!=BlockProgrammableWall.class||tile.fluids.any()||ScreenChipSupport.selected(tile))return false;
+        if(!enabled||tile.fluids.any()||ScreenChipSupport.selected(tile))return false;
+        if(state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableDiagonalGlass)return glazing(tile,state);
+        if(state.getBlock().getClass()!=BlockProgrammableWall.class)return false;
         BlockProgrammableWall.Shape shape=((BlockProgrammableWall)state.getBlock()).getShape();
         if(shape==BlockProgrammableWall.Shape.PLAIN)return PanelJoins.flatBar(state,tile.getWorld(),tile.getPos())==null;
         // Default-layout diagonal walls are already terrain; others qualify when the section policy
@@ -45,7 +47,28 @@ public final class WallChunkBake {
                 &&com.vandorlabs.blocks.DiagonalWallState.baked(state.getBlock(),tile.getPos(),state.getBlock().getMetaFromState(state),
                         tile.isDiagonalHalfHeight(),tile.isDiagonalFullWidth());
     }
+    /**
+     * Atlas-backed diagonal glass whose geometry stays in its section: rails in the solid layer,
+     * the pane in the translucent layer (or solid when its material is opaque), as with
+     * Programmable Glass terrain. Animated display glazing and lit inserts keep the tile renderer.
+     */
+    private static boolean glazing(TileEntityAnimatedScreenSelector tile,IBlockState state){
+        if(((BlockProgrammableWall)state.getBlock()).getShape()!=BlockProgrammableWall.Shape.DIAGONAL||!GlazingDisplay.atlasStatic(tile)
+                ||GlassInsertLighting.block(tile,0)!=0)return false;
+        return com.vandorlabs.render.DiagonalChunkPolicy.contained(tile.getPos().getX(),tile.getPos().getY(),tile.getPos().getZ(),
+                state.getValue(BlockProgrammableWall.FACING).getIndex(),state.getValue(BlockProgrammableWall.INVERTED),
+                tile.isDiagonalHalfHeight(),tile.isDiagonalFullWidth());
+    }
+    private static TextureAtlasSprite glass(TileEntityAnimatedScreenSelector tile){
+        return Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite(com.vandorlabs.tiles.GlassMaterials.texture(tile.getGlassMaterial(),tile.getGlassShade(),1,tile.getGlassTint()));
+    }
     private static StaticSurfaceMesh source(TileEntityAnimatedScreenSelector tile,IBlockState state){
+        if(state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableDiagonalGlass){
+            TextureAtlasSprite glass=glass(tile);
+            StaticSurfaceMesh pane=DiagonalWallMeshCache.get(tile,state,glass,glass);
+            if(tile.getGlassMaterial()>=0)pane=GlassSurfaceMapping.map(pane,glass,GlassSurfaceGroups.layout(tile),false,0,0,tile.getGlassTextureLayout());
+            return pane;
+        }
         TextureAtlasSprite wall=TEAnimatedScreenSelector.wallSprite(tile);
         TextureAtlasSprite metal=Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite(tile.frameAppearance.interior("vandorlabs:blocks/programmable_glass/metal_side"));
         StaticSurfaceMesh mesh=DiagonalWallMeshCache.get(tile,state,wall,metal,null);
@@ -60,8 +83,19 @@ public final class WallChunkBake {
         StaticSurfaceMesh mesh=source(tile,state);
         if(current==null||!current.matches(state)||current.revision!=tile.getSettingsRevision()||(current.source!=mesh&&!mesh.sameGeometry((StaticSurfaceMesh)current.source))){
             if(current!=null&&current.recent())return false;
-            List<BakedQuad> quads=ChunkQuads.fromRecords(place(tile,state,mesh));
-            tile.wallChunk=quads==null?null:new WallChunkState(state,tile.getSettingsRevision(),quads,mesh);
+            List<BakedQuad> quads,translucent=null;
+            if(state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableDiagonalGlass){
+                int rotation=((int)(180-state.getValue(BlockProgrammableWall.FACING).getHorizontalAngle())/90)&3;
+                StaticSurfaceMesh frame=tile.isGlassFramed()?DiagonalWallMeshCache.frame(tile,state,glass(tile)):null;
+                boolean opaque=com.vandorlabs.tiles.GlassMaterials.opaque(tile.getGlassMaterial(),tile.getGlassTint());
+                int[] pane=mesh.placedRecords(0,0,0,rotation,opaque?1F:com.vandorlabs.tiles.GlassMaterials.opacity(tile.getGlassMaterial(),tile.getGlassTint()));
+                int[] rails=frame==null?new int[0]:frame.placedRecords(0,0,0,rotation);
+                int[] solid=opaque?concat(rails,pane):rails;
+                quads=solid.length==0?java.util.Collections.<BakedQuad>emptyList():ChunkQuads.fromRecords(solid);
+                if(!opaque)translucent=ChunkQuads.fromRecords(pane);
+                if(!opaque&&translucent==null)quads=null;
+            }else quads=ChunkQuads.fromRecords(place(tile,state,mesh));
+            tile.wallChunk=quads==null?null:new WallChunkState(state,tile.getSettingsRevision(),quads,translucent,mesh);
             if(quads!=null){PREPARED.add(tile);prepared++;}
             tile.getWorld().markBlockRangeForRenderUpdate(tile.getPos(),tile.getPos());
             return false;
@@ -80,6 +114,7 @@ public final class WallChunkBake {
         return mesh.placedRecords(x,0,z,rotation);
     }
 
+    private static int[] concat(int[] a,int[] b){int[] out=java.util.Arrays.copyOf(a,a.length+b.length);System.arraycopy(b,0,out,a.length,b.length);return out;}
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
         if(event.phase!=TickEvent.Phase.END||++ticks%SWEEP_TICKS!=0||PREPARED.isEmpty())return;
         net.minecraft.world.World world=Minecraft.getMinecraft().world;

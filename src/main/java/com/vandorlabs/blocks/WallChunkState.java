@@ -20,16 +20,18 @@ public final class WallChunkState {
     public final EnumFacing facing;
     public final int depth,meta;
     public final long revision;
-    public final Object mesh,source;
+    /** Opaque geometry, and translucent glazing for the translucent layer (or null). */
+    public final Object mesh,translucent,source;
     private volatile long emittedNanos;
     public final long preparedNanos=System.nanoTime();
     /** Bounds re-preparation of one wall, so a changing input cannot cause a rebuild storm. */
     public boolean recent(){return System.nanoTime()-preparedNanos<1_000_000_000L;}
 
-    public WallChunkState(IBlockState state,long revision,Object mesh,Object source){
+    public WallChunkState(IBlockState state,long revision,Object mesh,Object source){this(state,revision,mesh,null,source);}
+    public WallChunkState(IBlockState state,long revision,Object mesh,Object translucent,Object source){
         facing=state.getValue(BlockProgrammableWall.FACING);depth=state.getValue(BlockProgrammableWall.DEPTH);
         meta=state.getBlock().getMetaFromState(state);
-        this.revision=revision;this.mesh=mesh;this.source=source;
+        this.revision=revision;this.mesh=mesh;this.translucent=translucent;this.source=source;
     }
     public boolean matches(IBlockState state){
         return state.getValue(BlockProgrammableWall.FACING)==facing&&state.getValue(BlockProgrammableWall.DEPTH)==depth;

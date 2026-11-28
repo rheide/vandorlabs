@@ -139,7 +139,7 @@ public class BlockProgrammableWall extends BlockAnimatedScreenSelector {
             return ((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(
                     DiagonalWallState.PROPERTY,new DiagonalWallState(state,world,pos));
         // A plain flat wall carries the geometry its tile renderer prepared; see WallChunkState.
-        if(getClass()==BlockProgrammableWall.class&&(shape==Shape.PLAIN||shape==Shape.DIAGONAL)&&state instanceof net.minecraftforge.common.property.IExtendedBlockState){
+        if((getClass()==BlockProgrammableWall.class&&shape==Shape.PLAIN||shape==Shape.DIAGONAL&&(getClass()==BlockProgrammableWall.class||this instanceof BlockProgrammableDiagonalGlass))&&state instanceof net.minecraftforge.common.property.IExtendedBlockState){
             TileEntity raw=world.getTileEntity(pos);
             WallChunkState prepared=raw instanceof TileEntityAnimatedScreenSelector?((TileEntityAnimatedScreenSelector)raw).wallChunk:null;
             if(prepared!=null&&prepared.matches(state)){prepared.emitted();return ((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(WallChunkState.PROPERTY,prepared);}
