@@ -224,6 +224,7 @@ public final class SceneProfile {
         line("server_tick_ms_mean",String.format(Locale.ROOT,"%.3f",server/mc.getIntegratedServer().tickTimeArray.length));
         line("renders_end",mc.renderGlobal.getDebugInfoRenders());
         line("door_chunk",DoorChunkBake.diagnostics());
+        line("wall_chunk",WallChunkBake.diagnostics());
         net.minecraft.util.ScreenShotHelper.saveScreenshot(output,"scene-"+LABEL+".png",mc.displayWidth,mc.displayHeight,mc.getFramebuffer());
         System.out.println("[vandorlabs] scene-profile natural fps="+String.format(Locale.ROOT,"%.2f",intervals.size()/seconds)+" p50="+ms(pct(sorted,.5)));
         // Stack sampling forces safepoints, so it gets its own window after the frame-rate one.
@@ -275,7 +276,7 @@ public final class SceneProfile {
     /** Each close-up: settle, capture baked, return doors to their renderer, capture again. */
     private static void shots(Minecraft mc,long now){
         String[] specs=SHOTS.split(";");
-        if(shot>=specs.length){DoorChunkBake.setEnabled(true);camera=null;finish(mc);return;}
+        if(shot>=specs.length){DoorChunkBake.setEnabled(true);WallChunkBake.setEnabled(true);camera=null;finish(mc);return;}
         long waited=now-stageStart;
         if(shotStep==0){
             String[] p=specs[shot].split(",");double[] v=new double[6];for(int i=0;i<6;i++)v[i]=Double.parseDouble(p[i].trim());
@@ -283,8 +284,8 @@ public final class SceneProfile {
             camera=new double[]{v[0],v[1],v[2],Math.toDegrees(Math.atan2(-dx,dz)),Math.toDegrees(-Math.atan2(dy,Math.sqrt(dx*dx+dz*dz)))};
             place(mc);shotStep=1;stageStart=now;return;
         }
-        if(shotStep==1&&waited>6_000_000_000L&&mc.renderGlobal.hasNoChunkUpdates()){shot(mc,"baked");DoorChunkBake.setEnabled(false);shotStep=2;stageStart=now;return;}
-        if(shotStep==2&&waited>4_000_000_000L&&mc.renderGlobal.hasNoChunkUpdates()){shot(mc,"tesr");DoorChunkBake.setEnabled(true);shotStep=0;shot++;stageStart=now;}
+        if(shotStep==1&&waited>6_000_000_000L&&mc.renderGlobal.hasNoChunkUpdates()){shot(mc,"baked");DoorChunkBake.setEnabled(false);WallChunkBake.setEnabled(false);shotStep=2;stageStart=now;return;}
+        if(shotStep==2&&waited>4_000_000_000L&&mc.renderGlobal.hasNoChunkUpdates()){shot(mc,"tesr");DoorChunkBake.setEnabled(true);WallChunkBake.setEnabled(true);shotStep=0;shot++;stageStart=now;}
     }
     private static void shot(Minecraft mc,String kind){
         line("shot_"+shot+"_"+kind,DoorChunkBake.diagnostics());
