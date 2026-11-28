@@ -280,13 +280,29 @@ public final class SceneProfile {
         if(shot>=specs.length){DoorChunkBake.setEnabled(true);WallChunkBake.setEnabled(true);camera=null;finish(mc);return;}
         long waited=now-stageStart;
         if(shotStep==0){
-            String[] p=specs[shot].split(",");double[] v=new double[6];for(int i=0;i<6;i++)v[i]=Double.parseDouble(p[i].trim());
+            double[] v=new double[6];
+            if(specs[shot].startsWith("near:")){
+                // near:<block id>:<n> views the n-th nearest such block to the benchmark camera.
+                String spec=specs[shot].substring(5);int split=spec.lastIndexOf(':');
+                BlockPos target=nearest(mc,spec.substring(0,split),Integer.parseInt(spec.substring(split+1)));
+                if(target==null){line("shot_"+shot,"no "+spec);shot++;return;}
+                line("shot_"+shot+"_target",target.toString());
+                v=new double[]{target.getX()+3.5,target.getY()+2.5,target.getZ()+3.5,target.getX()+.5,target.getY()+.5,target.getZ()+.5};
+            }else{String[] p=specs[shot].split(",");for(int i=0;i<6;i++)v[i]=Double.parseDouble(p[i].trim());}
             double dx=v[3]-v[0],dy=v[4]-v[1],dz=v[5]-v[2];
             camera=new double[]{v[0],v[1],v[2],Math.toDegrees(Math.atan2(-dx,dz)),Math.toDegrees(-Math.atan2(dy,Math.sqrt(dx*dx+dz*dz)))};
             place(mc);shotStep=1;stageStart=now;return;
         }
         if(shotStep==1&&waited>6_000_000_000L&&mc.renderGlobal.hasNoChunkUpdates()){shot(mc,"baked");DoorChunkBake.setEnabled(false);WallChunkBake.setEnabled(false);shotStep=2;stageStart=now;return;}
         if(shotStep==2&&waited>4_000_000_000L&&mc.renderGlobal.hasNoChunkUpdates()){shot(mc,"tesr");DoorChunkBake.setEnabled(true);WallChunkBake.setEnabled(true);shotStep=0;shot++;stageStart=now;}
+    }
+    private static BlockPos nearest(Minecraft mc,String id,int n){
+        net.minecraft.block.Block block=net.minecraft.block.Block.getBlockFromName(id);if(block==null)return null;
+        List<BlockPos> found=new ArrayList<>();int r=48;
+        BlockPos centre=new BlockPos(CAMERA[0],CAMERA[1],CAMERA[2]);
+        for(BlockPos p:BlockPos.getAllInBox(centre.add(-r,-r,-r),centre.add(r,r,r)))if(mc.world.getBlockState(p).getBlock()==block)found.add(p.toImmutable());
+        found.sort(Comparator.comparingDouble(p->p.distanceSq(centre)));
+        return n<found.size()?found.get(n):null;
     }
     private static void shot(Minecraft mc,String kind){
         line("shot_"+shot+"_"+kind,DoorChunkBake.diagnostics());
