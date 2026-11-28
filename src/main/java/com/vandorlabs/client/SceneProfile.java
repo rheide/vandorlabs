@@ -184,6 +184,7 @@ public final class SceneProfile {
         gpuTimers=GLContext.getCapabilities().GL_ARB_timer_query;
         if(gpuTimers&&queries==null){queries=new int[32];for(int i=0;i<32;i++)queries[i]=GL15.glGenQueries();}
         gpuCursor=0;
+        Sampler.start(Thread.currentThread());
         System.out.println("[vandorlabs] scene-profile natural window start");
     }
 
@@ -200,6 +201,7 @@ public final class SceneProfile {
             }
         }
         if(now-stageStart<SECONDS*1_000_000_000L)return;
+        Sampler.stop(output,LABEL);
         long cpu=BEAN.getCurrentThreadCpuTime()-cpuStart,allocated=bytes()-bytesStart;
         double seconds=(now-stageStart)/1E9;
         long[] sorted=sorted(intervals);
@@ -303,6 +305,48 @@ public final class SceneProfile {
         blocks.entrySet().stream().sorted((a,b)->b.getValue()[0]-a.getValue()[0]).forEach(e->report.append(String.format(Locale.ROOT,"%-60s %8d%n",e.getKey(),e.getValue()[0])));
         report.append("\n[tile entities within render distance]\n");
         tiles.entrySet().stream().sorted((a,b)->b.getValue()[0]-a.getValue()[0]).limit(60).forEach(e->report.append(String.format(Locale.ROOT,"%-70s %8d%n",e.getKey(),e.getValue()[0])));
+    }
+
+    /**
+     * Samples the client and integrated-server thread stacks at a fixed rate during the
+     * natural window and writes collapsed stacks (root first). It runs on any Java 8 runtime,
+     * unlike Flight Recorder, which older bundled runtimes cannot record in a readable format.
+     */
+    private static final class Sampler implements Runnable {
+        private static final int HZ=Integer.getInteger("vandorlabs.sceneProfileSampleHz",100);
+        private static Sampler active;
+        private final Thread client;private Thread server;
+        private final Map<String,int[]> clientStacks=new HashMap<>(),serverStacks=new HashMap<>();
+        private volatile boolean running=true;
+        private Sampler(Thread client){this.client=client;}
+        static void start(Thread client){
+            active=new Sampler(client);
+            for(Thread t:Thread.getAllStackTraces().keySet())if("Server thread".equals(t.getName()))active.server=t;
+            Thread worker=new Thread(active,"vandorlabs-scene-sampler");worker.setDaemon(true);worker.start();
+        }
+        static void stop(File directory,String label){
+            Sampler s=active;if(s==null)return;s.running=false;active=null;
+            synchronized(s){write(new File(directory,"stacks-client-"+label+".txt"),s.clientStacks);write(new File(directory,"stacks-server-"+label+".txt"),s.serverStacks);}
+        }
+        @Override public void run(){
+            long period=1_000_000_000L/HZ,next=System.nanoTime();
+            while(running){
+                synchronized(this){record(client,clientStacks);if(server!=null)record(server,serverStacks);}
+                next+=period;long wait=next-System.nanoTime();
+                if(wait>0)try{Thread.sleep(wait/1_000_000L,(int)(wait%1_000_000L));}catch(InterruptedException e){return;}
+                else next=System.nanoTime();
+            }
+        }
+        private static void record(Thread thread,Map<String,int[]> stacks){
+            StackTraceElement[] frames=thread.getStackTrace();if(frames.length==0)return;
+            StringBuilder b=new StringBuilder(frames.length*48);
+            for(int i=frames.length-1;i>=0;i--){if(b.length()>0)b.append(';');b.append(frames[i].getClassName()).append('.').append(frames[i].getMethodName());}
+            int[] count=stacks.get(b.toString());if(count==null)stacks.put(b.toString(),count=new int[1]);count[0]++;
+        }
+        private static void write(File file,Map<String,int[]> stacks){
+            try(PrintWriter out=new PrintWriter(file,"UTF-8")){for(Map.Entry<String,int[]> e:stacks.entrySet())out.println(e.getKey()+" "+e.getValue()[0]);}
+            catch(IOException e){throw new IllegalStateException(e);}
+        }
     }
 
     /** Wrap every non-vanilla tile renderer so its CPU time can be measured or omitted. */

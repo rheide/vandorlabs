@@ -20,6 +20,7 @@ ap.add_argument("--options", required=True, help="directory with pristine option
 ap.add_argument("--reprolab", required=True, help="the -Dvandorlabs.reprolab directory the instance uses")
 ap.add_argument("--output", required=True)
 ap.add_argument("--java-home", default=os.environ.get("JAVA_HOME", ""))
+ap.add_argument("--jfr", action="store_true", help="also attach Java Flight Recorder (Java 8u262+ runtimes)")
 ap.add_argument("--jfr-seconds", type=int, default=51)
 ap.add_argument("--summary-tool", default="", help="classpath containing JfrSceneSummary")
 ap.add_argument("--mcp", default="", help="MCP snapshot zip for method names")
@@ -53,7 +54,9 @@ os.makedirs(a.reprolab)
 latest = os.path.join(game, "logs", "latest.log")
 started = time.time()
 log("launching " + a.label)
-subprocess.Popen(a.launch, shell=True)
+# Detach the launcher: a launcher that keeps running must not hold this script's output open.
+subprocess.Popen(a.launch, shell=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                 creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
 
 def client_pid():
     """The launcher-started client is the javaw whose command line names this instance."""
@@ -90,6 +93,7 @@ while time.time() - started < a.timeout:
         m = re.search(r"scene-profile settled pid=(\d+)", line)
         if m and pid is None:
             pid = m.group(1)
+        if m and a.jfr:
             jcmd = os.path.join(a.java_home, "bin", "jcmd")
             r = subprocess.run([jcmd, pid, "JFR.start", "name=scene", "settings=profile",
                                 "duration=%ds" % a.jfr_seconds, "filename=" + jfr], capture_output=True, text=True)
@@ -131,6 +135,10 @@ if os.path.isfile(jfr) and a.summary_tool:
     cp = a.summary_tool + os.pathsep + os.path.join(a.java_home, "jre", "lib", "jfr.jar")
     with open(os.path.join(out, "jfr-summary.txt"), "w", encoding="utf-8") as f:
         subprocess.run([java, "-cp", cp, "com.vandorlabs.client.JfrSceneSummary", jfr] + ([a.mcp] if a.mcp else []), stdout=f, stderr=subprocess.STDOUT)
+summarizer = os.path.join(os.path.dirname(os.path.abspath(__file__)), "summarize_stacks.py")
+for stacks in sorted(glob.glob(os.path.join(out, "stacks-*.txt"))):
+    with open(stacks[:-4] + "-summary.txt", "w", encoding="utf-8") as f:
+        subprocess.run([sys.executable, summarizer, stacks] + (["--mcp", a.mcp] if a.mcp else []), stdout=f, stderr=subprocess.STDOUT)
 log("result: " + str(result).split("]: ", 1)[-1])
 log("output: " + out)
 sys.exit(0 if result and "PASS" in result else 1)
