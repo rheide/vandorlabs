@@ -39,7 +39,7 @@ final class CopyCompatibilityRuntimeChecks {
         checkEveryMetadataCodec();
         checkBetterBuildersWandsBoundary(world, player);
         if (Loader.isModLoaded("worldedit")) {
-            checkWorldEditAdapter(world);
+            checkWorldEditAdapter(world,player);
         } else {
             throw new IllegalStateException("WorldEdit missing from integration run");
         }
@@ -214,7 +214,7 @@ final class CopyCompatibilityRuntimeChecks {
         wand.setTagCompound(root);
     }
 
-    private static void checkWorldEditAdapter(World world) {
+    private static void checkWorldEditAdapter(World world,EntityPlayerMP player) {
         try {
             Class<?> vectorClass = Class.forName("com.sk89q.worldedit.Vector");
             Class<?> baseBlockClass = Class.forName(
@@ -231,6 +231,7 @@ final class CopyCompatibilityRuntimeChecks {
             Method setBlock = forgeWorldClass.getMethod("setBlock", vectorClass,
                     baseBlockClass, boolean.class);
 
+            checkWorldEditLargeDoor(world,player,forgeWorld,vectorConstructor,getBlock,setBlock);
             BlockPos source = new BlockPos(13, 21, -3);
             BlockPos target = new BlockPos(15, 21, -3);
             IBlockState state = ModBlocks.PROGRAMMABLE_INPUT.getDefaultState()
@@ -310,6 +311,40 @@ final class CopyCompatibilityRuntimeChecks {
     }
 
     /** Exercise the same metadata transform invoked by //rotate before paste. */
+    /** A 3 x 3 Large Door pasted cell by cell, anchor last, survives and keeps its settings without drops. */
+    private static void checkWorldEditLargeDoor(World world,EntityPlayerMP player,Object forgeWorld,Constructor<?> vector,Method getBlock,Method setBlock)throws ReflectiveOperationException{
+        com.vandorlabs.blocks.BlockLargeProgrammableDoor door=(com.vandorlabs.blocks.BlockLargeProgrammableDoor)net.minecraft.block.Block.getBlockFromName("vandorlabs:large_programmable_door");
+        BlockPos floor=new BlockPos(30,20,-20),copyOffset=new BlockPos(0,0,8);
+        for(BlockPos at:BlockPos.getAllInBox(floor.add(-2,0,-2),floor.add(4,4,12)))world.setBlockToAir(at);
+        for(BlockPos at:BlockPos.getAllInBox(floor.add(-2,0,-2),floor.add(4,0,12)))world.setBlockState(at,Blocks.STONE.getDefaultState(),2);
+        ItemStack held=player.getHeldItemMainhand().copy();
+        player.rotationYaw=180;player.setHeldItem(EnumHand.MAIN_HAND,new ItemStack(door));
+        require(player.getHeldItemMainhand().onItemUse(player,world,floor,EnumHand.MAIN_HAND,EnumFacing.UP,.5F,1,.5F)==net.minecraft.util.EnumActionResult.SUCCESS,"ordinary Large Door placement");
+        player.setHeldItem(EnumHand.MAIN_HAND,held);
+        java.util.List<BlockPos> cells=new java.util.ArrayList<>();BlockPos anchor=null;
+        for(BlockPos at:BlockPos.getAllInBox(floor.add(-2,1,-2),floor.add(4,4,2)))if(world.getBlockState(at).getBlock()==door){
+            cells.add(at.toImmutable());TileEntity raw=world.getTileEntity(at);
+            if(raw instanceof com.vandorlabs.tiles.TileEntityLargeProgrammableDoor&&((com.vandorlabs.tiles.TileEntityLargeProgrammableDoor)raw).isAnchor())anchor=at.toImmutable();
+        }
+        require(cells.size()==9&&anchor!=null,"placed Large Door has nine cells and an anchor: "+cells.size());
+        // Capture first, as WorldEdit's clipboard does, then paste the helper cells before the anchor.
+        java.util.Map<BlockPos,Object> clipboard=new java.util.LinkedHashMap<>();
+        for(BlockPos at:cells)clipboard.put(at,getBlock.invoke(forgeWorld,vector.newInstance(at.getX(),at.getY(),at.getZ())));
+        final BlockPos source=anchor;
+        java.util.List<BlockPos> order=new java.util.ArrayList<>(cells);order.sort((a,b)->Boolean.compare(a.equals(source),b.equals(source)));
+        int itemsBefore=world.getEntitiesWithinAABB(net.minecraft.entity.item.EntityItem.class,new net.minecraft.util.math.AxisAlignedBB(floor).grow(12)).size();
+        for(BlockPos at:order){BlockPos to=at.add(copyOffset);setBlock.invoke(forgeWorld,vector.newInstance(to.getX(),to.getY(),to.getZ()),clipboard.get(at),true);}
+        int itemsAfter=world.getEntitiesWithinAABB(net.minecraft.entity.item.EntityItem.class,new net.minecraft.util.math.AxisAlignedBB(floor).grow(12)).size();
+        require(itemsAfter==itemsBefore,"pasting a Large Door cell by cell drops no items: "+(itemsAfter-itemsBefore));
+        for(BlockPos at:cells)require(world.getBlockState(at.add(copyOffset)).getBlock()==door,"pasted Large Door cell remains at "+at.add(copyOffset));
+        door.validate(world,anchor.add(copyOffset));
+        for(BlockPos at:order)door.validate(world,at.add(copyOffset));
+        for(BlockPos at:cells)require(world.getBlockState(at.add(copyOffset)).getBlock()==door,"settled check keeps the complete pasted door at "+at.add(copyOffset));
+        require(world.getEntitiesWithinAABB(net.minecraft.entity.item.EntityItem.class,new net.minecraft.util.math.AxisAlignedBB(floor).grow(12)).size()==itemsBefore,"settled check drops nothing");
+        require(world.getBlockState(anchor.add(copyOffset)).getValue(BlockVandorDoor.FACING)==world.getBlockState(anchor).getValue(BlockVandorDoor.FACING),"pasted Large Door keeps its facing");
+        System.out.println("[vandorlabs][reprolab] WorldEdit Large Door paste PASS nine cells, anchor last, no drops, settled re-check keeps it");
+    }
+
     private static void checkWorldEditRotation(World world,Object forgeWorld,Class<?> forgeWorldClass,
             Class<?> vectorClass,Class<?> baseBlockClass) throws ReflectiveOperationException {
         Object worldData=forgeWorldClass.getMethod("getWorldData").invoke(forgeWorld);

@@ -748,6 +748,12 @@ public class ReproLab {
         if(Boolean.getBoolean("vandorlabs.artwork27ChecksOnly")){try{if(Artwork27RuntimeChecks.tick(mc,outDir))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Artwork 2.7 focused checks",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.signChecksOnly")){try{if(VehicleSignRenderChecks.tick(mc,outDir))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Carried sign rendering",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.rackBatteryObserverChecksOnly")){try{if(com.vandorlabs.vehicle.RackBatteryObserverLiveChecks.tick(mc))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Rack battery observers",failure);}return;}
+        if(Boolean.getBoolean("vandorlabs.copyCompatChecksOnly")){
+            if(++holdTicks<40||mc.getIntegratedServer()==null)return;
+            try{mc.getIntegratedServer().callFromMainThread(()->{net.minecraft.entity.player.EntityPlayerMP p=mc.getIntegratedServer().getPlayerList().getPlayers().get(0);CopyCompatibilityRuntimeChecks.run(p.world,p);return null;}).get();}
+            catch(Exception failure){throw new IllegalStateException("Copy compatibility",failure);}
+            mc.shutdown();return;
+        }
         if(Boolean.getBoolean("vandorlabs.thrusterFlightChecksOnly")){try{if(com.vandorlabs.vehicle.ThrusterFlightLiveChecks.tick(mc))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Thruster-only Flight",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.vehicleDuctFuelChecksOnly")){try{if(com.vandorlabs.vehicle.VehicleDuctFuelLiveChecks.tick(mc))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Fuelled Fluiduct vehicle conversion",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.vehicleResourceChecksOnly")){try{if(com.vandorlabs.vehicle.VehicleResourceLiveChecks.tick(mc))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Carried resource networks",failure);}return;}

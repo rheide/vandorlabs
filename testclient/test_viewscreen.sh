@@ -334,6 +334,9 @@ case "${1:-}" in
         elif [ "$TARGET" = rack-battery-observers ]; then
             PREFIX=rack_battery_observers_
             export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.rackBatteryObserverChecksOnly=true"
+        elif [ "$TARGET" = copy-compat ]; then
+            PREFIX=copy_compat_
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.copyCompatChecksOnly=true"
         elif [ "$TARGET" = thruster-flight ]; then
             PREFIX=thruster_flight_
             export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.thrusterFlightChecksOnly=true"
@@ -1213,6 +1216,11 @@ PYIMAGE
     if [ "$TARGET" = rack-battery-observers ]; then
         grep -q "rack-battery-observers PASS" "$RUN_OUT/client.log"
         echo "Rack battery observer checks passed: $RUN_OUT"
+        exit 0
+    fi
+    if [ "$TARGET" = copy-compat ]; then
+        grep -q 'copy-compat-runtime PASS' "$RUN_OUT/client.log"
+        grep -q 'WorldEdit Large Door paste PASS' "$RUN_OUT/client.log"
         exit 0
     fi
     if [ "$TARGET" = thruster-flight ]; then

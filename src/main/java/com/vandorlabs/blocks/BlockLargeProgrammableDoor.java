@@ -200,13 +200,28 @@ public class BlockLargeProgrammableDoor extends BlockConfigurableSpaceDoor {
     @Override public void neighborChanged(IBlockState state,World world,BlockPos pos,Block block,BlockPos from){
         if(world.isRemote || REMOVING.get())return;
         TileEntityLargeProgrammableDoor tile=root(world,pos);
+        // Region pastes (WorldEdit, schematics) place the nine cells one by one with neighbour updates in between.
+        // Re-check two ticks later instead of breaking a door that is still being placed.
+        if(tile==null){TileEntity raw=world.getTileEntity(pos);if(raw instanceof TileEntityLargeProgrammableDoor && world.isBlockLoaded(((TileEntityLargeProgrammableDoor)raw).anchorPos()))world.scheduleUpdate(pos,this,VALIDATION_DELAY);return;}
+        EnumFacing front=world.getBlockState(tile.getPos()).getValue(FACING);
+        for(int x=0;x<3;x++)for(int y=-1;y<3;y++)if(!world.isBlockLoaded(tile.cell(tile.getPos(),front,x,y)))return;
+        if(!complete(world,tile)||!supports(world,tile.getPos(),front,tile.isHorizontal(),false)){world.scheduleUpdate(tile.getPos(),this,VALIDATION_DELAY);return;}
+        tile.invalidateJoin();
+        tile.localInputChanged();updateRedstoneState(world,tile.getPos(),state);
+    }
+    static final int VALIDATION_DELAY=2;
+    @Override public void updateTick(World world,BlockPos pos,IBlockState state,java.util.Random random){
+        super.updateTick(world,pos,state,random);
+        if(world.isRemote||REMOVING.get()||world.getBlockState(pos).getBlock()!=this)return;
+        validate(world,pos);
+    }
+    /** Remove an orphaned cell, or break a door that is still incomplete or unsupported after placement settled. */
+    public void validate(World world,BlockPos pos){
+        TileEntityLargeProgrammableDoor tile=root(world,pos);
         if(tile==null){TileEntity raw=world.getTileEntity(pos);if(raw instanceof TileEntityLargeProgrammableDoor && world.isBlockLoaded(((TileEntityLargeProgrammableDoor)raw).anchorPos()))world.setBlockToAir(pos);return;}
         EnumFacing front=world.getBlockState(tile.getPos()).getValue(FACING);
         for(int x=0;x<3;x++)for(int y=-1;y<3;y++)if(!world.isBlockLoaded(tile.cell(tile.getPos(),front,x,y)))return;
-        if(!complete(world,tile)){world.destroyBlock(tile.getPos(),true);return;}
-        if(!supports(world,tile.getPos(),front,tile.isHorizontal(),false)){world.destroyBlock(tile.getPos(),true);return;}
-        tile.invalidateJoin();
-        tile.localInputChanged();updateRedstoneState(world,tile.getPos(),state);
+        if(!complete(world,tile)||!supports(world,tile.getPos(),front,tile.isHorizontal(),false))world.destroyBlock(tile.getPos(),true);
     }
     @Override public void breakBlock(World world,BlockPos pos,IBlockState state){
         TileEntity raw=world.getTileEntity(pos);
