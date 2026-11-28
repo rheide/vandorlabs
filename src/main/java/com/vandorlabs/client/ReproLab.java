@@ -781,6 +781,11 @@ public class ReproLab {
             catch(Exception failure){throw new IllegalStateException("machinery live checks",failure);}
             return;
         }
+        if(Boolean.getBoolean("vandorlabs.largeDoorTilingChecksOnly")) {
+            try{if(LargeDoorTilingChecks.tick(mc,outDir))mc.shutdown();}
+            catch(Exception failure){throw new IllegalStateException("Large Door tiling",failure);}
+            return;
+        }
         if(Boolean.getBoolean("vandorlabs.journeyMapLabelChecksOnly")) {
             try{if(JourneyMapLabelChecks.tick(mc,outDir))mc.shutdown();}
             catch(Exception failure){throw new IllegalStateException("JourneyMap labels",failure);}
