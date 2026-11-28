@@ -93,6 +93,7 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
         if (!(state.getBlock() instanceof com.vandorlabs.blocks.BlockConfigurableSpaceDoor)) return;
         state=state.getBlock().getActualState(state,raw.getWorld(),raw.getPos());
         float progress=animPose(raw.getWorld(),raw.getPos(),state.getValue(BlockVandorDoor.OPEN),visualTime(),animationTicks(raw));
+        if(DoorChunkBake.covered((com.vandorlabs.tiles.TileEntitySpaceDoor)raw,state,progress))return;
         OpaqueDoorBatch.draw((com.vandorlabs.tiles.TileEntitySpaceDoor)raw,state,progress,x,y,z,buffer);
     }
 
@@ -125,6 +126,8 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
             if (!upper) {
                 float progress=animPose(te.getWorld(),te.getPos(),state.getValue(BlockVandorDoor.OPEN),
                         visualTime(),animationTicks(te));
+                if(net.minecraftforge.client.MinecraftForgeClient.getRenderPass()!=1
+                        &&DoorChunkBake.covered((com.vandorlabs.tiles.TileEntitySpaceDoor)te,state,progress))return;
                 renderSpaceDoor((com.vandorlabs.tiles.TileEntitySpaceDoor)te,state,facing,progress,x,y,z);
             }
             return;

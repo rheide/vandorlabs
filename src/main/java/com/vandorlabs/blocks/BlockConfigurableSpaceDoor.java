@@ -22,6 +22,24 @@ import net.minecraft.world.World;
 public class BlockConfigurableSpaceDoor extends BlockSpaceDoor {
     private static final ThreadLocal<Integer> PLACEMENT_DEPTH = new ThreadLocal<>();
 
+    @Override protected net.minecraft.block.state.BlockStateContainer createBlockState() {
+        return new net.minecraftforge.common.property.ExtendedBlockState(this,
+                new net.minecraft.block.properties.IProperty<?>[]{FACING,HALF,OPEN,HINGE,POWERED,PAIRED},
+                new net.minecraftforge.common.property.IUnlistedProperty<?>[]{DoorChunkState.PROPERTY});
+    }
+
+    /** A door at rest carries its prepared geometry into the chunk build; see {@link DoorChunkState}. */
+    @Override public IBlockState getExtendedState(IBlockState state,net.minecraft.world.IBlockAccess world,BlockPos pos) {
+        if(!(state instanceof net.minecraftforge.common.property.IExtendedBlockState)
+                ||state.getValue(HALF)!=BlockDoor.EnumDoorHalf.LOWER)return state;
+        TileEntity raw=world.getTileEntity(pos);
+        if(raw==null||raw.getClass()!=TileEntitySpaceDoor.class)return state;
+        DoorChunkState prepared=((TileEntitySpaceDoor)raw).chunkState;
+        if(prepared==null||!prepared.matches(state))return state;
+        prepared.emitted();
+        return ((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(DoorChunkState.PROPERTY,prepared);
+    }
+
     @Override public IBlockState getStateForPlacement(World world, BlockPos pos,
             EnumFacing side, float hitX, float hitY, float hitZ, int meta,
             EntityLivingBase placer, EnumHand hand) {
