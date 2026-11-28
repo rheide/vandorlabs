@@ -44,7 +44,8 @@ public final class SceneProfile {
     private static final int SETTLE_TIMEOUT=Integer.getInteger("vandorlabs.sceneProfileSettleTimeout",600);
     private static final String LABEL=System.getProperty("vandorlabs.sceneProfileLabel","run");
 
-    private enum Stage{MENU,LOADING,SETTLE,LEAD,NATURAL,TIMING,ABLATION,DONE}
+    private enum Stage{MENU,LOADING,SETTLE,LEAD,NATURAL,SAMPLE,TIMING,ABLATION,DONE}
+    private static final int SAMPLE_SECONDS=Integer.getInteger("vandorlabs.sceneProfileSampleSeconds",15);
     private static Stage stage=Stage.MENU;
     private static int menuTicks,serverPlacements;
     private static long stageStart,lastFrame,noUpdatesSince,settleStart;
@@ -135,6 +136,7 @@ public final class SceneProfile {
             case SETTLE:settle(mc,now);break;
             case LEAD:if(now-stageStart>LEAD_SECONDS*1_000_000_000L)beginNatural(now);break;
             case NATURAL:natural(mc,now,interval);break;
+            case SAMPLE:if(now-stageStart>SAMPLE_SECONDS*1_000_000_000L){Sampler.stop(output,LABEL);stage=Stage.TIMING;stageStart=System.nanoTime();Timed.STATS.clear();Timed.frames=0;Timed.timing=true;}break;
             case TIMING:Timed.frames++;if(now-stageStart>TIMING_SECONDS*1_000_000_000L)finishTiming(now);break;
             case ABLATION:ablation(mc,now,interval);break;
             default:break;
@@ -184,7 +186,6 @@ public final class SceneProfile {
         gpuTimers=GLContext.getCapabilities().GL_ARB_timer_query;
         if(gpuTimers&&queries==null){queries=new int[32];for(int i=0;i<32;i++)queries[i]=GL15.glGenQueries();}
         gpuCursor=0;
-        Sampler.start(Thread.currentThread());
         System.out.println("[vandorlabs] scene-profile natural window start");
     }
 
@@ -201,7 +202,6 @@ public final class SceneProfile {
             }
         }
         if(now-stageStart<SECONDS*1_000_000_000L)return;
-        Sampler.stop(output,LABEL);
         long cpu=BEAN.getCurrentThreadCpuTime()-cpuStart,allocated=bytes()-bytesStart;
         double seconds=(now-stageStart)/1E9;
         long[] sorted=sorted(intervals);
@@ -218,7 +218,8 @@ public final class SceneProfile {
         line("renders_end",mc.renderGlobal.getDebugInfoRenders());
         net.minecraft.util.ScreenShotHelper.saveScreenshot(output,"scene-"+LABEL+".png",mc.displayWidth,mc.displayHeight,mc.getFramebuffer());
         System.out.println("[vandorlabs] scene-profile natural fps="+String.format(Locale.ROOT,"%.2f",intervals.size()/seconds)+" p50="+ms(pct(sorted,.5)));
-        stage=Stage.TIMING;stageStart=System.nanoTime();Timed.STATS.clear();Timed.frames=0;Timed.timing=true;
+        // Stack sampling forces safepoints, so it gets its own window after the frame-rate one.
+        stage=Stage.SAMPLE;stageStart=System.nanoTime();Sampler.start(Thread.currentThread());
     }
 
     private static void finishTiming(long now){
