@@ -18,9 +18,20 @@ public final class SegmentedDoorCollisions {
  }
  public static long builds(){return builds;}
  public static void remove(SegmentedDoorTile tile){CACHE.invalidate(tile);}
- @SubscribeEvent public static void collisions(GetCollisionBoxesEvent event){
-  AxisAlignedBB query=event.getAabb();for(SegmentedDoorTile root:SegmentedDoorInteractions.INDEX.query(event.getWorld(),query.grow(34).expand(0,32,0),tile->tile.isRoot()&&tile.ready()&&(tile.targetOpen||tile.pose(0)>0))){double progress=root.pose(0);Column cached=CACHE.getIfPresent(root);if(cached==null||!cached.matches(root,progress)){cached=new Column(root,progress);CACHE.put(root,cached);}if(cached.bounds!=null&&cached.bounds.intersects(query))for(AxisAlignedBB box:cached.boxes)if(box.intersects(query))event.getCollisionBoxesList().add(box);}
+ /** Open or moving roots, listed once per world tick. A root that starts opening joins on the
+  *  next tick; at zero progress its panels still occupy their own cells, which vanilla scans. */
+ private static final class Active{long tick=Long.MIN_VALUE;List<SegmentedDoorTile> roots=Collections.emptyList();}
+ private static final Map<net.minecraft.world.World,Active> ACTIVE=new WeakHashMap<>();
+ private static boolean physical(SegmentedDoorTile tile){return tile.isRoot()&&tile.ready()&&(tile.targetOpen||tile.pose(0)>0);}
+ private static List<SegmentedDoorTile> active(net.minecraft.world.World world,AxisAlignedBB wide){
+  if(world instanceof com.vandorlabs.vehicle.VehicleWorld)return SegmentedDoorInteractions.INDEX.query(world,wide,SegmentedDoorCollisions::physical);
+  Active active;synchronized(ACTIVE){active=ACTIVE.computeIfAbsent(world,w->new Active());}
+  synchronized(active){long tick=world.getTotalWorldTime();if(active.tick!=tick){active.tick=tick;active.roots=SegmentedDoorInteractions.INDEX.loaded(world,SegmentedDoorCollisions::physical);}return active.roots;}
  }
- @SubscribeEvent public static void unload(net.minecraftforge.event.world.WorldEvent.Unload event){CACHE.asMap().keySet().removeIf(tile->tile.getWorld()==event.getWorld());}
+ @SubscribeEvent public static void collisions(GetCollisionBoxesEvent event){
+  AxisAlignedBB query=event.getAabb(),wide=query.grow(34).expand(0,32,0);List<SegmentedDoorTile> roots=active(event.getWorld(),wide);if(roots.isEmpty())return;
+  for(SegmentedDoorTile root:roots){BlockPos at=root.getPos();if(root.isInvalid()||at.getX()+1<=wide.minX||at.getX()>=wide.maxX||at.getY()+1<=wide.minY||at.getY()>=wide.maxY||at.getZ()+1<=wide.minZ||at.getZ()>=wide.maxZ)continue;double progress=root.pose(0);Column cached=CACHE.getIfPresent(root);if(cached==null||!cached.matches(root,progress)){cached=new Column(root,progress);CACHE.put(root,cached);}if(cached.bounds!=null&&cached.bounds.intersects(query))for(AxisAlignedBB box:cached.boxes)if(box.intersects(query))event.getCollisionBoxesList().add(box);}
+ }
+ @SubscribeEvent public static void unload(net.minecraftforge.event.world.WorldEvent.Unload event){CACHE.asMap().keySet().removeIf(tile->tile.getWorld()==event.getWorld());synchronized(ACTIVE){ACTIVE.remove(event.getWorld());}}
  private SegmentedDoorCollisions(){}
 }

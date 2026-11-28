@@ -109,12 +109,14 @@ public class TileEntityAnimatedScreenSelector extends TileEntity implements Reds
     @Override public boolean shouldRenderInPass(int pass) {
         if(pass!=0 && pass!=1)return false;
         if(fluids.any() && pass==1)return true;
-        int retained=com.vandorlabs.VandorLabs.proxy==null?-1:com.vandorlabs.VandorLabs.proxy.portholeRenderPass(this,pass);
-        if(retained>=0)return retained!=0;
+        // Chunk-meshed housings are the most numerous tiles and never own a porthole;
+        // reject them before the retained-porthole lookup that every pass would repeat.
         net.minecraft.block.Block block = getBlockType();
         if (block != null && (block.getClass() == com.vandorlabs.blocks.BlockProgrammableBlock.class
                 || block instanceof com.vandorlabs.blocks.BlockProgrammableStairs
                 || block instanceof com.vandorlabs.blocks.BlockProgrammableSlab)) return false;
+        int retained=com.vandorlabs.VandorLabs.proxy==null?-1:com.vandorlabs.VandorLabs.proxy.portholeRenderPass(this,pass);
+        if(retained>=0)return retained!=0;
         if(block instanceof com.vandorlabs.blocks.BlockProgrammableWall){
             com.vandorlabs.blocks.BlockProgrammableWall wall=(com.vandorlabs.blocks.BlockProgrammableWall)block;
             if(block instanceof com.vandorlabs.blocks.BlockProgrammableDiagonalGlass || wall.isPortholeShape())return true;
