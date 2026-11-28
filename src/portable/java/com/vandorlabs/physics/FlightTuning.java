@@ -37,6 +37,8 @@ public final class FlightTuning {
     public static final double DESCENT_SPEED_STEP = .15;
 
     // Thrust, weight and altitude envelope.
+    /** Extra effectiveness of each member of a joined N x N propulsion group per step beyond 1 x 1 (2 x 2: +5%). */
+    public static final double JOIN_BONUS_PER_STEP = .05;
     /** Flight thrust units each active Rocket Thruster, Ion Drive, Plasma Vent or Impulse Engine adds. */
     public static final double THRUSTER_FLIGHT_THRUST = .08;
     /** A craft flying on thrusters alone stays below the seed-view handoff and this speed (blocks per tick). */

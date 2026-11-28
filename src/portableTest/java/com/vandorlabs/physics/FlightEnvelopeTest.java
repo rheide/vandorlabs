@@ -76,6 +76,10 @@ public final class FlightEnvelopeTest {
                 &&Math.abs(FlightEnvelope.burnLoadFactor(0,1)-(1-FlightTuning.MAXWELL_LOAD_BURN_SHARE))<1e-12
                 &&FlightEnvelope.burnLoadFactor(100*k,1)<FlightEnvelope.burnLoadFactor(400*k,1),"lighter craft burn less");
 
+        // 3.1 joined propulsion groups.
+        require(FlightEnvelope.joinedEfficiency(1)==1&&Math.abs(FlightEnvelope.joinedEfficiency(2)-1.05)<1e-12&&Math.abs(FlightEnvelope.joinedEfficiency(3)-1.1)<1e-12
+                &&FlightEnvelope.joinedEfficiency(8)==FlightEnvelope.joinedEfficiency(20),"joined groups gain 5% per size step up to 8 x 8");
+        require(Math.abs(FlightEnvelope.effectiveMass(300,6.0)-FlightEnvelope.effectiveMass(300,6,0))<1e-9,"fractional lift units match whole plates");
         // 3.1 landing approach.
         require(FlightEnvelope.approachSpeed(2,40,false)==2&&FlightEnvelope.approachSpeed(2,10,true)==2,"approach rule leaves high and climbing flight alone");
         require(Math.abs(FlightEnvelope.approachSpeed(2,FlightTuning.APPROACH_FLOOR,false)-FlightTuning.APPROACH_SPEED)<1e-9

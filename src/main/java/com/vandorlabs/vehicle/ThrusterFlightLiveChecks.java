@@ -57,6 +57,7 @@ public final class ThrusterFlightLiveChecks {
         }
         if(stage==2){
             if(ticks<20)return false;
+            checkJoinedGroups();
             VehicleFlightReadout readout=craft.flightReadout();
             require(readout.drives==0&&readout.thrusters==6&&readout.thrusterOnly(),"six Impulse Engines and no Maxwell Drive: "+readout.drives+"/"+readout.thrusters);
             require(Math.abs(readout.thrust-6*FlightTuning.THRUSTER_FLIGHT_THRUST)<1e-9&&readout.canFly(),"thrusters alone give Flight thrust: thrust="+readout.thrust+" effective="+readout.effectiveMass+" limit="+readout.takeoffMass());
@@ -80,6 +81,29 @@ public final class ThrusterFlightLiveChecks {
             return true;
         }
         return false;
+    }
+
+    /** A joined 2 x 2 Impulse Engine group, a joined 3 x 3 Antigravity Plate group and loose blocks of each. */
+    private static void checkJoinedGroups(){
+        Block engine=Block.getBlockFromName("vandorlabs:impulse_engine"),plate=Block.getBlockFromName("vandorlabs:antigravity_plate");
+        java.util.List<VehicleStructure.Cell> cells=new java.util.ArrayList<>();
+        cells.add(new VehicleStructure.Cell(new BlockPos(4,1,0),ModBlocks.PILOT_SEAT.getDefaultState(),null));
+        net.minecraft.block.state.IBlockState back=engine.getDefaultState().withProperty(BlockPropulsionLight.FACING,EnumFacing.SOUTH);
+        for(int x=0;x<2;x++)for(int y=1;y<3;y++)cells.add(new VehicleStructure.Cell(new BlockPos(x,y,5),back,null));
+        cells.add(new VehicleStructure.Cell(new BlockPos(5,1,5),back,null));
+        net.minecraft.nbt.NBTTagCompound separate=new net.minecraft.nbt.NBTTagCompound();separate.setBoolean("PropulsionJoin",false);
+        cells.add(new VehicleStructure.Cell(new BlockPos(6,1,5),back,separate));
+        net.minecraft.block.state.IBlockState down=plate.getDefaultState().withProperty(BlockPropulsionLight.FACING,EnumFacing.DOWN);
+        for(int x=0;x<3;x++)for(int z=0;z<3;z++)cells.add(new VehicleStructure.Cell(new BlockPos(x,0,z),down,null));
+        cells.add(new VehicleStructure.Cell(new BlockPos(8,0,0),down,null));
+        VehicleStructure structure=new VehicleStructure(cells,new BlockPos(4,1,0),EnumFacing.NORTH,3);
+        require(Math.abs(PropulsionGroups.efficiency(structure,new BlockPos(1,2,5))-1.05)<1e-9,"a 2 x 2 thruster member counts 1.05");
+        require(PropulsionGroups.efficiency(structure,new BlockPos(5,1,5))==1&&PropulsionGroups.efficiency(structure,new BlockPos(6,1,5))==1,"loose and join-disabled thrusters count 1");
+        require(Math.abs(PropulsionGroups.effectiveThrusters(structure)-(4*1.05+2))<1e-9,"six thrusters with one 2 x 2 group: "+PropulsionGroups.effectiveThrusters(structure));
+        require(Math.abs(PropulsionGroups.efficiency(structure,new BlockPos(2,0,2))-1.1)<1e-9,"a 3 x 3 plate member counts 1.1");
+        int expected=(int)Math.floor(FlightTuning.PLATE_HOVER_LIFT*(9*1.1+1)+1e-9);
+        require(VehicleFlight.hoverCapacity(structure)==expected,"joined plates lift more: "+VehicleFlight.hoverCapacity(structure)+" vs "+expected);
+        System.out.println("[vandorlabs] thruster-flight joined groups PASS 2x2 thrusters x1.05, 3x3 plates x1.1, loose/disabled x1, hover capacity "+expected);
     }
 
     private static void build(WorldServer world,EntityPlayerMP actor){

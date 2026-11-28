@@ -169,6 +169,8 @@ pre.java{background:#0f171e;border:1px solid var(--line);border-radius:5px;paddi
     <div class="field"><label for="repulsors">Repulsor Arrays<small>72 Hover lift · counts double in Flight</small></label><input type="number" id="repulsors" min="0" step="1"></div>
     <div class="field"><label for="vht">Vertical Hover Thrusters<small>36 Hover lift · no Flight reduction</small></label><input type="number" id="vht" min="0" step="1"></div>
     <div class="field"><label for="thrusters">Vehicle thrusters<small>Rocket Thruster, Ion Drive, Plasma Vent, Impulse Engine</small></label><input type="number" id="thrusters" min="0" step="1"></div>
+    <div class="field"><label for="liftGroup">Lift block groups<small>Joined N × N squares (1 = loose); each member +5% per step in 3.1</small></label><input type="number" id="liftGroup" min="1" max="8" step="1"></div>
+    <div class="field"><label for="thrusterGroup">Thruster groups<small>Joined N × N squares (1 = loose)</small></label><input type="number" id="thrusterGroup" min="1" max="8" step="1"></div>
     <div class="field lab-only"><label for="rf">Onboard RF storage<small>Powers lift blocks; one Battery Block = 100,000</small></label><input type="number" id="rf" min="0" step="100000"></div>
     <div class="field lab-only"><label for="rfGen">RF generation<small>RF per tick while flying</small></label><input type="number" id="rfGen" min="0" step="10"></div>
   </fieldset>
@@ -326,7 +328,7 @@ const T = {
   DRIVE_ACCEL: .018, BOOST_ACCEL: .028, BRAKE_DECEL: .045,
   MAXWELL_CAPACITY: 1000, BURN_UNITS_PER_MB: 3000, MAXWELL_DRY_MASS_PER_THRUST: 160,
   FLUID_WEIGHT_PER_BUCKET: .4,
-  THRUSTER_ONLY_CEILING: 318, THRUSTER_ONLY_MAX_SPEED: 1.0
+  THRUSTER_ONLY_CEILING: 318, THRUSTER_ONLY_MAX_SPEED: 1.0, JOIN_BONUS_PER_STEP: .05
 };
 const DRIVES = [ {w:3,d:4}, {w:4,d:5}, {w:5,d:7}, {w:6,d:8}, {w:9,d:12} ]
   .map(s => ({...s, id:'d'+s.w, thrust: s.w*s.w*s.d/36, label:`${s.w} × ${s.w} × ${s.d}`}));
@@ -384,6 +386,8 @@ function effectiveMass(m, liftUnits){
 // Every thrust-dependent rule takes the rule model M: 3.0 lifts 512 per thrust unit, 3.1 lifts 1,024.
 const massPerThrust = M => (M && M.mpt) || T.MASS_PER_THRUST;
 const takeoffMass = (th, M) => th*massPerThrust(M);
+// 3.1: one member of a joined N x N thruster or lift group is worth this many loose blocks.
+const joinFactor = n => 1 + T.JOIN_BONUS_PER_STEP*(Math.max(1, Math.min(8, Math.floor(n) || 1)) - 1);
 const canFly = (m,th,M) => m > 0 && th > 0 && m <= takeoffMass(th,M);
 function altitudeFactor(y){ return y <= T.WORLD_CEILING ? 1 : 1 + T.ALTITUDE_THRUST_FACTOR*(y-T.WORLD_CEILING)/(T.THRUST_ALTITUDE_LIMIT-y); }
 function maximumAltitude(m, th, M){
@@ -423,6 +427,7 @@ const CURRENT = {
   cruiseSpeed(alt, m, th, ceiling){ if(!ceiling) return 0; return T.LOW_SPEED + (T.MAX_CRUISE_SPEED-T.LOW_SPEED)*power(m,th,CURRENT)*cruiseBlend(alt, ceiling); },
   thrustShare: () => 1,
   thrusterThrust: () => 0,
+  join: () => 1,
   taxiSpeed: s => s.thrusters >= 1 ? T.TAXI_SPEED : T.UNPOWERED_TAXI_SPEED,
   liftRF: () => 0
 };
@@ -430,7 +435,7 @@ function makeProposed(P){
   const fullBurnPerUnit = P.burnRate/1200; // mB per tick per thrust unit, full throttle, full load
   const R = {mpt: P.massPerThrust};
   const lowSpeed = (m, th) => P.lowMin + (P.lowMax-P.lowMin)*clamp((power(m,th,R)-.5)/.5, 0, 1);
-  const shareOf = (s, gross) => { if(s.thrusters < 1) return 0; const r = s.thrusters*P.thrusterPush/Math.max(1,gross); return clamp(Math.sqrt(Math.min(1, r)), P.minThrustShare, 1); };
+  const shareOf = (s, gross) => { if(s.thrusters < 1) return 0; const r = s.thrusters*joinFactor(s.thrusterGroup)*P.thrusterPush/Math.max(1,gross); return clamp(Math.sqrt(Math.min(1, r)), P.minThrustShare, 1); };
   return {
     id:'proposed', label:P.label || 'Lab', proposed:true, P, mpt: R.mpt,
     dry: d => P['dry'+d.w]*d.thrust,
@@ -452,8 +457,9 @@ function makeProposed(P){
     lowSpeed,
     cruiseSpeed(alt, m, th, ceiling){ if(!ceiling) return 0; const low = lowSpeed(m, th); return low + (T.MAX_CRUISE_SPEED-low)*power(m,th,R)*cruiseBlend(alt, ceiling); },
     thrustShare: (s, gross) => shareOf(s, gross),
-    thrusterThrust: s => s.thrusters*P.thrusterFlight,
-    taxiSpeed: (s, gross) => s.thrusters >= 1 ? T.UNPOWERED_TAXI_SPEED + (T.TAXI_SPEED-T.UNPOWERED_TAXI_SPEED)*Math.min(1, s.thrusters*P.thrusterPush/Math.max(1,gross)) : T.UNPOWERED_TAXI_SPEED,
+    thrusterThrust: s => s.thrusters*P.thrusterFlight*joinFactor(s.thrusterGroup),
+    join: joinFactor,
+    taxiSpeed: (s, gross) => s.thrusters >= 1 ? T.UNPOWERED_TAXI_SPEED + (T.TAXI_SPEED-T.UNPOWERED_TAXI_SPEED)*Math.min(1, s.thrusters*joinFactor(s.thrusterGroup)*P.thrusterPush/Math.max(1,gross)) : T.UNPOWERED_TAXI_SPEED,
     liftRF: s => s.plates*P.plateRF + s.repulsors*P.repulsorRF + s.vht*P.vhtRF
   };
 }
@@ -479,13 +485,15 @@ function build(s, M){
   const liftRF = M.liftRF(s);
   const rfNet = liftRF - s.rfGen;
   const powered = liftRF <= 0 || s.rf > 0 || rfNet <= 0;
-  const liftUnits = powered ? s.plates + 2*s.repulsors : 0;
+  // 3.1: members of joined N x N groups count as 1 + 5% per step blocks (M.join is 1 under 3.0).
+  const liftJoin = M.join(s.liftGroup), thrusterJoin = M.join(s.thrusterGroup);
+  const liftUnits = powered ? (s.plates + 2*s.repulsors)*liftJoin : 0;
   const eff = effectiveMass(gross, liftUnits);
   // 3.1: vehicle thrusters add a little fuel-free thrust; a craft on thrusters alone stays low and slow.
   const thrusterThrust = M.thrusterThrust(s), thrusterOnly = nDrives === 0 && thrusterThrust > 0;
   const fueled = nDrives > 0 && fuelTotal > 0;
   const thrust = (fueled ? rated*s.throttle/15 : 0) + thrusterThrust;
-  const capacity = T.PLATE_LIFT*s.plates + T.REPULSOR_LIFT*s.repulsors + T.VERTICAL_THRUSTER_LIFT*s.vht;
+  const capacity = Math.floor((T.PLATE_LIFT*s.plates + T.REPULSOR_LIFT*s.repulsors + T.VERTICAL_THRUSTER_LIFT*s.vht)*liftJoin + 1e-9);
   const dimCeiling = s.dim === 0 ? T.MAX_ALTITUDE : Math.max(0, s.dim - s.height - 1);
   const ceilingRaw = thrusterOnly ? Math.min(T.THRUSTER_ONLY_CEILING, maximumAltitude(eff, thrust, M)) : maximumAltitude(eff, thrust, M);
   const ceiling = Math.min(ceilingRaw, dimCeiling);
@@ -735,8 +743,10 @@ const DEFAULTS = {hull:130, cargo:10, scanned:false, plates:10, repulsors:0, vht
   dim:0, startY:64, target:10000, pitch:30, trip:20000, hold:0, length:9, height:5, units:'kbh', propW:3,
   lab:false, model:'current', overlay:true};
 for(const r of PDEF) if(r.length > 1) DEFAULTS['p_'+r[0]] = r[2];
+// Appended after the lab values so existing share links keep their positions.
+DEFAULTS.liftGroup = 1; DEFAULTS.thrusterGroup = 1;
 const FORM_IDS = ['hull','cargo','scanned','plates','repulsors','vht','thrusters','rf','rfGen','d3','d4','d5','d6','d9','fill','throttle','reserve','density',
-  'dim','startY','target','pitch','trip','hold','length','height','units','propW','overlay'];
+  'dim','startY','target','pitch','trip','hold','length','height','units','propW','overlay','liftGroup','thrusterGroup'];
 const PRESETS = {
   scout:   {hull:110, cargo:10, plates:4, repulsors:0, vht:0, thrusters:2, d3:1, d4:0, d5:0, d6:0, d9:0},
   shuttle: {hull:260, cargo:60, plates:24, repulsors:0, vht:0, thrusters:4, d3:0, d4:1, d5:0, d6:0, d9:0, length:14},
@@ -796,6 +806,7 @@ function readForm(){
     else { const v = parseFloat(el.value); state[id] = Number.isFinite(v) ? v : 0; }
   }
   for(const k of ['plates','repulsors','vht','thrusters','d3','d4','d5','d6','d9']) state[k] = Math.max(0, Math.floor(state[k]));
+  for(const k of ['liftGroup','thrusterGroup']) state[k] = clamp(Math.floor(state[k]) || 1, 1, 8);
   state.throttle = clamp(Math.round(state.throttle) || 1, 1, 15);
   state.fill = clamp(state.fill, 0, 100);
   state.pitch = clamp(state.pitch || 30, 5, 75);

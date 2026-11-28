@@ -21,6 +21,17 @@ public final class FlightEnvelope {
 
     private FlightEnvelope() {}
 
+    /** 3.1 Forge rule: how many single blocks one member of a joined N x N thruster or lift group is worth. */
+    public static double joinedEfficiency(int size) {
+        return 1 + FlightTuning.JOIN_BONUS_PER_STEP * (Math.max(1, Math.min(8, size)) - 1);
+    }
+
+    public static double effectiveMass(double mass, double liftUnits) {
+        double reduction = liftUnits * FlightTuning.PLATE_FLIGHT_LIFT_UNITS * FlightTuning.LIFT_REDUCTION_PER_UNIT;
+        double floor = FlightTuning.MIN_EFFECTIVE_SHARE;
+        return mass * (floor + (1 - floor) / (1 + reduction / Math.max(1, mass)));
+    }
+
     public static double effectiveMass(double mass, int antigravity, int repulsors) {
         double reduction = antigravity * (FlightTuning.PLATE_FLIGHT_LIFT_UNITS * FlightTuning.LIFT_REDUCTION_PER_UNIT)
                 + repulsors * (FlightTuning.REPULSOR_FLIGHT_LIFT_UNITS * FlightTuning.LIFT_REDUCTION_PER_UNIT);

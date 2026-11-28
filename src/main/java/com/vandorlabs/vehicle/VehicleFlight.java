@@ -39,14 +39,15 @@ public final class VehicleFlight {
     public static int hoverCapacity(VehicleStructure structure){
         if(structure.activeLiftCapacity>=0)return structure.activeLiftCapacity;
         if(structure.needsComponentView()&&structure.componentView()==null)return 0;
-        int capacity=0,count=0;
+        double capacity=0;int count=0;
         for(VehicleStructure.Cell cell:structure.liftCells){
             if(!structure.isActive(cell.pos))continue;
-            capacity+=hoverLift(cell.state.getBlock());
+            // Joined N x N lift groups lift a little more per block.
+            capacity+=hoverLift(cell.state.getBlock())*PropulsionGroups.efficiency(structure,cell.pos);
             count++;
         }
         structure.activeLiftCount=count;
-        return structure.activeLiftCapacity=capacity;
+        return structure.activeLiftCapacity=(int)Math.floor(capacity+1e-9);
     }
     static double measure(VehicleStructure structure,VehicleWorld view){
         VehicleWeight weight=new VehicleWeight(structure,view);

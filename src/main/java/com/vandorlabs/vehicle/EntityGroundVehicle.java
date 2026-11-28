@@ -1113,8 +1113,8 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
      * one without Maxwell Drives or Hover lift) counts as fully pushed, so both sides predict the same speed.
      */
     private double thrusterPush(){
-        int thrusters=structure.activeThrusterCount();
-        if(thrusters<=0)return 0;
+        if(structure.activeThrusterCount()<=0)return 0;
+        double thrusters=PropulsionGroups.effectiveThrusters(structure);
         double mass=flightReadout.mass;
         return mass>0?Math.min(1,thrusters*FlightTuning.THRUSTER_PUSH/mass):1;
     }

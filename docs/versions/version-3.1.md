@@ -60,6 +60,8 @@ Hover and Taxi speed now depend on the vehicle thrusters fitted: each **Rocket T
 
 In Flight, each of those thrusters also adds **0.08 thrust units** (about 82 weight units at takeoff), with no fuel. Several thrusters can lift a light craft without a Maxwell Drive, but a craft flying on thrusters alone stays below the seed view (Y=318) and flies at no more than 72 kb/h. With a Maxwell Drive the thrusters simply add to its thrust.
 
+Blocks joined into a square assembly work better together. Each block in a joined N × N group of thrusters, Antigravity Plates, Repulsor Arrays or Vertical Hover Thrusters counts as 5% more per size step: a 2 × 2 group as 4.2 loose blocks, a 3 × 3 group as 9.9, up to +35% per block at 8 × 8. This applies to Hover lift, the Flight weight reduction, thruster Flight thrust and thruster-limited Hover and Taxi speed. Blocks with joining turned off count as loose blocks.
+
 Craft without Maxwell Drives or three lift blocks have no sampled weight, so they keep the full Taxi speed.
 
 [All version guides](README.md)

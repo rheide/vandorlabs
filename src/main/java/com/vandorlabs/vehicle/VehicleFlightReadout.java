@@ -50,25 +50,26 @@ public final class VehicleFlightReadout {
     private double capAltitude(double altitude) { return thrusterOnly() ? Math.min(altitude, FlightTuning.THRUSTER_ONLY_CEILING) : altitude; }
     private double capSpeed(double speed) { return thrusterOnly() ? Math.min(speed, FlightTuning.THRUSTER_ONLY_MAX_SPEED) : speed; }
 
-    private static int liftUnits(VehicleStructure structure) {
-        int units = 0;
+    private static double liftUnits(VehicleStructure structure) {
+        double units = 0;
         for (VehicleStructure.Cell cell : structure.liftCells) {
             if (!structure.isActive(cell.pos)) continue;
             String name = cell.state.getBlock().getRegistryName().getResourcePath();
-            if (name.startsWith("antigravity_plate")) units += FlightTuning.PLATE_FLIGHT_LIFT_UNITS;
-            if (name.startsWith("repulsor_array")) units += FlightTuning.REPULSOR_FLIGHT_LIFT_UNITS;
+            double joined = PropulsionGroups.efficiency(structure, cell.pos);
+            if (name.startsWith("antigravity_plate")) units += FlightTuning.PLATE_FLIGHT_LIFT_UNITS * joined;
+            if (name.startsWith("repulsor_array")) units += FlightTuning.REPULSOR_FLIGHT_LIFT_UNITS * joined;
         }
         return units;
     }
 
     public static double effectiveWeight(VehicleStructure structure, double mass) {
-        return FlightEnvelope.effectiveMass(mass, liftUnits(structure), 0);
+        return FlightEnvelope.effectiveMass(mass, liftUnits(structure));
     }
 
     static final class Sampler {
         private VehicleStructure structure;
         private VehicleWorld view;
-        private int liftUnits;
+        private double liftUnits;
         private VehicleWeight estimate;
         private double mass;
         private boolean partial;
@@ -129,9 +130,10 @@ public final class VehicleFlightReadout {
             }
             // Vehicle thrusters add a small share of a Maxwell thrust unit each; they need no fuel.
             int thrusters = structure.activeThrusterCount();
-            thrust += thrusters * FlightTuning.THRUSTER_FLIGHT_THRUST;
-            ratedThrust += thrusters * FlightTuning.THRUSTER_FLIGHT_THRUST;
-            return new VehicleFlightReadout(count, fuel, capacity, mass, FlightEnvelope.effectiveMass(mass, liftUnits, 0), thrust, ratedThrust, partial, thrusters);
+            double thrusterThrust = PropulsionGroups.effectiveThrusters(structure) * FlightTuning.THRUSTER_FLIGHT_THRUST;
+            thrust += thrusterThrust;
+            ratedThrust += thrusterThrust;
+            return new VehicleFlightReadout(count, fuel, capacity, mass, FlightEnvelope.effectiveMass(mass, liftUnits), thrust, ratedThrust, partial, thrusters);
         }
     }
 

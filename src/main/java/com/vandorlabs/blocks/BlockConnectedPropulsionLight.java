@@ -147,6 +147,7 @@ public class BlockConnectedPropulsionLight extends BlockPropulsionLight {
     }
 
     public PropertyConnectedPart partProperty() { return PART; }
+    public int maxConnectedSize() { return maxConnectedSize; }
 
     @Override protected BlockStateContainer createBlockState() {
         return new ExtendedBlockState(this,
