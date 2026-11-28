@@ -225,6 +225,7 @@ public final class SceneProfile {
         line("renders_end",mc.renderGlobal.getDebugInfoRenders());
         line("door_chunk",DoorChunkBake.diagnostics());
         line("wall_chunk",WallChunkBake.diagnostics());
+        line("housing_filter",HousingTileFilter.diagnostics());
         net.minecraft.util.ScreenShotHelper.saveScreenshot(output,"scene-"+LABEL+".png",mc.displayWidth,mc.displayHeight,mc.getFramebuffer());
         System.out.println("[vandorlabs] scene-profile natural fps="+String.format(Locale.ROOT,"%.2f",intervals.size()/seconds)+" p50="+ms(pct(sorted,.5)));
         // Stack sampling forces safepoints, so it gets its own window after the frame-rate one.
