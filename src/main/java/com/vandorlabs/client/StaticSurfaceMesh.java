@@ -216,6 +216,17 @@ final class StaticSurfaceMesh {
             if(normals)buffer.normal(fx,ny,fz);buffer.endVertex();
         }
     }
+    /** {@link #drawPlaced} as block-local vertex records (position, colour, UV, unused) for chunk quads. */
+    int[] placedRecords(double x,double y,double z,int rotation){
+        int[] out=new int[vertices.length/8*7];
+        for(int i=0,o=0;i<vertices.length;i+=8,o+=7){
+            double a=vertices[i]/16D,b=vertices[i+1]/16D,c=vertices[i+2]/16D,rx=a,rz=c;
+            switch(rotation){case 1:rx=c;rz=1-a;break;case 2:rx=1-a;rz=1-c;break;case 3:rx=1-c;rz=a;break;default:break;}
+            out[o]=Float.floatToRawIntBits((float)(x+rx));out[o+1]=Float.floatToRawIntBits((float)(y+b));out[o+2]=Float.floatToRawIntBits((float)(z+rz));
+            out[o+3]=-1;out[o+4]=Float.floatToRawIntBits(vertices[i+3]);out[o+5]=Float.floatToRawIntBits(vertices[i+4]);out[o+6]=0;
+        }
+        return out;
+    }
     /** Rigid Segmented Door panel transform; cached atlas vertices stay unchanged. */
     private static final ThreadLocal<double[]> SECTION_VERTEX=ThreadLocal.withInitial(()->new double[6]);
     private static final com.google.common.cache.Cache<TreadKey,float[]> TREADS=com.google.common.cache.CacheBuilder.newBuilder().maximumWeight(4*1024*1024).weigher((TreadKey k,float[] v)->128+v.length*4+k.source.length*4).build();

@@ -34,10 +34,6 @@ public final class DoorChunkBake {
     private static final int SWEEP_TICKS=10;
     private static final Set<TileEntitySpaceDoor> PREPARED=Collections.newSetFromMap(new WeakHashMap<>());
     private static int ticks;
-    /** Vanilla item record layout; OptiFine widens 28-int quad data itself when shaders are active. */
-    private static final net.minecraft.client.renderer.vertex.VertexFormat RECORD=new net.minecraft.client.renderer.vertex.VertexFormat()
-            .addElement(DefaultVertexFormats.POSITION_3F).addElement(DefaultVertexFormats.COLOR_4UB)
-            .addElement(DefaultVertexFormats.TEX_2F).addElement(DefaultVertexFormats.NORMAL_3B).addElement(DefaultVertexFormats.PADDING_1B);
     static long prepared,skipped,ineligible,returned;
     private static final Map<net.minecraft.util.math.BlockPos,String> REASONS=new HashMap<>();
     static String diagnostics(){
@@ -71,26 +67,9 @@ public final class DoorChunkBake {
         List<int[]> records=new ArrayList<>();
         OpaqueDoorBatch.drawLeaf(tile,actual,open?1F:0F,0,0,0,vertices->records.add(vertices.clone()),1,0);
         int total=0;for(int[] r:records)total+=r.length;
-        if(total==0||total%28!=0)return null;
         int[] all=new int[total];int at=0;for(int[] r:records){System.arraycopy(r,0,all,at,r.length);at+=r.length;}
-        TextureAtlasSprite sprite=Minecraft.getMinecraft().getTextureMapBlocks().getMissingSprite();
-        List<BakedQuad> quads=new ArrayList<>(total/28);
-        for(int q=0;q<total;q+=28){
-            int[] data=Arrays.copyOfRange(all,q,q+28);
-            float[] n=normal(data);
-            int packed=((int)(n[0]*127)&255)|((int)(n[1]*127)&255)<<8|((int)(n[2]*127)&255)<<16;
-            for(int v=0;v<4;v++)data[v*7+6]=packed;
-            // Unshaded, like the tile renderer, which draws with GL lighting disabled.
-            quads.add(new BakedQuad(data,-1,EnumFacing.getFacingFromVector(n[0],n[1],n[2]),sprite,false,RECORD));
-        }
-        return Collections.unmodifiableList(quads);
+        return ChunkQuads.fromRecords(all);
     }
-    private static float[] normal(int[] d){
-        float ax=f(d,14)-f(d,0),ay=f(d,15)-f(d,1),az=f(d,16)-f(d,2),bx=f(d,21)-f(d,7),by=f(d,22)-f(d,8),bz=f(d,23)-f(d,9);
-        float x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx,l=(float)Math.sqrt(x*x+y*y+z*z);
-        return l<1e-9F?new float[]{0,1,0}:new float[]{x/l,y/l,z/l};
-    }
-    private static float f(int[] d,int i){return Float.intBitsToFloat(d[i]);}
 
     /** Return doors whose eligibility, pairing, panel or state no longer matches their geometry. */
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){

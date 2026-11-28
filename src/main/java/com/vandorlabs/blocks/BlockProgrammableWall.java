@@ -131,13 +131,20 @@ public class BlockProgrammableWall extends BlockAnimatedScreenSelector {
     @Override protected BlockStateContainer createBlockState() {
         return new net.minecraftforge.common.property.ExtendedBlockState(this,
                 new IProperty<?>[]{FACING, INVERTED, DEPTH},
-                new net.minecraftforge.common.property.IUnlistedProperty<?>[]{DiagonalWallState.PROPERTY});
+                new net.minecraftforge.common.property.IUnlistedProperty<?>[]{DiagonalWallState.PROPERTY,WallChunkState.PROPERTY});
     }
 
     @Override public IBlockState getExtendedState(IBlockState state,IBlockAccess world,BlockPos pos) {
-        return DiagonalWallState.baked(state,world,pos)
-                ?((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(
-                        DiagonalWallState.PROPERTY,new DiagonalWallState(state,world,pos)):state;
+        if(DiagonalWallState.baked(state,world,pos))
+            return ((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(
+                    DiagonalWallState.PROPERTY,new DiagonalWallState(state,world,pos));
+        // A plain flat wall carries the geometry its tile renderer prepared; see WallChunkState.
+        if(getClass()==BlockProgrammableWall.class&&shape==Shape.PLAIN&&state instanceof net.minecraftforge.common.property.IExtendedBlockState){
+            TileEntity raw=world.getTileEntity(pos);
+            WallChunkState prepared=raw instanceof TileEntityAnimatedScreenSelector?((TileEntityAnimatedScreenSelector)raw).wallChunk:null;
+            if(prepared!=null&&prepared.matches(state)){prepared.emitted();return ((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(WallChunkState.PROPERTY,prepared);}
+        }
+        return state;
     }
 
     @Override public int getPackedLightmapCoords(IBlockState state,IBlockAccess world,BlockPos pos) {

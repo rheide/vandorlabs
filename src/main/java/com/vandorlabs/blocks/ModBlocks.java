@@ -842,6 +842,11 @@ public class ModBlocks {
                         event.getModelRegistry().getObject(location)));
                 continue;
             }
+            if ("programmable_wall".equals(path)) {
+                event.getModelRegistry().putObject(location,new com.vandorlabs.client.WallChunkModel(
+                        event.getModelRegistry().getObject(location)));
+                continue;
+            }
             if ("programmable_diagonal_wall".equals(path) || "programmable_diagonal_glass".equals(path)) {
                 event.getModelRegistry().putObject(location,new com.vandorlabs.client.DiagonalWallModel(
                         event.getModelRegistry().getObject(location)));

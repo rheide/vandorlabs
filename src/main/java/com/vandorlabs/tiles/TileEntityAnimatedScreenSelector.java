@@ -109,6 +109,9 @@ public class TileEntityAnimatedScreenSelector extends TileEntity implements Reds
     @Override public boolean shouldRenderInPass(int pass) {
         if(pass!=0 && pass!=1)return false;
         if(fluids.any() && pass==1)return true;
+        // A plain flat wall whose prepared geometry is already in its chunk section needs no opaque pass.
+        com.vandorlabs.blocks.WallChunkState preparedWall=wallChunk;
+        if(pass==0&&preparedWall!=null&&preparedWall.settled()&&preparedWall.revision==settingsRevision&&preparedWall.meta==getBlockMetadata())return false;
         // Chunk-meshed housings are the most numerous tiles and never own a porthole;
         // reject them before the retained-porthole lookup that every pass would repeat.
         net.minecraft.block.Block block = getBlockType();
@@ -724,8 +727,14 @@ public class TileEntityAnimatedScreenSelector extends TileEntity implements Reds
         return compound;
     }
 
+    /** Client-only flat wall chunk geometry; any synced change returns the wall to its tile renderer. */
+    public volatile com.vandorlabs.blocks.WallChunkState wallChunk;
+    public void dropWallChunk(){
+        if(wallChunk==null)return;wallChunk=null;
+        if(world!=null&&world.isRemote)world.markBlockRangeForRenderUpdate(pos,pos);
+    }
     @Override
-    public void readFromNBT(NBTTagCompound compound) {compound=com.vandorlabs.redstone.TransmitterSlots.normalize(compound);
+    public void readFromNBT(NBTTagCompound compound) {dropWallChunk();compound=com.vandorlabs.redstone.TransmitterSlots.normalize(compound);
         if(FrameAppearance.needsLegacyScreen(compound)){compound=compound.copy();FrameAppearance.migrateLegacyScreen(compound);}
         int previousStair=stairGeometry();
         stairTread=com.vandorlabs.persistence.StairState.readTread(compound.hasKey(com.vandorlabs.persistence.StairState.TREAD,3),compound.getInteger(com.vandorlabs.persistence.StairState.TREAD));

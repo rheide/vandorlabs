@@ -1049,6 +1049,7 @@ public class TEAnimatedScreenSelector
     }
     private void renderProgrammableWall(TileEntityAnimatedScreenSelector te,
             IBlockState state, double x, double y, double z) {
+        if(net.minecraftforge.client.MinecraftForgeClient.getRenderPass()!=1&&WallChunkBake.covered(te,state))return;
         if(((BlockProgrammableWall)state.getBlock()).isPortholeShape()&&PortholeRetained.draw(te,x,y,z))return;
         if(FlatPanelBarRenderer.render(te,state,x,y,z))return;
         BlockProgrammableWall wallBlock = (BlockProgrammableWall) state.getBlock();

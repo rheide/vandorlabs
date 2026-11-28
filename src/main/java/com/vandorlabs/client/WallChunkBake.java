@@ -1,0 +1,91 @@
+package com.vandorlabs.client;
+
+import com.vandorlabs.blocks.BlockProgrammableWall;
+import com.vandorlabs.blocks.PanelJoins;
+import com.vandorlabs.blocks.ScreenChipSupport;
+import com.vandorlabs.blocks.WallChunkState;
+import com.vandorlabs.tiles.TileEntityAnimatedScreenSelector;
+import java.util.*;
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+import net.minecraftforge.fml.relauncher.Side;
+
+/**
+ * Plain flat Programmable Walls are chunk geometry once prepared. The tile renderer places
+ * the same cached surface mesh it would draw, stores it on the tile and requests a section
+ * rebuild; after that section has been built the tile leaves the opaque pass. T bars, chip
+ * readers and wet walls keep their tile renderer. A periodic sweep returns walls whose mesh,
+ * settings or eligibility changed, for example after a neighbour joined.
+ */
+@Mod.EventBusSubscriber(modid="vandorlabs",value=Side.CLIENT)
+public final class WallChunkBake {
+    private static volatile boolean enabled=!Boolean.getBoolean("vandorlabs.wallChunkBakeOff");
+    private static final int SWEEP_TICKS=10;
+    private static final Set<TileEntityAnimatedScreenSelector> PREPARED=Collections.newSetFromMap(new WeakHashMap<>());
+    private static int ticks;
+    static long prepared,returned;
+    static String diagnostics(){return "wall-chunk prepared="+prepared+" returned="+returned+" tracked="+PREPARED.size();}
+    static void setEnabled(boolean value){
+        enabled=value;
+        if(!value){for(TileEntityAnimatedScreenSelector tile:new ArrayList<>(PREPARED))tile.dropWallChunk();PREPARED.clear();}
+    }
+
+    static boolean eligible(TileEntityAnimatedScreenSelector tile,IBlockState state){
+        return enabled&&state.getBlock().getClass()==BlockProgrammableWall.class
+                &&((BlockProgrammableWall)state.getBlock()).getShape()==BlockProgrammableWall.Shape.PLAIN
+                &&!tile.fluids.any()&&!ScreenChipSupport.selected(tile)
+                &&PanelJoins.flatBar(state,tile.getWorld(),tile.getPos())==null;
+    }
+    private static StaticSurfaceMesh source(TileEntityAnimatedScreenSelector tile,IBlockState state){
+        TextureAtlasSprite wall=TEAnimatedScreenSelector.wallSprite(tile);
+        TextureAtlasSprite metal=Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite(tile.frameAppearance.interior("vandorlabs:blocks/programmable_glass/metal_side"));
+        StaticSurfaceMesh mesh=DiagonalWallMeshCache.get(tile,state,wall,metal,null);
+        if(tile.getMainTextureLayout()!=0)mesh=GlassSurfaceMapping.map(mesh,wall,GlassSurfaceGroups.mainLayout(tile),false,0,0,tile.getMainTextureLayout());
+        return mesh;
+    }
+
+    /** @return true when the section already shows this wall, so the tile may skip drawing. */
+    static boolean covered(TileEntityAnimatedScreenSelector tile,IBlockState state){
+        if(!eligible(tile,state)){tile.dropWallChunk();return false;}
+        WallChunkState current=tile.wallChunk;
+        StaticSurfaceMesh mesh=source(tile,state);
+        if(current==null||!current.matches(state)||current.revision!=tile.getSettingsRevision()||(current.source!=mesh&&!mesh.sameGeometry((StaticSurfaceMesh)current.source))){
+            if(current!=null&&current.recent())return false;
+            List<BakedQuad> quads=ChunkQuads.fromRecords(place(tile,state,mesh));
+            tile.wallChunk=quads==null?null:new WallChunkState(state,tile.getSettingsRevision(),quads,mesh);
+            if(quads!=null){PREPARED.add(tile);prepared++;}
+            tile.getWorld().markBlockRangeForRenderUpdate(tile.getPos(),tile.getPos());
+            return false;
+        }
+        return current.settled();
+    }
+    /** The same placement as the diagonal-wall tile batch: rotation about the block centre, then panel depth. */
+    private static int[] place(TileEntityAnimatedScreenSelector tile,IBlockState state,StaticSurfaceMesh mesh){
+        int rotation=((int)(180-state.getValue(BlockProgrammableWall.FACING).getHorizontalAngle())/90)&3;
+        double x=0,z=0;
+        if(((BlockProgrammableWall)state.getBlock()).flatCorner(state,tile.getWorld(),tile.getPos())==null){
+            double offset=com.vandorlabs.blocks.PanelDepth.offset(state.getValue(BlockProgrammableWall.DEPTH))/16D;
+            switch(rotation){case 0:z+=offset;break;case 1:x+=offset;break;case 2:z-=offset;break;default:x-=offset;break;}
+        }
+        return mesh.placedRecords(x,0,z,rotation);
+    }
+
+    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
+        if(event.phase!=TickEvent.Phase.END||++ticks%SWEEP_TICKS!=0||PREPARED.isEmpty())return;
+        net.minecraft.world.World world=Minecraft.getMinecraft().world;
+        Iterator<TileEntityAnimatedScreenSelector> it=PREPARED.iterator();
+        while(it.hasNext()){
+            TileEntityAnimatedScreenSelector tile=it.next();WallChunkState current=tile.wallChunk;
+            if(current==null||tile.isInvalid()||tile.getWorld()!=world){it.remove();continue;}
+            if(!world.isBlockLoaded(tile.getPos()))continue;
+            IBlockState state=world.getBlockState(tile.getPos());
+            if(!eligible(tile,state)||!current.matches(state)||current.revision!=tile.getSettingsRevision()||!source(tile,state).sameGeometry((StaticSurfaceMesh)current.source)){returned++;tile.dropWallChunk();it.remove();}
+        }
+    }
+    private WallChunkBake(){}
+}

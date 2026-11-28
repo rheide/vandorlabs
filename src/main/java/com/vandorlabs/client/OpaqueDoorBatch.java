@@ -39,14 +39,15 @@ public final class OpaqueDoorBatch {
         // Forge's shared tile buffer uses the vanilla block format, which shaders replace.
         if (net.minecraftforge.fml.client.FMLClientHandler.instance().hasOptifine()
                 || DefaultVertexFormats.BLOCK.getNextOffset()!=28) return false;
-        return geometry(tile);
+        return geometry(tile,false);
     }
     /**
      * The same immutable door geometry can be emitted into a chunk section: the chunk
      * builder converts it to whatever vertex format OptiFine or shaders select.
      */
     static boolean chunkEligible(TileEntitySpaceDoor tile) {
-        return tile.getClass()==TileEntitySpaceDoor.class && !tile.hasCompanyGlass() && geometry(tile);
+        // Translucent glass stays in the tile's pass-1 draw; only its opaque frame and leaf are baked.
+        return tile.getClass()==TileEntitySpaceDoor.class && !tile.hasCompanyGlass() && geometry(tile,!tile.opaqueGlass());
     }
     /** Diagnostic only: the first chunk-eligibility condition a door fails, or null. */
     static String chunkReason(TileEntitySpaceDoor tile) {
@@ -54,7 +55,7 @@ public final class OpaqueDoorBatch {
         if(tile.hasCompanyGlass())return "company-glass";
         if(tile.securityMode()>0)return "security";
         if(tile.panelMode()==2)return "panel-mode-2";
-        if(tile.hasGlass())return "glass";
+        if(tile.hasGlass()&&tile.opaqueGlass())return "opaque-glass";
         if(tile.getFaceTexture()>=0)return "face-texture";
         if(!compatible(Minecraft.getMinecraft().getRenderItem()))return "item-renderer "+Minecraft.getMinecraft().getRenderItem().getClass().getName();
         if(!ForgeModContainer.allowEmissiveItems)return "emissive-items-off";
@@ -78,8 +79,8 @@ public final class OpaqueDoorBatch {
         }
         return null;
     }
-    private static boolean geometry(TileEntitySpaceDoor tile) {
-        if (tile.getWorld()==null || tile.securityMode()>0 || tile.panelMode()==2 || !tile.getWorld().isRemote || tile.hasGlass()
+    private static boolean geometry(TileEntitySpaceDoor tile,boolean translucentGlass) {
+        if (tile.getWorld()==null || tile.securityMode()>0 || tile.panelMode()==2 || !tile.getWorld().isRemote || tile.hasGlass()&&!translucentGlass
                 || tile.getFaceTexture()>=0
                 || !compatible(Minecraft.getMinecraft().getRenderItem())
                 || !ForgeModContainer.allowEmissiveItems) return false;
