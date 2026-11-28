@@ -134,13 +134,13 @@ public final class NavigationMapRenderer {
             GlStateManager.disableLighting();GlStateManager.disableCull();GlStateManager.color(1,1,1,1);GlStateManager.enableAlpha();GlStateManager.alphaFunc(GL11.GL_GREATER,.01F);GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,GlStateManager.SourceFactor.ONE,GlStateManager.DestFactor.ZERO);GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);GL11.glPolygonOffset(-1,-4);OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,240,240);
             BufferBuilder b=Tessellator.getInstance().getBuffer();b.setTranslation(0,0,0);
             boolean loading=e.interactionPending||e.pending||e.queued!=null||e.data==null;double viewX=e.data==null?0:e.motion.x(visualTicks),viewZ=e.data==null?0:e.motion.z(visualTicks),scale=e.data==null?c.scale(4):e.motion.scale(visualTicks);if(e.vehicleFollow){net.minecraft.util.math.Vec3d center=NavigationVehicle.center(NavigationVehicle.craft(e.tile.getWorld()));double partial=mc.getRenderPartialTicks();com.vandorlabs.vehicle.EntityGroundVehicle craft=NavigationVehicle.craft(e.tile.getWorld());viewX=center.x+(craft.lastTickPosX-craft.posX)*(1-partial);viewZ=center.z+(craft.lastTickPosZ-craft.posZ)*(1-partial);if(e.data!=null&&(Math.abs(viewX-e.data.x)>scale*.1||Math.abs(viewZ-e.data.z)>scale*.1))loading=true;}
-            GlStateManager.depthMask(false);GlStateManager.disableTexture2D();b.begin(GL11.GL_QUADS,DefaultVertexFormats.POSITION_COLOR);rect(b,e,0,loading?0:c.mapTop,c.width,loading?c.height:c.mapBottom,loading?NavigationMotion.pulse(visualTicks-e.loadingStarted+20):NavigationMap.OUTSIDE);Tessellator.getInstance().draw();GlStateManager.depthMask(true);GlStateManager.enableTexture2D();
+            GlStateManager.depthMask(false);beginSolid(b);rect(b,e,0,loading?0:c.mapTop,c.width,loading?c.height:c.mapBottom,loading?NavigationMotion.pulse(visualTicks-e.loadingStarted+20):NavigationMap.OUTSIDE);Tessellator.getInstance().draw();GlStateManager.depthMask(true);GlStateManager.enableTexture2D();
             mc.getTextureManager().bindTexture(e.resource);b.begin(GL11.GL_QUADS,DefaultVertexFormats.POSITION_TEX);
             if(e.data!=null){double ratio=c.scale(e.data.zoom)/scale,w=e.data.canvasWidth*ratio,h=Math.max(1,e.data.canvasHeight-(c.height-(c.mapBottom-c.mapTop)))*ratio,left=c.width/2.0+(e.data.x-viewX)/scale-w/2,top=(c.mapTop+c.mapBottom)/2.0+(e.data.z-viewZ)/scale-h/2;double x=Math.max(0,left),y=Math.max(c.mapTop,top),X=Math.min(c.width,left+w),Y=Math.min(c.mapBottom,top+h);if(X>x&&Y>y)quad(b,e,x,y,X,Y,(x-left)/w,(y-top)/h,(X-left)/w,(Y-top)/h);}
             Tessellator.getInstance().draw();
             GlStateManager.depthMask(false);GL11.glPolygonOffset(-2,-8);mc.getTextureManager().bindTexture(e.uiResource);b.begin(GL11.GL_QUADS,DefaultVertexFormats.POSITION_TEX);double header=Math.min(c.width-20,384);uiQuad(b,e,0,0,header,20,0,0,header/384,20.0/128);
             for(int i=0;i<c.count;i++){int x=c.buttonX(i),y=c.buttonY(i);uiQuad(b,e,x,y,x+24,y+24,i*24.0/384,24.0/128,(i+1)*24.0/384,48.0/128);}if(e.data!=null&&(e.data.noSignal||e.data.noPower||e.vehicleMissing)){double width=Math.min(c.width-8,384),left=(c.width-width)/2,top=(c.mapTop+c.mapBottom-e.promptHeight)/2.0,u=(384-width)/2/384;uiQuad(b,e,left,top,left+width,top+e.promptHeight,u,64.0/128,u+width/384,(64.0+e.promptHeight)/128);}Tessellator.getInstance().draw();GL11.glPolygonOffset(-1,-4);GlStateManager.depthMask(true);
-            GlStateManager.disableTexture2D();b.begin(GL11.GL_QUADS,DefaultVertexFormats.POSITION_COLOR);MessageNavigationImage p=e.data;
+            beginSolid(b);MessageNavigationImage p=e.data;
             if(p!=null&&!p.noSignal&&!e.vehicleMissing){double cx=c.width/2.0,cy=(c.mapTop+c.mapBottom)/2.0;
                 if(p.hasChip||e.vehicleFollow){rect(b,e,0,cy-.6,cx-5,cy+.6,0xe8ffffff);rect(b,e,cx+5,cy-.6,c.width,cy+.6,0xe8ffffff);rect(b,e,cx-.6,c.mapTop,cx+.6,cy-5,0xe8ffffff);rect(b,e,cx-.6,cy+5,cx+.6,c.mapBottom,0xe8ffffff);ring(b,e,cx,cy,5,0xe8ffffff);}
                 if(p.write){
@@ -170,7 +170,15 @@ public final class NavigationMapRenderer {
         point(b,e,x+nx,y+ny,color);point(b,e,x-nx,y-ny,color);
         point(b,e,endX-nx,endY-ny,color);point(b,e,endX+nx,endY+ny,color);
     }
-    private static void point(BufferBuilder b,Entry e,double x,double y,int argb){b.pos(e.ox+e.ux*x+e.vx*y+e.nx*.0045,e.oy+e.uy*x+e.vy*y+e.ny*.0045,e.oz+e.uz*x+e.vz*y+e.nz*.0045).color(argb>>16&255,argb>>8&255,argb&255,argb>>>24).endVertex();}
+    /**
+     * Solid colours use the white texture instead of disabling texturing: shader packs draw block entities
+     * with a program that samples texture unit 0, so untextured quads (radar sweep, loading pulse) vanished.
+     */
+    private static void beginSolid(BufferBuilder b){
+        Minecraft.getMinecraft().getTextureManager().bindTexture(RenderIdentifierCache.white());
+        b.begin(GL11.GL_QUADS,DefaultVertexFormats.POSITION_TEX_COLOR);
+    }
+    private static void point(BufferBuilder b,Entry e,double x,double y,int argb){b.pos(e.ox+e.ux*x+e.vx*y+e.nx*.0045,e.oy+e.uy*x+e.vy*y+e.ny*.0045,e.oz+e.uz*x+e.vz*y+e.nz*.0045).tex(.5,.5).color(argb>>16&255,argb>>8&255,argb&255,argb>>>24).endVertex();}
     private static void rect(BufferBuilder b,Entry e,double x,double y,double X,double Y,int argb){point(b,e,x,y,argb);point(b,e,x,Y,argb);point(b,e,X,Y,argb);point(b,e,X,y,argb);}
     private static void ring(BufferBuilder b,Entry e,double x,double y,double r,int color){rect(b,e,x-r,y-r,x+r,y-r+1,color);rect(b,e,x-r,y+r-1,x+r,y+r,color);rect(b,e,x-r,y-r,x-r+1,y+r,color);rect(b,e,x+r-1,y-r,x+r,y+r,color);}
 }
