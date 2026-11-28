@@ -36,10 +36,14 @@ public final class WallChunkBake {
     }
 
     static boolean eligible(TileEntityAnimatedScreenSelector tile,IBlockState state){
-        return enabled&&state.getBlock().getClass()==BlockProgrammableWall.class
-                &&((BlockProgrammableWall)state.getBlock()).getShape()==BlockProgrammableWall.Shape.PLAIN
-                &&!tile.fluids.any()&&!ScreenChipSupport.selected(tile)
-                &&PanelJoins.flatBar(state,tile.getWorld(),tile.getPos())==null;
+        if(!enabled||state.getBlock().getClass()!=BlockProgrammableWall.class||tile.fluids.any()||ScreenChipSupport.selected(tile))return false;
+        BlockProgrammableWall.Shape shape=((BlockProgrammableWall)state.getBlock()).getShape();
+        if(shape==BlockProgrammableWall.Shape.PLAIN)return PanelJoins.flatBar(state,tile.getWorld(),tile.getPos())==null;
+        // Default-layout diagonal walls are already terrain; others qualify when the section policy
+        // keeps every overhang inside the wall's own section.
+        return shape==BlockProgrammableWall.Shape.DIAGONAL&&tile.getMainTextureLayout()!=0
+                &&com.vandorlabs.blocks.DiagonalWallState.baked(state.getBlock(),tile.getPos(),state.getBlock().getMetaFromState(state),
+                        tile.isDiagonalHalfHeight(),tile.isDiagonalFullWidth());
     }
     private static StaticSurfaceMesh source(TileEntityAnimatedScreenSelector tile,IBlockState state){
         TextureAtlasSprite wall=TEAnimatedScreenSelector.wallSprite(tile);
@@ -68,7 +72,8 @@ public final class WallChunkBake {
     private static int[] place(TileEntityAnimatedScreenSelector tile,IBlockState state,StaticSurfaceMesh mesh){
         int rotation=((int)(180-state.getValue(BlockProgrammableWall.FACING).getHorizontalAngle())/90)&3;
         double x=0,z=0;
-        if(((BlockProgrammableWall)state.getBlock()).flatCorner(state,tile.getWorld(),tile.getPos())==null){
+        if(!((BlockProgrammableWall)state.getBlock()).isDiagonalShape()
+                &&((BlockProgrammableWall)state.getBlock()).flatCorner(state,tile.getWorld(),tile.getPos())==null){
             double offset=com.vandorlabs.blocks.PanelDepth.offset(state.getValue(BlockProgrammableWall.DEPTH))/16D;
             switch(rotation){case 0:z+=offset;break;case 1:x+=offset;break;case 2:z-=offset;break;default:x-=offset;break;}
         }
