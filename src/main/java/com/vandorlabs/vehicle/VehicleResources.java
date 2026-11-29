@@ -33,6 +33,7 @@ public final class VehicleResources {
     private final List<ResourcePortTile> ports=new ArrayList<>();
     private final List<TileEntityConstructor> observers=new ArrayList<>();
     private final List<TileEntityModuleRack> racks=new ArrayList<>();
+    private final List<TileEntityAPU> apus=new ArrayList<>();
     private final List<Channel> channels=new ArrayList<>();
     private final Map<BlockPos,Channel> powerRoutes=new HashMap<>(),fluidRoutes=new HashMap<>();
     private final List<Route> direct=new ArrayList<>();
@@ -165,8 +166,10 @@ public final class VehicleResources {
                 Channel channel=channels.get(nextChannel);nextChannel=(nextChannel+1)%size;
                 work=channel.transfer(view,work);
             }
-            // Carried racks act as connected batteries in every vehicle mode, like the APU-style vehicle RF bus.
-            if(!racks.isEmpty())supplyObserversFromRacks(view);
+            // Carried APUs and racks act as connected power in every vehicle mode: APUs first, then Battery Modules.
+            for(TileEntityAPU apu:apus)if(live(apu))apu.vehicleTick();
+            if(!racks.isEmpty()||!apus.isEmpty())supplyObserversFromRacks(view);
+            if(!apus.isEmpty()&&!racks.isEmpty())rechargeRacks();
             for(TileEntityConstructor observer:observers)if(live(observer))observer.sampleCarriedObserver();
         }finally{
             view.controlUpdates=controlUpdates;
@@ -176,21 +179,22 @@ public final class VehicleResources {
     void flushChanges(Set<BlockPos> dirty,boolean force){
         if(indexed==craft.view&&(force||tick%SYNC_INTERVAL==0)){dirty.addAll(changed);changed.clear();}
     }
-    void close(){changed.clear();indexed=null;ports.clear();observers.clear();racks.clear();channels.clear();direct.clear();powerRoutes.clear();fluidRoutes.clear();}
+    void close(){changed.clear();indexed=null;ports.clear();observers.clear();racks.clear();apus.clear();channels.clear();direct.clear();powerRoutes.clear();fluidRoutes.clear();}
 
     private void index(VehicleWorld view){
         if(indexed!=view)changed.clear();
         indexed=view;revision=view.tileRevision;
-        ports.clear();observers.clear();racks.clear();channels.clear();direct.clear();powerRoutes.clear();fluidRoutes.clear();
+        ports.clear();observers.clear();racks.clear();apus.clear();channels.clear();direct.clear();powerRoutes.clear();fluidRoutes.clear();
         nextChannel=nextRoute=0;
         for(TileEntity tile:view.tiles.values()){
             if(tile instanceof ResourcePortTile)ports.add((ResourcePortTile)tile);
             if(tile instanceof TileEntityModuleRack)racks.add((TileEntityModuleRack)tile);
+            if(tile instanceof TileEntityAPU&&view.structure.isActive(tile.getPos()))apus.add((TileEntityAPU)tile);
             if(tile instanceof TileEntityConstructor){
                 TileEntityConstructor core=(TileEntityConstructor)tile;
                 if(core.observer())observers.add(core);
             }
-            if(!(tile instanceof GearTileEntity||tile instanceof TileEntityConstructor||tile instanceof TileEntityConstructorPart)||!view.structure.isActive(tile.getPos()))continue;
+            if(!(tile instanceof GearTileEntity||tile instanceof TileEntityConstructor||tile instanceof TileEntityConstructorPart||tile instanceof TileEntityAPU)||!view.structure.isActive(tile.getPos()))continue;
             for(EnumFacing side:EnumFacing.VALUES){
                 if(!deviceFace(tile,side,POWER)&&!deviceFace(tile,side,FLUID)&&!deviceFace(tile,side,ITEM))continue;
                 TileEntity adjacent=view.getTileEntity(tile.getPos().offset(side));
@@ -215,6 +219,15 @@ public final class VehicleResources {
             if(inlet==null||!inlet.canReceive())continue;
             int wanted=Math.max(0,inlet.receiveEnergy(com.vandorlabs.navigation.ObserverPower.RF_PER_TICK,true)),available=0;
             if(wanted<=0)continue;
+            // Running APUs cover the observer first; Battery Modules cover what remains.
+            for(TileEntityAPU apu:apus){
+                if(wanted<=0||!live(apu))continue;
+                int offered=apu.supply(wanted,true);if(offered<=0)continue;
+                int delivered=inlet.receiveEnergy(offered,false);
+                if(delivered>0)apu.supply(delivered,false);
+                wanted-=delivered;
+            }
+            if(wanted<=0)continue;
             for(TileEntityModuleRack rack:racks)if(available<wanted)available+=rack.extractCarriedBatteryEnergy(wanted-available,true);
             if(available<wanted)continue;
             for(TileEntityModuleRack rack:racks){
@@ -226,6 +239,18 @@ public final class VehicleResources {
                     throw new IllegalStateException("Carried Battery Module changed its charge during one transfer");
                 wanted-=delivered;
                 if(delivered<offered)break;
+            }
+        }
+    }
+
+    /** A running APU puts its spare output into the craft's Battery Modules. */
+    private void rechargeRacks(){
+        for(TileEntityAPU apu:apus){
+            if(!live(apu)||!apu.running())continue;
+            for(TileEntityModuleRack rack:racks){
+                int offered=apu.supply(Integer.MAX_VALUE,true);if(offered<=0)break;
+                int accepted=rack.receiveCarriedBatteryEnergy(offered,false);
+                if(accepted>0)apu.supply(accepted,false);
             }
         }
     }
@@ -268,7 +293,7 @@ public final class VehicleResources {
     private static boolean endpointCandidate(TileEntity tile){
         if(tile==null)return false;
         if(tile instanceof ResourcePortTile||tile instanceof GearTileEntity||tile instanceof TileEntityHexTank
-                ||tile instanceof TileEntityConstructor||tile instanceof TileEntityConstructorPart
+                ||tile instanceof TileEntityConstructor||tile instanceof TileEntityConstructorPart||tile instanceof TileEntityAPU
                 ||tile instanceof TileEntityLockable&&tile.getClass().getName().startsWith("net.minecraft.tileentity."))return true;
         String type=tile.getClass().getName();
         return type.equals("mekanism.common.tile.TileEntityEnergyCube")||type.equals("mekanism.common.tile.TileEntityFluidTank")
@@ -278,6 +303,8 @@ public final class VehicleResources {
 
     private static boolean deviceFace(TileEntity tile,EnumFacing side,int kind){
         TileEntity owner=tile;
+        // A carried APU takes fuel from an adjacent tank on its Fluid Port In.
+        if(tile instanceof TileEntityAPU)return kind==FLUID&&side==((TileEntityAPU)tile).inletFace();
         if(tile instanceof TileEntityConstructorPart)owner=tile.getWorld().getTileEntity(((TileEntityConstructorPart)tile).owner());
         if(!(owner instanceof TileEntityConstructor))return !(tile instanceof TileEntityConstructorPart);
         TileEntityConstructor core=(TileEntityConstructor)owner;

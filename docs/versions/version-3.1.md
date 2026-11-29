@@ -32,6 +32,12 @@ Below Y=256, powered Flight targets **72 kb/h** at the takeoff limit and rises t
 
 
 On a landing approach the aircraft slows itself. Within 30 blocks of the ground, averaged over the last few ticks, the speed target eases down to the 43.2 kb/h takeoff speed near touchdown. Pulling up into a climb, or flying higher than 30 blocks above the ground, returns to the normal speed.
+## APU
+
+On Forge, the new **APU** burns Maxwell Drive fuel into RF. On a vehicle it powers Survey Dishes and Sentinel Arrays without cables and recharges Battery Modules; placed, it delivers RF from its bottom. Its dialog shows the fuel inlet, fuel and RF, sets when it runs, and transmits its RF and fuel levels on channels. Eleven APU panel textures are also available in the Tech and Hull categories. See [APU](../apu.md).
+
+![APU](../images/gallery/version-3.1/apu.png)
+
 ## Iris doors
 
 On Forge, Large Programmable Doors and paired regular Programmable Doors have a new **Iris** motion: eight blades swing and shrink into the door's edge like a camera shutter. See [Programmable Doors](../space-doors.md).

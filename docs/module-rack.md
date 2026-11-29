@@ -91,6 +91,8 @@ Connect RF to the Power Port on the rear face. In the Rack dialog, choose **Powe
 
 On a Forge 1.12.2 vehicle, the captured Rack's Battery Modules power every carried Survey Dish and Sentinel Array whose scanning is on, in Taxi, Hover and Flight, including high cruise. No cable to the observer is needed. Each observer needs 20 RF per tick. RF wired to the observer's Power Port is used first, so the modules supply only the remainder. The Power Port In/Out setting does not affect this. When the modules run out, a navigation display reading that observer shows NO POWER. Their charge is saved with the vehicle and remains in the Rack after parking and recapture. Recharge the modules on the parked Rack.
 
+A running [APU](apu.md) on the same craft powers those observers first and recharges the Battery Modules with its spare output.
+
 Craft one with Programmable Matter Ingots in the four corners, Gold Ingots at
 the middle of each edge, and Redstone Dust in the center:
 

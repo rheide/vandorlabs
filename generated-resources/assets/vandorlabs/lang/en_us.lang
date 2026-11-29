@@ -537,6 +537,7 @@ item.vandorlabs.infuser_core.name=Infuser Core
 
 tile.vandorlabs.hexagonal_fuel_tank.name=Hexagonal Fuel Tank
 tile.vandorlabs.battery_block.name=Battery Block
+tile.vandorlabs.apu.name=APU
 
 tile.vandorlabs.assembly_press_core.name=Assembly Press Core
 tile.vandorlabs.synthesis_tower_core.name=Synthesis Tower Core

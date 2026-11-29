@@ -1,0 +1,88 @@
+{
+  "parent": "block/block",
+  "textures": {
+    "front": "vandorlabs:blocks/apu/fan",
+    "back": "vandorlabs:blocks/apu/exhaust",
+    "inlet": "vandorlabs:blocks/resource_ports/fluid_in_off",
+    "right": "vandorlabs:blocks/apu/turbine",
+    "top": "vandorlabs:blocks/apu/generator_panel",
+    "bottom": "vandorlabs:blocks/apu/base_plate",
+    "particle": "vandorlabs:blocks/apu/fan"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#bottom",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "cullface": "down"
+        },
+        "up": {
+          "texture": "#top",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "cullface": "up"
+        },
+        "north": {
+          "texture": "#front",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#back",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "cullface": "south"
+        },
+        "west": {
+          "texture": "#inlet",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "cullface": "west"
+        },
+        "east": {
+          "texture": "#right",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "cullface": "east"
+        }
+      }
+    }
+  ]
+}

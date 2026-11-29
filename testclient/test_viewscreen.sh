@@ -417,6 +417,9 @@ case "${1:-}" in
         elif [ "$TARGET" = wheel-motion ]; then
             PREFIX=wheel_motion
             export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.wheelMotionChecksOnly=true"
+        elif [ "$TARGET" = apu ]; then
+            PREFIX=apu
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.apuChecksOnly=true"
         elif [ "$TARGET" = large-door-iris ]; then
             PREFIX=large_door_iris
             export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.largeDoorIrisChecksOnly=true"
@@ -1411,6 +1414,10 @@ PYIMAGE
     fi
     if [ "$TARGET" = wheel-motion ]; then
         grep -q 'wheel-motion-client PASS' "$RUN_OUT/client.log"
+        exit 0
+    fi
+    if [ "$TARGET" = apu ]; then
+        grep -q 'apu PASS' "$RUN_OUT/client.log"
         exit 0
     fi
     if [ "$TARGET" = large-door-iris ]; then

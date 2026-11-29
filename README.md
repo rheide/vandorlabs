@@ -67,6 +67,7 @@ See [mod compatibility](docs/mod-compatibility.md) for the optional mods Vandor 
   offsets and yaw/tilt/roll in one dialog. See the [Display Arm guide](docs/display-arm.md).
 
 - Module Rack (Forge 1.12.2): four individually selectable slots for animated Blank Modules, vertical end handles, and a recessed panel with per-slot populated indicators. See the [Module Rack guide](docs/module-rack.md).
+- APU (Forge 1.12.2): burns Maxwell Drive fuel into RF; powers carried observers and recharges Battery Modules on vehicles, delivers RF from its bottom when placed, and transmits its RF and fuel levels. See the [APU guide](docs/apu.md).
 
 - **Structure**: programmable hull, padding, pipe, and vent finishes, wall
   panels, ribs, and cockpit glass. Shift-right-click a Programmable Diagonal

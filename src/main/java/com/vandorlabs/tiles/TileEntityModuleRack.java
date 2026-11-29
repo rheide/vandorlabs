@@ -508,6 +508,14 @@ public final class TileEntityModuleRack extends TileEntityAutopilot implements n
         return total;
     }
 
+    /** A running carried APU may recharge this rack's Battery Modules; the items keep owning the charge. */
+    public int receiveCarriedBatteryEnergy(int maximum,boolean simulate){
+        if(inert()||!com.vandorlabs.vehicle.VehicleResources.live(this))return 0;
+        int total=moveBattery(maximum,simulate,true);
+        if(!simulate&&total>0)markDirty();
+        return total;
+    }
+
     @Override public boolean shouldRenderInPass(int pass) { return false; }
     @Override public boolean hasCapability(net.minecraftforge.common.capabilities.Capability<?> capability,net.minecraft.util.EnumFacing side){return !inert()&&(capability==net.minecraftforge.energy.CapabilityEnergy.ENERGY&&powerAvailable(side)||super.hasCapability(capability,side));}
     @Override public <T>T getCapability(net.minecraftforge.common.capabilities.Capability<T> capability,net.minecraft.util.EnumFacing side){return inert()?null:capability==net.minecraftforge.energy.CapabilityEnergy.ENERGY&&powerAvailable(side)?net.minecraftforge.energy.CapabilityEnergy.ENERGY.cast(batteryPort):super.getCapability(capability,side);}

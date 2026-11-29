@@ -158,8 +158,9 @@ public final class VehicleSignals {
             if(tile instanceof TileEntityConstructor&&((TileEntityConstructor)tile).maxwell()&&craft.structure.isActive(tile.getPos()))
                 maxwellEngines.add((TileEntityConstructor)tile);
             if(!vehicleAdapterActive(tile))continue;
-            StorageChannelOutput storage=StorageChannelOutput.of(tile);
-            if(storage!=null&&!storage.transmittedChannels().isEmpty()){add(wanted,storage);storageOutputs.add(storage);}
+            for(StorageChannelOutput storage:StorageChannelOutput.all(tile))
+                if(!storage.transmittedChannels().isEmpty()){add(wanted,storage);storageOutputs.add(storage);}
+            if(tile instanceof com.vandorlabs.tiles.TileEntityAPU)add(wanted,(RedstoneChannelMember)tile);
             if(tile instanceof TileEntityWirelessRedstone)wirelessPorts.add((TileEntityWirelessRedstone)tile);
             if(tile instanceof TileEntitySpaceDoor&&((TileEntitySpaceDoor)tile).isSecurityRoot())securityDoors.add((TileEntitySpaceDoor)tile);
             if(tile instanceof TileEntityTokenSlot)tokenSlots.add((TileEntityTokenSlot)tile);

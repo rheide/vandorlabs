@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,inlet=false": {
+      "model": "vandorlabs:apu",
+      "y": 0
+    },
+    "facing=north,inlet=true": {
+      "model": "vandorlabs:apu_connected",
+      "y": 0
+    },
+    "facing=east,inlet=false": {
+      "model": "vandorlabs:apu",
+      "y": 90
+    },
+    "facing=east,inlet=true": {
+      "model": "vandorlabs:apu_connected",
+      "y": 90
+    },
+    "facing=south,inlet=false": {
+      "model": "vandorlabs:apu",
+      "y": 180
+    },
+    "facing=south,inlet=true": {
+      "model": "vandorlabs:apu_connected",
+      "y": 180
+    },
+    "facing=west,inlet=false": {
+      "model": "vandorlabs:apu",
+      "y": 270
+    },
+    "facing=west,inlet=true": {
+      "model": "vandorlabs:apu_connected",
+      "y": 270
+    }
+  }
+}
