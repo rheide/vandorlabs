@@ -11,6 +11,13 @@ import tempfile
 from check_portable_boundary import ROOT, check_boundary, executable, jdk_home, lint_flags
 
 
+
+def javac_sources(paths, directory):
+    """Pass sources through a javac argument file: the Windows command line cannot hold them all."""
+    argfile = Path(directory) / "sources.txt"
+    argfile.write_text("".join('"%s"\n' % Path(p).as_posix() for p in paths), encoding="utf-8")
+    return ["@" + str(argfile)]
+
 def source_fingerprint():
     digest = hashlib.sha256()
     for directory in ["src/portable/java", "src/portableTest/java"]:
@@ -32,7 +39,7 @@ def run_fixtures(version):
         subprocess.run([str(executable(home, "javac")), "-source", "8", "-target", "8",
                         lint_flags(home), "-Werror", "-encoding", "UTF-8",
                         "-classpath", str(output), "-sourcepath", str(ROOT / "src/portableTest/java"),
-                        "-d", str(output)] + [str(p) for p in tests], check=True, cwd=ROOT)
+                        "-d", str(output)] + javac_sources(tests, directory), check=True, cwd=ROOT)
         results = {}
         for source in tests:
             text = source.read_text()
