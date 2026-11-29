@@ -17,7 +17,7 @@ import java.util.*;
 /** Parent-bank output, linked detents and timed captured push-button release. */
 final class CapturedControlRuntimeChecks {
     private static final int LATCH=19372,PULSE=19373;
-    private static final BlockPos LEVER=new BlockPos(2,1,1),SLIDER=new BlockPos(3,1,1),BUTTON=new BlockPos(4,1,1),PARENT=new BlockPos(120,120,120);
+    private static final BlockPos LEVER=new BlockPos(2,1,1),SLIDER=new BlockPos(3,1,1),BUTTON=new BlockPos(4,1,1),PARENT=new BlockPos(108,150,100); // within the default 16-block transmitter range of the craft at (100, 150, 100)
     private static void require(boolean value,String what){if(!value)throw new IllegalStateException("captured controls: "+what);}
     private static VehicleStructure.Cell cell(BlockPos pos,Block block,int channel){
         TileEntityRedstoneChannel tile=block instanceof BlockSignalControl?new TileEntitySignalControl():new TileEntityRedstoneChannel();tile.setPos(pos);tile.setRedstoneChannel(channel);

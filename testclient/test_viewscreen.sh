@@ -513,13 +513,17 @@ case "${1:-}" in
             PREFIX=$TARGET
             # Focuses defined only in run_windows.py run the same checks here, with the same PASS marker.
             TABLE_ENTRY=$(python3 -I "$(dirname "$0")/focus_table.py" "$TARGET" || true)
+            if [ "$TABLE_ENTRY" = WINDOWS_ONLY ]; then
+                echo "$TARGET needs testclient/run_windows.py (per-focus scene setup or a dedicated server; vehicle-network uses run_vehicle_network.py)"
+                exit 2
+            fi
             if [ -n "$TABLE_ENTRY" ]; then
                 TABLE_MARKER=${TABLE_ENTRY#* }
-                PREFIX=${TARGET}_checks
                 export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.${TABLE_ENTRY%% *}=true"
             fi
         fi
-        if [ "$TARGET" != dialogs ]; then export VANDOR_LABS_REPRO_SHOT_PREFIX=$PREFIX; fi
+        # Like run_windows.py, table focuses pass no shot prefix; their property selects the scenes.
+        if [ "$TARGET" != dialogs ] && [ -z "${TABLE_MARKER:-}" ]; then export VANDOR_LABS_REPRO_SHOT_PREFIX=$PREFIX; fi
         ;;
     *) echo "Usage: test_viewscreen.sh --focus door-selection/trapdoors/dialogs/storage/scene-prefix | --full"; exit 2 ;;
 esac

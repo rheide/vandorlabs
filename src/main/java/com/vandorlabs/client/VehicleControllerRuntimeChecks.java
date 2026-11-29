@@ -130,7 +130,7 @@ public final class VehicleControllerRuntimeChecks {
     private static void panel(Minecraft mc)throws Exception{
         require(mc.currentScreen!=null&&mc.currentScreen.getClass().getName().endsWith("VehicleClient$Preview"),"controller opens integrated panel");
         require(header(mc).forward==1,"controller panel metadata distinct from seat");
-        require(buttons(mc).stream().filter(button->button instanceof DialogTabButton).count()==2,"controller uses standard Vehicle and Redstone tabs");
+        require(buttons(mc).stream().filter(button->button instanceof DialogTabButton).map(button->button.displayString).collect(java.util.stream.Collectors.toList()).equals(java.util.Arrays.asList("Vehicle","Redstone","Security","Flight")),"controller uses standard Vehicle, Redstone, Security and Flight tabs");
         require(buttons(mc).stream().anyMatch(button->button.id==11&&button.enabled),"controller Taxi selection assembles the craft");
         require(buttons(mc).stream().noneMatch(button->button.id==5||button.id==2),"controller has no individual seat Height or Taxi setting");
         require(buttons(mc).stream().noneMatch(button->button.id==0||button.id==6),"controller removes Assemble and separate mode channels dialog");
