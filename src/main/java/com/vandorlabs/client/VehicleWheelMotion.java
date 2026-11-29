@@ -23,7 +23,12 @@ public final class VehicleWheelMotion {
         motion.previous=pose;return motion.distance;
     }
     public static double sample(EntityGroundVehicle craft,net.minecraft.util.math.BlockPos pos,float partial){return craft.structure.isActive(pos)?sample(craft,partial):0;}
-    public static float steer(EntityGroundVehicle craft,net.minecraft.util.math.BlockPos pos){return craft.structure.isActive(pos)&&(!craft.articulation.active()||craft.articulation.bodyAt(pos)==0)?steer(craft):0;}
+    public static float steer(EntityGroundVehicle craft,net.minecraft.util.math.BlockPos pos){
+        if(!craft.structure.isActive(pos)||craft.articulation.active()&&craft.articulation.bodyAt(pos)!=0)return 0;
+        // Fixed axles stay straight; a taildragger's tail wheel turns the other way.
+        Integer role=craft.articulation.active()?null:craft.taxiWheelRole(pos);
+        return role==null?steer(craft):role*steer(craft);
+    }
     public static float roll(double distance,double radius,double alignment){return (float)(-distance*alignment/radius*180/Math.PI%360);}
     public static float steer(EntityGroundVehicle craft){return craft.hover?0:-18*Math.max(-1,Math.min(1,craft.steering));}
     public static int alignment(EnumFacing front,EnumFacing tangent){return front.getFrontOffsetX()*tangent.getFrontOffsetX()+front.getFrontOffsetZ()*tangent.getFrontOffsetZ();}

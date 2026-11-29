@@ -45,6 +45,9 @@ which every agent session loads.
 - Vehicle VBOs must retain an immutable copy of their build format and derive pointer strides/offsets from it. Shader format changes invalidate cached meshes. Preserve extended component payloads when combining records; OptiFine's addVertexData rewrites block/entity IDs. The focused render-regressions client checks vanilla/extended record parity separately from hardware shader-pack acceptance.
 - Filled diagonal caps and adjacent flat wall contacts must be tested on actual emitted geometry for Inside/Outside/Both fills, all facings and inverted placement. A narrow flat wall does not seal the wider filled cap.
 
+- Taxi turns about the fixed axle from TaxiWheelLayout (VehicleSteering profile pivotForward) by adding the
+  pivot shift to the tick's motion before collision clipping; articulated craft and Hover keep centre turning.
+  Check steering changes with the `taxi-wheels` and `wheel-motion` focuses.
 - Programmable Glass with a Vehicle Status panel must stay in the chunk's tile list and keep TESR pass 0
   even when its pane is baked into terrain (GlassPaneTerrain.suppress, shouldRenderInPass,
   hasFastRenderer). Check panel changes with the `glass-status` focus, parked and carried.

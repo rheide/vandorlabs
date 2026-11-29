@@ -319,6 +319,24 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         int sequence;byte f,s;boolean brake,sprint;
         Control(int n,byte f,byte s,boolean b,boolean sprint){sequence=n;this.f=f;this.s=s;brake=b;this.sprint=sprint;}
     }
+    /**
+     * Taxi turns about the fixed axle chosen by {@link TaxiWheelLayout} instead of the structure centre: keep that
+     * axle's centre where it was by adding the difference to this tick's motion.
+     */
+    private void addTaxiPivotShift(float previousYaw){
+        double forward=taxiSteeringProfile().pivotForward;
+        if(Double.isNaN(forward))return;
+        double px=structure.bounds.maxX/2,pz=structure.bounds.maxZ/2;
+        boolean alongX=structure.facing.getAxis()==EnumFacing.Axis.X;
+        double dx=alongX?forward-px:0,dz=alongX?0:forward-pz;
+        double a0=Math.toRadians(previousYaw),a1=Math.toRadians(rotationYaw);
+        motionX+=Math.cos(a0)*dx-Math.sin(a0)*dz-(Math.cos(a1)*dx-Math.sin(a1)*dz);
+        motionZ+=Math.sin(a0)*dx+Math.cos(a0)*dz-(Math.sin(a1)*dx+Math.cos(a1)*dz);
+    }
+    /** Structure coordinate along the craft axis that Taxi turns about, or NaN for the structure centre. */
+    public double taxiPivotForward(){return view==null?Double.NaN:taxiSteeringProfile().pivotForward;}
+    /** Visual steering role of a ground wheel in Taxi (see {@link TaxiWheelLayout}), or {@code null} for the original all-wheel steering. */
+    public Integer taxiWheelRole(BlockPos pos){return view==null?null:taxiSteeringProfile().role(pos);}
     public Vec3d toWorld(Vec3d local) {
         return toWorld(local,new BlockPos(local));
     }
@@ -1154,12 +1172,13 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         // Hover can yaw in place; the route controller owns its own turns.
         // Both modes reverse steering while travelling backwards.
         float change=VehicleControls.yawChange(steering,driveSpeed,hover,autopilot.enabled(),hover?VehicleSteering.DEFAULT:taxiSteeringProfile(),onGround);
-        float turned=collision.turn(world,this,posX,posY,posZ,rotationYaw,change);
+        float turned=collision.turn(world,this,posX,posY,posZ,rotationYaw,change),previousYaw=rotationYaw;
         if(hover||!structure.activeSkisOnly()||turned==rotationYaw||VehicleSkiTraction.onIce(this,posX,posY,posZ,turned))rotationYaw=turned;
         if(articulation.active())articulation.applyTurn();
         EnumFacing front=structure.facing;double angle=Math.toRadians(rotationYaw),c=Math.cos(angle),s=Math.sin(angle);
         motionX=(front.getFrontOffsetX()*c-front.getFrontOffsetZ()*s)*driveSpeed;
         motionZ=(front.getFrontOffsetX()*s+front.getFrontOffsetZ()*c)*driveSpeed;
+        if(!hover&&rotationYaw!=previousYaw&&!articulation.active())addTaxiPivotShift(previousYaw);
         if(hover){
             int command=active&&!autopilot.enabled()&&world.getTotalWorldTime()-verticalAt<=10?vertical:0;
             advanceHoverHeight(command);

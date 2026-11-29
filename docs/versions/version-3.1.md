@@ -32,6 +32,10 @@ Below Y=256, powered Flight targets **72 kb/h** at the takeoff limit and rises t
 
 
 On a landing approach the aircraft slows itself. Within 30 blocks of the ground, averaged over the last few ticks, the speed target eases down to the 43.2 kb/h takeoff speed near touchdown. Pulling up into a climb, or flying higher than 30 blocks above the ground, returns to the normal speed.
+## Taxi steering for long craft
+
+On Forge, Taxi now recognizes common running-gear layouts: a tricycle nose wheel, a taildragger tail wheel, and two or more equal axles. The end axle steers and the craft turns about its fixed axles instead of its centre, so long aircraft and trucks no longer swing both ends. Only the steering wheels turn visibly. See [Taxi steering](../pilot-seat-taxi.md).
+
 ## Vehicle Status on glass
 
 On Forge, Programmable Glass and Programmable Diagonal Glass can show any panel from the **Vehicle Status** folder, including the HUDs. The panel covers both sides of the pane, works on parked and moving craft, and its Status and Autopilot buttons respond to right-clicks. See [Cockpits](../cockpits.md).

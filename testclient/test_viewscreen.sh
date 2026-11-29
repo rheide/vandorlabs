@@ -411,6 +411,12 @@ case "${1:-}" in
         elif [ "$TARGET" = canopy-stretch ]; then
             PREFIX=canopy-stretch
             export VANDOR_LABS_CANOPY_STRETCH_ONLY=true VANDOR_LABS_LARGE_CANOPY_CHECKS_ONLY=true
+        elif [ "$TARGET" = wheel-motion ]; then
+            PREFIX=wheel_motion
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.wheelMotionChecksOnly=true"
+        elif [ "$TARGET" = taxi-wheels ]; then
+            PREFIX=taxi_wheels
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.taxiWheelChecksOnly=true"
         elif [ "$TARGET" = glass-status ]; then
             PREFIX=glass_status
             export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.glassStatusChecksOnly=true"
@@ -1388,6 +1394,14 @@ PYIMAGE
     if [ "$TARGET" = canopy-stretch ]; then
         grep -q 'canopy-stretch PASS' "$RUN_OUT/client.log"
         test -s "$RUN_OUT/canopy-stretch-canopy.png" && test -s "$RUN_OUT/canopy-stretch-long.png"
+        exit 0
+    fi
+    if [ "$TARGET" = wheel-motion ]; then
+        grep -q 'wheel-motion-client PASS' "$RUN_OUT/client.log"
+        exit 0
+    fi
+    if [ "$TARGET" = taxi-wheels ]; then
+        grep -q 'taxi-wheels PASS' "$RUN_OUT/client.log"
         exit 0
     fi
     if [ "$TARGET" = glass-status ]; then
