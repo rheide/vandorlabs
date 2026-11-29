@@ -266,7 +266,7 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,light%65536,light/65536);
         for (int part=glass?2:0;part<=(glass?2:tile.hasGlass()&&tile.opaqueGlass()?2:1);part++) {
             if(tile.panelSplit()!=null && part!=0) {
-                renderSplitPanels(tile.panelSplit(),tile,state,facing,progress,x,y,z,size,across,right,part,light,glass);
+                renderSplitPanels(tile.panelSplit(),tile,state,facing,progress,x,y,z,size,across,up,right,part,light,glass);
                 continue;
             }
             GlStateManager.pushMatrix();
@@ -355,12 +355,12 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
     }
 
     private static void renderSplitPanels(com.vandorlabs.render.DoorPanelSplit split,com.vandorlabs.tiles.TileEntitySpaceDoor tile,IBlockState state,
-            EnumFacing facing,float progress,double x,double y,double z,double size,double across,boolean right,int part,int light,boolean glass) {
-        if(split==com.vandorlabs.render.DoorPanelSplit.IRIS && com.vandorlabs.tiles.ScreenHousingTextures.irisArtwork(tile.getFaceTexture())){
+            EnumFacing facing,float progress,double x,double y,double z,double size,double across,double up,boolean right,int part,int light,boolean glass) {
+        if(split==com.vandorlabs.render.DoorPanelSplit.IRIS){
             if(part!=1)return;
             GlStateManager.pushMatrix();GlStateManager.translate(x,y,z);orientDetailedDoor(facing);
             GlStateManager.translate(0,0,tile.positionOffset());GlStateManager.scale(size*across,size,1);
-            IrisDoorArtwork.draw(tile.getFaceTexture(),progress,right,size>1||state.getValue(BlockConnectingDetailedDoor.PAIRED),light);
+            IrisDoorArtwork.draw(tile.getFaceTexture(),progress,right,size>1||state.getValue(BlockConnectingDetailedDoor.PAIRED),light,size*across,size*up);
             GlStateManager.popMatrix();return;
         }
         if(glass&&tile.hasCompanyGlass()&&!CompanyDoorGlazing.enabled)return;
@@ -381,8 +381,6 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
                     size*split.shiftY(panel,travel),tile.positionOffset());
             GlStateManager.scale(size*across,size,1);
             StaticSurfaceMesh mesh=panels[panel];
-            if(split==com.vandorlabs.render.DoorPanelSplit.IRIS)
-                mesh=mesh.irisPose(panel,right,Math.round(progress*31));
             BufferBuilder buffer=Tessellator.getInstance().getBuffer();buffer.begin(GL11.GL_QUADS,BlockSurfaceFormat.get());
             mesh.drawColored(buffer,light>>>16,light&65535,1,1,1,part==2&&tile.hasGlassOverride()?com.vandorlabs.tiles.GlassMaterials.opacity(tile.glassAppearance().material,tile.glassAppearance().tint):1);Tessellator.getInstance().draw();GlStateManager.popMatrix();
         }

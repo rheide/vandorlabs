@@ -77,21 +77,24 @@ public final class SpaceDoorDataTest {
         splitGeometry();
         System.out.println("Space door settings PASS: 4176 configurations, persistence, hinges, motion, vertical travel and bounds");
     }
-    /** Eight blades tile the two-leaf square, move straight out along their bisectors and clear the opening. */
     private static void iris(){
-        com.vandorlabs.render.DoorPanelSplit iris=com.vandorlabs.render.DoorPanelSplit.forDirection(SpaceDoorData.IRIS);
-        check(iris==com.vandorlabs.render.DoorPanelSplit.IRIS&&iris.panelCount()==8,"eight iris blades");
-        double area=0;
-        for(int panel=0;panel<8;panel++)for(int hand=0;hand<2;hand++){
-            java.util.List<float[]> leaf=new java.util.ArrayList<>();
-            leaf.add(new float[]{0,0,0,0,0,0,0,0});leaf.add(new float[]{1,0,0,0,0,0,0,0});leaf.add(new float[]{1,2,0,0,0,0,0,0});leaf.add(new float[]{0,2,0,0,0,0,0,0});
-            java.util.List<float[]> blade=iris.clip(leaf,hand,panel);
-            for(int v=0;v<blade.size();v++){float[] a=blade.get(v),b=blade.get((v+1)%blade.size());area+=(a[0]*b[1]-b[0]*a[1])/2;}
-            double px=iris.pivotX(panel),py=iris.pivotY(panel);
-            check(iris.shiftX(panel,1)==0&&iris.shiftY(panel,1)==0&&(Math.abs(px-1)>.999||Math.abs(py-1)>.999)&&px>=-1e-9&&px<=2+1e-9&&py>=-1e-9&&py<=2+1e-9,"blade "+panel+" pivots on the door edge: "+px+","+py);
+        check(com.vandorlabs.render.DoorPanelSplit.forDirection(SpaceDoorData.IRIS)==com.vandorlabs.render.DoorPanelSplit.IRIS,"mechanical shutter selected");
+        double pitch=com.vandorlabs.render.IrisShutter.PITCH;
+        double px=com.vandorlabs.render.IrisShutter.PIN_X,py=com.vandorlabs.render.IrisShutter.PIN_Y;
+        double sweep=com.vandorlabs.render.IrisShutter.SWEEP;
+        for(int row=0;row<=16;row++){
+            double r=row/16D;
+            double leading=com.vandorlabs.render.IrisShutter.angle(0,r);
+            double trailing=com.vandorlabs.render.IrisShutter.angle(1,r);
+            check(trailing-leading>pitch,"neighbouring blades overlap when closed");
+            for(int col=0;col<=8;col++){
+                double angle=leading+(trailing-leading)*col/8;
+                double x=18*r*Math.cos(angle)-px,y=18*r*Math.sin(angle)-py;
+                double ox=px+Math.cos(sweep)*x-Math.sin(sweep)*y;
+                double oy=py+Math.sin(sweep)*x+Math.cos(sweep)*y;
+                check(Math.hypot(ox,oy)>15.35,"open blade clears the bore");
+            }
         }
-        check(Math.abs(Math.abs(area)-4)<1e-4,"blades cover the door exactly: "+area);
-        check(iris.twist(0)==0&&iris.twist(1)>0&&com.vandorlabs.render.DoorPanelSplit.DIAGONAL.twist(1)==0,"only the iris twists");
         int frame=4;
         check(com.vandorlabs.render.LargeDoorGeometry.boxes(true,true,SpaceDoorData.IRIS,false,0,3).size()==frame+1
                 &&com.vandorlabs.render.LargeDoorGeometry.boxes(true,true,SpaceDoorData.IRIS,true,0,3).size()==frame,"closed iris blocks the opening, open iris leaves the frame only");

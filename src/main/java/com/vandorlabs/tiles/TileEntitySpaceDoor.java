@@ -139,14 +139,25 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
     public boolean isSliding() { migrateLegacyMotion(); return sliding; }
     public int getSlideDirection() { return slideDirection; }
     public static boolean validSlideDirection(int value) { return com.vandorlabs.persistence.SpaceDoorData.validDirection(value,true); }
-    public java.util.List<com.vandorlabs.render.LargeDoorGeometry.Box> irisFrame(EnumFacing face,int width,int height,int column,int row){
+    private com.vandorlabs.animation.DoorAnimation irisMotion;
+    public int irisStep(boolean open){
+        if(irisMotion==null)irisMotion=new com.vandorlabs.animation.DoorAnimation(this instanceof TileEntityLargeProgrammableDoor?12:9);
+        return (int)Math.round(com.vandorlabs.render.IrisShutter.STEPS*irisMotion.sample(open,world.getTotalWorldTime()));
+    }
+    public void irisTarget(boolean previous,boolean next){
+        if(previous!=next&&panelSplit()==DoorPanelSplit.IRIS){irisStep(previous);irisStep(next);}
+    }
+    public java.util.List<com.vandorlabs.render.LargeDoorGeometry.Box> irisCollision(EnumFacing face,int width,int height,int column,int row,int columns,int rows,int step){
         java.util.List<com.vandorlabs.render.LargeDoorGeometry.Box> boxes=new java.util.ArrayList<>();
-        com.google.gson.JsonObject art=ScreenHousingTextures.entry(getFaceTexture());
-        if(art==null||!art.has("irisFrame"))return boxes;
-        for(com.google.gson.JsonElement strip:art.getAsJsonArray("irisFrame")){
-            com.google.gson.JsonArray b=strip.getAsJsonArray();
-            double x0=b.get(0).getAsInt()*width/32D-column,y0=b.get(1).getAsInt()*height/32D-row;
-            double x1=b.get(2).getAsInt()*width/32D-column,y1=b.get(3).getAsInt()*height/32D-row;
+        int w=width*columns,h=height*rows,d=Math.min(w,h);
+        for(int y=0;y<32;y++)for(int x=0;x<32;){
+            int start=x++;
+            if(!com.vandorlabs.render.IrisShutter.occupied(step,start,y))continue;
+            while(x<32&&com.vandorlabs.render.IrisShutter.occupied(step,x,y))x++;
+            double x0=com.vandorlabs.render.IrisShutter.coordinate(start,w,d)/columns-column;
+            double x1=com.vandorlabs.render.IrisShutter.coordinate(x,w,d)/columns-column;
+            double y0=com.vandorlabs.render.IrisShutter.coordinate(y,h,d)/rows-row;
+            double y1=com.vandorlabs.render.IrisShutter.coordinate(y+1,h,d)/rows-row;
             if(width<3){x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(1,x1);y1=Math.min(1,y1);}
             if(x0<x1&&y0<y1)com.vandorlabs.render.LargeDoorGeometry.irisStrip(boxes,x0,y0,x1,y1,positionOffset(),face.getHorizontalIndex());
         }

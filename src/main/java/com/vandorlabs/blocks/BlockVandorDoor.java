@@ -355,6 +355,8 @@ public class BlockVandorDoor extends BlockDoor {
         IBlockState lower = world.getBlockState(lowerPos);
         if (lower.getBlock() == this
                 && (lower.getValue(OPEN) != open || getActualState(lower, world, lowerPos).getValue(POWERED) != powered)) {
+            if(lower.getValue(OPEN)!=open && world.getTileEntity(lowerPos) instanceof com.vandorlabs.tiles.TileEntitySpaceDoor)
+                ((com.vandorlabs.tiles.TileEntitySpaceDoor)world.getTileEntity(lowerPos)).irisTarget(lower.getValue(OPEN),open);
             openChanged |= lower.getValue(OPEN) != open;
             world.setBlockState(lowerPos, lower.withProperty(OPEN, open).withProperty(POWERED, powered), 2);
             changed = true;

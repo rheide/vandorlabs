@@ -243,16 +243,16 @@ public class BlockConfigurableSpaceDoor extends BlockSpaceDoor {
     }
     @Override public void addCollisionBoxToList(IBlockState state,World world,BlockPos pos,AxisAlignedBB query,
             java.util.List<AxisAlignedBB> boxes,net.minecraft.entity.Entity entity,boolean actualState){
-        super.addCollisionBoxToList(state,world,pos,query,boxes,entity,actualState);
         TileEntitySpaceDoor tile=settings(state,world,pos);
-        if(tile==null || !com.vandorlabs.tiles.ScreenHousingTextures.irisArtwork(tile.getFaceTexture())
-                ||tile.panelSplit()!=com.vandorlabs.render.DoorPanelSplit.IRIS)return;
+        if(tile==null || tile.panelSplit()!=com.vandorlabs.render.DoorPanelSplit.IRIS){
+            super.addCollisionBoxToList(state,world,pos,query,boxes,entity,actualState);
+            return;
+        }
         IBlockState actual=getActualState(state,world,pos);
-        if(!actual.getValue(OPEN))return;
         boolean paired=actual.getValue(PAIRED);
         int hand=paired&&actual.getValue(HINGE)==net.minecraft.block.BlockDoor.EnumHingePosition.LEFT?1:0;
         int row=actual.getValue(HALF)==BlockDoor.EnumDoorHalf.UPPER?1:0;
-        for(com.vandorlabs.render.LargeDoorGeometry.Box b:tile.irisFrame(actual.getValue(FACING),paired?2:1,2,hand,row))
+        for(com.vandorlabs.render.LargeDoorGeometry.Box b:tile.irisCollision(actual.getValue(FACING),paired?2:1,2,hand,row,1,1,tile.irisStep(actual.getValue(OPEN))))
             addCollisionBoxToList(pos,query,boxes,new AxisAlignedBB(b.x0,b.y0,b.z0,b.x1,b.y1,b.z1));
     }
     @Override public net.minecraft.util.math.AxisAlignedBB getCollisionBoundingBox(IBlockState state,

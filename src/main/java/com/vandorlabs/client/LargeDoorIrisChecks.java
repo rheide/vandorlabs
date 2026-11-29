@@ -24,7 +24,7 @@ import java.util.Locale;
 import java.util.concurrent.Future;
 
 /**
- * An upright Large Door set to Iris: closed it blocks the opening; while opening its eight blades turn and
+ * An upright Large Door set to Iris: closed it blocks the opening; while opening its five blades turn and
  * retract; open, the 3 x 3 opening is clear apart from the frame. Captures closed, mid-opening and open views.
  */
 final class LargeDoorIrisChecks {
@@ -89,6 +89,14 @@ final class LargeDoorIrisChecks {
             pending=mc.getIntegratedServer().addScheduledTask(()->collision(mc));
             stage=3;return false;
         }
+        if(stage==3){
+            if(ticks<20)return false;
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                WorldServer w=player(mc).getServerWorld();
+                require(!w.getCollisionBoxes(null,centreProbe()).isEmpty(),"closed leaves block the centre");
+            });
+            stage=4;return false;
+        }
         System.out.println("[vandorlabs] large-door-iris PASS closed blocks, blades turn and retract, open leaves the frame only");
         return true;
     }
@@ -110,7 +118,7 @@ final class LargeDoorIrisChecks {
         TileEntityLargeProgrammableDoor root=door.root(w,FLOOR.up());
         require(root!=null,"Large Door root");anchor=root.getPos();
         root.configure(23,1,true,SpaceDoorData.IRIS,true,true,false,0,false);
-        root.setFaceTexture(java.util.Arrays.asList(com.vandorlabs.tiles.ScreenHousingTextures.IDS).indexOf("iris_door_classic_inset"));
+        root.setFaceTexture(java.util.Arrays.asList(com.vandorlabs.tiles.ScreenHousingTextures.IDS).indexOf("iris_blade_industrial"));
         require(root.getFaceTexture()>=0,"inset Iris artwork installed");
         require(root.getSlideDirection()==SpaceDoorData.IRIS&&root.isSliding(),"Iris selected: "+root.getSlideDirection());
         // A paired regular double door beside it, also set to Iris.
@@ -128,6 +136,7 @@ final class LargeDoorIrisChecks {
             net.minecraft.tileentity.TileEntity raw=w.getTileEntity(FLOOR.east(4+x).up());
             require(raw instanceof com.vandorlabs.tiles.TileEntitySpaceDoor,"regular door tile "+x);
             ((com.vandorlabs.tiles.TileEntitySpaceDoor)raw).configure(2,1,true,SpaceDoorData.IRIS,true,true,false,0,false);
+            ((com.vandorlabs.tiles.TileEntitySpaceDoor)raw).setFaceTexture(java.util.Arrays.asList(com.vandorlabs.tiles.ScreenHousingTextures.IDS).indexOf("iris_blade_windowed"));
             require(((com.vandorlabs.tiles.TileEntitySpaceDoor)raw).panelSplit()==com.vandorlabs.render.DoorPanelSplit.IRIS,"regular door "+x+" uses the iris");
         }
         p.connection.setPlayerLocation(FLOOR.getX()+3,FLOOR.getY()+2.5-p.getEyeHeight(),FLOOR.getZ()-5.5,0,0);
@@ -135,11 +144,12 @@ final class LargeDoorIrisChecks {
     private static void collision(Minecraft mc){
         WorldServer w=player(mc).getServerWorld();
         // A thin probe through the middle of the opening.
-        AxisAlignedBB probe=new AxisAlignedBB(FLOOR.getX()+.3,FLOOR.getY()+2.3,FLOOR.getZ()-2,FLOOR.getX()+.7,FLOOR.getY()+2.7,FLOOR.getZ()+3);
+        AxisAlignedBB probe=centreProbe();
         require(w.getCollisionBoxes(null,probe).isEmpty(),"the open iris leaves the centre of the opening clear");
         ((BlockLargeProgrammableDoor)w.getBlockState(anchor).getBlock()).toggleDoor(w,anchor,false);
-        require(!w.getCollisionBoxes(null,probe).isEmpty(),"the closed iris blocks the opening");
+        require(w.getCollisionBoxes(null,probe).isEmpty(),"a closing iris starts from its open pose");
     }
+    private static AxisAlignedBB centreProbe(){return new AxisAlignedBB(FLOOR.getX()+.3,FLOOR.getY()+2.3,FLOOR.getZ()-2,FLOOR.getX()+.7,FLOOR.getY()+2.7,FLOOR.getZ()+3);}
     private static void look(Minecraft mc){mc.player.rotationYaw=mc.player.prevRotationYaw=0;mc.player.rotationPitch=mc.player.prevRotationPitch=0;}
     private static BufferedImage shot(Minecraft mc,File output,String name)throws java.io.IOException{
         BufferedImage image=ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer());

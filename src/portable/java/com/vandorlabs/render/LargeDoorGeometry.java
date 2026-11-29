@@ -47,7 +47,7 @@ public final class LargeDoorGeometry {
         return result;
     }
     public static void irisStrip(List<Box> out,double x0,double y0,double x1,double y1,double depth,int facing){
-        add(out,x0,y0,7/16D,x1,y1,9/16D,depth,facing,0,0,0,0,0);
+        add(out,x0,y0,.36,x1,y1,.64,depth,facing,0,0,0,0,0);
     }
     private static void addXPanels(List<Box> out,double low,double high,boolean open,double depth,int facing,boolean frame) {
         if(!open){add(out,low,low,7/16.0,high,high,9/16.0,depth,facing,0,0,0,0,0);return;}

@@ -114,6 +114,7 @@ public class BlockLargeProgrammableDoor extends BlockConfigurableSpaceDoor {
     }
     private void publishPower(World world,TileEntityLargeProgrammableDoor tile,boolean powered,boolean open){
         BlockPos anchor=tile.getPos();IBlockState old=world.getBlockState(anchor);EnumFacing front=old.getValue(FACING);
+        tile.irisTarget(old.getValue(OPEN),open);
         for(int x=0;x<3;x++)for(int y=0;y<3;y++){
             BlockPos cell=tile.cell(anchor,front,x,y);IBlockState before=world.getBlockState(cell);
             if(before.getValue(OPEN)!=open || before.getValue(POWERED)!=powered)world.setBlockState(cell,before.withProperty(OPEN,open).withProperty(POWERED,powered),2);

@@ -266,39 +266,6 @@ final class StaticSurfaceMesh {
                     .normal(vertices[i+5],vertices[i+6],vertices[i+7]).endVertex();
     }
 
-    /** Rigid blade motion clipped against the doorway after rotating around the rim. */
-    StaticSurfaceMesh irisPose(int panel,boolean right,int step){
-        if(step==0)return this;
-        if(step==31)return EMPTY_IRIS;
-        IrisPose key=new IrisPose(this,panel,right,step);
-        StaticSurfaceMesh cached=IRIS_POSES.getIfPresent(key);
-        if(cached!=null)return cached;
-        com.vandorlabs.render.DoorPanelSplit iris=com.vandorlabs.render.DoorPanelSplit.IRIS;
-        double t=step/31D,px=iris.pivotX(panel),py=iris.pivotY(panel),angle=Math.toRadians(iris.twist(t));
-        double c=Math.cos(angle),s=Math.sin(angle),hand=right?1:0;
-        float[] posed=vertices.clone();
-        for(int i=0;i<posed.length;i+=8){
-            double x=vertices[i]+hand-px,y=vertices[i+1]-py;
-            posed[i]=(float)(px-hand+c*x-s*y+(px-1)*1.8*t);
-            posed[i+1]=(float)(py+s*x+c*y+(py-1)*1.8*t);
-            posed[i+5]=(float)(c*vertices[i+5]-s*vertices[i+6]);
-            posed[i+6]=(float)(s*vertices[i+5]+c*vertices[i+6]);
-        }
-        cached=new StaticSurfaceMesh(posed).box(-hand,0,-2,2-hand,2,2,false);
-        IRIS_POSES.put(key,cached);
-        return cached;
-    }
-    private static final StaticSurfaceMesh EMPTY_IRIS=new StaticSurfaceMesh(new float[0]);
-    private static final com.google.common.cache.Cache<IrisPose,StaticSurfaceMesh> IRIS_POSES=
-            com.google.common.cache.CacheBuilder.newBuilder().maximumWeight(4*1024*1024)
-            .weigher((IrisPose k,StaticSurfaceMesh v)->64+4*(v.vertices.length+k.mesh.vertices.length)).build();
-    private static final class IrisPose {
-        final StaticSurfaceMesh mesh;final int panel,step;final boolean right;
-        IrisPose(StaticSurfaceMesh mesh,int panel,boolean right,int step){this.mesh=mesh;this.panel=panel;this.right=right;this.step=step;}
-        public int hashCode(){return 31*(31*System.identityHashCode(mesh)+panel)+2*step+(right?1:0);}
-        public boolean equals(Object o){if(!(o instanceof IrisPose))return false;IrisPose k=(IrisPose)o;return k.mesh==mesh&&k.panel==panel&&k.step==step&&k.right==right;}
-    }
-
     /** Transform atlas UVs at emission time without copying the cached mesh. */
     void drawColoredMapped(BufferBuilder buffer,int sky,int block,float alpha,net.minecraft.client.renderer.texture.TextureAtlasSprite source,double[] uv){
         double us=(uv[3]-uv[2])/(source.getMaxU()-source.getMinU()),vs=(uv[1]-uv[0])/(source.getMaxV()-source.getMinV());
