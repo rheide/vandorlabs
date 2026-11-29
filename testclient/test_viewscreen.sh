@@ -198,6 +198,10 @@ case "${1:-}" in
         elif [ "$TARGET" = module-rack ]; then
             PREFIX=module_rack_
             export VANDOR_LABS_MODULE_RACK_CHECKS_ONLY=true
+        elif [ "$TARGET" = vehicle-reserves ]; then
+            PREFIX=vehicle_reserves_
+            export VANDOR_LABS_VEHICLE_STATUS_CHECKS_ONLY=true
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.reservePanelOnly=true"
         elif [ "$TARGET" = vehicle-status ]; then
             PREFIX=vehicle_status_
             export VANDOR_LABS_VEHICLE_STATUS_CHECKS_ONLY=true
@@ -1015,6 +1019,11 @@ PYIMAGE
     if [ "$TARGET" = module-rack ]; then
         grep -q "module-rack PASS" "$RUN_OUT/client.log"
         echo "Module Rack live checks passed: $RUN_OUT"
+        exit 0
+    fi
+    if [ "$TARGET" = vehicle-reserves ]; then
+        grep -q 'vehicle-reserves PASS' "$RUN_OUT/client.log"
+        grep -q 'screen-native-state PASS' "$RUN_OUT/client.log"
         exit 0
     fi
     if [ "$TARGET" = vehicle-status ]; then

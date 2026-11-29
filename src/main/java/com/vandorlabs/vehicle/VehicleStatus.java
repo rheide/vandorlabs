@@ -195,6 +195,7 @@ public final class VehicleStatus {
                 &&player.getHeldItemMainhand().getItem() instanceof com.vandorlabs.items.ItemConfigurizer;
     }
     public static int panelAction(int choice,int height,double x,double y){
+        if(!com.vandorlabs.screen.VehicleInstrument.interactive(choice))return -1;
         return choice==com.vandorlabs.screen.VehicleInstrument.AUTOPILOT.choice?com.vandorlabs.screen.SpeedAutopilotPanel.action(height,x,y):panelAction(height,x,y);
     }
     public static int panelAction(int height,double x,double y){

@@ -105,6 +105,16 @@ final class VehicleFlightClientChecks {
         TileEntityConstructor engine=MaxwellRuntimeChecks.assemble(world,staged,3,EnumFacing.NORTH,0,0);
         int capacity=engine.maxwellCapacity();
         need(MaxwellRuntimeChecks.inlet(engine,engine.facing()).fill(new FluidStack(MaxwellRuntimeChecks.testFuel(),capacity),true)==capacity,"fill the assembled engine's inlet");
+        BlockPos parkedRack=staged.west();
+        world.setBlockState(parkedRack,Block.getBlockFromName("vandorlabs:module_rack").getDefaultState(),2);
+        com.vandorlabs.tiles.TileEntityModuleRack placedRack=(com.vandorlabs.tiles.TileEntityModuleRack)world.getTileEntity(parkedRack);
+        net.minecraft.item.ItemStack battery=new net.minecraft.item.ItemStack(com.vandorlabs.items.ModItems.BATTERY_MODULE);
+        com.vandorlabs.rack.ModuleBatteryData.receive(battery,3800,false);
+        need(placedRack.insertModule(0,battery,false),"insert sample battery in parked rack");
+        com.vandorlabs.vehicle.VehicleStatus.Reserves reserves=com.vandorlabs.vehicle.VehicleStatus.reserves(world,parkedRack);
+        need(reserves.complete&&reserves.drives==1&&reserves.fuel==capacity&&reserves.tankCapacity==capacity
+                &&reserves.racks==1&&reserves.charge==3800&&reserves.batteryCapacity==10000,
+                "parked hull discovers a connected drive and rack: drives="+reserves.drives+" racks="+reserves.racks+" fuel="+reserves.fuel+" charge="+reserves.charge);
         cells.add(new VehicleStructure.Cell(new BlockPos(4,1,1),Blocks.STONE.getDefaultState(),null));
         BlockPos offset=DRIVE.subtract(staged);
         for(BlockPos at:BlockPos.getAllInBox(staged,staged.add(2,2,3))){
@@ -171,6 +181,7 @@ final class VehicleFlightClientChecks {
             }).get();
             if(!ready){need(frame<120,"server contact, seated input and inventory are synchronized before Flight click");return false;}
             VehicleStatusRenderChecks.fuel(mc,output,craft,SCREEN);
+            if(Boolean.getBoolean("vandorlabs.reservePanelOnly"))return true;
             runwayY=craft.posY;
             aim(mc,craft,3);next();return false;
         }
