@@ -42,6 +42,10 @@ On Forge, Programmable Glass and Programmable Diagonal Glass can show any panel 
 
 ![Vehicle Status on glass](../images/gallery/version-3.1/glass-vehicle-status.png)
 
+## Maxwell Drive engine sound
+
+On Forge, running Maxwell Drives make a generated engine sound: **Rocket** or **Sci-Fi**, with **Tone**, **Rumble** and **Volume** sliders and a **Preview** button in the Engine tab. Bigger drives are louder and carry farther. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).
+
 ## Maxwell Drive models
 
 On Forge, the Maxwell Drive's Engine tab has a **Model** selector with two new looks besides the Classic housing: **Exposed Bell** and **Armored Bell**. Each is drawn for its exact size, from 3 × 3 × 4 to 9 × 9 × 12, so inlets, the fuel gauge and the mounting faces line up at every size. The choice is cosmetic and is saved with the drive, on the ground and on vehicles. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).

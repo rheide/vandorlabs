@@ -414,6 +414,9 @@ case "${1:-}" in
         elif [ "$TARGET" = wheel-motion ]; then
             PREFIX=wheel_motion
             export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.wheelMotionChecksOnly=true"
+        elif [ "$TARGET" = maxwell-sound ]; then
+            PREFIX=maxwell_sound
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.maxwellSoundChecksOnly=true"
         elif [ "$TARGET" = taxi-wheels ]; then
             PREFIX=taxi_wheels
             export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.taxiWheelChecksOnly=true"
@@ -1398,6 +1401,10 @@ PYIMAGE
     fi
     if [ "$TARGET" = wheel-motion ]; then
         grep -q 'wheel-motion-client PASS' "$RUN_OUT/client.log"
+        exit 0
+    fi
+    if [ "$TARGET" = maxwell-sound ]; then
+        grep -q 'maxwell-sound PASS' "$RUN_OUT/client.log"
         exit 0
     fi
     if [ "$TARGET" = taxi-wheels ]; then

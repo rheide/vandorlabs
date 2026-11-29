@@ -30,14 +30,16 @@ public class GuiNavigationTable extends GuiMaterialPicker {
         textures=observer||choices.length==0||enginePane()||redstonePane()?null:HousingTextureList.forDisplay(panel.listX,panel.top+58,panel.listWidth,texture,(panel.height-72)/12,tile.nativeArtwork()).keepView(textures).custom(value->{choose(value);save();});
         if(textures!=null&&tile instanceof TileEntityNavigationTable)textures.navigation(()->{choose(com.vandorlabs.navigation.NavigationMap.SURFACE);save();});
         for(int i=0;i<=redstoneTab();i++){GuiButton tab=panel.fullTab(20+i,i,redstoneTab()+1,i==redstoneTab()?"Redstone":observer?"Observer":i==choices.length?"Engine":tile.surfaceLabel(i));tab.enabled=i!=surface;buttonList.add(tab);}
-        int[] controls=observer&&!redstonePane()?new int[0]:redstonePane()?(maxwell?new int[]{1,9}:drive?new int[]{1,16,9}:new int[]{1}):enginePane()?(maxwell&&inventorySlots instanceof com.vandorlabs.container.ContainerMaxwellDrive?new int[]{94,93}:new int[0]):new int[]{3,4};
-        for(int id:controls){GuiButton button=redstonePane()?new net.minecraftforge.fml.client.config.GuiButtonExt(id,guiLeft+12,guiTop+controlY(id),xSize-24,20,""):panel.control(id,controlY(id),"");if(id==1||id==16)button=RedstoneActivationButton.from(button,id==16?"Engine":"Activation",id==16?(engine.inverted?2:1):activation());if(panel.height<280)button.height=18;buttonList.add(button);}
+        int[] controls=observer&&!redstonePane()?new int[0]:redstonePane()?(maxwell?new int[]{1,9}:drive?new int[]{1,16,9}:new int[]{1}):enginePane()?(maxwell&&inventorySlots instanceof com.vandorlabs.container.ContainerMaxwellDrive?new int[]{94,95,99,96,97,98,93}:new int[0]):new int[]{3,4};
+        for(int id:controls){GuiButton button=redstonePane()?new net.minecraftforge.fml.client.config.GuiButtonExt(id,guiLeft+12,guiTop+controlY(id),xSize-24,20,""):panel.control(id,controlY(id),"");
+            if(id==95||id==99){int half=button.width/2;if(id==99)button.x+=half+1;button.width=half-1;}
+            if(id>=96&&id<=98)button=soundSlider(id,button);if(id==1||id==16)button=RedstoneActivationButton.from(button,id==16?"Engine":"Activation",id==16?(engine.inverted?2:1):activation());if(panel.height<280)button.height=18;buttonList.add(button);}
         if(redstonePane()&&observer)buttonList.add(new net.minecraftforge.fml.client.config.GuiButtonExt(90,guiLeft+12,guiTop+126,xSize-24,20,"Transmitter..."));
         if(observer&&!redstonePane())buttonList.add(new net.minecraftforge.fml.client.config.GuiButtonExt(92,guiLeft+12,guiTop+62,xSize-24,20,""));
         channels=new GuiTextField(6,fontRenderer,guiLeft+12,panel.top+channelY(),xSize-24,18);ChannelFields.configure(channels);channels.setText(text);channels.setVisible(redstonePane());channels.setFocused(false);buttonList.add(panel.done(7));labels();
     }
     GuiButton control(int id){for(GuiButton b:buttonList)if(b.id==id)return b;return null;}
-    int controlY(int id){int index=redstonePane()?(id==1?0:id==16?1:id==9?(maxwell?1:2):3):enginePane()?(id==93?1:0):id==3?0:1;return (redstonePane()?96:62)+index*(panel.height<280?20:24);}
+    int controlY(int id){int index=redstonePane()?(id==1?0:id==16?1:id==9?(maxwell?1:2):3):enginePane()?(id==94?0:id==95||id==99?1:id==96?2:id==97?3:id==98?4:5):id==3?0:1;return (redstonePane()?96:62)+index*(panel.height<280?20:24);}
     private int channelLabelY(){return 54;}
     private int channelY(){return channelLabelY()+14;}
     private int filterLabelY(){return panel.height<280?172:196;}
@@ -46,13 +48,13 @@ public class GuiNavigationTable extends GuiMaterialPicker {
             RedstoneActivationButton activation=(RedstoneActivationButton)b;
             if(maxwell)activation.setMode(activation(),"Disabled");
             else activation.setMode(activation());
-            break;case 2:b.displayString=tile.supportsSecurity()?"Security: "+(security?"Enabled":"Disabled"):"Security: No mount";break;case 3:b.displayString=animated?"Animated":"Static";break;case 4:b.displayString="Speed: "+new String[]{"Slow","Normal","Fast"}[speed];break;case 9:b.displayString=maxwell?(engine.levels?"Signal: Analog":"Signal: Digital"):(engine.levels?"Brightness: Signal":"Brightness: On/Off");break;case 93:b.displayString="Purge Tank";break;case 94:b.displayString="Model: "+com.vandorlabs.drives.MaxwellModels.label(engine.model);break;case 16:((RedstoneActivationButton)b).setMode(engine.inverted?2:1);break;}}
+            break;case 2:b.displayString=tile.supportsSecurity()?"Security: "+(security?"Enabled":"Disabled"):"Security: No mount";break;case 3:b.displayString=animated?"Animated":"Static";break;case 4:b.displayString="Speed: "+new String[]{"Slow","Normal","Fast"}[speed];break;case 9:b.displayString=maxwell?(engine.levels?"Signal: Analog":"Signal: Digital"):(engine.levels?"Brightness: Signal":"Brightness: On/Off");break;case 93:b.displayString="Purge Tank";break;case 94:b.displayString="Model: "+com.vandorlabs.drives.MaxwellModels.label(engine.model);break;case 95:b.displayString="Sound: "+com.vandorlabs.drives.MaxwellSoundSynth.label(engine.sound);break;case 99:b.displayString="Preview: "+(previewing()?"On":"Off");b.enabled=engine.sound!=com.vandorlabs.drives.MaxwellSoundSynth.OFF;break;case 16:((RedstoneActivationButton)b).setMode(engine.inverted?2:1);break;}}
     private void choose(int choice){texture=choice;if(choices.length>0)choices[surface]=choice;}
     private void save(){ChannelList list=ChannelList.parse(channels.getText());if(list==null){channels.setTextColor(0xff7777);return;}channels.setTextColor(0xffffff);NavigationScreenSettings settings=new NavigationScreenSettings(tile instanceof TileEntityConstructor?-1:texture,animated,speed,redstone,security);
         if(tile instanceof TileEntityConstructor)PacketHandler.INSTANCE.sendToServer(new MessageMachineDisplay(inventorySlots.windowId,settings,choices,127,0,list).withDrive(drive?engine:null).withObserverScan(tile instanceof TileEntityConstructor&&((TileEntityConstructor)tile).observer()?observerScanEnabled:null));
         else PacketHandler.INSTANCE.sendToServer(new MessageNavigationTable(inventorySlots.windowId,settings,allowed,behavior,list));}
 
-    @Override protected void actionPerformed(GuiButton b){if(b.id>=20&&b.id<=20+redstoneTab()){surface=b.id-20;if(surface<choices.length)texture=choices[surface];initGui();return;}switch(b.id){case 93:mc.playerController.sendEnchantPacket(inventorySlots.windowId,com.vandorlabs.container.ContainerMaxwellDrive.PURGE_TANK);return;case 92:observerScanEnabled=!observerScanEnabled;break;case 1:cycleActivation();break;case 2:security=!security;break;case 3:animated=!animated;break;case 4:speed=GuiOptionCycle.next(speed,3);break;case 9:engine=engine.withLevels(!engine.levels);break;case 16:engine=engine.withInverted(!engine.inverted);break;case 94:engine=engine.withModel(GuiOptionCycle.next(engine.model,com.vandorlabs.drives.MaxwellModels.COUNT));break;case 7:mc.player.closeScreen();return;}save();labels();}
+    @Override protected void actionPerformed(GuiButton b){if(b.id>=20&&b.id<=20+redstoneTab()){surface=b.id-20;if(surface<choices.length)texture=choices[surface];initGui();return;}switch(b.id){case 93:mc.playerController.sendEnchantPacket(inventorySlots.windowId,com.vandorlabs.container.ContainerMaxwellDrive.PURGE_TANK);return;case 92:observerScanEnabled=!observerScanEnabled;break;case 1:cycleActivation();break;case 2:security=!security;break;case 3:animated=!animated;break;case 4:speed=GuiOptionCycle.next(speed,3);break;case 9:engine=engine.withLevels(!engine.levels);break;case 16:engine=engine.withInverted(!engine.inverted);break;case 94:engine=engine.withModel(GuiOptionCycle.next(engine.model,com.vandorlabs.drives.MaxwellModels.COUNT));break;case 95:engine=engine.withSound(GuiOptionCycle.next(engine.sound,com.vandorlabs.drives.MaxwellSoundSynth.VARIANTS),engine.tone,engine.rumble,engine.volume);if(engine.sound==com.vandorlabs.drives.MaxwellSoundSynth.OFF&&previewing())MaxwellSoundPlayer.preview=null;break;case 99:MaxwellSoundPlayer.preview=previewing()?null:(TileEntityConstructor)tile;labels();return;case 7:mc.player.closeScreen();return;}save();labels();}
     private void cycleActivation(){
         if(!maxwell){
             redstone=!redstone;
@@ -63,14 +65,25 @@ public class GuiNavigationTable extends GuiMaterialPicker {
         engine=engine.withInverted(next==RedstoneActivationButton.OFF);
     }
     @Override protected void mouseClicked(int x,int y,int button)throws IOException{
-        if(GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,1,3,4,9,16,92,94))return;
+        if(GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,1,3,4,9,16,92,94,95))return;
         if(textures!=null&&textures.click(x,y,button)){if(textures.picked()){int choice=textures.selected();choose(choice==HousingTextureList.NAVIGATION_BLACK?-1:choice==HousingTextureList.MODEL_ARTWORK?-2:choice);save();}return;}
 
         if(redstonePane())channels.mouseClicked(x,y,button);super.mouseClicked(x,y,button);
     }
     @Override protected void keyTyped(char ch,int key)throws IOException{if(redstonePane()&&channels.textboxKeyTyped(ch,key))save();else super.keyTyped(ch,key);}
     @Override public void updateScreen(){channels.updateCursorCounter();}
-    @Override public void onGuiClosed(){org.lwjgl.input.Keyboard.enableRepeatEvents(false);super.onGuiClosed();}
+    @Override public void onGuiClosed(){org.lwjgl.input.Keyboard.enableRepeatEvents(false);if(previewing())MaxwellSoundPlayer.preview=null;super.onGuiClosed();}
+    private boolean previewing(){return MaxwellSoundPlayer.preview!=null&&MaxwellSoundPlayer.preview==tile;}
+    /** Tone, Rumble and Volume use the shared slider, like the Turntable Controller's Height. */
+    private GuiButton soundSlider(int id,GuiButton row){
+        String prefix=id==96?"Tone: ":id==97?"Rumble: ":"Volume: ";int value=id==96?engine.tone:id==97?engine.rumble:engine.volume;
+        return new net.minecraftforge.fml.client.config.GuiSlider(id,row.x,row.y,row.width,row.height,prefix,"",0,15,value,false,true,slider->{
+            int next=slider.getValueInt();slider.setValue(next);
+            int tone=id==96?next:engine.tone,rumble=id==97?next:engine.rumble,volume=id==98?next:engine.volume;
+            if(tone==engine.tone&&rumble==engine.rumble&&volume==engine.volume)return;
+            engine=engine.withSound(engine.sound,tone,rumble,volume);save();
+        });
+    }
     @Override protected void drawGuiContainerBackgroundLayer(float partial,int x,int y){drawRect(guiLeft,guiTop,guiLeft+xSize,guiTop+ySize,0xff19232c);drawRect(guiLeft,guiTop,guiLeft+xSize,guiTop+26,0xff304858);DialogHeader.logo(guiLeft,guiTop,xSize,26);if(textures!=null)textures.draw(fontRenderer,x,y);else if(observer&&!redstonePane()){
             TileEntityConstructor observer=(TileEntityConstructor)tile;
             int statusY=guiTop+100;

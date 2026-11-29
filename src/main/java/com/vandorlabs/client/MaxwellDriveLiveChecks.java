@@ -134,6 +134,13 @@ final class MaxwellDriveLiveChecks {
             require(gui.control(94).displayString.equals("Model: Classic"), "right click selects the previous model");
             click(gui, 94, 1);
             require(gui.control(94).displayString.equals("Model: Armored Bell"), "right click wraps to the last model");
+            require(gui.control(95).displayString.equals("Sound: Rocket"), "Engine pane offers the engine sound");
+            click(gui, 95, 0);
+            require(gui.control(95).displayString.equals("Sound: Sci-Fi"), "left click selects the next sound");
+            click(gui, 95, 1);click(gui, 95, 1);
+            require(gui.control(95).displayString.equals("Sound: Off")&&!gui.control(99).enabled, "right click selects Off, which disables preview");
+            click(gui, 95, 1);
+            require(gui.control(95).displayString.equals("Sound: Sci-Fi"), "right click wraps to Sci-Fi");
             click(gui, 93, 0);
             next(7);
             return false;
@@ -142,7 +149,8 @@ final class MaxwellDriveLiveChecks {
             TileEntityConstructor engine = (TileEntityConstructor) mc.world.getTileEntity(LARGE);
             if (engine.maxwellFuel() != 0 || !engine.screenSettings().redstone
                     || !engine.driveSettings().inverted || !engine.driveSettings().levels
-                    || engine.driveSettings().model != com.vandorlabs.drives.MaxwellModels.ARMORED_BELL) return false;
+                    || engine.driveSettings().model != com.vandorlabs.drives.MaxwellModels.ARMORED_BELL
+                    || engine.driveSettings().sound != com.vandorlabs.drives.MaxwellSoundSynth.SCIFI) return false;
             mc.player.closeScreen();
             mc.getIntegratedServer().addScheduledTask(()->setWirelessSource(mc)).get();
             next(8);
@@ -182,7 +190,7 @@ final class MaxwellDriveLiveChecks {
             return false;
         }
         if(stage==11&&SHUTDOWN.tick(mc,output)){
-            System.out.println("[vandorlabs][reprolab] maxwell-drive PASS ordinary/Configurator member clicks, activation, signal and model both directions, persisted polarity and model, purge, wireless off stops active visuals and burn, world captures");
+            System.out.println("[vandorlabs][reprolab] maxwell-drive PASS ordinary/Configurator member clicks, activation, signal, model and sound both directions, persisted polarity, model and sound, purge, wireless off stops active visuals and burn, world captures");
             return true;
         }
         return false;

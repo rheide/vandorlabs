@@ -70,6 +70,8 @@ On Forge, **Model** chooses the drive's appearance: **Classic** (the armored hou
 
 ![Maxwell Drive models: Classic, Exposed Bell and Armored Bell at all five sizes](models.png)
 
+On Forge, a running drive makes a generated engine sound. **Sound** chooses **Rocket** (a roar with low rumble and crackle), **Sci-Fi** (a detuned hum with a slow wobble and a soft whoosh) or **Off**. Three sliders shape it: **Tone** brightens the Rocket roar or raises the Sci-Fi hum, **Rumble** adds low end to Rocket or wobble to Sci-Fi, and **Volume** sets its level. The sound follows the throttle, spooling up and down. Larger drives sound deeper and louder and carry farther, from about 54 blocks for a 3 × 3 × 4 to 114 blocks for a 9 × 9 × 12. **Preview** plays the sound at full throttle while the dialog is open, so you can tune an idle drive. The game's Blocks volume applies, and the four nearest running drives are heard at once.
+
 - **Activation: Disabled** lets the drive run automatically during powered Flight and its takeoff roll.
 - **Activation: Redstone ON** uses the stronger of the physical input and any assigned receiving channel. **Activation: Redstone OFF** inverts that signal.
 - **Signal: Digital** applies full thrust when the effective signal is positive. **Signal: Analog** scales thrust and consumption from 0 to 15. On Forge, full throttle burns 100 mB per minute per thrust unit at the takeoff limit and less when the craft is lightly loaded; on NeoForge it uses 1 mB every 10 seconds per drive. Full throttle produces a yellow-white afterburner plume.

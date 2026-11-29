@@ -1,0 +1,122 @@
+package com.vandorlabs.client;
+
+import com.vandorlabs.drives.DriveSettings;
+import com.vandorlabs.drives.MaxwellRuntimeChecks;
+import com.vandorlabs.drives.MaxwellSoundSynth;
+import com.vandorlabs.tiles.TileEntityConstructor;
+import net.minecraft.client.Minecraft;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
+import net.minecraft.util.EnumFacing;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.GameType;
+import net.minecraft.world.WorldServer;
+import net.minecraftforge.fluids.FluidStack;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.util.concurrent.Future;
+
+/**
+ * Maxwell Drive engine sound in a running client: active drives get positional sources that play, the larger
+ * drive is louder and carries farther, Sound Off and switching a drive off end its source, and the Engine tab
+ * preview plays an idle drive. Also writes short WAV renders of each variant for listening.
+ */
+final class MaxwellSoundChecks {
+    private static final BlockPos SMALL=new BlockPos(260,100,260),LARGE=SMALL.east(10);
+    private static Future<?> pending;
+    private static int stage,ticks;
+
+    private MaxwellSoundChecks(){}
+
+    static boolean tick(Minecraft mc,File output)throws Exception{
+        if(mc.player==null||mc.world==null||mc.getIntegratedServer()==null)return false;
+        if(pending!=null){if(!pending.isDone())return false;pending.get();pending=null;ticks=0;}
+        require(++ticks<600,"timeout voices="+MaxwellSoundPlayer.describe());
+        if(stage==0){
+            mc.gameSettings.pauseOnLostFocus=false;
+            pending=mc.getIntegratedServer().addScheduledTask(()->build(mc));
+            writeSamples(output);
+            stage=1;return false;
+        }
+        TileEntityConstructor small=client(mc,SMALL),large=client(mc,LARGE);
+        if(small==null||large==null)return false;
+        if(stage==1){
+            if(ticks<40)return false;
+            MaxwellSoundPlayer.Voice a=MaxwellSoundPlayer.voice(small),b=MaxwellSoundPlayer.voice(large);
+            if(a==null||b==null||a.synth.level()<.6||b.synth.level()<.6)return false;
+            System.out.println("[vandorlabs] maxwell-sound voices "+MaxwellSoundPlayer.describe());
+            require(MaxwellSoundPlayer.voices()==2&&a.playing&&b.playing,"both active drives play");
+            require(soundSystemPlaying(mc,a.name)&&soundSystemPlaying(mc,b.name),"the sound system reports both sources playing");
+            require(b.distance>a.distance&&b.gain>a.gain&&b.width==9&&a.width==3,"the 9 x 9 x 12 is louder and carries farther");
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                WorldServer world=player(mc).getServerWorld();
+                TileEntityConstructor tile=(TileEntityConstructor)world.getTileEntity(SMALL);
+                DriveSettings settings=tile.driveSettings();tile.configureDrive(settings.withSound(MaxwellSoundSynth.OFF,settings.tone,settings.rumble,settings.volume));
+                world.setBlockToAir(LARGE.down());
+            });
+            stage=2;return false;
+        }
+        if(stage==2){
+            if(MaxwellSoundPlayer.voice(small)!=null||MaxwellSoundPlayer.voice(large)!=null)return false;
+            require(ticks>20,"switching a drive off spools its sound down rather than cutting it: "+ticks);
+            // Preview from the Engine tab: the idle large drive plays at full throttle.
+            MaxwellSoundPlayer.preview=large;
+            stage=3;return false;
+        }
+        if(stage==3){
+            MaxwellSoundPlayer.Voice preview=MaxwellSoundPlayer.voice(large);
+            if(preview==null||preview.synth.level()<.6)return false;
+            require(preview.playing&&large.maxwellActiveLevel()==0,"preview plays an idle drive");
+            MaxwellSoundPlayer.preview=null;
+            System.out.println("[vandorlabs] maxwell-sound PASS two drives play positional sources, larger is louder and farther, Sound Off and shutdown end them, preview plays an idle drive");
+            return true;
+        }
+        return false;
+    }
+
+    private static void build(Minecraft mc){
+        EntityPlayerMP player=player(mc);WorldServer world=player.getServerWorld();
+        player.setGameType(GameType.CREATIVE);player.capabilities.isFlying=true;player.sendPlayerAbilities();
+        for(BlockPos p:BlockPos.getAllInBox(SMALL.add(-4,-2,-4),LARGE.add(12,12,14)))if(!world.isAirBlock(p))world.setBlockToAir(p);
+        for(BlockPos p:BlockPos.getAllInBox(SMALL.add(-4,-2,-4),LARGE.add(12,-2,14)))world.setBlockState(p,Blocks.STONE.getDefaultState(),2);
+        for(BlockPos root:new BlockPos[]{SMALL,LARGE}){
+            TileEntityConstructor engine=MaxwellRuntimeChecks.assemble(world,root,root==SMALL?3:9,EnumFacing.NORTH,0,0);
+            int part=engine.maxwellCapacity()/2;
+            require(MaxwellRuntimeChecks.inlet(engine,EnumFacing.NORTH).fill(new FluidStack(MaxwellRuntimeChecks.testFuel(),part),true)==part,"fuel");
+            engine.configureMachine(new com.vandorlabs.navigation.NavigationScreenSettings(-1,false,1,true,false),new int[0],false,127,0,com.vandorlabs.redstone.ChannelList.EMPTY);
+            world.setBlockState(root.down(),Blocks.REDSTONE_BLOCK.getDefaultState(),3);
+        }
+        player.connection.setPlayerLocation(SMALL.getX()+7,SMALL.getY()+3,SMALL.getZ()-8,0,10);
+    }
+
+    /** Three-second WAV renders of each variant, small and large, at full throttle. */
+    private static void writeSamples(File output){
+        for(int variant=MaxwellSoundSynth.ROCKET;variant<=MaxwellSoundSynth.SCIFI;variant++)for(int width:new int[]{3,9}){
+            MaxwellSoundSynth synth=new MaxwellSoundSynth(variant,width,width);synth.throttle(1);
+            byte[] pcm=new byte[(int)(MaxwellSoundSynth.RATE*3)*2];synth.render(pcm);
+            File file=new File(output,"maxwell_sound-"+MaxwellSoundSynth.label(variant).toLowerCase(java.util.Locale.ROOT).replace("-","")+"-"+width+".wav");
+            try(FileOutputStream out=new FileOutputStream(file)){out.write(wavHeader(pcm.length));out.write(pcm);}
+            catch(IOException failure){throw new IllegalStateException("maxwell-sound sample "+file,failure);}
+        }
+    }
+    private static byte[] wavHeader(int bytes){
+        java.nio.ByteBuffer b=java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        int rate=(int)MaxwellSoundSynth.RATE;
+        b.put("RIFF".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).putInt(36+bytes).put("WAVE".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        b.put("fmt ".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).putInt(16).putShort((short)1).putShort((short)1).putInt(rate).putInt(rate*2).putShort((short)2).putShort((short)16);
+        b.put("data".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).putInt(bytes);
+        return b.array();
+    }
+    private static boolean soundSystemPlaying(Minecraft mc,String name){
+        try{
+            Object manager=net.minecraftforge.fml.relauncher.ReflectionHelper.findField(net.minecraft.client.audio.SoundHandler.class,"sndManager","field_147694_f").get(mc.getSoundHandler());
+            paulscode.sound.SoundSystem system=(paulscode.sound.SoundSystem)net.minecraftforge.fml.relauncher.ReflectionHelper.findField(net.minecraft.client.audio.SoundManager.class,"sndSystem","field_148620_e").get(manager);
+            return system.playing(name);
+        }catch(ReflectiveOperationException failure){throw new IllegalStateException(failure);}
+    }
+    private static TileEntityConstructor client(Minecraft mc,BlockPos pos){net.minecraft.tileentity.TileEntity tile=mc.world.getTileEntity(pos);return tile instanceof TileEntityConstructor?(TileEntityConstructor)tile:null;}
+    private static EntityPlayerMP player(Minecraft mc){return mc.getIntegratedServer().getPlayerList().getPlayers().get(0);}
+    private static void require(boolean ok,String message){if(!ok)throw new IllegalStateException("maxwell-sound stage="+stage+" "+message);}
+}
