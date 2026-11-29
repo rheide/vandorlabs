@@ -91,10 +91,10 @@ public final class WallChunkBake {
                 int[] pane=mesh.placedRecords(0,0,0,rotation,opaque?1F:com.vandorlabs.tiles.GlassMaterials.opacity(tile.getGlassMaterial(),tile.getGlassTint()));
                 int[] rails=frame==null?new int[0]:frame.placedRecords(0,0,0,rotation);
                 int[] solid=opaque?concat(rails,pane):rails;
-                quads=solid.length==0?java.util.Collections.<BakedQuad>emptyList():ChunkQuads.fromRecords(solid);
-                if(!opaque)translucent=ChunkQuads.fromRecords(pane);
+                quads=solid.length==0?java.util.Collections.<BakedQuad>emptyList():ChunkQuads.fromRecords(solid,true);
+                if(!opaque)translucent=ChunkQuads.fromRecords(pane,true);
                 if(!opaque&&translucent==null)quads=null;
-            }else quads=ChunkQuads.fromRecords(place(tile,state,mesh));
+            }else quads=ChunkQuads.fromRecords(place(tile,state,mesh),true);
             tile.wallChunk=quads==null?null:new WallChunkState(state,tile.getSettingsRevision(),quads,translucent,mesh);
             if(quads!=null){PREPARED.add(tile);prepared++;}
             tile.getWorld().markBlockRangeForRenderUpdate(tile.getPos(),tile.getPos());

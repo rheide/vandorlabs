@@ -142,7 +142,7 @@ public class BlockProgrammableWall extends BlockAnimatedScreenSelector {
         if((getClass()==BlockProgrammableWall.class&&shape==Shape.PLAIN||shape==Shape.DIAGONAL&&(getClass()==BlockProgrammableWall.class||this instanceof BlockProgrammableDiagonalGlass))&&state instanceof net.minecraftforge.common.property.IExtendedBlockState){
             TileEntity raw=world.getTileEntity(pos);
             WallChunkState prepared=raw instanceof TileEntityAnimatedScreenSelector?((TileEntityAnimatedScreenSelector)raw).wallChunk:null;
-            if(prepared!=null&&prepared.matches(state)){prepared.emitted();return ((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(WallChunkState.PROPERTY,prepared);}
+            if(prepared!=null&&prepared.matches(state)){prepared.emitted();return ((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(WallChunkState.PROPERTY,prepared.lit(WallChunkState.buildLight(world,pos)));}
         }
         return state;
     }
@@ -151,6 +151,8 @@ public class BlockProgrammableWall extends BlockAnimatedScreenSelector {
         if(state instanceof net.minecraftforge.common.property.IExtendedBlockState) {
             DiagonalWallState snapshot=((net.minecraftforge.common.property.IExtendedBlockState)state).getValue(DiagonalWallState.PROPERTY);
             if(snapshot!=null)return snapshot.light;
+            WallChunkState prepared=((net.minecraftforge.common.property.IExtendedBlockState)state).getValue(WallChunkState.PROPERTY);
+            if(prepared!=null&&prepared.light>=0)return prepared.light;
         }
         return super.getPackedLightmapCoords(state,world,pos);
     }

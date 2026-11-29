@@ -23,7 +23,12 @@ final class ChunkQuads {
             .addElement(DefaultVertexFormats.TEX_2F).addElement(DefaultVertexFormats.NORMAL_3B).addElement(DefaultVertexFormats.PADDING_1B);
 
     /** @return immutable quads, or null when the records do not form whole quads. */
-    static List<BakedQuad> fromRecords(int[] records){
+    static List<BakedQuad> fromRecords(int[] records){return fromRecords(records,false);}
+    /**
+     * @param doubleSided also emit each quad with reversed winding, for surfaces whose tile
+     *        renderer draws with face culling disabled; the reversed copy is culled from the front.
+     */
+    static List<BakedQuad> fromRecords(int[] records,boolean doubleSided){
         if(records.length==0||records.length%28!=0)return null;
         TextureAtlasSprite sprite=Minecraft.getMinecraft().getTextureMapBlocks().getMissingSprite();
         List<BakedQuad> quads=new ArrayList<>(records.length/28);
@@ -33,6 +38,11 @@ final class ChunkQuads {
             int packed=((int)(n[0]*127)&255)|((int)(n[1]*127)&255)<<8|((int)(n[2]*127)&255)<<16;
             for(int v=0;v<4;v++)data[v*7+6]=packed;
             quads.add(new BakedQuad(data,-1,EnumFacing.getFacingFromVector(n[0],n[1],n[2]),sprite,false,RECORD));
+            if(doubleSided){
+                int[] back=new int[28];int packedBack=((int)(-n[0]*127)&255)|((int)(-n[1]*127)&255)<<8|((int)(-n[2]*127)&255)<<16;
+                for(int v=0;v<4;v++){System.arraycopy(data,((4-v)%4)*7,back,v*7,7);back[v*7+6]=packedBack;}
+                quads.add(new BakedQuad(back,-1,EnumFacing.getFacingFromVector(-n[0],-n[1],-n[2]),sprite,false,RECORD));
+            }
         }
         return Collections.unmodifiableList(quads);
     }
