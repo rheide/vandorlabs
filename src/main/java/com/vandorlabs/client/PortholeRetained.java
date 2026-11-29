@@ -153,7 +153,7 @@ public final class PortholeRetained {
             try{JOINED.setVertexState(JOINED.new State(records,new VertexFormat(format)));}finally{JOINED.finishDrawing();}
             buffer=new VertexBuffer(format);buffer.bufferData(JOINED.getByteBuffer());retainedBytes+=bytes;accounted=true;uploads++;
         }
-        boolean current(){return buffer!=null&&section.current&&format.equals(BlockSurfaceFormat.get())&&!anchor.isInvalid()&&origin.equals(anchor.getPos());}
+        boolean current(){return buffer!=null&&section.current&&VertexFormats.same(format,BlockSurfaceFormat.get())&&!anchor.isInvalid()&&origin.equals(anchor.getPos());}
         void delete(){if(buffer!=null){buffer.deleteGlBuffers();buffer=null;}if(accounted){retainedBytes-=bytes;accounted=false;}}
         void draw(double x,double y,double z){
             boolean shadow=VehicleRenderPass.shadow(),pane=key.kind!=0,transparent=key.kind==2;
@@ -327,7 +327,7 @@ public final class PortholeRetained {
         VertexFormat current=BlockSurfaceFormat.get();
         Set<TileEntityAnimatedScreenSelector> queued=identities();
         synchronized(QUEUED){
-            if(reloadPending||format==null||!format.equals(current)){for(Section section:SECTIONS.values())DIRTY.add(section.key);format=new VertexFormat(current);reloadPending=false;}
+            if(reloadPending||format==null||!VertexFormats.same(format,current)){for(Section section:SECTIONS.values())DIRTY.add(section.key);format=new VertexFormat(current);reloadPending=false;}
             queued.addAll(QUEUED);QUEUED.clear();DIRTY.addAll(INVALIDATED);INVALIDATED.clear();
             if(changedRegion.minX!=Integer.MAX_VALUE){
                 for(Section section:SECTIONS.values())if(section.dependencies.intersects(changedRegion.minX,changedRegion.minY,changedRegion.minZ,

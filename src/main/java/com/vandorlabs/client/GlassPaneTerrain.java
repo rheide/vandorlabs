@@ -125,7 +125,7 @@ public final class GlassPaneTerrain {
     static GlassPaneTerrainMesh peekMesh(Object value){
         if(!(value instanceof GlassPaneTerrainMesh))return null;
         GlassPaneTerrainMesh mesh=(GlassPaneTerrainMesh)value;
-        if(!mesh.format.equals(DefaultVertexFormats.BLOCK)){formatRefresh=true;return null;}
+        if(!VertexFormats.same(mesh.format,DefaultVertexFormats.BLOCK)){formatRefresh=true;return null;}
         return mesh;
     }
     /** The chunk layer that owns a pane mesh, or null when the state carries none. */
@@ -176,7 +176,7 @@ public final class GlassPaneTerrain {
     public static boolean rendered(TileEntityProgrammableGlass tile){
         if(world==null||tile.getWorld()!=world||tile.isInvalid())return false;
         Entry entry=entry(tile);
-        return entry!=null&&entry.mesh!=null&&tile.paneTerrainMesh==entry.mesh&&entry.mesh.format.equals(DefaultVertexFormats.BLOCK);
+        return entry!=null&&entry.mesh!=null&&tile.paneTerrainMesh==entry.mesh&&VertexFormats.same(entry.mesh.format,DefaultVertexFormats.BLOCK);
     }
     /** -1 leaves existing frame/fluid work available; panes have no native TESR draw. */
     public static int renderPass(TileEntityProgrammableGlass tile,int pass){
@@ -273,9 +273,9 @@ public final class GlassPaneTerrain {
     static void flush(){
         Minecraft mc=Minecraft.getMinecraft();if(mc.world!=world)reset(mc.world);
         if(world==null){synchronized(QUEUED){QUEUED.clear();}GlassFrameRetained.flush();PortholeRetained.flush();return;}
-        if(formatRefresh||format==null||!format.equals(DefaultVertexFormats.BLOCK)){
+        if(formatRefresh||format==null||!VertexFormats.same(format,DefaultVertexFormats.BLOCK)){
             formatRefresh=false;
-            if(format==null||!format.equals(DefaultVertexFormats.BLOCK)){reload();format=new VertexFormat(DefaultVertexFormats.BLOCK);}
+            if(format==null||!VertexFormats.same(format,DefaultVertexFormats.BLOCK)){reload();format=new VertexFormat(DefaultVertexFormats.BLOCK);}
         }
         Set<TileEntityProgrammableGlass> queued=Collections.emptySet();
         synchronized(QUEUED){

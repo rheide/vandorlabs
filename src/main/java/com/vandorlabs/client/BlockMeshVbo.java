@@ -28,7 +28,7 @@ public final class BlockMeshVbo {
         if(stride==32)return true;
         for(int i=0;i<format.getElementCount();i++)if(format.getOffset(i)>=32
                 &&format.getElement(i).getUsage()!=VertexFormatElement.EnumUsage.PADDING)return false;
-        return stride==56&&format.equals(DefaultVertexFormats.BLOCK)&&SHADERS!=null&&SHADERS.active();
+        return stride==56&&VertexFormats.same(format,DefaultVertexFormats.BLOCK)&&SHADERS!=null&&SHADERS.active();
     }
     private static void draw(VertexBuffer buffer,VertexFormat format,BlockRenderLayer layer,int forcedCull){
         if(forcedCull!=0&&!supportsRetained(format))throw new IllegalStateException("Retained glass vertex layout or shader hooks are unavailable");

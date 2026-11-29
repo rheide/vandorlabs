@@ -25,7 +25,7 @@ final class RampRenderMeshes {
             owner=new java.lang.ref.WeakReference<>(tile);revision=tile.renderRevision;source=tile.source;state=tile.getWorld().getBlockState(tile.getPos());this.light=light;this.pose=pose;format=new VertexFormat(BlockSurfaceFormat.get());
             BufferBuilder b=new BufferBuilder(4096);b.begin(GL11.GL_QUADS,format);emit.accept(b);b.finishDrawing();bytes=b.getByteBuffer().remaining();buffer=new VertexBuffer(format);buffer.bufferData(b.getByteBuffer());
         }
-        boolean matches(TileEntityControlledRamp tile,int light,double pose){return revision==tile.renderRevision&&source==tile.source&&state==tile.getWorld().getBlockState(tile.getPos())&&this.light==light&&this.pose==pose&&format.equals(BlockSurfaceFormat.get());}
+        boolean matches(TileEntityControlledRamp tile,int light,double pose){return revision==tile.renderRevision&&source==tile.source&&state==tile.getWorld().getBlockState(tile.getPos())&&this.light==light&&this.pose==pose&&VertexFormats.same(format,BlockSurfaceFormat.get());}
         void delete(){buffer.deleteGlBuffers();}
     }
     static boolean eligible(TileEntityControlledRamp tile,float partial){double pose=tile.pose(partial);return enabled&&OpenGlHelper.useVbo()&&!tile.isMoving()&&tile.escalator==0&&!tile.moat&&(pose==0||pose==1)&&!com.vandorlabs.compat.RampMaterials.isFullGlass(tile.source);}
