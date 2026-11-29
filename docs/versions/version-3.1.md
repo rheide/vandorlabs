@@ -4,6 +4,12 @@ Vandor Labs 3.1 rebalances Forge 1.12.2 Flight so that a craft's weight, its dri
 
 Plan a build with the [flight calculator](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/flight-calculator.html), or open `docs/flight-calculator.html` from a checkout to use it offline. It shows every number below for your own craft, including a takeoff and climb profile, range by throttle and how long a trip takes. **Copy link** saves the build in a short link you can share.
 
+## Vehicle resources and optional blocks
+
+Choose **Fuel and Battery** in the Vehicle Status folder on a full or half display to see the combined Maxwell fuel and rack battery readings. [Display guide](../redstone-screen-controls.md#vehicle-fuel-and-battery)
+
+The [Forge mod compatibility chart](../mod-compatibility.md) lists which decorative blocks can be installed on a vehicle, rotated when parking and digitized in the Tower.
+
 ## Synthesis Tower
 
 The Forge Production tab shows the RF cost of the selected design. Each Core currently costs 16,000 RF, including a Core learned from a chip. [Tower operation](../universal-constructors.md#digitize-a-block)
