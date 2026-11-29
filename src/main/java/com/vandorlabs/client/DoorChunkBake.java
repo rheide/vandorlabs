@@ -31,6 +31,10 @@ public final class DoorChunkBake {
         enabled=value;
         if(!value){for(TileEntitySpaceDoor tile:new ArrayList<>(PREPARED))tile.dropChunkState();PREPARED.clear();}
     }
+    public static void clear(){
+        PREPARED.forEach(tile->tile.dropChunkState());
+        PREPARED.clear();
+    }
     private static final int SWEEP_TICKS=10;
     private static final Set<TileEntitySpaceDoor> PREPARED=Collections.newSetFromMap(new WeakHashMap<>());
     private static int ticks;
@@ -43,12 +47,12 @@ public final class DoorChunkBake {
 
     /** @return true when the section already shows this door at rest, so the tile may skip drawing. */
     static boolean covered(TileEntitySpaceDoor tile,IBlockState actual,float progress){
-        if(!enabled||tile.getClass()!=TileEntitySpaceDoor.class&&tile.getClass()!=com.vandorlabs.tiles.TileEntityLargeProgrammableDoor.class)return false;
+        if(!enabled||tile.getWorld()!=Minecraft.getMinecraft().world||tile.getClass()!=TileEntitySpaceDoor.class&&tile.getClass()!=com.vandorlabs.tiles.TileEntityLargeProgrammableDoor.class)return false;
         boolean open=actual.getValue(BlockVandorDoor.OPEN);
         DoorChunkState prepared=tile.chunkState;
         if(progress!=(open?1F:0F)||!OpaqueDoorBatch.chunkEligible(tile)){
             ineligible++;
-            if(REASONS.size()<64||REASONS.containsKey(tile.getPos())){String reason=progress!=(open?1F:0F)?"progress "+progress:OpaqueDoorBatch.chunkReason(tile);REASONS.put(tile.getPos().toImmutable(),reason);}
+            if(SceneProfile.enabled()&&(REASONS.size()<64||REASONS.containsKey(tile.getPos()))){String reason=progress!=(open?1F:0F)?"progress "+progress:OpaqueDoorBatch.chunkReason(tile);REASONS.put(tile.getPos().toImmutable(),reason);}
             tile.dropChunkState();return false;
         }
         int panel=BlockConfigurableSpaceDoor.panelSide(tile.getWorld(),tile.getPos(),actual).ordinal();
@@ -67,7 +71,8 @@ public final class DoorChunkBake {
             // records that for this state so the door is not captured again every frame.
             tile.chunkState=new DoorChunkState(actual,panel,quads,quads==null?null:glass);
             if(quads!=null){PREPARED.add(tile);DoorChunkBake.prepared++;}else uncontained++;
-            tile.getWorld().markBlockRangeForRenderUpdate(tile.getPos(),tile.getPos());
+            if(quads!=null)SceneChunkUploads.published(tile.getPos(),tile.chunkState::uploaded);
+            else if(prepared!=null)tile.getWorld().markBlockRangeForRenderUpdate(tile.getPos(),tile.getPos());
             return false;
         }
         if(prepared.mesh!=null&&prepared.settled()){skipped++;return true;}

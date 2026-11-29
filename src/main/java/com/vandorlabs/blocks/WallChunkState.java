@@ -16,13 +16,14 @@ public final class WallChunkState {
         public Class<WallChunkState> getType(){return WallChunkState.class;}
         public String valueToString(WallChunkState value){return "wall chunk mesh";}
     };
-    private static final long HANDOFF_NANOS=300_000_000L;
+
     public final EnumFacing facing;
     public final int depth,meta;
     public final long revision;
     /** Opaque geometry, and translucent glazing for the translucent layer (or null). */
     public final Object mesh,translucent,source;
-    private volatile long emittedNanos;
+    private volatile boolean emitted;
+    private boolean uploaded;
     public final long preparedNanos=System.nanoTime();
     /** The wall's own light for this section build, like the tile renderer; see {@link #lit}. */
     public final int light;
@@ -48,8 +49,10 @@ public final class WallChunkState {
     /** Light sampled by getExtendedState, which only client chunk builds call; shared with door geometry. */
     public static int buildLight(net.minecraft.world.IBlockAccess world,net.minecraft.util.math.BlockPos pos){return world.getCombinedLight(pos,0);}
     public boolean matches(IBlockState state){
-        return state.getValue(BlockProgrammableWall.FACING)==facing&&state.getValue(BlockProgrammableWall.DEPTH)==depth;
+        return state.getValue(BlockProgrammableWall.FACING)==facing&&state.getValue(BlockProgrammableWall.DEPTH)==depth
+                &&state.getBlock().getMetaFromState(state)==meta;
     }
-    public void emitted(){if(prepared!=this){prepared.emitted();return;}if(emittedNanos==0)emittedNanos=System.nanoTime();}
-    public boolean settled(){long at=emittedNanos;return at!=0&&System.nanoTime()-at>HANDOFF_NANOS;}
+    public void emitted(){if(prepared!=this){prepared.emitted();return;}emitted=true;}
+    public void uploaded(){uploaded=true;}
+    public boolean settled(){return uploaded && emitted;}
 }

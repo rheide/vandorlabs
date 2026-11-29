@@ -25,6 +25,10 @@ import net.minecraftforge.fml.relauncher.Side;
 @Mod.EventBusSubscriber(modid="vandorlabs",value=Side.CLIENT)
 public final class WallChunkBake {
     private static volatile boolean enabled=!Boolean.getBoolean("vandorlabs.wallChunkBakeOff");
+    public static void clear(){
+        PREPARED.forEach(tile->tile.dropWallChunk());
+        PREPARED.clear();
+    }
     private static final int SWEEP_TICKS=10;
     private static final Set<TileEntityAnimatedScreenSelector> PREPARED=Collections.newSetFromMap(new WeakHashMap<>());
     private static int ticks;
@@ -36,7 +40,7 @@ public final class WallChunkBake {
     }
 
     static boolean eligible(TileEntityAnimatedScreenSelector tile,IBlockState state){
-        if(!enabled||tile.fluids.any()||ScreenChipSupport.selected(tile))return false;
+        if(!enabled||tile.getWorld()!=Minecraft.getMinecraft().world||tile.fluids.any()||ScreenChipSupport.selected(tile))return false;
         if(state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableDiagonalGlass)return glazing(tile,state);
         if(state.getBlock().getClass()!=BlockProgrammableWall.class)return false;
         BlockProgrammableWall.Shape shape=((BlockProgrammableWall)state.getBlock()).getShape();
@@ -103,7 +107,8 @@ public final class WallChunkBake {
             // Geometry leaving the wall's section keeps the tile renderer; the empty snapshot records that.
             tile.wallChunk=new WallChunkState(state,tile.getSettingsRevision(),quads,quads==null?null:translucent,mesh);
             if(quads!=null){PREPARED.add(tile);prepared++;}else uncontained++;
-            tile.getWorld().markBlockRangeForRenderUpdate(tile.getPos(),tile.getPos());
+            if(quads!=null)SceneChunkUploads.published(tile.getPos(),tile.wallChunk::uploaded);
+            else if(current!=null)tile.getWorld().markBlockRangeForRenderUpdate(tile.getPos(),tile.getPos());
             return false;
         }
         return current.mesh!=null&&current.settled();

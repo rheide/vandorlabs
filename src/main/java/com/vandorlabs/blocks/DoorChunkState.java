@@ -18,15 +18,14 @@ public final class DoorChunkState {
         public Class<DoorChunkState> getType(){return DoorChunkState.class;}
         public String valueToString(DoorChunkState value){return "door chunk mesh";}
     };
-    /** The tile renderer keeps drawing until the rebuilt section has had time to upload. */
-    private static final long HANDOFF_NANOS=300_000_000L;
 
     public final boolean open,rightHinge,paired;
     public final EnumFacing facing;
     public final int panelSide;
     /** Opaque frame and leaf, and translucent glass for the translucent layer (or null). */
     public final Object mesh,translucent;
-    private volatile long emittedNanos;
+    private volatile boolean emitted;
+    private boolean uploaded;
     /** The door's own light for this section build, like the tile renderer; see {@link #lit}. */
     public final int light;
     private final DoorChunkState prepared;
@@ -53,7 +52,8 @@ public final class DoorChunkState {
                 &&actual.getValue(BlockVandorDoor.FACING)==facing;
     }
     /** Called by the chunk builder when this geometry is placed in a section build. */
-    public void emitted(){if(prepared!=this){prepared.emitted();return;}if(emittedNanos==0)emittedNanos=System.nanoTime();}
+    public void emitted(){if(prepared!=this){prepared.emitted();return;}emitted=true;}
     /** The section holding this geometry has been built long enough ago to be on screen. */
-    public boolean settled(){long at=emittedNanos;return at!=0&&System.nanoTime()-at>HANDOFF_NANOS;}
+    public void uploaded(){uploaded=true;}
+    public boolean settled(){return uploaded && emitted;}
 }

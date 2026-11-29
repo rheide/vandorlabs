@@ -29,6 +29,7 @@ import java.util.concurrent.Future;
  */
 final class LargeDoorIrisChecks {
     private static final BlockPos FLOOR=new BlockPos(40,100,140);
+    private static final BlockPos RESTING=FLOOR.east(3).south(3).up();
     private static Future<?> pending;
     private static int stage,ticks,frame;
     private static BlockPos anchor,regular;
@@ -40,7 +41,7 @@ final class LargeDoorIrisChecks {
     static boolean tick(Minecraft mc,File output)throws Exception{
         if(mc.player==null||mc.world==null||mc.getIntegratedServer()==null)return false;
         if(pending!=null){if(!pending.isDone())return false;pending.get();pending=null;ticks=0;}
-        require(++ticks<600,"timeout");
+        require(++ticks<600,"timeout stage="+stage+" "+DoorChunkBake.diagnostics()+" "+WallChunkBake.diagnostics());
         if(stage==0){
             mc.gameSettings.hideGUI=true;mc.gameSettings.fovSetting=70;mc.gameSettings.clouds=0;mc.gameSettings.pauseOnLostFocus=false;
             mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
@@ -49,6 +50,14 @@ final class LargeDoorIrisChecks {
         if(stage==1){
             if(ticks<60)return false;
             look(mc);if(ticks<70)return false;
+            com.vandorlabs.tiles.TileEntityAnimatedScreenSelector wall=(com.vandorlabs.tiles.TileEntityAnimatedScreenSelector)mc.world.getTileEntity(FLOOR.west(2).up());
+            if(wall==null||wall.wallChunk==null||!wall.wallChunk.settled())return false;
+            com.vandorlabs.tiles.TileEntitySpaceDoor resting=(com.vandorlabs.tiles.TileEntitySpaceDoor)mc.world.getTileEntity(RESTING);
+            if(resting==null||resting.chunkState==null||!resting.chunkState.settled())return false;
+            require(!resting.shouldRenderInPass(0),"uploaded resting door leaves opaque tile pass");
+            require(!wall.shouldRenderInPass(0)&&!wall.shouldRenderInPass(1),"uploaded flat wall leaves both tile passes");
+            require(((TileEntityLargeProgrammableDoor)mc.world.getTileEntity(anchor)).chunkState==null,"Iris retains animated blades");
+            System.out.println("[vandorlabs] scene-baking PASS resting door and wall sections uploaded, both tile passes skipped, Iris stays animated");
             closed=shot(mc,output,"closed");
             pending=mc.getIntegratedServer().addScheduledTask(()->{WorldServer w=player(mc).getServerWorld();((BlockLargeProgrammableDoor)w.getBlockState(anchor).getBlock()).toggleDoor(w,anchor,true);
                 for(BlockPos leaf:new BlockPos[]{regular,regular.east()}){
@@ -61,7 +70,16 @@ final class LargeDoorIrisChecks {
         if(stage==2){
             look(mc);
             // Several frames while the blades move.
-            if(ticks==3||ticks==6||ticks==9){BufferedImage moving=shot(mc,output,"opening-"+(++frame));movingDifference=Math.max(movingDifference,difference(closed,moving));}
+            // Tick catch-up can run several checks between rendered frames under shaders.
+            // Keep sampling until a frame actually shows the door partway through opening.
+            if(ticks<=45 && frame<3){
+                BufferedImage moving=ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer());
+                double delta=difference(closed,moving);
+                if(delta>3 && delta>movingDifference+1){
+                    ImageIO.write(moving,"png",new File(output,"large_door_iris-opening-"+(++frame)+".png"));
+                    movingDifference=delta;
+                }
+            }
             if(ticks<60)return false;
             BufferedImage open=shot(mc,output,"open");
             double opened=difference(closed,open);
@@ -80,6 +98,7 @@ final class LargeDoorIrisChecks {
         w.getGameRules().setOrCreateGameRule("doDaylightCycle","false");w.setWorldTime(6000);w.getWorldInfo().setRaining(false);
         for(BlockPos at:BlockPos.getAllInBox(FLOOR.add(-8,0,-8),FLOOR.add(8,8,12)))w.setBlockToAir(at);
         for(BlockPos at:BlockPos.getAllInBox(FLOOR.add(-8,0,-8),FLOOR.add(8,0,12)))w.setBlockState(at,Blocks.STONE.getDefaultState(),2);
+        w.setBlockState(FLOOR.west(2).up(),Block.getBlockFromName("vandorlabs:programmable_wall").getDefaultState(),3);
         // A lit wall behind the door makes the opening visible.
         for(int x=-4;x<=4;x++)for(int y=1;y<=6;y++)w.setBlockState(FLOOR.add(x,y,6),Blocks.GOLD_BLOCK.getDefaultState(),2);
         p.setGameType(GameType.CREATIVE);p.capabilities.isFlying=true;p.sendPlayerAbilities();
@@ -95,6 +114,8 @@ final class LargeDoorIrisChecks {
         // A paired regular double door beside it, also set to Iris.
         Block single=Block.getBlockFromName("vandorlabs:programmable_door");
         p.connection.setPlayerLocation(FLOOR.getX()+5,FLOOR.getY()+1,FLOOR.getZ()-4.5,0,0);p.rotationYaw=0;
+        p.setHeldItem(EnumHand.MAIN_HAND,new ItemStack(single));
+        require(p.getHeldItemMainhand().onItemUse(p,w,RESTING.down(),EnumHand.MAIN_HAND,EnumFacing.UP,.5F,1,.5F)==EnumActionResult.SUCCESS,"stationary comparison door placed");
         for(int x=0;x<2;x++){
             p.setHeldItem(EnumHand.MAIN_HAND,new ItemStack(single));
             require(p.getHeldItemMainhand().onItemUse(p,w,FLOOR.east(4+x),EnumHand.MAIN_HAND,EnumFacing.UP,.5F,1,.5F)==EnumActionResult.SUCCESS,"regular door "+x+" placed");

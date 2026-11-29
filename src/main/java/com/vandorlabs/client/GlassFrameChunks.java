@@ -53,12 +53,19 @@ public final class GlassFrameChunks {
         GlassFrameModel.Mesh mesh;RenderChunk chunk;boolean ready,retiring,retained,wasNative,withdrawn=true;
         Entry(TileEntityProgrammableGlass tile){this.tile=tile;pos=tile.getPos().toImmutable();section=section(pos);}
     }
-    private static final class Section {
+    static final class Section {
         final BlockPos pos;RenderChunk chunk;CompiledChunk before,beforeTaskResult;
         ChunkCompileTaskGenerator beforeTask;boolean marked;
         Section(BlockPos pos){this.pos=pos;}
         Section(BlockPos pos,RenderChunk chunk,ChunkCompileTaskGenerator task){
             this.pos=pos;this.chunk=chunk;before=chunk.getCompiledChunk();beforeTask=task;beforeTaskResult=task==null?null:task.getCompiledChunk();
+        }
+        boolean uploaded(Minecraft mc) {
+            try {
+                return uploaded((ViewFrustum)FRUSTUM.get(mc.renderGlobal),mc.renderGlobal);
+            } catch (ReflectiveOperationException failure) {
+                throw new IllegalStateException("Cannot observe terrain upload",failure);
+            }
         }
         boolean uploaded(ViewFrustum view,RenderGlobal renderer)throws ReflectiveOperationException{
             if(view==null)return false;RenderChunk current=(RenderChunk)LOOKUP.invoke(view,pos);
