@@ -5,11 +5,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import com.vandorlabs.blocks.ModBlocks;
+import com.vandorlabs.items.ModItems;
+import com.vandorlabs.machines.BlockRecipeData;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockDoor;
 import net.minecraft.block.properties.IProperty;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
+import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
@@ -73,6 +76,7 @@ public final class ScienceFictionBuildingChecks {
         int count = 0;
         for (String name : names) {
             Block block = block(domain, name);
+            verifyChip(block);
             Set<IBlockState> seen = new HashSet<>();
             for (int meta = 0; meta < 16; meta++) {
                 IBlockState state;
@@ -86,6 +90,21 @@ public final class ScienceFictionBuildingChecks {
             }
         }
         System.out.println("[vandorlabs] optional-decor " + domain + " PASS states=" + count + " refused=" + refused);
+    }
+
+    private static void verifyChip(Block block) {
+        ItemStack item = new ItemStack(block);
+        if (item.isEmpty() || !(item.getItem() instanceof ItemBlock)) return;
+        boolean supported = ScienceFictionBuildingCompat.chip(BlockRecipeData.state(item));
+        require(BlockRecipeData.eligible(item) == supported, "Tower sample " + block.getRegistryName());
+        if (!supported) return;
+        ItemStack chip = new ItemStack(ModItems.DATA_CHIP);
+        BlockRecipeData.write(chip, item);
+        require(ItemStack.areItemStacksEqual(item, BlockRecipeData.read(chip)), "Tower recipe " + block.getRegistryName());
+        NBTTagCompound forged = new NBTTagCompound();
+        forged.setTag("BlockEntityTag", new NBTTagCompound());
+        item.setTagCompound(forged);
+        require(!BlockRecipeData.eligible(item), "Tower accepted embedded tile data " + block.getRegistryName());
     }
 
     private static void verify(WorldServer world, IBlockState state, ItemStack cargo) {
