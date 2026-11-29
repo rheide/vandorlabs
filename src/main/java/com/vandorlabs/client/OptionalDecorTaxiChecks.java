@@ -21,7 +21,7 @@ import net.minecraft.world.*;
 final class OptionalDecorTaxiChecks {
     private static final BlockPos BASE = ForeignBuildingLiveChecks.BASE, SEAT = ForeignBuildingLiveChecks.SEAT;
     private static final BlockPos GATE = BASE.add(5, 2, 2), CHEST = BASE.add(6, 2, 2);
-    private static final double X = BASE.getX()+2.5, Y = BASE.getY()+4, Z = BASE.getZ()-.5;
+    private static final double X = BASE.getX()+2.5, Y = BASE.getY(), Z = BASE.getZ()-.5;
     private static ListenableFuture<Boolean> pending;
     private static int stage, ticks;
     private static IBlockState placed;
