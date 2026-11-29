@@ -281,13 +281,23 @@ public final class SceneProfile {
         long waited=now-stageStart;
         if(shotStep==0){
             double[] v=new double[6];
-            if(specs[shot].startsWith("near:")){
-                // near:<block id>:<n> views the n-th nearest such block to the benchmark camera.
-                String spec=specs[shot].substring(5);int split=spec.lastIndexOf(':');
-                BlockPos target=nearest(mc,spec.substring(0,split),Integer.parseInt(spec.substring(split+1)));
+            if(specs[shot].startsWith("near:")||specs[shot].startsWith("at:")){
+                // near:<block id>:<n> views the n-th nearest such block to the benchmark camera; at:x:y:z one block.
+                String spec=specs[shot].substring(specs[shot].indexOf(':')+1);int split=spec.lastIndexOf(':');
+                BlockPos target;
+                if(specs[shot].startsWith("at:")){String[] xyz=spec.split(":");target=new BlockPos(Integer.parseInt(xyz[0]),Integer.parseInt(xyz[1]),Integer.parseInt(xyz[2]));}
+                else target=nearest(mc,spec.substring(0,split),Integer.parseInt(spec.substring(split+1)));
                 if(target==null){line("shot_"+shot,"no "+spec);shot++;return;}
                 line("shot_"+shot+"_target",target.toString());
-                v=new double[]{target.getX()+3.5,target.getY()+2.5,target.getZ()+3.5,target.getX()+.5,target.getY()+.5,target.getZ()+.5};
+                net.minecraft.util.EnumFacing front=null;
+                for(net.minecraft.block.properties.IProperty<?> property:mc.world.getBlockState(target).getPropertyKeys())
+                    if(property.getName().equals("facing")&&property.getValueClass()==net.minecraft.util.EnumFacing.class){
+                        net.minecraft.util.EnumFacing f=(net.minecraft.util.EnumFacing)mc.world.getBlockState(target).getValue(property);
+                        if(f.getAxis().isHorizontal())front=f;
+                    }
+                // Face the block's front from 2.6 blocks at eye level; otherwise view it diagonally from above.
+                v=front==null?new double[]{target.getX()+3.5,target.getY()+2.5,target.getZ()+3.5,target.getX()+.5,target.getY()+.5,target.getZ()+.5}
+                        :new double[]{target.getX()+.5+front.getFrontOffsetX()*2.6,target.getY()+.4,target.getZ()+.5+front.getFrontOffsetZ()*2.6,target.getX()+.5,target.getY()+1,target.getZ()+.5};
             }else{String[] p=specs[shot].split(",");for(int i=0;i<6;i++)v[i]=Double.parseDouble(p[i].trim());}
             double dx=v[3]-v[0],dy=v[4]-v[1],dz=v[5]-v[2];
             camera=new double[]{v[0],v[1],v[2],Math.toDegrees(Math.atan2(-dx,dz)),Math.toDegrees(-Math.atan2(dy,Math.sqrt(dx*dx+dz*dz)))};
