@@ -418,7 +418,7 @@ final class CanopyDisplayRuntimeChecks {
         gui.mouseClicked(x+4,y+(index-scroll)*HousingTextureList.ROW_HEIGHT+10,0);
     }
 
-    private static void checkHud(TileEntityCanopy tile)throws Exception{
+    static void checkHud(TileEntityCanopy tile)throws Exception{
         Field cache=CanopyDisplayRenderer.class.getDeclaredField("DISPLAYS");cache.setAccessible(true);
         Object[] displays=(Object[])((java.util.Map<?,?>)cache.get(null)).get(tile);
         Field buffer=displays[0].getClass().getDeclaredField("frame");buffer.setAccessible(true);

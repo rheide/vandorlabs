@@ -73,6 +73,7 @@ final class CanopyPilotHudChecks {
             TileEntityCanopy tile=TileEntityCanopy.at(mc.world,CANOPY);
             if(tile!=null&&tile.owner().width()!=3)return false;
             if(ticks<30||tile==null||!CanopyDisplayRenderer.captured(tile.owner(),VehicleInstrument.HUD,false))return false;
+            if(samples==0)contaminatedCapture(tile.owner());
             if(samples<FLASH_SAMPLES){whiteShare(mc);samples++;return false;}
             ImageIO.write(ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),"png",new File(output,"canopy_pilot_hud-seated.png"));
             double[] hud=hudCentroid(mc);
@@ -167,13 +168,32 @@ final class CanopyPilotHudChecks {
         require(canopy.large.angle==3&&canopy.large.material==VehicleInstrument.HUD.choice&&canopy.large.material(true)==-1,"reported canopy settings applied");
     }
 
+    private static void contaminatedCapture(TileEntityCanopy tile)throws Exception{
+        java.lang.reflect.Field cache=CanopyDisplayRenderer.class.getDeclaredField("DISPLAYS");cache.setAccessible(true);
+        Object[] displays=(Object[])((java.util.Map<?,?>)cache.get(null)).get(tile);
+        java.lang.reflect.Method capture=CanopyDisplayRenderer.class.getDeclaredMethod("capture",displays[0].getClass());
+        capture.setAccessible(true);
+        GL11.glPushAttrib(GL11.GL_COLOR_BUFFER_BIT|GL11.GL_SCISSOR_BIT);
+        try{
+            // A native renderer restored opaque white behind Minecraft's clear-colour cache.
+            net.minecraft.client.renderer.GlStateManager.clearColor(0,0,0,0);
+            GL11.glClearColor(1,1,1,1);
+            capture.invoke(null,displays[0]);
+            CanopyDisplayRuntimeChecks.checkHud(tile);
+        }finally{GL11.glPopAttrib();}
+    }
     /** Centroid of HUD green in screen fractions (x, y from the top), the pixel count and the share in the top 35%. */
     private static double[] hudCentroid(Minecraft mc){
         int w=mc.displayWidth,h=mc.displayHeight;ByteBuffer pixels=read(mc,0,0,w,h);
+        boolean shaders=System.getenv("VANDOR_LABS_TEST_SHADERPACK")!=null&&!System.getenv("VANDOR_LABS_TEST_SHADERPACK").isEmpty();
         double sx=0,sy=0;int n=0,high=0;
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int i=(y*w+x)*4,r=pixels.get(i)&255,g=pixels.get(i+1)&255,b=pixels.get(i+2)&255;
-            if(g>=200&&g-r>=50&&g-b>=30&&r>=80&&b>=120){int top=h-1-y;sx+=x;sy+=top;n++;if(top<h*.35)high++;}
+            int top=h-1-y;
+            // Complementary grades the pale HUD green. The green controller below the canopy is separate.
+            boolean mark=shaders?g>=170&&r>=115&&b>=115&&g-r>=19&&g-b>=19&&top<h*.65
+                    :g>=200&&g-r>=50&&g-b>=30&&r>=80&&b>=120;
+            if(mark){sx+=x;sy+=top;n++;if(top<h*.35)high++;}
         }
         return n==0?new double[]{-1,-1,0,0}:new double[]{sx/n/w,sy/n/h,n,high/(double)n};
     }

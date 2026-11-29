@@ -101,6 +101,12 @@ public final class CanopyDisplayRenderer {
                 GlStateManager.enableAlpha();GlStateManager.alphaFunc(GL11.GL_GREATER,.1F);
                 GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(770,771,1,0);
             }
+            // Native renderers can leave the driver on the lightmap, or a white
+            // texture bound while Minecraft still caches this framebuffer texture.
+            GlStateManager.setActiveTexture(OpenGlHelper.lightmapTexUnit);
+            GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
+            GlStateManager.disableTexture2D();GlStateManager.enableTexture2D();
+            GlStateManager.bindTexture(0);
             display.frame.bindFramebufferTexture();
             BufferBuilder buffer=Tessellator.getInstance().getBuffer();
             buffer.setTranslation(0,0,0);
@@ -146,7 +152,12 @@ public final class CanopyDisplayRenderer {
                 display.frame.setFramebufferFilter(GL11.GL_LINEAR);
             }
             display.frame.bindFramebuffer(true);
-            GlStateManager.loadIdentity();GlStateManager.clearColor(0,0,0,hud?0:1);
+            GlStateManager.loadIdentity();
+            // Capture owns these driver attributes until saved.close(). glPopAttrib
+            // restores clear colour behind GlStateManager's cache between captures.
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            GL11.glColorMask(true,true,true,true);
+            GL11.glClearColor(0,0,0,hud?0:1);
             GlStateManager.depthMask(true);GlStateManager.clear(GL11.GL_COLOR_BUFFER_BIT|GL11.GL_DEPTH_BUFFER_BIT);
             GlStateManager.enableDepth();
             if(hud&&tile.resizable()&&height==128)
