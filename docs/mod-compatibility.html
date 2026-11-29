@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mod compatibility · Vandor Labs</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f6f4;--panel:#fff;--ink:#202b2a;--muted:#455856;--line:#ccd4ce;--head:#203d38;--yes:#176146;--no:#655651}
+@media(prefers-color-scheme:dark){:root{--bg:#121a18;--panel:#192420;--ink:#edf5ef;--muted:#c1ccc5;--line:#45544c;--head:#25453c;--yes:#90e4b7;--no:#d5c2b9}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 system-ui,sans-serif}
+main{max-width:91rem;margin:auto;padding:clamp(1rem,3vw,3rem)}h1{font-size:clamp(2rem,5vw,3.25rem);line-height:1.12;margin:0 0 .3em}h2{margin:1.5em 0 .3em}
+summary{cursor:pointer;color:var(--yes)}p{max-width:100ch;margin:.6em 0}a{color:var(--yes);text-underline-offset:.15em}a:focus-visible,[tabindex]:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+.matrix{margin-top:1.25rem;overflow-x:auto;border:1px solid var(--line);border-radius:.5rem;background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:43rem;font-variant-numeric:tabular-nums}caption{text-align:left;padding:1rem;font-weight:650}thead{background:var(--head);color:white}
+th,td{padding:.48em 1em;border-bottom:1px solid var(--line)}thead th{width:13%}thead th:first-child{width:35%}th:first-child{text-align:left}tbody th{font-weight:550}tr:last-child :is(td,th){border-bottom:0}td{text-align:center;font-weight:650;font-size:1.12rem}
+tr:target,li:target{outline:2px solid var(--yes);outline-offset:-2px}.yes{color:var(--yes)}.no{color:var(--no)}sup{font-size:.76em}sup a{padding:.2em}.notes{max-width:95ch;padding-left:2em}.notes li{margin-bottom:.55em;padding-left:.25em}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media print{main{max-width:none;padding:0}.matrix{overflow:visible}body{background:white}thead{display:table-header-group}thead th{color:black}.notes li{break-inside:avoid}}
+</style></head><body><main><h1>Mod compatibility</h1>
+<p>Forge 1.12.2 · Vandor Labs 3.1</p>
+<h2>Chest cargo and installed blocks</h2>
+<p>You can pack any registered mod item that an onboard chest normally accepts, including a machine or door as an item. Its item count, damage and saved item data travel in the chest. The chest itself must qualify for vehicle movement, and the craft must fit the normal snapshot size limit. This cargo rule applies to every row.</p>
+<details><summary>How installed blocks are checked</summary><p>When you place a block in the hull, the craft must be able to capture its block state, rotate its facing and restore its saved tile data. Some assemblies require both halves or every linked part.</p></details>
+<h2>Content mods</h2>
+<p><strong>✓</strong> indicates support for the families in the linked footnote. <strong>×</strong> indicates no dedicated support for that feature. The copy column covers documented mod-specific handling. Simple blocks may also work through the ordinary Copy Controller rules.</p>
+<details><summary>Column definitions</summary><p>Chip means the Synthesis Tower can digitize a supported building block item. The item must map back to its registered block and metadata and pass the Tower’s payload checks. Transfer covers RF, fluids or item routing on the craft or at a settled Arm endpoint. Runs aboard covers active machine or network behavior.</p></details>
+<div class="matrix" role="region" aria-label="Content mod compatibility, scroll horizontally on small screens" tabindex="0"><table>
+<caption>Forge 1.12.2 content mods by feature</caption><thead><tr><th scope="col">Mod</th><th scope="col">Installed on vehicle</th><th scope="col">Copy handling</th><th scope="col">Chip</th><th scope="col">Transfer</th><th scope="col">Runs aboard</th></tr></thead><tbody>
+<tr id="mod-1"><th scope="row">Thermal Dynamics <sup><a href="#note-1" aria-label="Footnote 1">1</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+</tr>
+<tr id="mod-2"><th scope="row">Thermal Expansion <sup><a href="#note-2" aria-label="Footnote 2">2</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-3"><th scope="row">Thermal Foundation <sup><a href="#note-3" aria-label="Footnote 3">3</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-4"><th scope="row">Mekanism <sup><a href="#note-4" aria-label="Footnote 4">4</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+</tr>
+<tr id="mod-5"><th scope="row">Mekanism Generators <sup><a href="#note-5" aria-label="Footnote 5">5</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-6"><th scope="row">Galacticraft Core and Planets <sup><a href="#note-6" aria-label="Footnote 6">6</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+</tr>
+<tr id="mod-7"><th scope="row">RFTools <sup><a href="#note-7" aria-label="Footnote 7">7</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+</tr>
+<tr id="mod-8"><th scope="row">Immersive Engineering <sup><a href="#note-8" aria-label="Footnote 8">8</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-9"><th scope="row">MrCrayfish’s Furniture Mod <sup><a href="#note-9" aria-label="Footnote 9">9</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-10"><th scope="row">MalisisDoors <sup><a href="#note-10" aria-label="Footnote 10">10</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-11"><th scope="row">Industrial Renewal <sup><a href="#note-11" aria-label="Footnote 11">11</a></sup></th>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-12"><th scope="row">Aliens vs Predator <sup><a href="#note-12" aria-label="Footnote 12">12</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-13"><th scope="row">Carpenter’s Blocks Port <sup><a href="#note-13" aria-label="Footnote 13">13</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-14"><th scope="row">Architect Mod <sup><a href="#note-14" aria-label="Footnote 14">14</a></sup></th>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-15"><th scope="row">ArchitectureCraft Renovated <sup><a href="#note-15" aria-label="Footnote 15">15</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-16"><th scope="row">Chisel <sup><a href="#note-16" aria-label="Footnote 16">16</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-17"><th scope="row">Jurassic Reborn <sup><a href="#note-17" aria-label="Footnote 17">17</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-18"><th scope="row">Just Stargate Mod <sup><a href="#note-18" aria-label="Footnote 18">18</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-19"><th scope="row">MineJurassic <sup><a href="#note-19" aria-label="Footnote 19">19</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-20"><th scope="row">HBM’s Nuclear Tech Mod <sup><a href="#note-20" aria-label="Footnote 20">20</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-21"><th scope="row">Modern Warfare Cubed <sup><a href="#note-21" aria-label="Footnote 21">21</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-22"><th scope="row">Matter Overdrive <sup><a href="#note-22" aria-label="Footnote 22">22</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-23"><th scope="row">Modular Powersuits <sup><a href="#note-23" aria-label="Footnote 23">23</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-24"><th scope="row">Nef’s Medieval Pub Decoration <sup><a href="#note-24" aria-label="Footnote 24">24</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-25"><th scope="row">NTM Doors <sup><a href="#note-25" aria-label="Footnote 25">25</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-26"><th scope="row">Techguns CE <sup><a href="#note-26" aria-label="Footnote 26">26</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-27"><th scope="row">SCP Foundation Requisites <sup><a href="#note-27" aria-label="Footnote 27">27</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-28"><th scope="row">SecurityCraft <sup><a href="#note-28" aria-label="Footnote 28">28</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-29"><th scope="row">Star Wars in MC <sup><a href="#note-29" aria-label="Footnote 29">29</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-30"><th scope="row">Robotic Parts <sup><a href="#note-30" aria-label="Footnote 30">30</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-31"><th scope="row">Fantom’s Mad Science <sup><a href="#note-31" aria-label="Footnote 31">31</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+<tr id="mod-32"><th scope="row">Futurepack Mod <sup><a href="#note-32" aria-label="Footnote 32">32</a></sup></th>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+</tr>
+</tbody></table></div><h2>Supported families and conditions</h2><ol class="notes">
+<li id="note-1"><strong>Thermal Dynamics.</strong> Fluiducts, Fluxducts and item ducts carry their Servos, Retrievers and Covers. RF and fluids transfer aboard, and item ducts move items. Empty in-transit items and disconnect long-range crossovers before departure. Survival copies require the duct and each attachment. <a href="#mod-1" aria-label="Return to Thermal Dynamics row">↩</a></li>
+<li id="note-2"><strong>Thermal Expansion.</strong> Standalone machines, dynamos, Energy Cells, Fluid Tanks and Caches retain facing and side settings. Cells and tanks can supply or receive resources. <a href="#mod-2" aria-label="Return to Thermal Expansion row">↩</a></li>
+<li id="note-3"><strong>Thermal Foundation.</strong> Glass, ores, rockwool and storage blocks travel with the craft. Maxwell Drives can burn Refined Fuel. <a href="#mod-3" aria-label="Return to Thermal Foundation row">↩</a></li>
+<li id="note-4"><strong>Mekanism.</strong> Cables, pipes, tubes, transporters, standalone processing machines, factories, chemical machines, storage and complete Dynamic Tanks can travel. RF and fluids transfer aboard, with item delivery through settled Arm endpoints. Clear travelling transporter items before departure. Tank and Energy Cube copies respect security. <a href="#mod-4" aria-label="Return to Mekanism row">↩</a></li>
+<li id="note-5"><strong>Mekanism Generators.</strong> Standalone Reactor Glass travels. Glass attached to a formed reactor stays with the reactor. <a href="#mod-5" aria-label="Return to Mekanism Generators row">↩</a></li>
+<li id="note-6"><strong>Galacticraft Core and Planets.</strong> Building blocks, Aluminum Wire, Fluid Pipes, Energy Storage Modules and Fluid Tanks travel. Wires and pipes transfer RF and fluids aboard. Joined screens need their complete display. <a href="#mod-6" aria-label="Return to Galacticraft Core and Planets row">↩</a></li>
+<li id="note-7"><strong>RFTools.</strong> Power Cells supply machines and observers aboard. Generators, crafters, logic, screens, wireless redstone and storage terminals travel idle. Power Cells leave and rejoin their network when parked. Fixed-coordinate teleporters, monitors and remote inventories stay in the world. <a href="#mod-7" aria-label="Return to RFTools row">↩</a></li>
+<li id="note-8"><strong>Immersive Engineering.</strong> Stone decoration, treated wood, sheet metal, storage blocks and reviewed stairs are supported building materials. Toolboxes, posts and watermills retain native data and links. Toolboxes have a Survival copy material adapter. Wire networks stay in the world. <a href="#mod-8" aria-label="Return to Immersive Engineering row">↩</a></li>
+<li id="note-9"><strong>MrCrayfish’s Furniture Mod.</strong> Reviewed furniture travels with its inventory and settings. Complete linked furniture pairs are required for movement and copying. <a href="#mod-9" aria-label="Return to MrCrayfish’s Furniture Mod row">↩</a></li>
+<li id="note-10"><strong>MalisisDoors.</strong> Both halves of reviewed Malisis doors travel together. Trapdoors with the native trapdoor tile are also supported. <a href="#mod-10" aria-label="Return to MalisisDoors row">↩</a></li>
+<li id="note-11"><strong>Industrial Renewal.</strong> Catwalks recognize Programmable Doors as doorways. This integration affects their appearance. <a href="#mod-11" aria-label="Return to Industrial Renewal row">↩</a></li>
+<li id="note-12"><strong>Aliens vs Predator.</strong> Native building slabs, stairs, fences and fence gates. <a href="#mod-12" aria-label="Return to Aliens vs Predator row">↩</a></li>
+<li id="note-13"><strong>Carpenter’s Blocks Port.</strong> Skinned full blocks, slabs including vertical slabs, and hatches retain their cover, dye, overlay and chisel pattern. Garage doors and other linked doors are outside this adapter. <a href="#mod-13" aria-label="Return to Carpenter’s Blocks Port row">↩</a></li>
+<li id="note-14"><strong>Architect Mod.</strong> This release adds tools as items. Carry the tools in a chest. <a href="#mod-14" aria-label="Return to Architect Mod row">↩</a></li>
+<li id="note-15"><strong>ArchitectureCraft Renovated.</strong> Shaped blocks retain their mounting side, local rotation, mirror, inset, secondary material and disconnected sides. The sawbench stays in the world. <a href="#mod-15" aria-label="Return to ArchitectureCraft Renovated row">↩</a></li>
+<li id="note-16"><strong>Chisel.</strong> Carved building blocks, falling variants, ice, carpets and panes. The Auto Chisel stays in the world. <a href="#mod-16" aria-label="Return to Chisel row">↩</a></li>
+<li id="note-17"><strong>Jurassic Reborn.</strong> Ancient wood planks, fences, gates, stairs, slabs and doors, reinforced and security doors, clear glass and gypsum. Chips accept the single-cell building materials. Electric fences and machinery stay in the world. <a href="#mod-17" aria-label="Return to Jurassic Reborn row">↩</a></li>
+<li id="note-18"><strong>Just Stargate Mod.</strong> Abydos pots and lamps travel with their tile data. Chips accept the reviewed naquadah, titanium and trinium ores and solid materials. Gates, rings and machinery stay in the world. <a href="#mod-18" aria-label="Return to Just Stargate Mod row">↩</a></li>
+<li id="note-19"><strong>MineJurassic.</strong> Concrete, concrete stairs, fossils, amber, paddock signs, selected logos, bench sections and the closed/open single-cell door. Chips accept reviewed full cubes. <a href="#mod-19" aria-label="Return to MineJurassic row">↩</a></li>
+<li id="note-20"><strong>HBM’s Nuclear Tech Mod.</strong> Concrete, reviewed stairs, slabs, pillars, glass, railings and ordinary two-half doors. Community Edition also has supported trapdoors. Linked blast doors and large machinery stay in the world. Chips accept reviewed full cubes. <a href="#mod-20" aria-label="Return to HBM’s Nuclear Tech Mod row">↩</a></li>
+<li id="note-21"><strong>Modern Warfare Cubed.</strong> Copper, graphite, lead, sulfur and tin ore are supported block and chip samples. Equipment can travel in a chest. <a href="#mod-21" aria-label="Return to Modern Warfare Cubed row">↩</a></li>
+<li id="note-22"><strong>Matter Overdrive.</strong> Decorative plates, beams, coils, vents, industrial glass, tritanium blocks and reviewed ores. Chips accept reviewed full cubes. <a href="#mod-22" aria-label="Return to Matter Overdrive row">↩</a></li>
+<li id="note-23"><strong>Modular Powersuits.</strong> The Power Armor Tinker Table travels idle and retains its own tile facing. Armor and tools can travel in a chest. <a href="#mod-23" aria-label="Return to Modular Powersuits row">↩</a></li>
+<li id="note-24"><strong>Nef’s Medieval Pub Decoration.</strong> Tables, desks, shelves, mugs, books, fruit boxes and selected small props. Chips accept reviewed full cubes only, such as the salt block. <a href="#mod-24" aria-label="Return to Nef’s Medieval Pub Decoration row">↩</a></li>
+<li id="note-25"><strong>NTM Doors.</strong> The concrete building set includes slabs, stairs and pillars in releases that register them. Its vault and blast doors are linked multiblocks and stay in the world. Chips accept reviewed full cubes. <a href="#mod-25" aria-label="Return to NTM Doors row">↩</a></li>
+<li id="note-26"><strong>Techguns CE.</strong> Concrete, metal panels, slabs, stairs, fences, ladders, window frames, lamps, sandbags and the two-half bunker door. The 3×3 powered door stays in the world. Chips accept reviewed full cubes. <a href="#mod-26" aria-label="Return to Techguns CE row">↩</a></li>
+<li id="note-27"><strong>SCP Foundation Requisites.</strong> Native tile-free stairs and slabs, selected wall, floor, panel and sign families. Linked doors and machines stay in the world. <a href="#mod-27" aria-label="Return to SCP Foundation Requisites row">↩</a></li>
+<li id="note-28"><strong>SecurityCraft.</strong> Unowned crystal quartz blocks and quartz slabs. Owner-protected reinforced blocks, keypads, doors and mines stay in the world. <a href="#mod-28" aria-label="Return to SecurityCraft row">↩</a></li>
+<li id="note-29"><strong>Star Wars in MC.</strong> Scribed and activated quartz, ore crystals, base buttons, power cells and clear glass. Pumps, holocrons and shields stay in the world. <a href="#mod-29" aria-label="Return to Star Wars in MC row">↩</a></li>
+<li id="note-30"><strong>Robotic Parts.</strong> An empty, unnamed component box travels idle. Store components as inventory items. <a href="#mod-30" aria-label="Return to Robotic Parts row">↩</a></li>
+<li id="note-31"><strong>Fantom’s Mad Science.</strong> Single-cell lab walls, floors, glass, conduits, lights and selected empty lab props including glassware, microscopes and clipboards. Embedded props, linked doors and multi-cell furniture stay in the world. <a href="#mod-31" aria-label="Return to Fantom’s Mad Science row">↩</a></li>
+<li id="note-32"><strong>Futurepack Mod.</strong> Selected panel, grating and metal families, stairs, gates, fences, slabs, panes, neon bricks, storage ores and the composite door. Chips accept the single-cell building families. Linked space and modular doors stay in the world. <a href="#mod-32" aria-label="Return to Futurepack Mod row">↩</a></li>
+</ol><h2>Tools, maps and rendering</h2><p>For WorldEdit, Better Builder’s Wands, JEI, Waila, JourneyMap, Dynmap, OptiFine and the integration guides, see the <a href="https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.md">compatibility index</a>.</p></main></body></html>
