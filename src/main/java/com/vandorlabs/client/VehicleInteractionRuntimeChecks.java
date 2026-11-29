@@ -168,7 +168,8 @@ public final class VehicleInteractionRuntimeChecks {
     }
     public static boolean tick(Minecraft mc,File output) throws Exception {
         if(finished)return true;
-        require(++totalTicks<=5000,"timed out at phase="+phase+" door-case="+doorCase+" elapsed-ticks="+totalTicks);
+        // Hover, Status and Flight each enforce their own stage timeouts.
+        if(phase<13)require(++totalTicks<=5000,"timed out at phase="+phase+" door-case="+doorCase+" elapsed-ticks="+totalTicks);
         if(ticks++==0 && phase==0) {
             net.minecraft.entity.Entity old=mc.world.getEntityByID(-40000);if(old!=null)old.setDead();
             mc.world.removeEntityFromWorld(-40000);mc.gameSettings.hideGUI=false;mc.gameSettings.thirdPersonView=0;
