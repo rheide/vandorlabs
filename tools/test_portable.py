@@ -8,15 +8,8 @@ import re
 import subprocess
 import tempfile
 
-from check_portable_boundary import ROOT, check_boundary, executable, jdk_home, lint_flags
+from check_portable_boundary import ROOT, check_boundary, executable, javac_sources, jdk_home, lint_flags
 
-
-
-def javac_sources(paths, directory):
-    """Pass sources through a javac argument file: the Windows command line cannot hold them all."""
-    argfile = Path(directory) / "sources.txt"
-    argfile.write_text("".join('"%s"\n' % Path(p).as_posix() for p in paths), encoding="utf-8")
-    return ["@" + str(argfile)]
 
 def source_fingerprint():
     digest = hashlib.sha256()

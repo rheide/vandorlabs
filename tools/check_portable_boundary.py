@@ -13,12 +13,12 @@ SOURCE = ROOT / "src/portable/java"
 FORBIDDEN = re.compile(r"\b(?:net\.(?:minecraft|minecraftforge|neoforged)|org\.lwjgl)\b")
 
 
-
 def javac_sources(paths, directory):
     """Pass sources through a javac argument file: the Windows command line cannot hold them all."""
     argfile = Path(directory) / "sources.txt"
     argfile.write_text("".join('"%s"\n' % Path(p).as_posix() for p in paths), encoding="utf-8")
     return ["@" + str(argfile)]
+
 
 def executable(home, name):
     return home / "bin" / (name + ".exe" if os.name == "nt" else name)
