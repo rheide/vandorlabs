@@ -781,6 +781,11 @@ public class ReproLab {
             catch(Exception failure){throw new IllegalStateException("machinery live checks",failure);}
             return;
         }
+        if(Boolean.getBoolean("vandorlabs.largeDoorIrisChecksOnly")) {
+            try{if(LargeDoorIrisChecks.tick(mc,outDir))mc.shutdown();}
+            catch(Exception failure){throw new IllegalStateException("Large Door iris",failure);}
+            return;
+        }
         if(Boolean.getBoolean("vandorlabs.maxwellSoundChecksOnly")) {
             try{if(MaxwellSoundChecks.tick(mc,outDir))mc.shutdown();}
             catch(Exception failure){throw new IllegalStateException("Maxwell sound",failure);}

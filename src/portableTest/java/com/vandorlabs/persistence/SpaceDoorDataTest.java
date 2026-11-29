@@ -57,7 +57,7 @@ public final class SpaceDoorDataTest {
                     "middle door model moved");
         }
         com.vandorlabs.render.SpaceDoorMotion motion=com.vandorlabs.render.SpaceDoorMotion.ROTATING;
-        for (int i=0;i<6;i++) {
+        for (int i=0;i<7;i++) {
             check(motion.sliding==(i>0) && motion.direction==Math.max(0,i-1),"motion choices append without changing old IDs");
             check(com.vandorlabs.render.SpaceDoorMotion.fromSettings(motion.sliding,motion.direction)==motion,
                     "dialog motion matches saved settings");
@@ -71,9 +71,31 @@ public final class SpaceDoorDataTest {
         check(legacySplit.getInt("SpaceDoorSchema")==3&&SpaceDoorData.read(legacySplit).direction==4,"vertical split uses explicit save schema");
         check(!SpaceDoorData.validDirection(4,false)&&SpaceDoorData.validDirection(4,true),"vertical split only on Large Doors");
         check(new SpaceDoorData(23,1,true,3,false,true).direction==3,"X motion persistence");
+        check(SpaceDoorData.validDirection(SpaceDoorData.IRIS,false)&&SpaceDoorData.validDirection(SpaceDoorData.IRIS,true)&&!SpaceDoorData.validDirection(SpaceDoorData.X_SPLIT,false)&&new SpaceDoorData(23,1,true,SpaceDoorData.IRIS,false,true).direction==SpaceDoorData.IRIS,"Iris on regular and Large Doors, persisted; other splits stay Large-only");
+        iris();
         check(motion==com.vandorlabs.render.SpaceDoorMotion.ROTATING,"motion selector wraps");
         splitGeometry();
         System.out.println("Space door settings PASS: 4176 configurations, persistence, hinges, motion, vertical travel and bounds");
+    }
+    /** Eight blades tile the two-leaf square, move straight out along their bisectors and clear the opening. */
+    private static void iris(){
+        com.vandorlabs.render.DoorPanelSplit iris=com.vandorlabs.render.DoorPanelSplit.forDirection(SpaceDoorData.IRIS);
+        check(iris==com.vandorlabs.render.DoorPanelSplit.IRIS&&iris.panelCount()==8,"eight iris blades");
+        double area=0;
+        for(int panel=0;panel<8;panel++)for(int hand=0;hand<2;hand++){
+            java.util.List<float[]> leaf=new java.util.ArrayList<>();
+            leaf.add(new float[]{0,0,0,0,0,0,0,0});leaf.add(new float[]{1,0,0,0,0,0,0,0});leaf.add(new float[]{1,2,0,0,0,0,0,0});leaf.add(new float[]{0,2,0,0,0,0,0,0});
+            java.util.List<float[]> blade=iris.clip(leaf,hand,panel);
+            for(int v=0;v<blade.size();v++){float[] a=blade.get(v),b=blade.get((v+1)%blade.size());area+=(a[0]*b[1]-b[0]*a[1])/2;}
+            double px=iris.pivotX(panel),py=iris.pivotY(panel);
+            check(iris.shiftX(panel,1)==0&&iris.shiftY(panel,1)==0&&(Math.abs(px-1)>.999||Math.abs(py-1)>.999)&&px>=-1e-9&&px<=2+1e-9&&py>=-1e-9&&py<=2+1e-9,"blade "+panel+" pivots on the door edge: "+px+","+py);
+        }
+        check(Math.abs(Math.abs(area)-4)<1e-4,"blades cover the door exactly: "+area);
+        check(iris.twist(0)==0&&iris.twist(1)>0&&com.vandorlabs.render.DoorPanelSplit.DIAGONAL.twist(1)==0,"only the iris twists");
+        check(iris.scale(0)==1&&iris.scale(1)==0&&com.vandorlabs.render.DoorPanelSplit.DIAGONAL.scale(1)==1,"iris blades are gone when open");
+        int frame=4;
+        check(com.vandorlabs.render.LargeDoorGeometry.boxes(true,true,SpaceDoorData.IRIS,false,0,3).size()==frame+1
+                &&com.vandorlabs.render.LargeDoorGeometry.boxes(true,true,SpaceDoorData.IRIS,true,0,3).size()==frame,"closed iris blocks the opening, open iris leaves the frame only");
     }
     private static void splitGeometry(){
         for(boolean frame:new boolean[]{false,true})for(int facing=0;facing<4;facing++){

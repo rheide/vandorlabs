@@ -116,7 +116,7 @@ public class GuiSpaceDoor extends GuiMaterialPicker {
 
         if (button.id==1) { if (channel()>=0) { sendUpdate(); mc.player.closeScreen(); } return; }
         if (button.id==10) {
-            motion=SpaceDoorDialog.nextMotion(motion,tile instanceof com.vandorlabs.tiles.TileEntityLargeProgrammableDoor,GuiOptionCycle.direction());
+            motion=SpaceDoorDialog.nextMotion(motion,tile instanceof com.vandorlabs.tiles.TileEntityLargeProgrammableDoor,GuiOptionCycle.direction(),true);
             motionButton.displayString=motion.label;
             updateHingeButton();
         }

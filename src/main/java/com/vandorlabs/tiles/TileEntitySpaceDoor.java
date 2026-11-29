@@ -139,7 +139,7 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
     public int getSlideDirection() { return slideDirection; }
     public static boolean validSlideDirection(int value) { return com.vandorlabs.persistence.SpaceDoorData.validDirection(value,true); }
     public boolean isXSplit(){return panelSplit()==DoorPanelSplit.DIAGONAL;}
-    public DoorPanelSplit panelSplit(){return this instanceof TileEntityLargeProgrammableDoor&&isSliding()?DoorPanelSplit.forDirection(slideDirection):null;}
+    public DoorPanelSplit panelSplit(){return isSliding()&&(this instanceof TileEntityLargeProgrammableDoor||slideDirection==com.vandorlabs.persistence.SpaceDoorData.IRIS)?DoorPanelSplit.forDirection(slideDirection):null;}
     public boolean acceptsSlideDirection(int direction){return com.vandorlabs.persistence.SpaceDoorData.validDirection(direction,this instanceof TileEntityLargeProgrammableDoor);}
     public double verticalTravel() {
         return com.vandorlabs.persistence.SpaceDoorData.verticalTravel(framed,slideDirection);
@@ -258,7 +258,7 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
         faceTexture=tag.hasKey("DoorFaceTexture",3) && tag.getInteger("DoorFaceTexture")>=0?ScreenHousingTextures.clamp(tag.getInteger("DoorFaceTexture")):-1;
         com.vandorlabs.persistence.SpaceDoorData data=com.vandorlabs.persistence.SpaceDoorData.read(
                 new com.vandorlabs.persistence.NbtPrimitiveData(tag));
-        design=data.design; detail=data.detail; framed=data.framed; slideDirection=data.direction==com.vandorlabs.persistence.SpaceDoorData.VERTICAL_SPLIT&&!acceptsSlideDirection(data.direction)?0:data.direction;
+        design=data.design; detail=data.detail; framed=data.framed; slideDirection=!acceptsSlideDirection(data.direction)?0:data.direction;
         middle=data.middle; sliding=data.sliding;
         placementDepth = tag.hasKey("SpaceDoorPlacementDepth", 3)
                 ? Math.max(0, Math.min(2, tag.getInteger("SpaceDoorPlacementDepth")))

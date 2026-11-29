@@ -45,6 +45,9 @@ which every agent session loads.
 - Vehicle VBOs must retain an immutable copy of their build format and derive pointer strides/offsets from it. Shader format changes invalidate cached meshes. Preserve extended component payloads when combining records; OptiFine's addVertexData rewrites block/entity IDs. The focused render-regressions client checks vanilla/extended record parity separately from hardware shader-pack acceptance.
 - Filled diagonal caps and adjacent flat wall contacts must be tested on actual emitted geometry for Inside/Outside/Both fills, all facings and inverted placement. A narrow flat wall does not seal the wider filled cap.
 
+- Iris doors (DoorPanelSplit.IRIS) turn and scale each blade about its rim pivot in the Forge TESR, so they are kept
+  out of OpaqueDoorBatch; the right leaf's frame starts at the door centre. The shared dialog list (NeoForge)
+  does not offer Iris. Check door motion changes with `large-door-iris` and `doors`.
 - The Maxwell engine sound streams raw PCM into Minecraft's paulscode sound system (MaxwellSoundPlayer, via
   reflected SoundManager fields). Feeding is paced against wall-clock time with a short lead; check it with
   the `maxwell-sound` focus, which also writes WAV renders of each variant.

@@ -4,9 +4,17 @@ import com.vandorlabs.render.SpaceDoorMotion;
 import java.util.Arrays;
 
 public final class SpaceDoorDialogTest {
+    /** Forge's Large Door list ends with Iris; the shared list (NeoForge) does not offer it. */
+    static void iris(){
+        need(SpaceDoorDialog.nextMotion(SpaceDoorMotion.X_SPLIT,true,1,true)==SpaceDoorMotion.IRIS&&SpaceDoorDialog.nextMotion(SpaceDoorMotion.IRIS,true,1,true)==SpaceDoorMotion.ROTATING
+                &&SpaceDoorDialog.nextMotion(SpaceDoorMotion.ROTATING,true,-1,true)==SpaceDoorMotion.IRIS,"Iris both directions on Forge Large Doors");
+        need(SpaceDoorDialog.nextMotion(SpaceDoorMotion.X_SPLIT,true,1)==SpaceDoorMotion.ROTATING&&SpaceDoorDialog.nextMotion(SpaceDoorMotion.SIDEWAYS,false,1,false)==SpaceDoorMotion.UP,"the shared list has no Iris");
+        need(SpaceDoorDialog.nextMotion(SpaceDoorMotion.DOWN,false,1,true)==SpaceDoorMotion.IRIS&&SpaceDoorDialog.nextMotion(SpaceDoorMotion.IRIS,false,1,true)==SpaceDoorMotion.ROTATING,"Forge regular doors offer Iris after Sliding Down");
+    }
     private static void need(boolean value,String why){if(!value)throw new AssertionError(why);}
     public static void main(String[] args){int cases=0;SpaceDoorMotion[] motions=SpaceDoorMotion.values();
         for(int design=0;design<30;design++){boolean glass=design==15||design==16||design==29;need(SpaceDoorDialog.glassPage(design)==glass,"editor subset unchanged");int[] pages=SpaceDoorDialog.pages(design);need(Arrays.equals(pages,glass?new int[]{0,1,4,3,2}:new int[]{0,1,3,2}),"historical tab order/indices");pages[0]=99;need(SpaceDoorDialog.pages(design)[0]==0,"tab arrays owned by caller");}
+        iris();
         for(boolean large:new boolean[]{false,true}){
             SpaceDoorMotion[] order=large?new SpaceDoorMotion[]{motions[0],motions[1],motions[2],motions[3],motions[5],motions[4]}
                     :Arrays.copyOf(motions,4);

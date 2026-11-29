@@ -411,9 +411,15 @@ case "${1:-}" in
         elif [ "$TARGET" = canopy-stretch ]; then
             PREFIX=canopy-stretch
             export VANDOR_LABS_CANOPY_STRETCH_ONLY=true VANDOR_LABS_LARGE_CANOPY_CHECKS_ONLY=true
+        elif [ "$TARGET" = doors ]; then
+            PREFIX=doors_live
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.doorChecksOnly=true"
         elif [ "$TARGET" = wheel-motion ]; then
             PREFIX=wheel_motion
             export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.wheelMotionChecksOnly=true"
+        elif [ "$TARGET" = large-door-iris ]; then
+            PREFIX=large_door_iris
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.largeDoorIrisChecksOnly=true"
         elif [ "$TARGET" = maxwell-sound ]; then
             PREFIX=maxwell_sound
             export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.maxwellSoundChecksOnly=true"
@@ -1399,8 +1405,16 @@ PYIMAGE
         test -s "$RUN_OUT/canopy-stretch-canopy.png" && test -s "$RUN_OUT/canopy-stretch-long.png"
         exit 0
     fi
+    if [ "$TARGET" = doors ]; then
+        grep -q 'programmable-doors-live PASS' "$RUN_OUT/client.log"
+        exit 0
+    fi
     if [ "$TARGET" = wheel-motion ]; then
         grep -q 'wheel-motion-client PASS' "$RUN_OUT/client.log"
+        exit 0
+    fi
+    if [ "$TARGET" = large-door-iris ]; then
+        grep -q 'large-door-iris PASS' "$RUN_OUT/client.log"
         exit 0
     fi
     if [ "$TARGET" = maxwell-sound ]; then

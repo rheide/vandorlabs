@@ -9,8 +9,13 @@ public final class SpaceDoorDialog {
     private static final String[] PAGE_LABELS={"Door","Frame","Redstone","Security","Glass"},PANELS={"Off","On","Both"},POSITIONS={"Middle","Near","Far"};
     private static final SpaceDoorMotion[] ORDINARY_MOTIONS={SpaceDoorMotion.ROTATING,
             SpaceDoorMotion.SIDEWAYS,SpaceDoorMotion.UP,SpaceDoorMotion.DOWN};
+    private static final SpaceDoorMotion[] ORDINARY_IRIS_MOTIONS={SpaceDoorMotion.ROTATING,
+            SpaceDoorMotion.SIDEWAYS,SpaceDoorMotion.UP,SpaceDoorMotion.DOWN,SpaceDoorMotion.IRIS};
     private static final SpaceDoorMotion[] LARGE_MOTIONS={SpaceDoorMotion.ROTATING,
             SpaceDoorMotion.SIDEWAYS,SpaceDoorMotion.UP,SpaceDoorMotion.DOWN,SpaceDoorMotion.VERTICAL_SPLIT,SpaceDoorMotion.X_SPLIT};
+    /** Forge 1.12.2 also offers Iris on Large Doors; its blades turn in the door plane, which only that renderer draws. */
+    private static final SpaceDoorMotion[] LARGE_IRIS_MOTIONS={SpaceDoorMotion.ROTATING,
+            SpaceDoorMotion.SIDEWAYS,SpaceDoorMotion.UP,SpaceDoorMotion.DOWN,SpaceDoorMotion.VERTICAL_SPLIT,SpaceDoorMotion.X_SPLIT,SpaceDoorMotion.IRIS};
     private static final int[] SECURITY_ORDER={0,2,3,4,1};
     private SpaceDoorDialog(){}
     /** This editor's historical subset is narrower than the renderer's hasGlassDesign policy. */
@@ -21,8 +26,9 @@ public final class SpaceDoorDialog {
     public static String positionLabel(int depth){return "Pos: "+POSITIONS[depth];}
     public static boolean hingesEnabled(SpaceDoorMotion motion){return !motion.sliding;}
     public static String hingesLabel(SpaceDoorMotion motion,boolean hinges){return !motion.sliding&&hinges?"Hinges: On":"Hinges: Off";}
-    public static SpaceDoorMotion nextMotion(SpaceDoorMotion motion,boolean large,int direction){
-        SpaceDoorMotion[] choices=large?LARGE_MOTIONS:ORDINARY_MOTIONS;
+    public static SpaceDoorMotion nextMotion(SpaceDoorMotion motion,boolean large,int direction){return nextMotion(motion,large,direction,false);}
+    public static SpaceDoorMotion nextMotion(SpaceDoorMotion motion,boolean large,int direction,boolean iris){
+        SpaceDoorMotion[] choices=large?(iris?LARGE_IRIS_MOTIONS:LARGE_MOTIONS):iris?ORDINARY_IRIS_MOTIONS:ORDINARY_MOTIONS;
         for(int i=0;i<choices.length;i++)if(choices[i]==motion)return choices[DialogInput.cycle(i,choices.length,direction)];
         return choices[DialogInput.cycle(0,choices.length,direction)];
     }

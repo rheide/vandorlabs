@@ -47,7 +47,8 @@ public final class OpaqueDoorBatch {
         if (!(state.getBlock() instanceof BlockConfigurableSpaceDoor)
                 || tile instanceof com.vandorlabs.tiles.TileEntityLargeProgrammableDoor && (!((com.vandorlabs.tiles.TileEntityLargeProgrammableDoor)tile).isAnchor()
                     || ((com.vandorlabs.tiles.TileEntityLargeProgrammableDoor)tile).isHorizontal()
-                    || ((com.vandorlabs.tiles.TileEntityLargeProgrammableDoor)tile).joins())) return false;
+                    || ((com.vandorlabs.tiles.TileEntityLargeProgrammableDoor)tile).joins())
+                || tile.panelSplit()==com.vandorlabs.render.DoorPanelSplit.IRIS) return false; // Iris blades turn in the door plane.
         state=state.getBlock().getActualState(state,tile.getWorld(),tile.getPos());
         if(state.getValue(BlockVandorDoor.HALF)!=BlockDoor.EnumDoorHalf.LOWER)return false;
         boolean paired=state.getValue(BlockConnectingDetailedDoor.PAIRED);

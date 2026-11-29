@@ -347,6 +347,12 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
             GlStateManager.translate(size*across*split.shiftX(panel,travel),
                     size*split.shiftY(panel,travel),tile.positionOffset());
             GlStateManager.scale(size*across,size,1);
+            if(split==com.vandorlabs.render.DoorPanelSplit.IRIS){
+                // The right leaf's frame starts at the door centre: one unscaled unit along the two-leaf square.
+                double u=split.pivotX(panel)-(right?1:0),v=split.pivotY(panel),scale=split.scale(progress);
+                if(scale<=1e-4){GlStateManager.popMatrix();continue;}
+                GlStateManager.translate(u,v,0);GlStateManager.rotate((float)split.twist(progress),0,0,1);GlStateManager.scale(scale,scale,1);GlStateManager.translate(-u,-v,0);
+            }
             BufferBuilder buffer=Tessellator.getInstance().getBuffer();buffer.begin(GL11.GL_QUADS,BlockSurfaceFormat.get());
             panels[panel].drawColored(buffer,light>>>16,light&65535,1,1,1,part==2&&tile.hasGlassOverride()?com.vandorlabs.tiles.GlassMaterials.opacity(tile.glassAppearance().material,tile.glassAppearance().tint):1);Tessellator.getInstance().draw();GlStateManager.popMatrix();
         }

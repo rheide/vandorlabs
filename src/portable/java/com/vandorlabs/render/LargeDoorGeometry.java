@@ -19,6 +19,10 @@ public final class LargeDoorGeometry {
         if(frame){add(result,0,0,z0,jamb,3,z1,depth,facing,0,0,0,0,0);add(result,3-jamb,0,z0,3,3,z1,depth,facing,0,0,0,0,0);add(result,jamb,0,z0,3-jamb,jamb,z1,depth,facing,0,0,0,0,0);add(result,jamb,3-jamb,z0,3-jamb,3,z1,depth,facing,0,0,0,0,0);}
         double low=frame?jamb:0,high=frame?3-jamb:3;
         if(sliding&&direction==SpaceDoorData.X_SPLIT)addXPanels(result,low,high,open,depth,facing,frame);
+        else if(sliding&&direction==SpaceDoorData.IRIS){
+            // Open iris blades retract fully into the surround; only the frame remains.
+            if(!open)add(result,low,low,7/16.0,high,high,9/16.0,depth,facing,0,0,0,0,0);
+        }
         else if(sliding&&direction==SpaceDoorData.VERTICAL_SPLIT) {
             double size=1.5;
             double travel=size*DoorPanelSplit.travel(open?1:0,frame,size);

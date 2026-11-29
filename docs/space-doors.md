@@ -88,6 +88,12 @@ The Large Programmable Door needs a clear 3×3 opening and three solid supports 
 Choose **Sliding Sideways** to move the left and right halves away from a
 vertical seam. **Sliding Split** moves the upper and lower halves away from a
 horizontal seam. **Sliding X** retracts four triangular panels toward the edges.
+On Forge, **Iris** opens like a camera shutter: eight blades swing about the door's edge and shrink into it,
+leaving only the frame. Large Doors and regular Programmable Doors offer Iris; on a regular door it is meant for a
+paired double door, where both leaves form one iris. An open Iris leaves the opening clear.
+
+![Iris on a paired Programmable Door and a Large Programmable Door: closed, opening and open](images/gallery/version-3.1/door-iris.png)
+
 On a horizontal door these motions rotate with the opening.
 
 Turn **Join** on in the Door tab of each module to form a larger opening.

@@ -7,14 +7,40 @@ import java.util.List;
 /** Clip Large Door artwork in unscaled, two-leaf coordinates and move the pieces apart. */
 public enum DoorPanelSplit {
     DIAGONAL(new double[][][]{{{-1,1,0},{-1,-1,2}},{{1,-1,0},{1,1,-2}},{{-1,1,0},{1,1,-2}},{{1,-1,0},{-1,-1,2}}}),
-    VERTICAL(new double[][][]{{{0,-1,1}},{{0,1,-1}}});
+    VERTICAL(new double[][][]{{{0,-1,1}},{{0,1,-1}}}),
+    /** Eight 45-degree wedges about the centre, like camera-shutter blades. */
+    IRIS(irisPlanes());
+
+    /** Iris blades swing this far about their rim pivots while they shrink into the rim. */
+    public static final double IRIS_TWIST_DEGREES=55;
+    private static final int IRIS_BLADES=8;
+
+    private static double[][][] irisPlanes(){
+        double[][][] planes=new double[IRIS_BLADES][][];
+        for(int blade=0;blade<IRIS_BLADES;blade++){
+            double a=2*Math.PI*blade/IRIS_BLADES,b=2*Math.PI*(blade+1)/IRIS_BLADES;
+            // Inside the wedge between rays a and b from the centre (1, 1).
+            planes[blade]=new double[][]{{-Math.sin(a),Math.cos(a),Math.sin(a)-Math.cos(a)},{Math.sin(b),-Math.cos(b),Math.cos(b)-Math.sin(b)}};
+        }
+        return planes;
+    }
+    private static double bisector(int panel){return 2*Math.PI*(panel+.5)/IRIS_BLADES;}
+    /** Where an iris blade's bisector meets the edge of the two-leaf square: the blade's rim pivot. */
+    public double pivotX(int panel){double m=bisector(panel);return 1+Math.cos(m)*rim(m);}
+    public double pivotY(int panel){double m=bisector(panel);return 1+Math.sin(m)*rim(m);}
+    private static double rim(double angle){return 1/Math.max(Math.abs(Math.cos(angle)),Math.abs(Math.sin(angle)));}
+    /**
+     * Iris blades shrink toward their rim pivots as they open, so they stay inside the door outline and are gone
+     * when fully open (a convex blade scaled about a point on its own edge stays inside itself).
+     */
+    public double scale(double progress){return this==IRIS?Math.max(0,1-progress):1;}
 
     private final double[][][] planes;
 
     DoorPanelSplit(double[][][] planes) { this.planes=planes; }
 
     public static DoorPanelSplit forDirection(int direction) {
-        return direction==SpaceDoorData.VERTICAL_SPLIT?VERTICAL:direction==SpaceDoorData.X_SPLIT?DIAGONAL:null;
+        return direction==SpaceDoorData.VERTICAL_SPLIT?VERTICAL:direction==SpaceDoorData.X_SPLIT?DIAGONAL:direction==SpaceDoorData.IRIS?IRIS:null;
     }
 
     public int panelCount() { return planes.length; }
@@ -26,10 +52,14 @@ public enum DoorPanelSplit {
     }
 
     public double shiftX(int panel,double travel) {
+        if(this==IRIS)return 0;
         return this==DIAGONAL?(panel==0?-travel:panel==1?travel:0):0;
     }
+    /** In-plane turn of an iris blade about its rim pivot, in degrees. */
+    public double twist(double progress){return this==IRIS?IRIS_TWIST_DEGREES*progress:0;}
 
     public double shiftY(int panel,double travel) {
+        if(this==IRIS)return 0;
         if(this==VERTICAL)return panel==0?-travel:travel;
         return panel==2?travel:panel==3?-travel:0;
     }

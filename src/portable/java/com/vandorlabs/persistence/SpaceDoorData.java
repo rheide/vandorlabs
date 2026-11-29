@@ -3,7 +3,7 @@ package com.vandorlabs.persistence;
 /** Stable appearance indices: append designs, never reorder existing entries. */
 public final class SpaceDoorData {
     public static final int TRIGGER_DISABLED=0, TRIGGER_REDSTONE_ON=1, TRIGGER_REDSTONE_OFF=2;
-    public static final int X_SPLIT=3, VERTICAL_SPLIT=4;
+    public static final int X_SPLIT=3, VERTICAL_SPLIT=4, IRIS=5;
     public final int design,detail,direction;
     public final int trigger;
     public final boolean framed,sliding;
@@ -35,7 +35,8 @@ public final class SpaceDoorData {
         this.trigger=validTrigger(trigger)?trigger:TRIGGER_DISABLED;
     }
     public static boolean validDirection(int direction,boolean large) {
-        return direction>=0&&direction<=(large?VERTICAL_SPLIT:2);
+        // Iris also works on regular doors, best as a paired double door.
+        return direction>=0&&direction<=(large?IRIS:2)||direction==IRIS;
     }
     public static boolean validTrigger(int trigger) { return trigger>=TRIGGER_DISABLED && trigger<=TRIGGER_REDSTONE_OFF; }
     public static boolean openForSignal(int trigger,boolean powered) {
