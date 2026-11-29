@@ -28,6 +28,12 @@ public class BlockConfigurableSpaceDoor extends BlockSpaceDoor {
                 new net.minecraftforge.common.property.IUnlistedProperty<?>[]{DoorChunkState.PROPERTY});
     }
 
+    /** Prepared door glass is drawn with the translucent terrain layer. */
+    @Override public boolean canRenderInLayer(IBlockState state,net.minecraft.util.BlockRenderLayer layer){
+        // The same choice as the client-only getBlockLayer, without referencing it from common code.
+        return layer==(cutout?net.minecraft.util.BlockRenderLayer.CUTOUT:net.minecraft.util.BlockRenderLayer.SOLID)
+                ||layer==net.minecraft.util.BlockRenderLayer.TRANSLUCENT;
+    }
     /** A door at rest carries its prepared geometry into the chunk build; see {@link DoorChunkState}. */
     @Override public IBlockState getExtendedState(IBlockState state,net.minecraft.world.IBlockAccess world,BlockPos pos) {
         if(!(state instanceof net.minecraftforge.common.property.IExtendedBlockState)
@@ -37,7 +43,14 @@ public class BlockConfigurableSpaceDoor extends BlockSpaceDoor {
         DoorChunkState prepared=((TileEntitySpaceDoor)raw).chunkState;
         if(prepared==null||!prepared.matches(state))return state;
         prepared.emitted();
-        return ((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(DoorChunkState.PROPERTY,prepared);
+        return ((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(DoorChunkState.PROPERTY,prepared.lit(WallChunkState.buildLight(world,pos)));
+    }
+    @Override public int getPackedLightmapCoords(IBlockState state,net.minecraft.world.IBlockAccess world,BlockPos pos){
+        if(state instanceof net.minecraftforge.common.property.IExtendedBlockState){
+            DoorChunkState prepared=((net.minecraftforge.common.property.IExtendedBlockState)state).getValue(DoorChunkState.PROPERTY);
+            if(prepared!=null&&prepared.light>=0)return prepared.light;
+        }
+        return super.getPackedLightmapCoords(state,world,pos);
     }
 
     @Override public IBlockState getStateForPlacement(World world, BlockPos pos,

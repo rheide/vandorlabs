@@ -314,7 +314,7 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
                 // A door at rest whose geometry is already in its chunk section needs no
                 // opaque tile pass, and no per-tile shader overhead with it.
                 com.vandorlabs.blocks.DoorChunkState prepared=chunkState;
-                if(pass==0&&prepared!=null&&prepared.settled()&&prepared.open==((getBlockMetadata()&4)!=0))return false;
+                if(prepared!=null&&(pass==0||prepared.translucent!=null)&&prepared.settled()&&prepared.open==((getBlockMetadata()&4)!=0))return false;
                 return (getBlockMetadata()&8)==0;
             }
             if(getClass()==TileEntityLargeProgrammableDoor.class

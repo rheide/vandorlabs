@@ -17,7 +17,10 @@ public final class DoorChunkModel implements IBakedModel {
     @Override public List<BakedQuad> getQuads(IBlockState state,EnumFacing side,long seed){
         if(side==null&&state instanceof IExtendedBlockState){
             DoorChunkState prepared=((IExtendedBlockState)state).getValue(DoorChunkState.PROPERTY);
-            if(prepared!=null)return (List<BakedQuad>)prepared.mesh;
+            if(prepared!=null){
+                Object layer=net.minecraftforge.client.MinecraftForgeClient.getRenderLayer()==net.minecraft.util.BlockRenderLayer.TRANSLUCENT?prepared.translucent:prepared.mesh;
+                return layer==null?Collections.<BakedQuad>emptyList():(List<BakedQuad>)layer;
+            }
         }
         return delegate.getQuads(state,side,seed);
     }

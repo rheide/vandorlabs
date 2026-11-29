@@ -53,8 +53,16 @@ public final class DoorChunkBake {
         }
         int panel=BlockConfigurableSpaceDoor.panelSide(tile.getWorld(),tile.getPos(),actual).ordinal();
         if(prepared==null||!prepared.matches(actual)||prepared.panelSide!=panel){
-            List<BakedQuad> quads=capture(tile,actual,open);
-            tile.chunkState=quads==null?null:new DoorChunkState(actual,panel,quads);
+            List<BakedQuad> quads=capture(tile,actual,open),glass=null;
+            if(quads!=null&&tile.hasGlass()&&!tile.opaqueGlass()){
+                List<int[]> records=new ArrayList<>();
+                if(OpaqueDoorBatch.drawGlass(tile,actual,open?1F:0F,vertices->records.add(vertices.clone()))){
+                    int total=0;for(int[] r:records)total+=r.length;int[] all=new int[total];int at=0;
+                    for(int[] r:records){System.arraycopy(r,0,all,at,r.length);at+=r.length;}
+                    glass=ChunkQuads.fromRecords(all);
+                }
+            }
+            tile.chunkState=quads==null?null:new DoorChunkState(actual,panel,quads,glass);
             if(quads!=null){PREPARED.add(tile);DoorChunkBake.prepared++;}
             tile.getWorld().markBlockRangeForRenderUpdate(tile.getPos(),tile.getPos());
             return false;

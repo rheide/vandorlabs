@@ -179,6 +179,27 @@ public final class OpaqueDoorBatch {
         if(side!=SpaceDoorControlPanel.Side.NONE)
             panel(tile,side).draw(buffer,facing,x,y,z,tile.positionOffset(),light,0,0,0,0,0,size,leafOffset);
     }
+    /**
+     * The translucent glass of a door at the given pose, transformed like its leaf, for chunk
+     * glazing. Returns false when it cannot be prepared; the tile then keeps drawing its glass.
+     */
+    static boolean drawGlass(TileEntitySpaceDoor tile,IBlockState state,float progress,Sink sink){
+        if(tile.panelSplit()!=null)return false;
+        boolean paired=state.getValue(BlockConnectingDetailedDoor.PAIRED);
+        boolean right=state.getValue(BlockVandorDoor.HINGE)==BlockDoor.EnumHingePosition.LEFT;
+        BlockDetailedDoor motion=tile.model(tile.isSliding()).getVisualModel(state);
+        double shiftX=0,shiftY=0,pivotX=0,pivotZ=0,angle=0;
+        if(tile.isSliding()&&tile.getSlideDirection()!=0)shiftY=tile.verticalTravel()*progress;
+        else{
+            DoorLeafTransform pose=DoorLeafTransform.calculate(tile.isSliding(),motion.getSlide(right),motion.getPivot(right),motion.getPivotZ(),motion.getAngle(right),progress);
+            shiftX=pose.translateX;pivotX=pose.pivotX;pivotZ=pose.pivotZ;angle=pose.angleDegrees;
+        }
+        DoorRenderModels.Entry entry=DoorRenderModels.get(state.getBlock(),tile.metadata(paired,right,2));
+        Mesh mesh=prepare(entry,DoorGlassModel.get(entry.model,tile,1,1));
+        if(mesh==null)return false;
+        mesh.draw(sink,state.getValue(BlockVandorDoor.FACING),0,0,0,tile.positionOffset(),0,shiftX,shiftY,pivotX,pivotZ,angle,1,0);
+        return true;
+    }
     /** Keep the fast batch's endpoint identical to the ordinary TESR and collision geometry. */
     static void drawXPanels(StaticSurfaceMesh[] panels,boolean framed,EnumFacing facing,float progress,
             double x,double y,double z,double depth,int light,double size,double leafOffset,BufferBuilder buffer) {
@@ -197,6 +218,10 @@ public final class OpaqueDoorBatch {
         private final boolean panel;
         private final ThreadLocal<int[]> work;
         Mesh(int[] source,boolean panel){this.source=source;this.panel=panel;work=ThreadLocal.withInitial(()->source.clone());}
+        void draw(BufferBuilder buffer,EnumFacing facing,double x,double y,double z,double depth,int light,
+                double shiftX,double shiftY,double pivotX,double pivotZ,double angle,double size,double leafOffset) {
+            draw((Sink)buffer::addVertexData,facing,x,y,z,depth,light,shiftX,shiftY,pivotX,pivotZ,angle,size,leafOffset);
+        }
         void draw(Sink buffer,EnumFacing facing,double x,double y,double z,double depth,int light,
                 double shiftX,double shiftY,double pivotX,double pivotZ,double angle,double size,double leafOffset) {
             int[] out=work.get();
