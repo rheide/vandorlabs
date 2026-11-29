@@ -23,6 +23,12 @@ public final class SynthesisDigitizeChecks {
         for(Block block:new Block[]{Blocks.STONE,Blocks.DIRT,Blocks.PLANKS,Blocks.GLASS,Blocks.STONE_SLAB,Blocks.WOODEN_SLAB,Blocks.TRAPDOOR,Blocks.IRON_TRAPDOOR,Blocks.FURNACE,Blocks.CRAFTING_TABLE,Blocks.BRICK_BLOCK,Blocks.REDSTONE_BLOCK})need(BlockRecipeData.eligible(new ItemStack(block)),"vanilla sample "+block);
         for(Block block:new Block[]{Blocks.LOG,Blocks.LOG2,Blocks.LEAVES,Blocks.LEAVES2,Blocks.SAPLING,Blocks.WHEAT,Blocks.CACTUS,Blocks.PUMPKIN,Blocks.BED,Blocks.OAK_DOOR,Blocks.CHEST,Blocks.ENDER_CHEST,Blocks.TORCH})need(!BlockRecipeData.eligible(new ItemStack(block)),"excluded organic/multipart/nonregular "+block);
         for(Block block:ModBlocks.BLOCKS)if(Item.getItemFromBlock(block)!=net.minecraft.init.Items.AIR&&(block instanceof BlockConstructorCore||block instanceof BlockPropulsionLight||block instanceof BlockRampController||block instanceof BlockVehicleController))need(BlockRecipeData.eligible(new ItemStack(block)),"supported machine/controller "+block);
+        ItemStack learnedCore=new ItemStack(ModItems.DATA_CHIP);
+        BlockRecipeData.write(learnedCore,new ItemStack(Block.getBlockFromName("vandorlabs:assembly_press_core")));
+        tile.setInventorySlotContents(0,learnedCore);
+        tile.selectDesign(tile.builderRecipeIndex(BlockRecipeData.ID));
+        need(tile.selectedRecipeCost()==SynthesisRecipePolicy.requiredRf("synthesis_tower","assembly_press_core"),"chip and catalog charge the same Core price");
+        tile.setInventorySlotContents(0,ItemStack.EMPTY);
         for(int preset=0;preset<4;preset++)need(BlockRecipeData.eligible(AppliancePresets.stack(preset)),"configured programmable AC faces "+preset);
         ItemStack inventory=new ItemStack(Blocks.FURNACE);NBTTagCompound data=new NBTTagCompound(),contents=new NBTTagCompound();contents.setTag("Items",new NBTTagList());data.setTag("BlockEntityTag",contents);inventory.setTagCompound(data);need(!BlockRecipeData.eligible(inventory),"never digitize inventories");
         need(tile.setDigitizing(true),"idle tower enters Digitize");ItemStack sample=new ItemStack(Blocks.STONE_SLAB,1,3);
