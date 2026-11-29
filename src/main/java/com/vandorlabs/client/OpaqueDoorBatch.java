@@ -47,7 +47,15 @@ public final class OpaqueDoorBatch {
      */
     static boolean chunkEligible(TileEntitySpaceDoor tile) {
         // Translucent glass stays in the tile's pass-1 draw; only its opaque frame and leaf are baked.
-        return tile.getClass()==TileEntitySpaceDoor.class && !tile.hasCompanyGlass() && geometry(tile,!tile.opaqueGlass());
+        // Large Door anchors qualify through the same unjoined, upright conditions as the tile batch.
+        return (tile.getClass()==TileEntitySpaceDoor.class||tile.getClass()==com.vandorlabs.tiles.TileEntityLargeProgrammableDoor.class)
+                && !tile.hasCompanyGlass() && geometry(tile,!tile.opaqueGlass());
+    }
+    /** The whole door at a pose, as the tile batch draws it: both leaves of a Large Door. */
+    static void drawAll(TileEntitySpaceDoor tile,IBlockState state,float progress,Sink sink) {
+        if(tile instanceof com.vandorlabs.tiles.TileEntityLargeProgrammableDoor){
+            for(int hand=0;hand<2;hand++)drawLeaf(tile,state.withProperty(BlockVandorDoor.HINGE,hand==0?BlockDoor.EnumHingePosition.RIGHT:BlockDoor.EnumHingePosition.LEFT),progress,0,0,0,sink,1.5,hand*1.5);
+        }else drawLeaf(tile,state,progress,0,0,0,sink,1,0);
     }
     /** Diagnostic only: the first chunk-eligibility condition a door fails, or null. */
     static String chunkReason(TileEntitySpaceDoor tile) {

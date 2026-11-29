@@ -34,16 +34,16 @@ public final class DoorChunkBake {
     private static final int SWEEP_TICKS=10;
     private static final Set<TileEntitySpaceDoor> PREPARED=Collections.newSetFromMap(new WeakHashMap<>());
     private static int ticks;
-    static long prepared,skipped,ineligible,returned;
+    static long prepared,skipped,ineligible,returned,uncontained;
     private static final Map<net.minecraft.util.math.BlockPos,String> REASONS=new HashMap<>();
     static String diagnostics(){
         Map<String,Integer> counts=new TreeMap<>();for(String r:REASONS.values())counts.merge(String.valueOf(r),1,Integer::sum);
-        return "door-chunk prepared="+prepared+" skippedDraws="+skipped+" ineligibleDraws="+ineligible+" returned="+returned+" tracked="+PREPARED.size()+" sampleReasons="+counts;
+        return "door-chunk prepared="+prepared+" uncontained="+uncontained+" skippedDraws="+skipped+" ineligibleDraws="+ineligible+" returned="+returned+" tracked="+PREPARED.size()+" sampleReasons="+counts;
     }
 
     /** @return true when the section already shows this door at rest, so the tile may skip drawing. */
     static boolean covered(TileEntitySpaceDoor tile,IBlockState actual,float progress){
-        if(!enabled||tile.getClass()!=TileEntitySpaceDoor.class)return false;
+        if(!enabled||tile.getClass()!=TileEntitySpaceDoor.class&&tile.getClass()!=com.vandorlabs.tiles.TileEntityLargeProgrammableDoor.class)return false;
         boolean open=actual.getValue(BlockVandorDoor.OPEN);
         DoorChunkState prepared=tile.chunkState;
         if(progress!=(open?1F:0F)||!OpaqueDoorBatch.chunkEligible(tile)){
@@ -54,29 +54,32 @@ public final class DoorChunkBake {
         int panel=BlockConfigurableSpaceDoor.panelSide(tile.getWorld(),tile.getPos(),actual).ordinal();
         if(prepared==null||!prepared.matches(actual)||prepared.panelSide!=panel){
             List<BakedQuad> quads=capture(tile,actual,open),glass=null;
-            if(quads!=null&&tile.hasGlass()&&!tile.opaqueGlass()){
+            boolean large=tile instanceof com.vandorlabs.tiles.TileEntityLargeProgrammableDoor;
+            if(quads!=null&&!large&&tile.hasGlass()&&!tile.opaqueGlass()){
                 List<int[]> records=new ArrayList<>();
                 if(OpaqueDoorBatch.drawGlass(tile,actual,open?1F:0F,vertices->records.add(vertices.clone()))){
                     int total=0;for(int[] r:records)total+=r.length;int[] all=new int[total];int at=0;
                     for(int[] r:records){System.arraycopy(r,0,all,at,r.length);at+=r.length;}
-                    glass=ChunkQuads.fromRecords(all);
+                    glass=ChunkQuads.contained(all,tile.getPos())?ChunkQuads.fromRecords(all):null;
                 }
             }
-            tile.chunkState=quads==null?null:new DoorChunkState(actual,panel,quads,glass);
-            if(quads!=null){PREPARED.add(tile);DoorChunkBake.prepared++;}
+            // A door whose geometry leaves its section keeps its tile renderer; the empty snapshot
+            // records that for this state so the door is not captured again every frame.
+            tile.chunkState=new DoorChunkState(actual,panel,quads,quads==null?null:glass);
+            if(quads!=null){PREPARED.add(tile);DoorChunkBake.prepared++;}else uncontained++;
             tile.getWorld().markBlockRangeForRenderUpdate(tile.getPos(),tile.getPos());
             return false;
         }
-        if(prepared.settled()){skipped++;return true;}
+        if(prepared.mesh!=null&&prepared.settled()){skipped++;return true;}
         return false;
     }
 
     private static List<BakedQuad> capture(TileEntitySpaceDoor tile,IBlockState actual,boolean open){
         List<int[]> records=new ArrayList<>();
-        OpaqueDoorBatch.drawLeaf(tile,actual,open?1F:0F,0,0,0,vertices->records.add(vertices.clone()),1,0);
+        OpaqueDoorBatch.drawAll(tile,actual,open?1F:0F,vertices->records.add(vertices.clone()));
         int total=0;for(int[] r:records)total+=r.length;
         int[] all=new int[total];int at=0;for(int[] r:records){System.arraycopy(r,0,all,at,r.length);at+=r.length;}
-        return ChunkQuads.fromRecords(all);
+        return ChunkQuads.contained(all,tile.getPos())?ChunkQuads.fromRecords(all):null;
     }
 
     /** Return doors whose eligibility, pairing, panel or state no longer matches their geometry. */
@@ -89,7 +92,7 @@ public final class DoorChunkBake {
             if(prepared==null||tile.isInvalid()||tile.getWorld()!=world){it.remove();continue;}
             if(!world.isBlockLoaded(tile.getPos()))continue;
             IBlockState state=world.getBlockState(tile.getPos());
-            if(state.getBlock().getClass()!=BlockConfigurableSpaceDoor.class){tile.dropChunkState();it.remove();continue;}
+            if(!(state.getBlock() instanceof BlockConfigurableSpaceDoor)){tile.dropChunkState();it.remove();continue;}
             IBlockState actual=state.getBlock().getActualState(state,world,tile.getPos());
             if(!prepared.matches(actual)||!OpaqueDoorBatch.chunkEligible(tile)
                     ||BlockConfigurableSpaceDoor.panelSide(world,tile.getPos(),actual).ordinal()!=prepared.panelSide){returned++;tile.dropChunkState();it.remove();}

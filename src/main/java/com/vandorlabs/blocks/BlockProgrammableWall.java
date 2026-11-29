@@ -142,7 +142,7 @@ public class BlockProgrammableWall extends BlockAnimatedScreenSelector {
         if((getClass()==BlockProgrammableWall.class&&shape==Shape.PLAIN||shape==Shape.DIAGONAL&&(getClass()==BlockProgrammableWall.class||this instanceof BlockProgrammableDiagonalGlass))&&state instanceof net.minecraftforge.common.property.IExtendedBlockState){
             TileEntity raw=world.getTileEntity(pos);
             WallChunkState prepared=raw instanceof TileEntityAnimatedScreenSelector?((TileEntityAnimatedScreenSelector)raw).wallChunk:null;
-            if(prepared!=null&&prepared.matches(state)){prepared.emitted();return ((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(WallChunkState.PROPERTY,prepared.lit(WallChunkState.buildLight(world,pos)));}
+            if(prepared!=null&&prepared.mesh!=null&&prepared.matches(state)){prepared.emitted();return ((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(WallChunkState.PROPERTY,prepared.lit(WallChunkState.buildLight(world,pos)));}
         }
         return state;
     }

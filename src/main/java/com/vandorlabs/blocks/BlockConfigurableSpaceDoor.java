@@ -39,9 +39,9 @@ public class BlockConfigurableSpaceDoor extends BlockSpaceDoor {
         if(!(state instanceof net.minecraftforge.common.property.IExtendedBlockState)
                 ||state.getValue(HALF)!=BlockDoor.EnumDoorHalf.LOWER)return state;
         TileEntity raw=world.getTileEntity(pos);
-        if(raw==null||raw.getClass()!=TileEntitySpaceDoor.class)return state;
+        if(raw==null||raw.getClass()!=TileEntitySpaceDoor.class&&raw.getClass()!=com.vandorlabs.tiles.TileEntityLargeProgrammableDoor.class)return state;
         DoorChunkState prepared=((TileEntitySpaceDoor)raw).chunkState;
-        if(prepared==null||!prepared.matches(state))return state;
+        if(prepared==null||prepared.mesh==null||!prepared.matches(state))return state;
         prepared.emitted();
         return ((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(DoorChunkState.PROPERTY,prepared.lit(WallChunkState.buildLight(world,pos)));
     }

@@ -28,8 +28,8 @@ public final class WallChunkBake {
     private static final int SWEEP_TICKS=10;
     private static final Set<TileEntityAnimatedScreenSelector> PREPARED=Collections.newSetFromMap(new WeakHashMap<>());
     private static int ticks;
-    static long prepared,returned;
-    static String diagnostics(){return "wall-chunk prepared="+prepared+" returned="+returned+" tracked="+PREPARED.size();}
+    static long prepared,returned,uncontained;
+    static String diagnostics(){return "wall-chunk prepared="+prepared+" uncontained="+uncontained+" returned="+returned+" tracked="+PREPARED.size();}
     static void setEnabled(boolean value){
         enabled=value;
         if(!value){for(TileEntityAnimatedScreenSelector tile:new ArrayList<>(PREPARED))tile.dropWallChunk();PREPARED.clear();}
@@ -91,16 +91,20 @@ public final class WallChunkBake {
                 int[] pane=mesh.placedRecords(0,0,0,rotation,opaque?1F:com.vandorlabs.tiles.GlassMaterials.opacity(tile.getGlassMaterial(),tile.getGlassTint()));
                 int[] rails=frame==null?new int[0]:frame.placedRecords(0,0,0,rotation);
                 int[] solid=opaque?concat(rails,pane):rails;
-                quads=solid.length==0?java.util.Collections.<BakedQuad>emptyList():ChunkQuads.fromRecords(solid,true);
-                if(!opaque)translucent=ChunkQuads.fromRecords(pane,true);
-                if(!opaque&&translucent==null)quads=null;
-            }else quads=ChunkQuads.fromRecords(place(tile,state,mesh),true);
-            tile.wallChunk=quads==null?null:new WallChunkState(state,tile.getSettingsRevision(),quads,translucent,mesh);
-            if(quads!=null){PREPARED.add(tile);prepared++;}
+                if(!ChunkQuads.contained(solid,tile.getPos())||!ChunkQuads.contained(pane,tile.getPos()))quads=null;
+                else{
+                    quads=solid.length==0?java.util.Collections.<BakedQuad>emptyList():ChunkQuads.fromRecords(solid,true);
+                    if(!opaque)translucent=ChunkQuads.fromRecords(pane,true);
+                    if(!opaque&&translucent==null)quads=null;
+                }
+            }else{int[] records=place(tile,state,mesh);quads=ChunkQuads.contained(records,tile.getPos())?ChunkQuads.fromRecords(records,true):null;}
+            // Geometry leaving the wall's section keeps the tile renderer; the empty snapshot records that.
+            tile.wallChunk=new WallChunkState(state,tile.getSettingsRevision(),quads,quads==null?null:translucent,mesh);
+            if(quads!=null){PREPARED.add(tile);prepared++;}else uncontained++;
             tile.getWorld().markBlockRangeForRenderUpdate(tile.getPos(),tile.getPos());
             return false;
         }
-        return current.settled();
+        return current.mesh!=null&&current.settled();
     }
     /** The same placement as the diagonal-wall tile batch: rotation about the block centre, then panel depth. */
     private static int[] place(TileEntityAnimatedScreenSelector tile,IBlockState state,StaticSurfaceMesh mesh){

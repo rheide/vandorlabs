@@ -22,6 +22,18 @@ final class ChunkQuads {
             .addElement(DefaultVertexFormats.POSITION_3F).addElement(DefaultVertexFormats.COLOR_4UB)
             .addElement(DefaultVertexFormats.TEX_2F).addElement(DefaultVertexFormats.NORMAL_3B).addElement(DefaultVertexFormats.PADDING_1B);
 
+    /**
+     * True when every block-local vertex lies inside the chunk section holding {@code pos}.
+     * Geometry crossing into another section could be culled with its own section.
+     */
+    static boolean contained(int[] records,net.minecraft.util.math.BlockPos pos){
+        double ox=pos.getX()&15,oy=pos.getY()&15,oz=pos.getZ()&15,e=1e-4;
+        for(int v=0;v+2<records.length;v+=7){
+            double x=ox+Float.intBitsToFloat(records[v]),y=oy+Float.intBitsToFloat(records[v+1]),z=oz+Float.intBitsToFloat(records[v+2]);
+            if(x<-e||x>16+e||y<-e||y>16+e||z<-e||z>16+e)return false;
+        }
+        return true;
+    }
     /** @return immutable quads, or null when the records do not form whole quads. */
     static List<BakedQuad> fromRecords(int[] records){return fromRecords(records,false);}
     /**

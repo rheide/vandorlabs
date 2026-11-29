@@ -318,8 +318,11 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
                 return (getBlockMetadata()&8)==0;
             }
             if(getClass()==TileEntityLargeProgrammableDoor.class
-                    &&block.getClass()==com.vandorlabs.blocks.BlockLargeProgrammableDoor.class)
+                    &&block.getClass()==com.vandorlabs.blocks.BlockLargeProgrammableDoor.class){
+                com.vandorlabs.blocks.DoorChunkState prepared=chunkState;
+                if(prepared!=null&&pass==0&&prepared.settled()&&prepared.open==((getBlockMetadata()&4)!=0))return false;
                 return ((TileEntityLargeProgrammableDoor)this).isAnchor();
+            }
         }
         return isLowerDoor();
     }
