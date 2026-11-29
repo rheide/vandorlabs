@@ -38,13 +38,13 @@ Below Y=256, powered Flight targets **72 kb/h** at the takeoff limit and rises t
 On a landing approach the aircraft slows itself. Within 30 blocks of the ground, averaged over the last few ticks, the speed target eases down to the 43.2 kb/h takeoff speed near touchdown. Pulling up into a climb, or flying higher than 30 blocks above the ground, returns to the normal speed.
 ## APU
 
-On Forge, the new **APU** burns Maxwell Drive fuel into RF. On a vehicle it powers Survey Dishes and Sentinel Arrays without cables and recharges Battery Modules; placed, it delivers RF from its bottom. Its dialog shows the fuel inlet, fuel and RF, sets when it runs, and transmits its RF and fuel levels on channels. Eleven APU panel textures are also available in the Tech and Hull categories. See [APU](../apu.md).
+On Forge, the new **APU** burns Maxwell Drive fuel into RF. On a vehicle it powers Survey Dishes and Sentinel Arrays without cables and recharges Battery Modules; placed, it delivers RF from its bottom. The front fan animates while it runs. Its dialog shows the fuel inlet, fuel and RF, sets when it runs, and transmits its RF and fuel levels on channels. Eleven APU panel textures are also available in the Tech and Hull categories. See [APU](../apu.md).
 
 ![APU](../images/gallery/version-3.1/apu.png)
 
 ## Iris doors
 
-On Forge, Large Programmable Doors and paired regular Programmable Doors have a new **Iris** motion: eight blades swing and shrink into the door's edge like a camera shutter. See [Programmable Doors](../space-doors.md).
+On Forge, Large Programmable Doors and paired regular Programmable Doors have a new **Iris** motion: the blades turn outward behind the frame. The Doors → Iris picker includes six designs with full-clearance and solid-corner inset versions. See [Programmable Doors](../space-doors.md).
 
 ![Iris doors](../images/gallery/version-3.1/door-iris.png)
 
@@ -60,11 +60,11 @@ On Forge, Programmable Glass and Programmable Diagonal Glass can show any panel 
 
 ## Maxwell Drive engine sound
 
-On Forge, running Maxwell Drives make a generated engine sound: **Rocket** or **Sci-Fi**, with **Tone**, **Rumble** and **Volume** sliders and a **Preview** button in the Engine tab. Bigger drives are louder and carry farther. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).
+On Forge, running Maxwell Drives make a generated engine sound: **Rocket** or **Sci-Fi**, with **Tone**, **Rumble** and **Volume** sliders and a **Preview** button in the Engine tab. Fueled drives in flight-demand mode idle audibly in Block and Taxi. Sci-Fi produces a low background hum. Bigger drives are louder and carry farther. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).
 
 ## Maxwell Drive models
 
-On Forge, the Maxwell Drive's Engine tab has a **Model** selector with two new looks besides the Classic housing: **Exposed Bell** and **Armored Bell**. Each is drawn for its exact size, from 3 × 3 × 4 to 9 × 9 × 12, so inlets, the fuel gauge and the mounting faces line up at every size. The choice is cosmetic and is saved with the drive, on the ground and on vehicles. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).
+On Forge, the Maxwell Drive's Engine tab has a **Model** selector with two new looks besides the Classic housing: **Exposed Bell** and **Armored Bell**. Each is drawn for its exact size, from 3 × 3 × 4 to 9 × 9 × 12, so inlets, the fuel gauge and the mounting faces line up at every size. The two new bell interiors glow white-hot at full thrust. The choice is cosmetic and is saved with the drive, on the ground and on vehicles. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).
 
 ![Maxwell Drive models](../multiblocks/maxwell-drive/models.png)
 
@@ -101,3 +101,7 @@ Blocks joined into a square assembly work better together. Each block in a joine
 Craft without Maxwell Drives or three lift blocks have no sampled weight, so they keep the full Taxi speed.
 
 [All version guides](README.md)
+
+## Display Gripper
+
+Craft a Configurizer with shears, then hold Use and move your view to adjust a Programmable Display Arm. Both the tool and dialog allow eight pixels of travel per axis. The Displays tab offers Full and Small widths independently of the Arm tab’s height setting. See [Programmable Display Arm](../display-arm.md).

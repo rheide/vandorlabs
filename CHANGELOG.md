@@ -2,6 +2,11 @@
 
 ## 3.1.0 (in development)
 
+- Add a Display Gripper, eight-pixel arm adjustments, Full/Small display widths and a wider arm mount.
+- Animate the active APU fan and repeat original door artwork per joined Large Door module in Tile mode.
+- Add a fueled Maxwell idle hum in Block and Taxi, revise Sci-Fi audio and light both new bell interiors white-hot at maximum power.
+- Restore the canopy HUD capture and texture state across native render passes.
+
 - Bake eligible stationary Forge doors, walls and diagonal glass into their chunk sections. Moving doors and carried panels keep their tile renderers. Dry programmable block, slab and stair housings skip tile rendering.
 - Add the Forge Programmable Display Arm: one block with full/half-height screens, an optional input deck, a plate attached to any clicked block face, and independent screen direction, position, yaw, tilt and roll. Preserve configuration in mined items and keep displaced components selectable. See [the guide](docs/display-arm.md).
 - Build Rocket Thrusters, Ion Drives, Plasma Vents, Impulse Engines, Antigravity Plates, Repulsor Arrays and Vertical Hover Thrusters in the Forge Enclosed Gantry, alongside the arms and landing gear. Their crafting-table recipes are removed. Existing blocks and items are unchanged.
@@ -14,7 +19,7 @@
 - Fix the Ramp Controller dialog failing to open when its block is not (yet) present in the client world.
 - Add the Forge APU (Auxiliary Power Unit): a block that burns Maxwell Drive fuel from a 4,000 mB tank (1 mB = 400 RF) into a 20,000 RF buffer, delivering up to 80 RF/t. On a vehicle it powers carried observers without cables and recharges Battery Modules; placed, it delivers RF from its bottom face. Its Fluid Port In shows On artwork when connected. The dialog shows inlet, fuel, RF and running state, sets Run (Always, Redstone ON, Redstone OFF, Off) and transmits RF and fuel levels on channels.
 - Add eleven APU panel textures from the supplied APU sheets: seven in Tech (Power Panel, Radiator, Intake Vents, Fan, Turbine, Generator Panel, Exhaust) and four in Hull (Braced Panel, Teal Hull, Service Panel, Base Plate).
-- Add the Iris door motion on Forge for Large Programmable Doors and paired regular Programmable Doors: eight blades swing about the door edge and shrink into it like a camera shutter. The open door keeps only its frame.
+- Add the Iris door motion on Forge for Large Programmable Doors and paired regular Programmable Doors: blades sweep outward. Six authored Iris designs each offer full clearance or solid inset corners.
 - Add a generated Maxwell Drive engine sound on Forge: Rocket or Sci-Fi variants with Tone, Rumble and Volume sliders and a Preview button in the Engine tab. The sound follows the throttle, and larger drives are louder and carry farther. It is synthesized in the client and streamed as positional audio for the four nearest running drives, placed or carried.
 - Make Forge Taxi steering follow the running-gear layout: for tricycle (one nose wheel, two mains), taildragger and equal-axle (2 + 2 or more) layouts, the end axle steers and the craft turns about its fixed axles instead of its centre. Only steering wheels turn visibly; a taildragger's tail wheel turns the other way. Single-axle and tracked craft keep the previous behaviour.
 - Show Vehicle Status panels on Forge Programmable Glass and Programmable Diagonal Glass (straight, full-height slopes), chosen from the Vehicle Status folder of the glass texture list. Both faces show the panel, its buttons respond to right-clicks, and the choice is saved with the glass, on the ground and on craft.
