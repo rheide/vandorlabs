@@ -62,6 +62,9 @@ public final class StructuralDecorCompat {
     }
 
     public static boolean chipSafe(IBlockState state) {
+        // A fresh Carpenter item receives its empty cover tile and placement orientation from ItemBlock.
+        if (carpenter(state.getBlock().getClass().getName()))
+            return state.getBlock().getMetaFromState(state) == 0;
         return material(state) && !(state.getBlock() instanceof BlockDoor);
     }
 
