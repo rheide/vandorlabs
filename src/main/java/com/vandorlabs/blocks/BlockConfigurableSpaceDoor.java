@@ -241,6 +241,20 @@ public class BlockConfigurableSpaceDoor extends BlockSpaceDoor {
                 :tile.model(tile.isSliding()).spaceBounds(actual,world,pos);
         return tile==null?box:positionedBounds(box,actual.getValue(FACING),tile.positionOffset(),!tile.isSliding() && actual.getValue(OPEN));
     }
+    @Override public void addCollisionBoxToList(IBlockState state,World world,BlockPos pos,AxisAlignedBB query,
+            java.util.List<AxisAlignedBB> boxes,net.minecraft.entity.Entity entity,boolean actualState){
+        super.addCollisionBoxToList(state,world,pos,query,boxes,entity,actualState);
+        TileEntitySpaceDoor tile=settings(state,world,pos);
+        if(tile==null || !com.vandorlabs.tiles.ScreenHousingTextures.irisArtwork(tile.getFaceTexture())
+                ||tile.panelSplit()!=com.vandorlabs.render.DoorPanelSplit.IRIS)return;
+        IBlockState actual=getActualState(state,world,pos);
+        if(!actual.getValue(OPEN))return;
+        boolean paired=actual.getValue(PAIRED);
+        int hand=paired&&actual.getValue(HINGE)==net.minecraft.block.BlockDoor.EnumHingePosition.LEFT?1:0;
+        int row=actual.getValue(HALF)==BlockDoor.EnumDoorHalf.UPPER?1:0;
+        for(com.vandorlabs.render.LargeDoorGeometry.Box b:tile.irisFrame(actual.getValue(FACING),paired?2:1,2,hand,row))
+            addCollisionBoxToList(pos,query,boxes,new AxisAlignedBB(b.x0,b.y0,b.z0,b.x1,b.y1,b.z1));
+    }
     @Override public net.minecraft.util.math.AxisAlignedBB getCollisionBoundingBox(IBlockState state,
             net.minecraft.world.IBlockAccess world,BlockPos pos) {
         TileEntitySpaceDoor tile=settings(state,world,pos);

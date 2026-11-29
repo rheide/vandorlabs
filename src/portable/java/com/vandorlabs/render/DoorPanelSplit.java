@@ -29,12 +29,6 @@ public enum DoorPanelSplit {
     public double pivotX(int panel){double m=bisector(panel);return 1+Math.cos(m)*rim(m);}
     public double pivotY(int panel){double m=bisector(panel);return 1+Math.sin(m)*rim(m);}
     private static double rim(double angle){return 1/Math.max(Math.abs(Math.cos(angle)),Math.abs(Math.sin(angle)));}
-    /**
-     * Iris blades shrink toward their rim pivots as they open, so they stay inside the door outline and are gone
-     * when fully open (a convex blade scaled about a point on its own edge stays inside itself).
-     */
-    public double scale(double progress){return this==IRIS?Math.max(0,1-progress):1;}
-
     private final double[][][] planes;
 
     DoorPanelSplit(double[][][] planes) { this.planes=planes; }

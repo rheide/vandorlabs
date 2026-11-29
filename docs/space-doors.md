@@ -88,9 +88,7 @@ The Large Programmable Door needs a clear 3×3 opening and three solid supports 
 Choose **Sliding Sideways** to move the left and right halves away from a
 vertical seam. **Sliding Split** moves the upper and lower halves away from a
 horizontal seam. **Sliding X** retracts four triangular panels toward the edges.
-On Forge, **Iris** opens like a camera shutter: eight blades swing about the door's edge and shrink into it,
-leaving only the frame. Large Doors and regular Programmable Doors offer Iris; on a regular door it is meant for a
-paired double door, where both leaves form one iris. An open Iris leaves the opening clear.
+On Forge, **Doors → Iris** offers Classic, Industrial, Light, Plain, Security and Windowed artwork. Selecting one enables Iris motion. Its blades turn and slide outward behind the surround. Full Clearance clears the entire leaf area. Inset retains the pictured corners as solid parts of the door. Paired regular doors share one iris. A joined Large Door in Tile mode repeats its leaf artwork once per module inside one outer frame.
 
 ![Iris on a paired Programmable Door and a Large Programmable Door: closed, opening and open](images/gallery/version-3.1/door-iris.png)
 

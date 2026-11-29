@@ -110,6 +110,8 @@ final class LargeDoorIrisChecks {
         TileEntityLargeProgrammableDoor root=door.root(w,FLOOR.up());
         require(root!=null,"Large Door root");anchor=root.getPos();
         root.configure(23,1,true,SpaceDoorData.IRIS,true,true,false,0,false);
+        root.setFaceTexture(java.util.Arrays.asList(com.vandorlabs.tiles.ScreenHousingTextures.IDS).indexOf("iris_door_classic_inset"));
+        require(root.getFaceTexture()>=0,"inset Iris artwork installed");
         require(root.getSlideDirection()==SpaceDoorData.IRIS&&root.isSliding(),"Iris selected: "+root.getSlideDirection());
         // A paired regular double door beside it, also set to Iris.
         Block single=Block.getBlockFromName("vandorlabs:programmable_door");

@@ -92,7 +92,6 @@ public final class SpaceDoorDataTest {
         }
         check(Math.abs(Math.abs(area)-4)<1e-4,"blades cover the door exactly: "+area);
         check(iris.twist(0)==0&&iris.twist(1)>0&&com.vandorlabs.render.DoorPanelSplit.DIAGONAL.twist(1)==0,"only the iris twists");
-        check(iris.scale(0)==1&&iris.scale(1)==0&&com.vandorlabs.render.DoorPanelSplit.DIAGONAL.scale(1)==1,"iris blades are gone when open");
         int frame=4;
         check(com.vandorlabs.render.LargeDoorGeometry.boxes(true,true,SpaceDoorData.IRIS,false,0,3).size()==frame+1
                 &&com.vandorlabs.render.LargeDoorGeometry.boxes(true,true,SpaceDoorData.IRIS,true,0,3).size()==frame,"closed iris blocks the opening, open iris leaves the frame only");

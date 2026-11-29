@@ -9,6 +9,7 @@ import net.minecraft.block.BlockDoor;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
 
 /** Appearance belongs to the placed door, not a separate registered block. */
@@ -138,6 +139,19 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
     public boolean isSliding() { migrateLegacyMotion(); return sliding; }
     public int getSlideDirection() { return slideDirection; }
     public static boolean validSlideDirection(int value) { return com.vandorlabs.persistence.SpaceDoorData.validDirection(value,true); }
+    public java.util.List<com.vandorlabs.render.LargeDoorGeometry.Box> irisFrame(EnumFacing face,int width,int height,int column,int row){
+        java.util.List<com.vandorlabs.render.LargeDoorGeometry.Box> boxes=new java.util.ArrayList<>();
+        com.google.gson.JsonObject art=ScreenHousingTextures.entry(getFaceTexture());
+        if(art==null||!art.has("irisFrame"))return boxes;
+        for(com.google.gson.JsonElement strip:art.getAsJsonArray("irisFrame")){
+            com.google.gson.JsonArray b=strip.getAsJsonArray();
+            double x0=b.get(0).getAsInt()*width/32D-column,y0=b.get(1).getAsInt()*height/32D-row;
+            double x1=b.get(2).getAsInt()*width/32D-column,y1=b.get(3).getAsInt()*height/32D-row;
+            if(width<3){x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(1,x1);y1=Math.min(1,y1);}
+            if(x0<x1&&y0<y1)com.vandorlabs.render.LargeDoorGeometry.irisStrip(boxes,x0,y0,x1,y1,positionOffset(),face.getHorizontalIndex());
+        }
+        return boxes;
+    }
     public boolean isXSplit(){return panelSplit()==DoorPanelSplit.DIAGONAL;}
     public DoorPanelSplit panelSplit(){return isSliding()&&(this instanceof TileEntityLargeProgrammableDoor||slideDirection==com.vandorlabs.persistence.SpaceDoorData.IRIS)?DoorPanelSplit.forDirection(slideDirection):null;}
     public boolean acceptsSlideDirection(int direction){return com.vandorlabs.persistence.SpaceDoorData.validDirection(direction,this instanceof TileEntityLargeProgrammableDoor);}

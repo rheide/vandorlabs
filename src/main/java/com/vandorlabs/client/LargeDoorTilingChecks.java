@@ -26,7 +26,7 @@ import java.util.Locale;
 import java.util.concurrent.Future;
 
 /**
- * Four upright Large Doors joined 2 x 2 into one 6 x 6 opening. With a face texture selected, Tile must
+ * Four upright Large Doors joined 2 x 2 into one 6 x 6 opening. With original hinged design 23, Tile must
  * repeat the artwork across the opening instead of stretching one copy over it.
  */
 final class LargeDoorTilingChecks {
@@ -91,13 +91,15 @@ final class LargeDoorTilingChecks {
         place(p,w,door,second.cell(second.getPos(),front,1,2),EnumFacing.UP,.5F,1,.5F);
         List<TileEntityLargeProgrammableDoor> doors=anchors(w,door);
         require(doors.size()==4,"four Large Doors placed: "+doors.size());
-        for(TileEntityLargeProgrammableDoor tile:doors)tile.setJoin(true);
+        for(TileEntityLargeProgrammableDoor tile:doors){
+            tile.configure(23,0,true,0,false,false,true,0,true);
+            tile.setPlacementDepth(1);
+            tile.setJoin(true);
+        }
         for(TileEntityLargeProgrammableDoor tile:doors)door.joinChanged(w,tile);
         TileEntityLargeProgrammableDoor any=doors.get(0);
         require(any.joinedGroup().columns==2&&any.joinedGroup().rows==2,"the four doors join into one 2 x 2 group: "+any.joinedGroup().columns+" x "+any.joinedGroup().rows);
-        for(String key:new String[]{"panel","plate","hull","metal"})for(int i=0;i<ScreenHousingTextures.IDS.length&&choice<0;i++)if(ScreenHousingTextures.IDS[i]!=null&&ScreenHousingTextures.IDS[i].contains(key))choice=i;
-        System.out.println("[vandorlabs] large-door-tiling texture "+(choice<0?"none":ScreenHousingTextures.IDS[choice]));
-        require(choice>=0,"a patterned housing texture");
+        // Original model artwork, as stored by existing joined Large Doors.
         layout(mc,TextureLayoutMode.STRETCH);
         p.connection.setPlayerLocation(FLOOR.getX()+.5,FLOOR.getY()+3.5-p.getEyeHeight()+.5,FLOOR.getZ()+9.5,180,0);
     }

@@ -178,7 +178,7 @@ public final class JoinedDoorRenderChecks {
     private static void glassTile(WorldServer world,EntityPlayerMP player){
         door().toggleDoor(world,ANCHOR,false);
         int furnace=com.vandorlabs.tiles.CustomBlockMaterials.choice(new ItemStack(Blocks.FURNACE));
-        members(world,unit->{unit.setFaceTexture(-1);unit.configure(15,unit.getDetail(),false,0,true,true);
+        members(world,unit->{unit.setFaceTexture(-1);unit.setTextureLayout(TextureLayoutMode.STRETCH);unit.configure(15,unit.getDetail(),false,0,true,true);
             unit.setGlassAppearance(new com.vandorlabs.tiles.DoorGlassAppearance(furnace,0,0,TextureLayoutMode.TILE));unit.markDirty();});
         world.notifyBlockUpdate(ANCHOR,world.getBlockState(ANCHOR),world.getBlockState(ANCHOR),3);
     }

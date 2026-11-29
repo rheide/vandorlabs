@@ -285,42 +285,25 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
                 }
             }
             GlStateManager.scale(size*across,size,1);
-            if(glass&&tile.hasCompanyGlass()) {GlStateManager.disableLighting();Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);CompanyDoorGlazing.draw(DoorRenderModels.get(state.getBlock(),tile.metadata(paired,right,1)).selected(),light);GlStateManager.enableLighting();GlStateManager.popMatrix();continue;}
-            if(part==1 && tile.getFaceTexture()>=0) {
-                GlStateManager.disableLighting();
-                DoorRenderModels.Entry selected=DoorRenderModels.get(state.getBlock(),tile.metadata(paired,right,1));
-                renderSelectedDoorFace(tile,light,selected.selected(),size,right&&(paired||size>1));
-                GlStateManager.translate(.5,.5,.5);DoorItemRenderer.baked(renderer,selected,selected.selected());
-                GlStateManager.enableLighting();GlStateManager.popMatrix();continue;
+            boolean repeat=part!=0 && (across>1 || up>1) && tile.isTileTexture();
+            int columns=repeat?(int)across:1, rows=repeat?(int)up:1;
+            for(int row=0;row<rows;row++)for(int column=0;column<columns;column++){
+                GlStateManager.pushMatrix();
+
+                boolean artworkRight=repeat?((column+(right?columns:0))%2==1):right;
+                if(repeat){
+                    // Tile inside the continuous moving leaf. Authored jamb clearance
+                    // belongs at its outside perimeter, never between adjacent modules.
+                    double[] target=DoorRenderModels.get(state.getBlock(),tile.metadata(paired,right,1)).selected().bounds;
+                    double[] source=DoorRenderModels.get(state.getBlock(),tile.metadata(paired,artworkRight,1)).selected().bounds;
+                    double width=(target[3]-target[0])/columns,height=(target[4]-target[1])/rows;
+                    GlStateManager.translate(target[0]+column*width,target[1]+row*height,0);
+                    GlStateManager.scale(width/(source[3]-source[0]),height/(source[4]-source[1]),1);
+                    GlStateManager.translate(-source[0],-source[1],0);
+                }
+                drawSpaceDoorPart(tile,state,paired,artworkRight,part,glass,renderer,light,size,repeat?1:across,repeat?1:up);
+                GlStateManager.popMatrix();
             }
-            if(part==2&&com.vandorlabs.tiles.ScreenHousingTextures.reactorArtwork(tile.getFaceTexture())){
-                SelectedDoorGeometry geometry=DoorRenderModels.get(state.getBlock(),tile.metadata(paired,right,1)).selected();
-                Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
-                GlStateManager.disableCull();GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,GlStateManager.SourceFactor.ONE,GlStateManager.DestFactor.ZERO);GlStateManager.depthMask(!glass);
-                BufferBuilder paneBuffer=Tessellator.getInstance().getBuffer();paneBuffer.begin(GL11.GL_QUADS,BlockSurfaceFormat.get());
-                com.vandorlabs.tiles.DoorGlassAppearance appearance=tile.glassAppearance();
-                ReactorDoorGlazing.get(geometry,appearance,true,com.vandorlabs.tiles.ScreenHousingTextures.doorArtworkMirror(tile.getFaceTexture(),right&&(paired||size>1)),size).drawColored(paneBuffer,light>>>16,light&65535,1,1,1,com.vandorlabs.tiles.GlassMaterials.opacity(appearance.material==com.vandorlabs.tiles.DoorGlassAppearance.ORIGINAL?-1:appearance.material,appearance.tint));
-                Tessellator.getInstance().draw();GlStateManager.depthMask(true);GlStateManager.disableBlend();GlStateManager.popMatrix();continue;
-            }
-            GlStateManager.translate(.5,.5,.5);
-            GlStateManager.disableLighting();
-            DoorRenderModels.Entry item=DoorRenderModels.get(state.getBlock(),
-                    tile.metadata(paired,right,part));
-            if (part==2) {
-                Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
-                GlStateManager.color(1,1,1,1);
-                if(glass)GlStateManager.enableBlend();else GlStateManager.disableBlend();
-                GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
-                        GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,GlStateManager.SourceFactor.ONE,GlStateManager.DestFactor.ZERO);
-                GlStateManager.alphaFunc(GL11.GL_GREATER,.003F);
-                GlStateManager.depthMask(!glass);
-                if(tile instanceof com.vandorlabs.tiles.TileEntityLargeProgrammableDoor){lastGlassScaleX=size*across;lastGlassScaleY=size*up;}
-                DoorItemRenderer.baked(renderer,item,DoorGlassModel.get(item.model,tile,size*across,size*up));
-                GlStateManager.depthMask(true);
-                GlStateManager.alphaFunc(GL11.GL_GREATER,.1F);
-                GlStateManager.disableBlend();
-            } else if(FrameDoorModel.applies(tile.frameAppearance,part)){Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);DoorItemRenderer.baked(renderer,item,item.framed(tile.frameAppearance,size));}else DoorItemRenderer.opaque(renderer,item);
-            GlStateManager.enableLighting();
             GlStateManager.popMatrix();
         }
         if (!glass) {
@@ -331,8 +314,55 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
         }
     }
 
+    private static void drawSpaceDoorPart(com.vandorlabs.tiles.TileEntitySpaceDoor tile,IBlockState state,
+            boolean paired,boolean right,int part,boolean glass,RenderItem renderer,int light,double size,double across,double up){
+        if(glass&&tile.hasCompanyGlass()) {GlStateManager.disableLighting();Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);CompanyDoorGlazing.draw(DoorRenderModels.get(state.getBlock(),tile.metadata(paired,right,1)).selected(),light);GlStateManager.enableLighting();return;}
+        if(part==1 && tile.getFaceTexture()>=0) {
+            GlStateManager.disableLighting();
+            DoorRenderModels.Entry selected=DoorRenderModels.get(state.getBlock(),tile.metadata(paired,right,1));
+            renderSelectedDoorFace(tile,light,selected.selected(),size,right&&(paired||size>1),across,up);
+            GlStateManager.translate(.5,.5,.5);DoorItemRenderer.baked(renderer,selected,selected.selected());
+            GlStateManager.enableLighting();return;
+        }
+        if(part==2&&com.vandorlabs.tiles.ScreenHousingTextures.reactorArtwork(tile.getFaceTexture())){
+            SelectedDoorGeometry geometry=DoorRenderModels.get(state.getBlock(),tile.metadata(paired,right,1)).selected();
+            Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
+            GlStateManager.disableCull();GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,GlStateManager.SourceFactor.ONE,GlStateManager.DestFactor.ZERO);GlStateManager.depthMask(!glass);
+            BufferBuilder paneBuffer=Tessellator.getInstance().getBuffer();paneBuffer.begin(GL11.GL_QUADS,BlockSurfaceFormat.get());
+            com.vandorlabs.tiles.DoorGlassAppearance appearance=tile.glassAppearance();
+            ReactorDoorGlazing.get(geometry,appearance,true,com.vandorlabs.tiles.ScreenHousingTextures.doorArtworkMirror(tile.getFaceTexture(),right&&(paired||size>1)),size).drawColored(paneBuffer,light>>>16,light&65535,1,1,1,com.vandorlabs.tiles.GlassMaterials.opacity(appearance.material==com.vandorlabs.tiles.DoorGlassAppearance.ORIGINAL?-1:appearance.material,appearance.tint));
+            Tessellator.getInstance().draw();GlStateManager.depthMask(true);GlStateManager.disableBlend();return;
+        }
+        GlStateManager.translate(.5,.5,.5);
+        GlStateManager.disableLighting();
+        DoorRenderModels.Entry item=DoorRenderModels.get(state.getBlock(),
+                tile.metadata(paired,right,part));
+        if (part==2) {
+            Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
+            GlStateManager.color(1,1,1,1);
+            if(glass)GlStateManager.enableBlend();else GlStateManager.disableBlend();
+            GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
+                GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,GlStateManager.SourceFactor.ONE,GlStateManager.DestFactor.ZERO);
+            GlStateManager.alphaFunc(GL11.GL_GREATER,.003F);
+            GlStateManager.depthMask(!glass);
+            if(tile instanceof com.vandorlabs.tiles.TileEntityLargeProgrammableDoor){lastGlassScaleX=size*across;lastGlassScaleY=size*up;}
+            DoorItemRenderer.baked(renderer,item,DoorGlassModel.get(item.model,tile,size*across,size*up));
+            GlStateManager.depthMask(true);
+            GlStateManager.alphaFunc(GL11.GL_GREATER,.1F);
+            GlStateManager.disableBlend();
+        } else if(FrameDoorModel.applies(tile.frameAppearance,part)){Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);DoorItemRenderer.baked(renderer,item,item.framed(tile.frameAppearance,size));}else DoorItemRenderer.opaque(renderer,item);
+        GlStateManager.enableLighting();
+    }
+
     private static void renderSplitPanels(com.vandorlabs.render.DoorPanelSplit split,com.vandorlabs.tiles.TileEntitySpaceDoor tile,IBlockState state,
             EnumFacing facing,float progress,double x,double y,double z,double size,double across,boolean right,int part,int light,boolean glass) {
+        if(split==com.vandorlabs.render.DoorPanelSplit.IRIS && com.vandorlabs.tiles.ScreenHousingTextures.irisArtwork(tile.getFaceTexture())){
+            if(part!=1)return;
+            GlStateManager.pushMatrix();GlStateManager.translate(x,y,z);orientDetailedDoor(facing);
+            GlStateManager.translate(0,0,tile.positionOffset());GlStateManager.scale(size*across,size,1);
+            IrisDoorArtwork.draw(tile.getFaceTexture(),progress,right,size>1||state.getValue(BlockConnectingDetailedDoor.PAIRED),light);
+            GlStateManager.popMatrix();return;
+        }
         if(glass&&tile.hasCompanyGlass()&&!CompanyDoorGlazing.enabled)return;
         StaticSurfaceMesh[] panels=XDoorMeshes.get(tile,state,right,part);
         Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
@@ -350,28 +380,20 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
             GlStateManager.translate(size*across*split.shiftX(panel,travel),
                     size*split.shiftY(panel,travel),tile.positionOffset());
             GlStateManager.scale(size*across,size,1);
-            if(split==com.vandorlabs.render.DoorPanelSplit.IRIS){
-                // The right leaf's frame starts at the door centre: one unscaled unit along the two-leaf square.
-                double u=split.pivotX(panel)-(right?1:0),v=split.pivotY(panel),scale=split.scale(progress);
-                if(scale<=1e-4){GlStateManager.popMatrix();continue;}
-                GlStateManager.translate(u,v,0);GlStateManager.rotate((float)split.twist(progress),0,0,1);GlStateManager.scale(scale,scale,1);GlStateManager.translate(-u,-v,0);
-            }
+            StaticSurfaceMesh mesh=panels[panel];
+            if(split==com.vandorlabs.render.DoorPanelSplit.IRIS)
+                mesh=mesh.irisPose(panel,right,Math.round(progress*31));
             BufferBuilder buffer=Tessellator.getInstance().getBuffer();buffer.begin(GL11.GL_QUADS,BlockSurfaceFormat.get());
-            panels[panel].drawColored(buffer,light>>>16,light&65535,1,1,1,part==2&&tile.hasGlassOverride()?com.vandorlabs.tiles.GlassMaterials.opacity(tile.glassAppearance().material,tile.glassAppearance().tint):1);Tessellator.getInstance().draw();GlStateManager.popMatrix();
+            mesh.drawColored(buffer,light>>>16,light&65535,1,1,1,part==2&&tile.hasGlassOverride()?com.vandorlabs.tiles.GlassMaterials.opacity(tile.glassAppearance().material,tile.glassAppearance().tint):1);Tessellator.getInstance().draw();GlStateManager.popMatrix();
         }
         if(glass){GlStateManager.depthMask(true);GlStateManager.alphaFunc(GL11.GL_GREATER,.1F);GlStateManager.disableBlend();}
         GlStateManager.enableLighting();
     }
 
-    private static void renderSelectedDoorFace(com.vandorlabs.tiles.TileEntitySpaceDoor tile,int light,SelectedDoorGeometry geometry,double scale,boolean mirror) {
+    private static void renderSelectedDoorFace(com.vandorlabs.tiles.TileEntitySpaceDoor tile,int light,SelectedDoorGeometry geometry,double scale,boolean mirror,double columns,double rows) {
         Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
         BufferBuilder buffer=Tessellator.getInstance().getBuffer();
         buffer.begin(org.lwjgl.opengl.GL11.GL_QUADS,BlockSurfaceFormat.get());
-        int columns=1,rows=1;
-        if(tile instanceof com.vandorlabs.tiles.TileEntityLargeProgrammableDoor){
-            com.vandorlabs.render.LargeDoorJoin.Group<?> group=((com.vandorlabs.tiles.TileEntityLargeProgrammableDoor)tile).joinedGroup();
-            columns=group.columns;rows=group.rows;
-        }
         SelectedDoorFaceCache.get(geometry,tile.getFaceTexture(),tile.getTextureLayout(),scale*columns,scale*rows,com.vandorlabs.tiles.ScreenHousingTextures.doorArtworkMirror(tile.getFaceTexture(),mirror))
                 .draw(buffer,light>>>16,light&65535);
         Tessellator.getInstance().draw();

@@ -145,7 +145,14 @@ public class GuiSpaceDoor extends GuiMaterialPicker {
             if(before!=textureList.selected()) {
                 int selected=textureList.selected();com.google.gson.JsonObject entry=com.vandorlabs.tiles.ScreenHousingTextures.entry(selected);
                 if(entry!=null && entry.has("design")){design=entry.get("design").getAsInt();detail=entry.get("detail").getAsInt();faceTexture=-1;}
-                else faceTexture=selected;
+                else {
+                    faceTexture=selected;
+                    if(ScreenHousingTextures.irisArtwork(selected)){
+                        motion=SpaceDoorMotion.IRIS;
+                        motionButton.displayString=motion.label;
+                        updateHingeButton();
+                    }
+                }
                 sendUpdate();
             }return;
         }

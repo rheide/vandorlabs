@@ -153,7 +153,7 @@ public class TileEntityLargeProgrammableDoor extends TileEntitySpaceDoor {
         }
         return true;
     }
-    private int collisionKey=-1;
+    private int collisionKey=-1,collisionArtwork=-1;
     private BlockPos collisionPos;
     private int collisionColumns,collisionRows;
     private java.util.List<AxisAlignedBB> collisionBoxes;
@@ -168,7 +168,7 @@ public class TileEntityLargeProgrammableDoor extends TileEntitySpaceDoor {
         boolean sliding=isSliding();
         int key=(isFramed()?1:0)|(sliding?2:0)|(getSlideDirection()<<2)|(open?1<<5:0)
                 |(getPlacementDepth()<<6)|(hasHinges()?1<<8:0)|(hasPanel()?1<<9:0)|(face.getHorizontalIndex()<<10)|(panelMode()<<12)|(securityMode()<<14)|(horizontal?1<<17:0);
-        if(collisionBoxes!=null && collisionKey==key && pos.equals(collisionPos)&&collisionColumns==columns&&collisionRows==rows)return collisionBoxes;
+        if(collisionBoxes!=null && collisionKey==key && collisionArtwork==getFaceTexture() && pos.equals(collisionPos)&&collisionColumns==columns&&collisionRows==rows)return collisionBoxes;
         java.util.List<AxisAlignedBB> boxes=new java.util.ArrayList<>();
         for(com.vandorlabs.render.LargeDoorGeometry.Box b:com.vandorlabs.render.LargeDoorGeometry.boxes(isFramed(),sliding,getSlideDirection(),open,positionOffset(),face.getHorizontalIndex(),hasPanel(),getPlacementDepth()==2))
             boxes.add(new AxisAlignedBB(b.x0,b.y0,b.z0,b.x1,b.y1,b.z1).offset(pos));
@@ -177,6 +177,11 @@ public class TileEntityLargeProgrammableDoor extends TileEntitySpaceDoor {
             if(securityMode()>0){pad=pad.grow(0,1.05/16,0);pad=face.getAxis()==net.minecraft.util.EnumFacing.Axis.X?pad.grow(.75/16,0,0):pad.grow(0,0,.75/16);}
             boxes.add(pad.offset(pos));if(panelMode()==2)boxes.add(com.vandorlabs.blocks.BlockConfigurableSpaceDoor.mirrorPanel(pad,face).offset(pos));
         }
+        if(open && panelSplit()==com.vandorlabs.render.DoorPanelSplit.IRIS && ScreenHousingTextures.irisArtwork(getFaceTexture())){
+            for(com.vandorlabs.render.LargeDoorGeometry.Box b:irisFrame(face,3,3,0,0))
+                boxes.add(new AxisAlignedBB(b.x0,b.y0,b.z0,b.x1,b.y1,b.z1).offset(pos));
+        }
+        collisionArtwork=getFaceTexture();
         if(horizontal)boxes.replaceAll(box->LargeDoorMount.horizontal(AxisAlignedBB::new,face.getHorizontalIndex(),
                 box.minX-pos.getX(),box.minY-pos.getY(),box.minZ-pos.getZ(),
                 box.maxX-pos.getX(),box.maxY-pos.getY(),box.maxZ-pos.getZ()).offset(pos));
