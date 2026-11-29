@@ -46,6 +46,12 @@ public final class MovingBlockSupport {
             }
             return true;
         }
+        if(IndustrialDecorCompat.domain(domain))return IndustrialDecorCompat.supported(cell,tile);
+        if(ScienceFictionBuildingCompat.domain(domain))return ScienceFictionBuildingCompat.supported(cell,tile);
+        if(StructuralDecorCompat.domain(domain)){
+            if(StructuralDecorCompat.supported(cell,tile))return true;
+            if(!domain.equals("immersiveengineering"))return false;
+        }
         if(domain.equals("immersiveengineering")&&tile==null&&cell.state.getBlock().hasTileEntity(cell.state))return false;
         if(tile==null && !cell.hasTileData())return inertBuilding(cell.state)||simpleState(cell.state);
         if(domain.equals("immersiveengineering"))return name.equals("blusunrize.immersiveengineering.common.blocks.TileEntityIESlab")
@@ -130,6 +136,7 @@ public final class MovingBlockSupport {
             VehicleCompatibility.warn(cell.state.getBlock(),"synthetic capability check",capabilityFailure);
             return;
         }
+        StructuralDecorCompat.canonicalize(cell.state,after);
         if(carriedCapability){before.removeTag("ForgeCaps");after.removeTag("ForgeCaps");}
         // Loading migrates legacy transmitter data; that is not a loss of saved block data.
         before=com.vandorlabs.redstone.TransmitterSlots.migrated(before);

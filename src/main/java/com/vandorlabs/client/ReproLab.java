@@ -740,6 +740,7 @@ public class ReproLab {
         if(Boolean.getBoolean("vandorlabs.joinedArmDocs")){try{if(JoinedArmDocumentation.tick(mc,outDir))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Joined arm documentation",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.armLiveChecks")){try{if(com.vandorlabs.gear.ArmLiveRuntimeChecks.tick(mc))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Arm live regressions",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.reactorGlassChecksOnly")){try{if(MekanismReactorGlassLiveChecks.tick(mc))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Reactor glass live checks",failure);}return;}
+        if(Boolean.getBoolean("vandorlabs.optionalDecorOnly")){if(OptionalDecorLiveChecks.tick(mc))mc.shutdown();return;}
         if(Boolean.getBoolean("vandorlabs.foreignBuildingChecksOnly")){try{if(ForeignBuildingLiveChecks.tick(mc,outDir))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Foreign building live checks",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.vehicleRampChecksOnly")){try{if(VehicleRampLiveChecks.tick(mc))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Saved vehicle ramp regression",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.copySurfaceChecksOnly")){try{if(CopySurfaceLiveChecks.tick(mc,outDir))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Copy surface regressions",failure);}return;}

@@ -126,6 +126,9 @@ case "${1:-}" in
         elif [ "$TARGET" = arm-foreign ]; then
             PREFIX=arm_foreign_
             export VANDOR_LABS_ARM_LIVE_CHECKS=true VANDOR_LABS_ARM_FOREIGN_ONLY=true
+        elif [ "$TARGET" = optional-decor ]; then
+            PREFIX=optional_decor_
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.optionalDecorOnly=true"
         elif [ "$TARGET" = foreign-buildings ]; then
             PREFIX=foreign_building_
             export VANDOR_LABS_FOREIGN_BUILDING_CHECKS_ONLY=true
@@ -583,6 +586,9 @@ if [ "${TARGET:-}" = arm-foreign ] || [ "${TARGET:-}" = arm-duct-flow ] || [ "${
         cp "$COMPAT_MODS/$arm_mod" "$TEST_RUNTIME_GAME/mods/"
     done
 fi
+if [ "${TARGET:-}" = optional-decor ] && [ -n "${VANDOR_LABS_DECOR_MODS:-}" ]; then
+    cp "$VANDOR_LABS_DECOR_MODS"/*.jar "$TEST_RUNTIME_GAME/mods/"
+fi
 if [ "${TARGET:-}" = copy-thermal ]; then
     for thermal_mod in CoFHCore-1.12.2-4.6.3.27-universal.jar CoFHWorld-1.12.2-1.3.1.7-universal.jar RedstoneFlux-1.12-2.1.0.6-universal.jar ThermalFoundation-1.12.2-2.6.3.27-universal.jar ThermalDynamics-1.12.2-2.5.5.21-universal.jar CodeChickenLib-1.12.2-3.2.3.358-universal.jar Mekanism-1.12.2-9.8.2.389.jar; do
         cp "$COMPAT_MODS/$thermal_mod" "$TEST_RUNTIME_GAME/mods/"
@@ -647,7 +653,12 @@ VANDOR_LABS_REPRO_OUT="$RUN_OUT" python3 "$ROOT/tools/test_artifacts.py" run --r
 if [ -n "${VANDOR_LABS_TEST_FORGE_VERSION:-}" ]; then
     grep -Fq "Forge Mod Loader version $VANDOR_LABS_TEST_FORGE_VERSION for Minecraft 1.12.2 loading" "$RUN_OUT/client.log"
 fi
-if grep -Eq 'Exception loading model|Problem: broken aspect ratio' "$RUN_OUT/client.log"; then
+model_errors='Exception loading model|Problem: broken aspect ratio'
+if [ "${TARGET:-}" = optional-decor ]; then
+    # This focus checks third-party block data. Some releases contain unrelated broken item models.
+    model_errors='(Exception loading model|Problem: broken aspect ratio).*vandorlabs:'
+fi
+if grep -Eq "$model_errors" "$RUN_OUT/client.log"; then
     echo "FAIL: missing or invalid baked model; see $RUN_OUT/client.log"
     exit 1
 fi
@@ -865,6 +876,11 @@ PYIMAGE
     if [ "$TARGET" = arm-foreign ]; then
         grep -q "arm-foreign PASS" "$RUN_OUT/client.log"
         echo "PASS: installed arm foreign tank checks"
+        exit 0
+    fi
+    if [ "$TARGET" = optional-decor ]; then
+        grep -q "optional-decor PASS" "$RUN_OUT/client.log"
+        echo "Optional decoration compatibility passed: $RUN_OUT"
         exit 0
     fi
     if [ "$TARGET" = foreign-buildings ]; then

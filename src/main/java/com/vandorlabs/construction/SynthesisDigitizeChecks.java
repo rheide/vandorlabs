@@ -25,7 +25,15 @@ public final class SynthesisDigitizeChecks {
         for(Block block:ModBlocks.BLOCKS)if(Item.getItemFromBlock(block)!=net.minecraft.init.Items.AIR&&(block instanceof BlockConstructorCore||block instanceof BlockPropulsionLight||block instanceof BlockRampController||block instanceof BlockVehicleController))need(BlockRecipeData.eligible(new ItemStack(block)),"supported machine/controller "+block);
         for(int preset=0;preset<4;preset++)need(BlockRecipeData.eligible(AppliancePresets.stack(preset)),"configured programmable AC faces "+preset);
         ItemStack inventory=new ItemStack(Blocks.FURNACE);NBTTagCompound data=new NBTTagCompound(),contents=new NBTTagCompound();contents.setTag("Items",new NBTTagList());data.setTag("BlockEntityTag",contents);inventory.setTagCompound(data);need(!BlockRecipeData.eligible(inventory),"never digitize inventories");
-        need(tile.setDigitizing(true),"idle tower enters Digitize");ItemStack sample=new ItemStack(Blocks.STONE_SLAB,1,3),chip=new ItemStack(ModItems.DATA_CHIP,1,4);ItemStack master=CatalogChipData.masterStack();
+        need(tile.setDigitizing(true),"idle tower enters Digitize");ItemStack sample=new ItemStack(Blocks.STONE_SLAB,1,3);
+        net.minecraft.util.ResourceLocation woodId=new net.minecraft.util.ResourceLocation("immersiveengineering:treated_wood");
+        if(Block.REGISTRY.containsKey(woodId)){
+            sample=new ItemStack(Block.REGISTRY.getObject(woodId),1,1);
+            need(BlockRecipeData.eligible(sample),"Immersive Engineering treated wood variant accepted");
+            ItemStack configured=sample.copy();configured.setTagInfo("BlockEntityTag",new NBTTagCompound());
+            need(!BlockRecipeData.eligible(configured),"foreign block-entity data refused");
+        }
+        ItemStack chip=new ItemStack(ModItems.DATA_CHIP,1,4);ItemStack master=CatalogChipData.masterStack();
         tile.setInventorySlotContents(0,master);
         need(tile.synthesisInventory().insertItem(0,sample,false).isEmpty(),"single physical sample input");
         IEnergyStorage probe=tile.getCapability(CapabilityEnergy.ENERGY,EnumFacing.SOUTH);
@@ -44,7 +52,7 @@ public final class SynthesisDigitizeChecks {
         NBTTagCompound running=tile.writeToNBT(new NBTTagCompound());
         loaded=new TileEntityConstructor();loaded.setWorld(world);loaded.setPos(tile.getPos());loaded.readFromNBT(running);world.setTileEntity(tile.getPos(),loaded);tile=loaded;
         DeferredTileLoad.flush(world);tile.refreshInputs();tile.configureSynthesisRedstone(0,com.vandorlabs.redstone.ChannelList.EMPTY);
-        for(int i=1;i<400;i++)power(world,tile);need(ItemStack.areItemStacksEqual(sample,tile.synthesisInventory().getStackInSlot(1)),"scanned recipe synthesizes exact vanilla variant");need(tile.getStackInSlot(0).isEmpty(),"synthesis keeps committed template across chip removal and reload");
+        for(int i=1;i<400;i++)power(world,tile);need(ItemStack.areItemStacksEqual(sample,tile.synthesisInventory().getStackInSlot(1)),"scanned recipe synthesizes exact scanned item variant");need(tile.getStackInSlot(0).isEmpty(),"synthesis keeps committed template across chip removal and reload");
         tile=reset(world,tile);need(tile.setDigitizing(true),"second scan mode");tile.setInventorySlotContents(0,new ItemStack(ModItems.DATA_CHIP));tile.synthesisInventory().insertItem(0,new ItemStack(Blocks.GLASS),false);power(world,tile);tile.setInventorySlotContents(0,new ItemStack(ModItems.DATA_CHIP,1,2));world.setTotalWorldTime(world.getTotalWorldTime()+1);tile.update();need(tile.synthesisInventory().getStackInSlot(0).getItem()==Item.getItemFromBlock(Blocks.GLASS)&&tile.buildProgress()==0,"changed chip cancels prior work without consuming sample");
         NBTTagCompound corrupt=partial.copy();corrupt.getCompoundTag("Synthesis").setInteger("Mode",99);TileEntityConstructor inert=new TileEntityConstructor();inert.setWorld(world);inert.setPos(tile.getPos());inert.readFromNBT(corrupt);need(!inert.processing()&&inert.writeToNBT(new NBTTagCompound()).getCompoundTag("Synthesis").equals(corrupt.getCompoundTag("Synthesis")),"unknown saved mode remains inert and retained");
         world.setTileEntity(tile.getPos(),inert);int before=slabs(world,inert.getPos());inert.dismantle();need(slabs(world,inert.getPos())==before+1,"inert scan dismantling releases its one owned sample exactly once");NBTTagCompound empty=inert.writeToNBT(new NBTTagCompound()).getCompoundTag("Synthesis");need(empty.getCompoundTag("Inventory").getTagList("Items",10).tagCount()==0&&!empty.getBoolean("Active"),"retained failure snapshot cannot resurrect dropped inventory");

@@ -122,6 +122,16 @@ public final class VehicleRotation {
                         if(reason!=null)throw new IllegalArgumentException(cell.state.getBlock().getLocalizedName()+" cannot be moved: "+reason+". Remove it before moving or copying the structure.");
                         throw new IllegalArgumentException("No lossless block-data adapter for "+cell.state.getBlock().getRegistryName()+". Remove this block before moving or copying the structure.");
                     }
+                    if(cell.state.getBlock() instanceof net.minecraft.block.BlockDoor){
+                        String domain=cell.state.getBlock().getRegistryName().getResourceDomain();
+                        if(IndustrialDecorCompat.domain(domain)||StructuralDecorCompat.domain(domain)||ScienceFictionBuildingCompat.domain(domain)){
+                            net.minecraft.block.properties.PropertyEnum<net.minecraft.block.BlockDoor.EnumDoorHalf> half=net.minecraft.block.BlockDoor.HALF;
+                            boolean upper=cell.state.getValue(half)==net.minecraft.block.BlockDoor.EnumDoorHalf.UPPER;
+                            VehicleStructure.Cell partner=source.at(upper?cell.pos.down():cell.pos.up());
+                            if(partner==null||partner.state.getBlock()!=cell.state.getBlock()||partner.state.getValue(half)==cell.state.getValue(half))
+                                throw new IllegalArgumentException("Include both halves of "+cell.state.getBlock().getRegistryName());
+                        }
+                    }
                     if(cell.state.getMaterial().isLiquid()||cell.state.getBlockHardness(view,cell.pos)<0&&!(cell.state.getBlock() instanceof BlockControlledRamp))throw new IllegalArgumentException("Unsupported moving block: "+cell.state.getBlock().getRegistryName());
                     MovingBlockSupport.requireExactTileData(cell,tile);
                     if(rotated.add(cell.state)){IBlockState cycle=cell.state;for(int i=0;i<4;i++)cycle=state(cycle,Rotation.CLOCKWISE_90);if(cycle!=cell.state)throw new IllegalArgumentException("Block rotation does not round-trip: "+cell.state.getBlock().getRegistryName());}

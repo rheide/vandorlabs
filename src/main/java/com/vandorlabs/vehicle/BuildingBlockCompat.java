@@ -217,7 +217,7 @@ public final class BuildingBlockCompat {
     @SuppressWarnings({"rawtypes","unchecked"})
     public static IBlockState rotate(IBlockState original,Rotation rotation){
         String type=original.getBlock().getClass().getName();
-        if(!BUILDING.contains(type)&&!FURNITURE.contains(type)&&!type.equals("micdoodle8.mods.galacticraft.core.blocks.BlockScreen"))return original.withRotation(rotation);
+        if(!IndustrialDecorCompat.decor(original)&&!BUILDING.contains(type)&&!FURNITURE.contains(type)&&!type.equals("micdoodle8.mods.galacticraft.core.blocks.BlockScreen"))return original.withRotation(rotation);
         IBlockState result=original.withRotation(rotation);
         for(IProperty property:original.getPropertyKeys()){
             Object before=original.getValue(property),after=before;
@@ -231,11 +231,14 @@ public final class BuildingBlockCompat {
         return result;
     }
     public static void rotateTile(IBlockState state,NBTTagCompound data,Rotation rotation){
+        IndustrialDecorCompat.rotateTile(state,data,rotation);
+        StructuralDecorCompat.rotateTile(state,data,rotation);
         if(state.getBlock().getClass().getName().equals("com.mrcrayfish.furniture.blocks.BlockPlate")&&data.hasKey("Rotation",3))
             data.setInteger("Rotation",(data.getInteger("Rotation")+rotation.ordinal())&3);
     }
     /** The native doormat reader maps an absent message to the empty string. */
     public static NBTTagCompound canonical(IBlockState state,NBTTagCompound data){
+        StructuralDecorCompat.canonicalize(state,data);
         if(state.getBlock() instanceof com.vandorlabs.blocks.BlockAnimatedScreenSelector){com.vandorlabs.tiles.FrameAppearance.migrateLegacyScreen(data);com.vandorlabs.tiles.FrameAppearance.initializeDisplay(state.getBlock(),data);}
         if(state.getBlock().getClass().getName().equals("com.mrcrayfish.furniture.blocks.BlockDoorMat")&&!data.hasKey("message"))data.setString("message","");
         return data;

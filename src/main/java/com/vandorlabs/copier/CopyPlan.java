@@ -47,6 +47,8 @@ public final class CopyPlan {
             TileEntity tile=owner.useChip?view.getTileEntity(cell.pos):world.getTileEntity(from[0].add(cell.pos));
             if(CopyStorage.mekanismStore(tile)){CopyStorage.requireAccess(tile,actor);securedStores.put(cell.pos,tile);}
         }
+        for(VehicleStructure.Cell cell:source.cells)if(com.vandorlabs.vehicle.StructuralDecorCompat.vehicleOnly(cell.state))
+            throw new IllegalArgumentException("Copying this shaped block requires a native material adapter");
         for(VehicleStructure.Cell cell:source.cells)if(com.vandorlabs.vehicle.BuildingBlockCompat.furniture(view.getTileEntity(cell.pos)))throw new IllegalArgumentException("Furniture tile data can move as vehicles; copying these tiles needs a separate material adapter");
         for(VehicleStructure.Cell cell:source.cells)if(MekanismTankCompat.tank(view.getTileEntity(cell.pos)))throw new IllegalArgumentException("Mekanism Dynamic Tanks can be moved as vehicles; copying their shared inventory is not supported");
         for(VehicleStructure.Cell cell:source.cells)if(com.vandorlabs.vehicle.RFToolsCompat.powerCell(view.getTileEntity(cell.pos)))throw new IllegalArgumentException("RFTools Power Cells can be moved; a copy would join the original's shared power network, so copying them is not supported");

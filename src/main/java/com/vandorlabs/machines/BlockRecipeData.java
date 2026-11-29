@@ -32,7 +32,15 @@ public final class BlockRecipeData {
             IBlockState state=state(stack);Material material=state.getMaterial();if(material==Material.PLANTS||material==Material.LEAVES||material==Material.VINE||material==Material.CACTUS||material==Material.GOURD)return false;
             if(state.getRenderType()!=EnumBlockRenderType.MODEL)return false;
             if(!(block instanceof BlockSlab||block instanceof BlockTrapDoor)){AxisAlignedBB box;try{box=state.getBoundingBox(null,BlockPos.ORIGIN);}catch(RuntimeException unsafe){return false;}if(box==null||box.minX!=0||box.minY!=0||box.minZ!=0||box.maxX!=1||box.maxY!=1||box.maxZ!=1)return false;}
-        }else return false;
+        }else {
+            IBlockState state=state(stack);
+            if(block.hasTileEntity(state)||stack.getItem()!=Item.getItemFromBlock(block)
+                    ||block.getMetaFromState(state)!=stack.getMetadata()
+                    ||stack.hasTagCompound()&&stack.getTagCompound().hasKey("BlockEntityTag"))return false;
+            if(!(com.vandorlabs.vehicle.StructuralDecorCompat.chipSafe(state)
+                    ||com.vandorlabs.vehicle.IndustrialDecorCompat.chipSafe(state)
+                    ||com.vandorlabs.vehicle.ScienceFictionBuildingCompat.chip(state)))return false;
+        }
         if(stack.hasTagCompound()){
             NBTTagCompound data=stack.getTagCompound();for(String key:data.getKeySet())if(!key.equals("BlockEntityTag")&&!key.equals("display"))return false;
             if(data.hasKey("BlockEntityTag")&&!data.hasKey("BlockEntityTag",10))return false;
