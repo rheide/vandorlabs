@@ -10,7 +10,7 @@ import net.minecraftforge.items.SlotItemHandler;
 /** Real server-owned machine slots; output cannot accept client inventory. */
 public final class ContainerSynthesisTower extends Container {
     public final TileEntityConstructor tile;
-    public final int[] values=new int[7];
+    public final int[] values=new int[8];
     private final WindowPropertyDeltas<IContainerListener> deltas=new WindowPropertyDeltas<>(
             (listener,id,value)->listener.sendWindowProperty(this,id,value));
     public ContainerSynthesisTower(InventoryPlayer player,TileEntityConstructor tile){
@@ -28,7 +28,7 @@ public final class ContainerSynthesisTower extends Container {
         com.vandorlabs.ui.SynthesisDialog.Layout layout=new com.vandorlabs.ui.SynthesisDialog.Layout(false);for(int i=0;i<inventorySlots.size();i++){inventorySlots.get(i).xPos=layout.slotX(i);inventorySlots.get(i).yPos=layout.slotY(i);}
         sample();
     }
-    private void sample(){values[0]=tile.selectedDesign();values[1]=Math.round(tile.buildProgress()*200);values[2]=tile.batteryEnergy();values[3]=tile.batteryCapacity();values[4]=tile.externalPowerConnected()?1:0;values[5]=tile.buildDesign();values[6]=tile.digitizing()?1:0;}
+    private void sample(){values[0]=tile.selectedDesign();values[1]=Math.round(tile.buildProgress()*200);values[2]=tile.batteryEnergy();values[3]=tile.batteryCapacity();values[4]=tile.externalPowerConnected()?1:0;values[5]=tile.buildDesign();values[6]=tile.digitizing()?1:0;values[7]=tile.selectedRecipeCost();}
     @Override public void detectAndSendChanges(){super.detectAndSendChanges();sample();for(IContainerListener listener:listeners)deltas.sendChanges(listener,values);}
     @Override public void removeListener(IContainerListener listener){super.removeListener(listener);deltas.removeListener(listener);}
     @Override public void updateProgressBar(int id,int data){WindowPropertyDeltas.receive(values,id,data);}

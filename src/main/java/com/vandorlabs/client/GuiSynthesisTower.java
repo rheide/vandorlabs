@@ -86,8 +86,8 @@ public final class GuiSynthesisTower extends GuiContainer {
         String blueprint=container.tile.builderRecipe(selected);
         GlStateManager.pushMatrix();
         try{
-            GlStateManager.translate(guiLeft+(layout.previewLeft+layout.previewRight)/2,guiTop+(layout.previewTop+layout.previewBottom)/2,90);
-            double previewScale=Math.min(layout.previewRight-layout.previewLeft,layout.previewBottom-layout.previewTop)*.8/com.vandorlabs.client.constructors.BuilderRecipePreview.extent(blueprint,container.tile.getStackInSlot(0));GlStateManager.scale(previewScale,-previewScale,previewScale);GlStateManager.rotate(17,1,0,0);
+            GlStateManager.translate(guiLeft+(layout.previewLeft+layout.previewRight)/2,guiTop+(layout.previewTop+12+layout.previewBottom)/2,90);
+            double previewScale=Math.min(layout.previewRight-layout.previewLeft,layout.previewBottom-layout.previewTop-12)*.8/com.vandorlabs.client.constructors.BuilderRecipePreview.extent(blueprint,container.tile.getStackInSlot(0));GlStateManager.scale(previewScale,-previewScale,previewScale);GlStateManager.rotate(17,1,0,0);
             com.vandorlabs.client.constructors.BuilderRecipePreview.render(blueprint,container.tile.getStackInSlot(0),(float)(clock.sample(System.nanoTime(),mc.isGamePaused())*1.5));
         }finally{GlStateManager.popMatrix();GlStateManager.color(1,1,1,1);RenderHelper.enableGUIStandardItemLighting();}
         }
@@ -106,7 +106,10 @@ public final class GuiSynthesisTower extends GuiContainer {
     private void slot(int x,int y){drawRect(guiLeft+x-1,guiTop+y-1,guiLeft+x+17,guiTop+y+17,0xFF67727E);drawRect(guiLeft+x,guiTop+y,guiLeft+x+16,guiTop+y+16,0xFF0B1017);}
     @Override protected void drawGuiContainerForegroundLayer(int mouseX,int mouseY){
         fontRenderer.drawString(container.tile.builderMachine().equals("assembly_press")?"Assembly Press":container.tile.builderMachine().equals("enclosed_gantry")?"Enclosed Gantry":"Synthesis Tower",12,10,0xFFFFFF);
-        if(page==0){fontRenderer.drawString("Designs",layout.listLeft,layout.listHeadingY(),0xD4DFE9);fontRenderer.drawString(fontRenderer.trimStringToWidth(selectedLabel(),layout.previewRight-layout.previewLeft),layout.previewLeft,layout.previewTop-12,0xD4DFE9);}
+        if(page==0){
+            String cost=String.format(java.util.Locale.ROOT,digitize()?"Scan: %,d RF":"Cost: %,d RF",container.values[7]);
+            fontRenderer.drawString(cost,layout.previewLeft+4,layout.previewTop+3,0xA9E6D4);
+            fontRenderer.drawString("Designs",layout.listLeft,layout.listHeadingY(),0xD4DFE9);fontRenderer.drawString(fontRenderer.trimStringToWidth(selectedLabel(),layout.previewRight-layout.previewLeft),layout.previewLeft,layout.previewTop-12,0xD4DFE9);}
         if(page==1&&!compact){fontRenderer.drawString("Physical Redstone or any receiving channel.",12,180,0xA7B3C0);fontRenderer.drawString("A disabled machine keeps its current build.",12,193,0xA7B3C0);}
         if(page==0){fontRenderer.drawString(digitize()?"Input":com.vandorlabs.ui.SynthesisDialog.inputLabel(container.tile.builderMachine()),layout.slotX(0,digitize())-6,machineY()-12,0xC3CFDB);if(!digitize())fontRenderer.drawString("Output",layout.machineX(1)-4,machineY()-12,0xC3CFDB);
         fontRenderer.drawString("Chip",layout.slotX(3,digitize())-4,machineY()-12,0xC3CFDB);

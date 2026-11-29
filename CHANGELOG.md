@@ -2,6 +2,8 @@
 
 ## 3.1.0 (in development)
 
+- Show the selected Synthesis Tower design’s RF cost in Production, including scanned designs. Synthesizing a scanned Core costs the same as its built-in design.
+
 - Add the three-mode Alignifier, eight-pixel arm adjustments, Full/Small display widths and a wider arm mount.
 - Animate the active APU fan and repeat original door artwork per joined Large Door module in Tile mode.
 - Add a fueled Maxwell idle hum in Block and Taxi, raise close-range engine volume, and give Tone and Rumble distinct frequency ranges. Both new bells show a white-hot throat, fluted heat-stained liner and gas plume at maximum power.

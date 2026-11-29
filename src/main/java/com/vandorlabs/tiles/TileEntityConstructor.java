@@ -230,6 +230,7 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
     public BlockPos synthesisItemPort(){return cell(0,0,core().depth-1);}
     public int selectedDesign(){return synthesisRuntime.selected();}
     public int buildDesign(){return synthesisRuntime.building();}
+    public int selectedRecipeCost(){return synthesisRuntime.selectedCost();}
     public float buildProgress(){return synthesisRuntime.progress();}
     public boolean digitizing(){return synthesis()&&synthesisRuntime.digitizing();}
     public boolean setDigitizing(boolean value){return synthesisRuntime.mode(value);}

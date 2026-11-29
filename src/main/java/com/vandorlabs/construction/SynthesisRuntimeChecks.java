@@ -105,6 +105,9 @@ public final class SynthesisRuntimeChecks {
                             TileEntityConstructor oldJobTile=new TileEntityConstructor();
                             oldJobTile.readFromNBT(oldJob);
                             require(oldJobTile.processing()&&oldJobTile.buildProgress()==progress*2,"pre-upgrade job retains original 8000 RF target");
+                            oldJob.getCompoundTag("Synthesis").setInteger("WorkCost",23457);
+                            oldJobTile.readFromNBT(oldJob);
+                            require(oldJobTile.buildProgress()==(float)oldJob.getCompoundTag("Synthesis").getInteger("Work")/23457,"per-design cost survives reload");
                         }
                         TileEntityConstructor reload=new TileEntityConstructor();reload.setWorld(world);reload.setPos(root);reload.readFromNBT(saved);world.setTileEntity(root,reload);tile=reload;require(tile.processing()&&tile.synthesisInventory().getStackInSlot(0).isEmpty(),"saved work retains consumed input");require(tile.synthesisActivation()==1&&!tile.synthesisEnabled()&&tile.buildProgress()==progress,"paused reload exact progress/mode");tile.configureSynthesisRedstone(0,com.vandorlabs.redstone.ChannelList.EMPTY);}
                 }

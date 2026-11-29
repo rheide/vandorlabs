@@ -64,6 +64,8 @@ Core in the processing chamber. The next queued input waits for the output
 to be removed. Dismantling returns unprocessed inventory and refunds the
 Programmable Block of an unfinished build; spent RF is not refunded.
 
+The Forge Production tab shows the selected design’s RF cost above the preview. Tower Core designs currently cost 16,000 RF each. A digitized copy of the same Core has the same production cost. Digitizing the sample costs 8,000 RF.
+
 ### Digitize a block
 
 Select **Digitize** on the Production tab and use a writable Data Chip. The Master Catalog Chip is protected. Its first row changes to
