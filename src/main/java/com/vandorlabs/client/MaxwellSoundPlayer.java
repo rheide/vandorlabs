@@ -87,8 +87,9 @@ public final class MaxwellSoundPlayer {
             voice.synth.shape(settings.tone,settings.rumble);
             voice.synth.throttle(candidate.tile==preview?1:engineLevel(candidate.tile));
             voice.distance=MaxwellSoundSynth.fadeDistance(voice.width);
-            voice.gain=settings.volume/15D*MaxwellSoundSynth.sizeGain(voice.width);
-            voice.volume=Math.min(1,voice.gain*mc.gameSettings.getSoundLevel(SoundCategory.MASTER)*mc.gameSettings.getSoundLevel(SoundCategory.BLOCKS));
+            voice.gain=Math.sqrt(settings.volume/15D)*MaxwellSoundSynth.sizeGain(voice.width);
+            // The sound system already applies Master gain to its listener.
+            voice.volume=Math.min(1,voice.gain*mc.gameSettings.getSoundLevel(SoundCategory.BLOCKS));
         }
         Iterator<Map.Entry<TileEntityConstructor,Voice>> entries=VOICES.entrySet().iterator();
         while(entries.hasNext()){

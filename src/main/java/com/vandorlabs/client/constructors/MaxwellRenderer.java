@@ -21,6 +21,7 @@ final class MaxwellRenderer {
     private static final String INLET = "vandorlabs:blocks/resource_ports/fluid_in_off";
     private static final String GAUGE = "vandorlabs:blocks/longburn_drive/maxwell_gauge";
     private static final String BAR = "vandorlabs:blocks/longburn_drive/maxwell_gauge_bar";
+    static final String BELL_HEAT="vandorlabs:blocks/longburn_drive/maxwell_bell_heat";
     private static final int FULL_LIGHT = 0x00F000F0;
     private static final int BARS = 8;
     private static final int[] WIDTHS = MaxwellEngine.widths();
@@ -36,7 +37,7 @@ final class MaxwellRenderer {
     private MaxwellRenderer() {}
 
     static void stitch(TextureMap atlas) {
-        for (String sprite : new String[]{INLET, GAUGE, BAR}) atlas.registerSprite(new ResourceLocation(sprite));
+        for (String sprite : new String[]{INLET, GAUGE, BAR, BELL_HEAT, com.vandorlabs.client.ParticleMaxwellExhaust.SPRITE}) atlas.registerSprite(new ResourceLocation(sprite));
     }
 
     static void draw(TileEntityConstructor tile, BufferBuilder buffer, double x, double y, double z, int light) {

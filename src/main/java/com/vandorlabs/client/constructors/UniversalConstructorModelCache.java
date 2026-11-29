@@ -198,11 +198,20 @@ public final class UniversalConstructorModelCache {
             boolean rotated=facing.getAxis()==EnumFacing.Axis.X;
             double scaleX=rotated?depthScale:widthScale,scaleZ=rotated?widthScale:depthScale;
             if(heat>0){
-                net.minecraft.client.renderer.texture.TextureAtlasSprite white=Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite("vandorlabs:blocks/screen_white");
-                float t=heat/15F;
-                for(int i=0;i<data.length;i+=9)buffer.pos(x+data[i]*scaleX,y+data[i+1]*heightScale,z+data[i+2]*scaleZ)
-                        .color(.65F+.35F*t,.12F+.88F*t*t,.025F+.975F*t*t*t,1F)
-                        .tex(white.getInterpolatedU(8),white.getInterpolatedV(8)).lightmap(light&65535,light>>>16&65535).endVertex();
+                net.minecraft.client.renderer.texture.TextureAtlasSprite liner=Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite(MaxwellRenderer.BELL_HEAT);
+                float t=heat/15F,red=.39F+.61F*t,green=.12F+.88F*t,blue=.10F+.90F*t*t;
+                // Project the thermal field down the nozzle axis. Every facet of the
+                // actual cavity gets its own portion, including the recessed throat.
+                double radius=width*5/12,uvScale=7.95/radius;
+                for(int i=0;i<data.length;i+=9){
+                    double transverse=rotated?data[i+2]:data[i];
+                    if(facing==EnumFacing.WEST||facing==EnumFacing.SOUTH)transverse=width-transverse;
+                    double u=Math.max(.01,Math.min(15.99,8+(transverse-width*.5)*uvScale));
+                    double v=Math.max(.01,Math.min(15.99,8-(data[i+1]-width*.5)*uvScale));
+                    buffer.pos(x+data[i]*scaleX,y+data[i+1]*heightScale,z+data[i+2]*scaleZ)
+                            .color(red,green,blue,1F).tex(liner.getInterpolatedU(u),liner.getInterpolatedV(v))
+                            .lightmap(light&65535,light>>>16&65535).endVertex();
+                }
                 return;
             }
             for(int i=0;i<data.length;i+=9)buffer.pos(x+data[i]*scaleX,y+data[i+1]*heightScale,z+data[i+2]*scaleZ)

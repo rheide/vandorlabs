@@ -73,6 +73,7 @@ public class CommonProxy {
             EnumFacing facing, int color, int style, float speed, float spreadScale) { }
     public void spawnRotatedThrusterParticle(World world, double x, double y, double z,
             EnumFacing facing, int color, int style, float speed, float spreadScale, float yaw) { }
+    public void spawnMaxwellExhaust(World world,net.minecraft.util.math.Vec3d point,net.minecraft.util.math.Vec3d axis,int width) { }
     public void spawnPosedThrusterParticle(World world, net.minecraft.util.math.Vec3d center,
             EnumFacing facing, net.minecraft.util.math.Vec3d direction, int color, float speed, float spreadScale) { }
 

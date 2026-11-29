@@ -19,15 +19,25 @@ public final class MaxwellSoundSynth {
     private double tone=.5,rumble=.5,target,level;
     private long seed;
     private double lpRoar,lpRoar2,lpRoarSlow,lpRumble,lpRumble2,lpWhoosh,lpWhoosh2,crackle,hp,dc;
-    private double phaseA,phaseB,phaseC,phaseFlutter,phaseWobble;
+    private double phaseA,phaseB,phaseC,phaseSub,phaseFlutter,phaseWobble;
+    private static final double CYCLE=2*Math.PI, DC=coefficient(12), BASS=coefficient(115);
+    private double roarFilter,airFilter,pitch;
+    private double requestedTone=.5,requestedRumble=.5;
 
     public MaxwellSoundSynth(int variant,int width,long seed){
         this.variant=variant;this.seed=seed^0x5DEECE66DL;
         size=Math.max(0,Math.min(1,(width-3)/6D));
+        tune();
     }
     public static String label(int variant){return LABELS[variant<0||variant>=VARIANTS?ROCKET:variant];}
     /** Tone and Rumble are 0 to 15. */
-    public void shape(int tone,int rumble){this.tone=Math.max(0,Math.min(15,tone))/15D;this.rumble=Math.max(0,Math.min(15,rumble))/15D;}
+    public void shape(int tone,int rumble){requestedTone=Math.max(0,Math.min(15,tone))/15D;requestedRumble=Math.max(0,Math.min(15,rumble))/15D;}
+    private void tune(){
+        // Exponential ranges give the pitch and cutoff controls roughly equal octave steps.
+        pitch=66*Math.pow(2,1.65*tone)*(1-.22*size);
+        roarFilter=coefficient(330*Math.pow(2,3.45*tone)*(1-.27*size));
+        airFilter=coefficient(260+1000*tone);
+    }
     /** Throttle from 0 to 1; the sound follows it smoothly. */
     public void throttle(double value){target=Math.max(0,Math.min(1,value));}
     public double level(){return level;}
@@ -48,43 +58,47 @@ public final class MaxwellSoundSynth {
         double rate=target>level?1/(.5*RATE):1/(1.1*RATE);
         level+=Math.max(-rate,Math.min(rate,target-level));
         if(level<=0)return 0;
+        if(Math.abs(requestedTone-tone)>1e-5){tone+=.001*(requestedTone-tone);tune();}
+        rumble+=.001*(requestedRumble-rumble);
         double sample=variant==SCIFI?scifi():variant==ROCKET?rocket():0;
-        dc+=coefficient(12)*(sample-dc); // remove any slow offset
-        return Math.tanh((sample-dc)*level*1.1)*.9;
+        dc+=DC*(sample-dc); // remove any slow offset
+        return Math.tanh((sample-dc)*Math.sqrt(level)*1.75)*.94;
     }
 
     private double rocket(){
         double white=noise();
-        double bright=(.55+.45*level)*(1-.4*size);
-        // Two one-pole stages (12 dB per octave) keep the roar in the low mids instead of hissing.
-        double cutoff=180+1300*tone*bright;
-        lpRoar+=coefficient(cutoff)*(white-lpRoar);lpRoar2+=coefficient(cutoff)*(lpRoar-lpRoar2);
-        lpRoarSlow+=coefficient(60+60*tone)*(lpRoar2-lpRoarSlow);
-        double roar=(lpRoar2-lpRoarSlow)*4.5;
-        phaseFlutter=wrap(phaseFlutter+(6+5*tone-2*size)/RATE);
-        double low=38+50*tone-18*size;
-        lpRumble+=coefficient(low)*(white-lpRumble);lpRumble2+=coefficient(low)*(lpRumble-lpRumble2);
-        double rumble=lpRumble2*22*(1+.3*Math.sin(2*Math.PI*phaseFlutter));
-        // Sparse crackle: decaying impulses, high-passed so they snap.
-        if(uniform()<.0025*level*(1-.5*size))crackle+=uniform()<.5?1:-1;
-        crackle*=.93;
-        double snapped=crackle-hp;hp+=coefficient(900)*(crackle-hp);
-        return .75*roar+(.35+1.2*this.rumble)*rumble*(.6+.6*size)+.12*snapped*(1-.5*tone);
+        lpRoar+=roarFilter*(white-lpRoar);
+        lpRoar2+=roarFilter*(lpRoar-lpRoar2);
+        lpRoarSlow+=BASS*(lpRoar2-lpRoarSlow);
+        double rush=(lpRoar2-lpRoarSlow)*3.7;
+        // Turbulent low band plus the harmonics of a vibrating chamber. The
+        // second harmonic carries the rumble on speakers with limited bass.
+        lpRumble+=BASS*(noise()-lpRumble);
+        lpRumble2+=BASS*(lpRumble-lpRumble2);
+        phaseSub=wrap(phaseSub+(49+21*level-11*size)/RATE);
+        phaseFlutter=wrap(phaseFlutter+(8+3*level)/RATE);
+        double pressure=(9*lpRumble2+.34*Math.sin(CYCLE*phaseSub)
+                +.24*Math.sin(2*CYCLE*phaseSub))*(1+.32*Math.sin(CYCLE*phaseFlutter));
+        if(uniform()<.0015*level)crackle+=noise();
+        crackle*=.94;
+        return rush*(.84+.34*level)+rumble*pressure+.17*crackle;
     }
 
     private double scifi(){
-        double base=(53+37*tone)*(1-.24*size)*(.97+.03*level);
+        // Closely spaced harmonics form a slowly beating, sustained engine-room chord.
+        double base=pitch*(.94+.06*level);
         phaseA=wrap(phaseA+base/RATE);
-        phaseB=wrap(phaseB+base*2.002/RATE);
-        phaseC=wrap(phaseC+base*3/RATE);
-        phaseWobble=wrap(phaseWobble+.17/RATE);
-        double cycle=2*Math.PI;
-        double swell=1+.035*rumble*Math.sin(cycle*phaseWobble);
-        double hum=(.34+.16*rumble)*Math.sin(cycle*phaseA)
-                +.16*Math.sin(cycle*phaseB)+.065*Math.sin(cycle*phaseC);
-        lpWhoosh+=coefficient(150+100*tone)*(noise()-lpWhoosh);
-        lpWhoosh2+=coefficient(150)*(lpWhoosh-lpWhoosh2);
-        return swell*hum+.28*lpWhoosh2;
+        phaseB=wrap(phaseB+(base*2+.42)/RATE);
+        phaseC=wrap(phaseC+(base*3-.31)/RATE);
+        phaseSub=wrap(phaseSub+.5*base/RATE);
+        phaseWobble=wrap(phaseWobble+.23/RATE);
+        double breath=Math.sin(CYCLE*phaseWobble);
+        double body=.41*Math.sin(CYCLE*phaseA)+(.17+.15*tone)*Math.sin(CYCLE*phaseB)
+                +(.07+.12*tone)*Math.sin(CYCLE*phaseC)+.10*Math.sin(2*CYCLE*phaseA);
+        lpWhoosh+=airFilter*(noise()-lpWhoosh);
+        lpWhoosh2+=airFilter*(lpWhoosh-lpWhoosh2);
+        double bass=.77*Math.sin(CYCLE*phaseSub)+.19*Math.sin(3*CYCLE*phaseSub);
+        return body*(1+.07*breath)+rumble*bass*(.91+.09*breath)+.28*lpWhoosh2;
     }
 
     private static double coefficient(double cutoff){return 1-Math.exp(-2*Math.PI*Math.max(1,cutoff)/RATE);}
@@ -93,7 +107,7 @@ public final class MaxwellSoundSynth {
     private double noise(){return uniform()*2-1;}
 
     /** Volume factor for a drive width: bigger drives are louder. */
-    public static double sizeGain(int width){return .7+.05*width;}
+    public static double sizeGain(int width){return .87+.035*width;}
     /** Distance in blocks over which a drive's sound fades out: bigger drives carry farther. */
     public static double fadeDistance(int width){return 24+10*width;}
 }

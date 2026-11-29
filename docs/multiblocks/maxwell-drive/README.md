@@ -74,7 +74,7 @@ On Forge, a running drive makes a generated engine sound. **Sound** chooses **Ro
 
 - **Activation: Disabled** lets the drive run automatically during powered Flight and its takeoff roll.
 - **Activation: Redstone ON** uses the stronger of the physical input and any assigned receiving channel. **Activation: Redstone OFF** inverts that signal.
-- **Signal: Digital** applies full thrust when the effective signal is positive. **Signal: Analog** scales thrust and consumption from 0 to 15. On Forge, full throttle burns 100 mB per minute per thrust unit at the takeoff limit and less when the craft is lightly loaded; on NeoForge it uses 1 mB every 10 seconds per drive. Full throttle produces a yellow-white afterburner plume.
+- **Signal: Digital** applies full thrust when the effective signal is positive. **Signal: Analog** scales thrust and consumption from 0 to 15. On Forge, full throttle burns 100 mB per minute per thrust unit at the takeoff limit and less when the craft is lightly loaded; on NeoForge it uses 1 mB every 10 seconds per drive. At full throttle the Classic drive emits yellow-white sparks. The Exposed and Armored bells emit a pale gas jet that breaks into warmer, fading bands downstream.
 
 An active redstone input consumes fuel at the full-load rate in **Block** mode. At full throttle a placed 3 × 3 × 4 shows one whole millibucket less every 12 server ticks on Forge, or every 200 server ticks on NeoForge. The front bars show coarser changes in the tank level.
 
@@ -88,4 +88,4 @@ Sneak-right-click to dismantle, keeping the tank in its Core. Breaking the Core 
 
 [All multiblock guides](../README.md)
 
-A fueled drive in flight-demand control idles audibly in Block and Taxi modes. Redstone-controlled engines follow their activation signal. Exposed Bell and Armored Bell heat from red to white as thrust reaches maximum.
+A fueled drive in flight-demand control idles audibly in Block and Taxi modes. Redstone-controlled engines follow their activation signal. On Exposed Bell and Armored Bell, the deep throat goes white-hot at full power. Copper and violet bands follow the fluted liner toward the cooler metal lip.
