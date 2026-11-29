@@ -9,7 +9,8 @@ public enum VehicleInstrument {
     AIRSPEED(-24, "Airspeed Indicator"),
     HUD(-25, "HUD (Small)"),
     HUD_LARGE(-26, "HUD (Large)"),
-    AUTOPILOT(-28, "Autopilot");
+    AUTOPILOT(-28, "Autopilot"),
+    RESERVES(-29, "Fuel and Battery");
 
     public boolean isHud() { return this == HUD || this == HUD_LARGE; }
 

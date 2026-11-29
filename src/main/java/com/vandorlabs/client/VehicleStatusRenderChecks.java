@@ -15,7 +15,7 @@ import java.io.File;
 final class VehicleStatusRenderChecks {
     static void instruments(Minecraft mc,File output)throws Exception{
         for(VehicleInstrument gauge:VehicleInstrument.values()){
-            if(VehicleInstrument.interactive(gauge.choice))continue;
+            if(VehicleInstrument.interactive(gauge.choice)||gauge==VehicleInstrument.RESERVES)continue;
             for(int height:new int[]{64,128}){
                 BufferedImage first=instrumentFrame(mc,height,()->VehicleInstrumentRenderer.drawFace(gauge,height,0,0,0,200,80,320));
                 BufferedImage second=instrumentFrame(mc,height,()->VehicleInstrumentRenderer.drawFace(gauge,height,24,35,115,2350,80,900));
@@ -115,6 +115,7 @@ final class VehicleStatusRenderChecks {
     static void fuel(Minecraft mc,File output,EntityGroundVehicle craft,BlockPos pos)throws Exception{
         VehicleFlightReadout reading=craft.flightReadout();
         require(reading.capacity==com.vandorlabs.drives.MaxwellEngine.tankCapacity(3)&&reading.fuel==reading.capacity,"full-sized 100% fuel label; fuel="+reading.fuel+" capacity="+reading.capacity);
+        reserveScreens(mc,output,craft);
         for(int height:new int[]{64,128}){
             Framebuffer frame=new Framebuffer(512,height*4,true);
             GlStateManager.matrixMode(5889);GlStateManager.pushMatrix();GlStateManager.loadIdentity();GlStateManager.ortho(0,128,height,0,-10,10);GlStateManager.matrixMode(5888);GlStateManager.pushMatrix();
@@ -132,6 +133,47 @@ final class VehicleStatusRenderChecks {
                 javax.imageio.ImageIO.write(image,"png",new File(output,"shot_vehicle_status_full_fuel_"+height+".png"));
             }finally{GlStateManager.popMatrix();GlStateManager.matrixMode(5889);GlStateManager.popMatrix();GlStateManager.matrixMode(5888);frame.deleteFramebuffer();mc.getFramebuffer().bindFramebuffer(true);}
         }
+    }
+    private static void reserveScreens(Minecraft mc,File output,EntityGroundVehicle craft)throws Exception{
+        java.util.List<VehicleStructure.Cell> cells=new java.util.ArrayList<>();
+        for(net.minecraft.tileentity.TileEntity tile:craft.view.tiles.values()){
+            if(!(tile instanceof TileEntityConstructor))continue;
+            TileEntityConstructor drive=(TileEntityConstructor)tile;
+            if(!drive.maxwell()||!drive.formed())continue;
+            for(int x=0;x<2;x++){
+                BlockPos pos=new BlockPos(x,0,0);
+                net.minecraft.nbt.NBTTagCompound tag=drive.writeToNBT(new net.minecraft.nbt.NBTTagCompound());
+                tag.setInteger("x",x);tag.setInteger("y",0);tag.setInteger("z",0);
+                cells.add(new VehicleStructure.Cell(pos,craft.view.getBlockState(drive.getPos()),tag));
+            }
+            break;
+        }
+        net.minecraft.block.state.IBlockState rackState=net.minecraft.block.Block.getBlockFromName("vandorlabs:module_rack").getDefaultState();
+        for(int x=0;x<2;x++){
+            net.minecraft.nbt.NBTTagCompound tag=new TileEntityModuleRack().writeToNBT(new net.minecraft.nbt.NBTTagCompound());
+            net.minecraft.nbt.NBTTagList modules=new net.minecraft.nbt.NBTTagList();
+            for(int slot=0;slot<=x;slot++){
+                net.minecraft.item.ItemStack battery=new net.minecraft.item.ItemStack(com.vandorlabs.items.ModItems.BATTERY_MODULE);
+                com.vandorlabs.rack.ModuleBatteryData.receive(battery,5000,false);
+                net.minecraft.nbt.NBTTagCompound item=battery.writeToNBT(new net.minecraft.nbt.NBTTagCompound());
+                item.setByte("Slot",(byte)slot);modules.appendTag(item);
+            }
+            tag.setInteger("x",x);tag.setInteger("y",1);tag.setInteger("z",0);
+            tag.setTag("Items",modules);
+            cells.add(new VehicleStructure.Cell(new BlockPos(x,1,0),rackState,tag));
+        }
+        VehicleWorld view=new VehicleWorld(mc.world,VehicleStructure.display(cells));
+        VehicleStatus.Reserves supply=VehicleStatus.reserves(view,BlockPos.ORIGIN);
+        require(supply.drives==2&&supply.fuel==2L*craft.flightReadout().fuel&&supply.fuel==supply.tankCapacity,"combined drive fuel");
+        require(supply.racks==2&&supply.charge==15000&&supply.batteryCapacity==30000,"three batteries in two racks");
+        for(int height:new int[]{64,128}){
+            BufferedImage frame=instrumentFrame(mc,height,()->RedstoneScreenRenderer.drawVehicleSelection(VehicleInstrument.RESERVES,view,BlockPos.ORIGIN,height));
+            int fuelY=(height==64?16:37)*4,batteryY=(height==64?47:89)*4;
+            require((frame.getRGB(119*4,fuelY)&0xffffff)==0xe5a344,"full fuel bar "+height);
+            require((frame.getRGB(60*4,batteryY)&0xffffff)==0x54d4b0&&(frame.getRGB(70*4,batteryY)&0xffffff)==0x32444f,"half charge bar "+height);
+            javax.imageio.ImageIO.write(frame,"png",new File(output,"shot_vehicle_reserves_"+height+".png"));
+        }
+        System.out.println("[vandorlabs] vehicle-reserves PASS two formed drives, three batteries across two racks, 64px and 128px");
     }
     private static void buttons(BufferedImage image,int height,int available,int active){
         VehicleStatusLayout layout=VehicleStatusLayout.forHeight(height);

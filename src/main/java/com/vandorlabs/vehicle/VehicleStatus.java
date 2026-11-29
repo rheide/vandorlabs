@@ -13,6 +13,104 @@ public final class VehicleStatus {
     public static final int FLIGHT_ACTION=5, EMERGENCY_PARK_ACTION=6;
     private static final Map<World,Map<BlockPos,Entry>> cache=new WeakHashMap<>();
     private static final class Entry {final long at;final BlockPos controller,vehicle;final int modes;Entry(long at,BlockPos controller,BlockPos vehicle,int modes){this.at=at;this.controller=controller;this.vehicle=vehicle;this.modes=modes;}}
+    public static final class Reserves {
+        public long fuel, tankCapacity, charge, batteryCapacity;
+        public int drives, racks;
+        public boolean complete=true;
+
+        void add(TileEntity tile){
+            if(tile instanceof com.vandorlabs.tiles.TileEntityConstructor){
+                com.vandorlabs.tiles.TileEntityConstructor drive=(com.vandorlabs.tiles.TileEntityConstructor)tile;
+                if(drive.maxwell()&&drive.formed()){
+                    drives++;
+                    fuel+=drive.maxwellFuel();
+                    tankCapacity+=drive.maxwellCapacity();
+                }
+            }else if(tile instanceof com.vandorlabs.tiles.TileEntityModuleRack){
+                com.vandorlabs.tiles.TileEntityModuleRack rack=(com.vandorlabs.tiles.TileEntityModuleRack)tile;
+                racks++;
+                charge+=rack.batteryEnergy();
+                batteryCapacity+=rack.batteryCapacity();
+            }
+        }
+    }
+
+    private static final Map<World,Map<BlockPos,ParkedReserves>> parkedReserves=new WeakHashMap<>();
+
+    /** Follow parked hull contacts over several ticks, without loading chunks from a screen renderer. */
+    private static final class ParkedReserves {
+        final ArrayDeque<BlockPos> pending=new ArrayDeque<>();
+        final Set<BlockPos> seen=new HashSet<>();
+        final List<BlockPos> sources=new ArrayList<>();
+        long lastTick=Long.MIN_VALUE,finished;
+        boolean incomplete;
+        Reserves reading=new Reserves();
+        ParkedReserves(BlockPos screen){start(screen);}
+        void start(BlockPos screen){
+            pending.clear();seen.clear();sources.clear();incomplete=false;
+            pending.add(screen);seen.add(screen);
+        }
+        Reserves read(World world,BlockPos screen){
+            long now=world.getTotalWorldTime();
+            if(now==lastTick)return reading;
+            if(now<lastTick||pending.isEmpty()&&now-finished>=40)start(screen);
+            lastTick=now;
+            if(pending.isEmpty()&&now%5!=0)return reading;
+            boolean scanning=!pending.isEmpty();
+            for(int budget=0;budget<512&&!pending.isEmpty();budget++){
+                BlockPos pos=pending.remove();
+                if(!world.isBlockLoaded(pos)){incomplete=true;continue;}
+                net.minecraft.block.state.IBlockState state=world.getBlockState(pos);
+                net.minecraft.block.Block block=state.getBlock();
+                if(block.isAir(state,world,pos))continue;
+                if(block instanceof com.vandorlabs.blocks.BlockModuleRack||block instanceof com.vandorlabs.blocks.BlockConstructorCore)sources.add(pos);
+                if(block instanceof com.vandorlabs.blocks.BlockLandingGear||block instanceof com.vandorlabs.blocks.BlockPropulsionLight
+                        &&state.getValue(com.vandorlabs.blocks.BlockPropulsionLight.FACING)==net.minecraft.util.EnumFacing.DOWN)continue;
+                for(net.minecraft.util.EnumFacing face:net.minecraft.util.EnumFacing.values()){
+                    BlockPos next=pos.offset(face);
+                    if(seen.contains(next))continue;
+                    if(!world.isBlockLoaded(next)){incomplete=true;continue;}
+                    net.minecraft.block.state.IBlockState other=world.getBlockState(next);
+                    if(other.getBlock().isAir(other,world,next)||VehicleScan.ownedCoupler(state,other,face))continue;
+                    try{if(!VehicleScan.touches(world,pos,state,face))continue;}
+                    catch(RuntimeException|LinkageError unavailable){incomplete=true;continue;}
+                    if(seen.size()>=VehicleStructure.MAX_BLOCKS){incomplete=true;continue;}
+                    seen.add(next);pending.add(next);
+                }
+            }
+            if(scanning&&pending.isEmpty())finished=now;
+            Reserves next=new Reserves();
+            next.complete=pending.isEmpty()&&!incomplete;
+            for(BlockPos pos:sources)if(world.isBlockLoaded(pos))next.add(world.getTileEntity(pos));
+            reading=next;
+            return next;
+        }
+    }
+
+    public static Reserves reserves(World world,BlockPos screen){
+        if(!(world instanceof VehicleWorld)){
+            Map<BlockPos,ParkedReserves> screens=parkedReserves.computeIfAbsent(world,w->new HashMap<>());
+            ParkedReserves scan=screens.get(screen);
+            if(scan==null){
+                if(screens.size()>=64)screens.clear();
+                scan=new ParkedReserves(screen);
+                screens.put(screen.toImmutable(),scan);
+            }
+            return scan.read(world,screen);
+        }
+        VehicleWorld view=(VehicleWorld)world;
+        long now=view.parent.getTotalWorldTime();
+        if(view.reserveReadout==null||now<view.reserveReadoutTick||now-view.reserveReadoutTick>=5){
+            Reserves result=new Reserves();
+            for(VehicleStructure.Cell cell:view.structure.maxwellCells)
+                if(view.structure.isActive(cell.pos))result.add(view.getTileEntity(cell.pos));
+            for(VehicleStructure.Cell cell:view.structure.rackCells)
+                if(view.structure.isActive(cell.pos))result.add(view.getTileEntity(cell.pos));
+            view.reserveReadout=result;
+            view.reserveReadoutTick=now;
+        }
+        return view.reserveReadout;
+    }
     private VehicleStatus(){}
     public static void activate(World world,BlockPos screen,net.minecraft.entity.player.EntityPlayer actor,int action){
         if(!(actor instanceof net.minecraft.entity.player.EntityPlayerMP))return;

@@ -107,7 +107,7 @@ public final class VehicleStructure {
         public String tileString(String key){return tile==null?"":tile.getString(key);}
     }
     public final List<Cell> cells;
-    final List<Cell> maxwellCells;
+    final List<Cell> maxwellCells,rackCells;
     public final boolean speedModule;
     public final BlockPos seat;
     public final EnumFacing facing;
@@ -223,7 +223,7 @@ public final class VehicleStructure {
             throw new IllegalArgumentException("Invalid vehicle structure");
         Map<BlockPos,Cell> positions=new LinkedHashMap<>();
         List<BlockPos> seats=new ArrayList<>(),passengers=new ArrayList<>();List<Cell> lifts=new ArrayList<>(),exhausts=new ArrayList<>(),covers=new ArrayList<>(),couplerCells=new ArrayList<>();
-        List<Cell> drives=Collections.emptyList();boolean thruster=false,nonWheeled=false,skis=false,otherFeet=false;Cell control=null;
+        List<Cell> drives=Collections.emptyList(),racks=Collections.emptyList();boolean thruster=false,nonWheeled=false,skis=false,otherFeet=false;Cell control=null;
         boolean speedModule=false;
         int x=0,y=0,z=0;
         for(Cell cell:cells) {
@@ -239,6 +239,8 @@ public final class VehicleStructure {
             if(com.vandorlabs.blocks.BlockNonWheeledLandingGear.forbidsTaxi(cell.state.getBlock()))nonWheeled=true;
             net.minecraft.block.Block gear=cell.state.getBlock();
             if(gear instanceof com.vandorlabs.blocks.BlockModuleRack && cell.tile!=null){
+                if(racks.isEmpty())racks=new ArrayList<>();
+                racks.add(cell);
                 NBTTagList items=cell.tile.getTagList("Items",10);
                 for(int i=0;i<items.tagCount();i++){
                     NBTTagCompound item=items.getCompoundTagAt(i);
@@ -264,6 +266,7 @@ public final class VehicleStructure {
         this.splitComponents=cells.stream().filter(c->c.state.getBlock() instanceof com.vandorlabs.blocks.BlockVehicleController).limit(2).count()>1;
         this.cells=Collections.unmodifiableList(new ArrayList<>(cells));this.byPosition=Collections.unmodifiableMap(positions);
         this.speedModule=speedModule;
+        this.rackCells=racks.isEmpty()?racks:Collections.unmodifiableList(racks);
         this.maxwellCells=drives.isEmpty()?drives:Collections.unmodifiableList(drives);
         this.pilotSeats=Collections.unmodifiableList(seats);this.passengerSeats=Collections.unmodifiableList(passengers);this.controller=control;this.gearCovers=Collections.unmodifiableList(covers);this.couplers=Collections.unmodifiableList(couplerCells);this.liftCells=Collections.unmodifiableList(lifts);this.exhaustCells=Collections.unmodifiableList(exhausts);this.hasThruster=thruster;this.hasNonWheeledGear=nonWheeled;this.hasSkisOnly=skis&&!otherFeet;
         this.seat=seat.toImmutable();this.facing=facing;this.gearCount=gearCount;this.bounds=new AxisAlignedBB(0,0,0,x,y,z);this.displayOnly=displayOnly;

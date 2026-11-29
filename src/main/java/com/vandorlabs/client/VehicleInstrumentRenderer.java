@@ -41,6 +41,10 @@ final class VehicleInstrumentRenderer {
      *                  horizon on that sightline and lists every readout at or below it.
      */
     static void draw(VehicleInstrument instrument,World world,BlockPos pos,int height,boolean frontGlass,boolean longSlope){
+        if(instrument==VehicleInstrument.RESERVES){
+            RedstoneScreenRenderer.drawReserves(VehicleStatus.reserves(world,pos),height);
+            return;
+        }
         EntityGroundVehicle craft = world instanceof VehicleWorld ? ((VehicleWorld)world).craft : null;
         if (craft == null || craft.structure == null) {
             TileEntity controller = VehicleStatus.controller(world, pos);

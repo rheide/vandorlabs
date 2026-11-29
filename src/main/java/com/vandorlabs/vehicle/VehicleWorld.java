@@ -30,6 +30,8 @@ public final class VehicleWorld extends World {
     public EntityGroundVehicle craft;
     public com.vandorlabs.gear.GearTileEntity navigationArm;
     public final World parent;
+    VehicleStatus.Reserves reserveReadout;
+    long reserveReadoutTick;
     public final Map<BlockPos,TileEntity> tiles=new LinkedHashMap<>();
     private final Map<Long,Chunk> chunks=new HashMap<>();
     public BlockPos origin=BlockPos.ORIGIN;

@@ -29,3 +29,9 @@ and channel list without copying an active press. Idle pulse controls perform no
 timer work.
 
 Choose **Channel status** in the Redstone row editor to display the strongest received level as five battery bars. A level of zero leaves the battery empty. Each bar covers three signal levels. The row also works aboard vehicles and does not transmit when pressed.
+
+## Vehicle fuel and battery
+
+In **Displays**, open **Vehicle Status** and select **Fuel and Battery**. For a split screen, choose the top or bottom half and select **Fuel and Battery (Half)**. Both layouts show stored and total mB across formed Maxwell Drives, and stored and total RF across Battery Modules installed in the vehicle’s Module Racks. Each gauge also shows the percentage and the number of drives or racks counted. An empty rack contributes zero RF capacity.
+
+In Block mode the display follows the connected hull, stopping at landing supports. A partial label (an asterisk on a half screen) means the scan is still running or some of the hull is beyond loaded chunks or the vehicle size limit. In Taxi, Hover and Flight the display reads the active vehicle directly.
