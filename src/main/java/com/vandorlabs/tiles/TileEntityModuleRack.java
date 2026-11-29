@@ -44,7 +44,9 @@ public final class TileEntityModuleRack extends TileEntityAutopilot implements n
     private int housingTexture = -1;
     private boolean emitRedstone;
     private boolean powerOut;
+    private boolean pendingChargeSync;
     @Override public void update(){
+        if(pendingChargeSync&&world!=null&&!world.isRemote&&world.getTotalWorldTime()%10==0)changed();
         if(!powerOut||!livePower()||batteryEnergy()==0)return;
         net.minecraft.util.EnumFacing rear=world.getBlockState(pos).getValue(com.vandorlabs.blocks.BlockModuleRack.FACING).getOpposite();
         BlockPos at=pos.offset(rear);
@@ -170,6 +172,7 @@ public final class TileEntityModuleRack extends TileEntityAutopilot implements n
 
     @Override public void changed() {
         if (loadingModules || inert()) return;
+        pendingChargeSync=false;
         saveNavigation();
         revision = next(revision);
         renderMask = occupiedMask;
@@ -490,7 +493,7 @@ public final class TileEntityModuleRack extends TileEntityAutopilot implements n
     public int extractBatteryEnergy(int maximum,boolean simulate){return transferBattery(maximum,simulate,false);}
     private int transferBattery(int maximum,boolean simulate,boolean receive){
         if(!canMutate())return 0;int previousLevels=batteryChargeLevels(),total=moveBattery(maximum,simulate,receive);
-        if(!simulate&&total>0){markDirty();if(previousLevels!=batteryChargeLevels())changed();}return total;
+        if(!simulate&&total>0){markDirty();if(previousLevels!=batteryChargeLevels())changed();else pendingChargeSync=true;}return total;
     }
     private int moveBattery(int maximum,boolean simulate,boolean receive){
         int remaining=Math.max(0,maximum),total=0;
