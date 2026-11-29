@@ -401,6 +401,16 @@ public class TileEntityAnimatedScreenSelector extends TileEntity implements Reds
             world.markBlockRangeForRenderUpdate(pos.add(-1,-1,-1),pos.add(1,1,1));
         }
     }
+    private int glassVehicleDisplay=com.vandorlabs.screen.GlassVehicleDisplay.NONE;
+    /** Programmable Diagonal Glass only: a Vehicle Status choice drawn on both faces of the slope. */
+    public int getGlassVehicleDisplay(){return glassVehicleDisplay;}
+    public boolean showsGlassVehicleDisplay(){return getBlockType() instanceof com.vandorlabs.blocks.BlockProgrammableDiagonalGlass&&com.vandorlabs.screen.GlassVehicleDisplay.shown(glassVehicleDisplay);}
+    public void setGlassVehicleDisplay(int choice){
+        choice=com.vandorlabs.screen.GlassVehicleDisplay.clamp(choice);
+        if(choice==glassVehicleDisplay)return;
+        glassVehicleDisplay=choice;markDirty();
+        if(world!=null)world.notifyBlockUpdate(pos,world.getBlockState(pos),world.getBlockState(pos),3);
+    }
     public int getGlassShade() { return glassShade; }
     public void setGlassShade(int shade) {
         if (!GlassTextures.valid(shade) || shade == glassShade) return;
@@ -706,6 +716,8 @@ public class TileEntityAnimatedScreenSelector extends TileEntity implements Reds
                 diagonalFill,diagonalJoin,joinPortholes,portholeShape);
         if(shallowDiagonalScreen)compound.setBoolean(SHALLOW_DIAGONAL,true);
         else compound.removeTag(SHALLOW_DIAGONAL);
+        if(com.vandorlabs.screen.GlassVehicleDisplay.shown(glassVehicleDisplay))compound.setInteger(com.vandorlabs.screen.GlassVehicleDisplay.TAG,glassVehicleDisplay);
+        else compound.removeTag(com.vandorlabs.screen.GlassVehicleDisplay.TAG);
         for(int i=0;i<REDSTONE_SLOTS;i++)if(controls[i]!=null)compound.setTag(redstoneTag(i),controls[i].writeToNBT(new NBTTagCompound()));
         return compound;
     }
@@ -774,6 +786,7 @@ public class TileEntityAnimatedScreenSelector extends TileEntity implements Reds
         housingTexture=housing.mainTexture;sideTexture=housing.sideTexture;
         mainTextureLayout=housing.rawLayout;slabTileSides=housing.tileSides;
         glassShade=com.vandorlabs.persistence.PanelGlassSettings.shade(compound.hasKey("GlassShade",3),compound.getInteger("GlassShade"));
+        glassVehicleDisplay=com.vandorlabs.screen.GlassVehicleDisplay.clamp(compound.getInteger(com.vandorlabs.screen.GlassVehicleDisplay.TAG));
         glassTint=com.vandorlabs.persistence.PanelGlassSettings.tint(compound.hasKey("GlassTint",3),compound.getInteger("GlassTint"));
         glassMaterial=compound.hasKey("GlassMaterial",3)?GlassMaterials.clamp(compound.getInteger("GlassMaterial")):-1;
         glassStretch=compound.getBoolean("GlassStretch");glassTextureJoin=com.vandorlabs.persistence.PanelGlassSettings.flag(compound.hasKey("GlassTextureJoin"),compound.getBoolean("GlassTextureJoin"));

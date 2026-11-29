@@ -25,6 +25,11 @@ public final class GuiProgrammableGlass extends GuiMaterialPicker {
         for(GlassDialog.Control control:GlassDialog.tabs(shared,state))addControl(control);
         textures=HousingTextureList.forGlassMaterials(state.size,shared.listX,GlassDialog.listY(shared),GlassDialog.listWidth(shared),state.shade,state.material)
                 .visibleRows(GlassDialog.listRows(shared)).keepView(textures);
+        if(!(tile.getWorld().getBlockState(tile.getPos()).getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableCornerGlass)){
+            // Vehicle Status panels are drawn over the pane; choosing a glass finish again removes the panel.
+            if(tile.showsVehicleDisplay())textures.setSelected(tile.getVehicleDisplay());
+            textures.vehicle(this::chooseDisplay);
+        }
         if(!state.framePage()){
             for(GlassDialog.Control control:GlassDialog.body(shared,state))addControl(control);
             if(diagonalCorner()){
@@ -57,7 +62,12 @@ public final class GuiProgrammableGlass extends GuiMaterialPicker {
         initGui();return true;
     }
     private void addControl(GlassDialog.Control control){GuiButton button=control.tab?new DialogTabButton(control.id,control.x,control.y,control.width,control.height,control.label):new GuiButton(control.id,control.x,control.y,control.width,control.height,control.label);button.enabled=control.enabled;button.visible=control.visible;buttonList.add(button);}
-    void choose(int choice){if(textures!=null&&textures.selected()!=choice)textures.setSelected(choice);state=state.choose(choice,HousingTextureList.CANOPY_GLASS_BASE);send();initGui();}
+    void chooseDisplay(int choice){
+        tile.setVehicleDisplay(choice);
+        PacketHandler.INSTANCE.sendToServer(new com.vandorlabs.network.MessageGlassVehicleDisplay(tile.getPos(),choice));initGui();
+    }
+    void choose(int choice){if(tile.showsVehicleDisplay()){tile.setVehicleDisplay(com.vandorlabs.screen.GlassVehicleDisplay.NONE);PacketHandler.INSTANCE.sendToServer(new com.vandorlabs.network.MessageGlassVehicleDisplay(tile.getPos(),com.vandorlabs.screen.GlassVehicleDisplay.NONE));}
+        if(textures!=null&&textures.selected()!=choice)textures.setSelected(choice);state=state.choose(choice,HousingTextureList.CANOPY_GLASS_BASE);send();initGui();}
     private void send(){tile.configure(state.size,state.shade,state.material,state.layout,state.join,state.tint,state.framed,-1,1);PacketHandler.INSTANCE.sendToServer(new MessageProgrammableGlass(tile.getPos(),state.size,state.shade,state.join).withAppearance(state.tint,state.framed).withMaterial(state.material).withTextureLayout(state.layout).withPlayback(tile.glassPlayback.mode(),tile.glassPlayback.speed()));}
     @Override protected void actionPerformed(GuiButton button) {
         if(cornerAction(button))return;

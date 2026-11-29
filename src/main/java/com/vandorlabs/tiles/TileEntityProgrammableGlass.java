@@ -92,6 +92,16 @@ public final class TileEntityProgrammableGlass extends TileEntity implements com
     public void setCornerMode(int mode){if(mode<0||mode>2)throw new IllegalArgumentException("Invalid corner size");if(cornerMode==mode)return;cornerMode=mode;changed(true,false);}
     public boolean isStretch(){return stretch;}
     public void setStretch(boolean value){if(stretch==value)return;textureLayout=-1;stretch=value;changed(true,false);}
+    private int vehicleDisplay=com.vandorlabs.screen.GlassVehicleDisplay.NONE;
+    /** A Vehicle Status choice drawn on both faces of the pane, or {@link com.vandorlabs.screen.GlassVehicleDisplay#NONE}. */
+    public int getVehicleDisplay(){return vehicleDisplay;}
+    public boolean showsVehicleDisplay(){return com.vandorlabs.screen.GlassVehicleDisplay.shown(vehicleDisplay);}
+    public void setVehicleDisplay(int choice){
+        choice=com.vandorlabs.screen.GlassVehicleDisplay.clamp(choice);
+        if(vehicleDisplay==choice)return;
+        vehicleDisplay=choice;changed(false,false);
+        if(world!=null&&world.isRemote)frameChanged();
+    }
     public int getMaterial(){return material;}
     public void setMaterial(int value){
         if(!GlassMaterials.valid(value) || material==value)return;
@@ -148,6 +158,7 @@ public final class TileEntityProgrammableGlass extends TileEntity implements com
     }
     @Override public NBTTagCompound writeToNBT(NBTTagCompound tag) {
         super.writeToNBT(tag);frameAppearance.write(tag);glassPlayback.write(tag);fluids.write(tag);
+        if(showsVehicleDisplay())tag.setInteger(com.vandorlabs.screen.GlassVehicleDisplay.TAG,vehicleDisplay);
         settings().write(new com.vandorlabs.persistence.NbtPrimitiveData(tag));
         textureJoin.write(new com.vandorlabs.persistence.NbtPrimitiveData(tag),textureJoinPresent);
         if(cornerMode!=com.vandorlabs.render.CornerGlassGeometry.FULL)tag.setInteger(CORNER_MODE_TAG,cornerMode);
@@ -180,6 +191,10 @@ public final class TileEntityProgrammableGlass extends TileEntity implements com
         int previousLight=frameLight();
         super.readFromNBT(tag);textureJoinPresent=tag.hasKey(com.vandorlabs.surface.TextureJoinSettings.DIRECTION_TAG)||tag.hasKey(com.vandorlabs.surface.TextureJoinSettings.PARITY_TAG);textureJoin=com.vandorlabs.surface.TextureJoinSettings.read(new com.vandorlabs.persistence.NbtPrimitiveData(tag));frameAppearance.read(tag);glassPlayback.read(tag);fluids.read(tag);
         restored = true;
+        int previousDisplay=vehicleDisplay;
+        vehicleDisplay=com.vandorlabs.screen.GlassVehicleDisplay.clamp(tag.getInteger(com.vandorlabs.screen.GlassVehicleDisplay.TAG));
+        // Re-admit or release the tile renderer for terrain-baked panes.
+        if(previousDisplay!=vehicleDisplay&&world!=null&&world.isRemote&&!force)frameChanged();
         com.vandorlabs.persistence.ProgrammableGlassSettings saved=com.vandorlabs.persistence.ProgrammableGlassSettings.read(new com.vandorlabs.persistence.NbtPrimitiveData(tag),GlassMaterials::clamp);
         material=saved.material;stretch=saved.stretch;textureLayout=saved.layout;tint=saved.tint;framed=saved.framed;
         shade=saved.shade;legacySize=saved.legacySize;size=saved.size;join=saved.join;panelFacing=saved.panelFacing;
@@ -235,6 +250,7 @@ public final class TileEntityProgrammableGlass extends TileEntity implements com
     @Override public boolean shouldRenderInPass(int pass) {
         if(world!=null&&world.getBlockState(pos).getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableCornerGlass)
             return pass==0||pass==1&&(fluids.any()||!GlassMaterials.opaque(material,tint));
+        if(pass==0&&showsVehicleDisplay())return true; // The Vehicle Status panel draws in the opaque pass.
         int nativePass=com.vandorlabs.VandorLabs.proxy==null?-1:com.vandorlabs.VandorLabs.proxy.glassPanePass(this,pass);
         if(nativePass>=0)return nativePass!=0;
         if(pass==0)return true;
@@ -244,7 +260,8 @@ public final class TileEntityProgrammableGlass extends TileEntity implements com
     }
     /** An empty opaque pass still collects this pane for sorted translucent drawing. */
     @Override public boolean hasFastRenderer(){
-        return world!=null&&!(world.getBlockState(pos).getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableCornerGlass)
+        // A Vehicle Status panel needs the ordinary renderer's opaque pass.
+        return world!=null&&!showsVehicleDisplay()&&!(world.getBlockState(pos).getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableCornerGlass)
                 &&com.vandorlabs.VandorLabs.proxy!=null&&com.vandorlabs.VandorLabs.proxy.glassCollectionOnly(this);
     }
 }

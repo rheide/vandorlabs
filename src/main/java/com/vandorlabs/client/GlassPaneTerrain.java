@@ -197,7 +197,8 @@ public final class GlassPaneTerrain {
     private static boolean suppress(TileEntity raw){
         if(!(raw instanceof TileEntityProgrammableGlass))return false;
         TileEntityProgrammableGlass tile=(TileEntityProgrammableGlass)raw;
-        return rendered(tile)&&!tile.fluids.any()
+        // A Vehicle Status panel is drawn by the tile renderer, so the tile stays listed.
+        return rendered(tile)&&!tile.fluids.any()&&!tile.showsVehicleDisplay()
                 &&!ProgrammableGlassPasses.frameFallbackInPass(tile,0)&&!ProgrammableGlassPasses.frameFallbackInPass(tile,1);
     }
     private static void dirty(BlockPos pos){

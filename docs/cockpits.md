@@ -84,6 +84,10 @@ The cockpit’s casing page offers **Throttles: Single / Twin**. Single uses one
 
 Vehicle Status only shows Autopilot and departure controls when an Autopilot Controller is available. Block, Taxi and Hover controls require a connected Vehicle Controller. Without it the screen reports **Vehicle Controller missing**.
 
+On Forge, Programmable Glass and Programmable Diagonal Glass can show Vehicle Status panels too. Open the glass dialog and pick an entry from the **Vehicle Status** folder at the end of its texture list. The panel covers the pane on both sides and reads correctly from each side. Status and Autopilot panels respond to right-clicks on their buttons. Choosing a glass finish again removes the panel. Diagonal Glass shows panels on straight, full-height, unfilled slopes. Half-height, filled and corner sections keep their glass only.
+
+![Vehicle Status on Programmable Glass and Programmable Diagonal Glass on a craft in Taxi](images/gallery/version-3.1/glass-vehicle-status.png)
+
 The seated assemblies participate in normal craft discovery. Their reserved cells
 and saved controls survive conversion, movement and parking. A dedicated Vehicle Controller is required for new Taxi/Hover conversions.
 Older captured cockpit-only vehicles retain their saved settings and Configurizer

@@ -111,6 +111,10 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
         rows=Math.max(2,(ySize-(faceTabs || slab?108:84))/HousingTextureList.ROW_HEIGHT);
         textureList=porthole&&faceTarget==-2?HousingTextureList.forFrames(listX,listY,controlsX-listX-19,tile.frameAppearance.interior,8).visibleRows(rows).keepView(textureList):glassSurface()?HousingTextureList.forCanopy(listX,listY,controlsX-listX-19,tile.getGlassShade(),tile.getGlassMaterial()).visibleRows(rows).keepView(textureList)
                 :new HousingTextureList(listX,listY,controlsX-listX-19,selected).visibleRows(rows).custom(this::choose);
+        if(diagonalGlass&&glassSurface()&&!framePage&&textureList!=null){
+            if(tile.showsGlassVehicleDisplay())textureList.setSelected(tile.getGlassVehicleDisplay());
+            textureList.vehicle(this::chooseDisplay);
+        }
         if(faceTabs || slab) {
             int count=faceTabs?(slab?8:7):2;
             int span=faceTabs?xSize-24:controlsX-listX-19;
@@ -232,6 +236,11 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
     private String shapeLabel() { return WallAppearanceDialog.shapeLabel(shape); }
     private String slabSidesLabel() { return "Texture: " + com.vandorlabs.render.TextureLayoutMode.label(textureLayout); }
     /** Compact glass controls, isolated so the actual legacy presentation can be frozen. */
+    private void sendGlassDisplay(int choice){
+        tile.setGlassVehicleDisplay(choice);
+        PacketHandler.INSTANCE.sendToServer(new com.vandorlabs.network.MessageGlassVehicleDisplay(tile.getPos(),choice));
+    }
+    private void chooseDisplay(int choice){sendGlassDisplay(choice);initGui();}
     private java.util.List<GuiButton> diagonalGlassControls(ProgrammableDialogLayout layout){
         java.util.List<GuiButton> result=new java.util.ArrayList<>();
         net.minecraft.block.state.IBlockState state=tile.getWorld().getBlockState(tile.getPos());
@@ -264,6 +273,8 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
     }
 
     void choose(int choice) {
+        if(diagonalGlass&&com.vandorlabs.screen.VehicleInstrument.includes(choice))return; // chooseDisplay handles panel rows.
+        if(diagonalGlass&&glassSurface()&&tile.showsGlassVehicleDisplay())sendGlassDisplay(com.vandorlabs.screen.GlassVehicleDisplay.NONE);
         selected = choice;
         if(cubeDialog()){
             com.vandorlabs.ui.ProgrammableBlockDialog.State before=cubeState(),next=before.choose(choice);

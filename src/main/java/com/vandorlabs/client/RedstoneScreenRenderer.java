@@ -102,6 +102,13 @@ final class RedstoneScreenRenderer {
         drawVehicleSelection(instrument,tile.getWorld(),tile.getPos(),height);
         GlStateManager.popMatrix();
     }
+    /** A Vehicle Status panel for any host block, on {@code q} in the caller's 1/16-block local frame. */
+    static void drawVehicle(net.minecraft.world.World world,net.minecraft.util.math.BlockPos pos,ScreenSurface.Quad q,int height,VehicleInstrument instrument){
+        FloatBuffer transform=MATRICES.get(q);if(transform==null){transform=matrix(q,height);MATRICES.put(q,transform);}
+        GlStateManager.pushMatrix();transform.rewind();GlStateManager.multMatrix(transform);
+        drawVehicleSelection(instrument,world,pos,height);
+        GlStateManager.popMatrix();
+    }
     static void drawVehicleSelection(VehicleInstrument instrument, net.minecraft.world.World world,
                                      net.minecraft.util.math.BlockPos pos, int height){
         if(instrument==VehicleInstrument.STATUS)drawVehicleContents(world,pos,height);

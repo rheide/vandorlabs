@@ -45,6 +45,9 @@ which every agent session loads.
 - Vehicle VBOs must retain an immutable copy of their build format and derive pointer strides/offsets from it. Shader format changes invalidate cached meshes. Preserve extended component payloads when combining records; OptiFine's addVertexData rewrites block/entity IDs. The focused render-regressions client checks vanilla/extended record parity separately from hardware shader-pack acceptance.
 - Filled diagonal caps and adjacent flat wall contacts must be tested on actual emitted geometry for Inside/Outside/Both fills, all facings and inverted placement. A narrow flat wall does not seal the wider filled cap.
 
+- Programmable Glass with a Vehicle Status panel must stay in the chunk's tile list and keep TESR pass 0
+  even when its pane is baked into terrain (GlassPaneTerrain.suppress, shouldRenderInPass,
+  hasFastRenderer). Check panel changes with the `glass-status` focus, parked and carried.
 - Maxwell Drive bell models have one exact OBJ per supported size, drawn at unit scale; never stretch them
   like Classic, or the inlet surrounds and mounting faces drift off the instruments. Check model or size
   changes with the `maxwell-models` focus in all three render setups.

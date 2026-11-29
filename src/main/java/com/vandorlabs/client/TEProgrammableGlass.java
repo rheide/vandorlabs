@@ -60,6 +60,11 @@ public class TEProgrammableGlass extends TileEntitySpecialRenderer<TileEntityPro
             double z, float partial, int stage, float alpha) {
         if (tile.getWorld() == null || WorldSceneBenchmark.omitGlazing()) return;
         net.minecraft.block.state.IBlockState placedState=tile.getWorld().getBlockState(tile.getPos());
+        if(tile.showsVehicleDisplay()){
+            GlassVehicleDisplayRenderer.flat(tile,placedState,x,y,z);
+            // Terrain-baked panes take no other opaque-pass work; the panel kept this pass open.
+            if(net.minecraftforge.client.MinecraftForgeClient.getRenderPass()==0&&GlassPaneTerrain.renderPass(tile,0)==0)return;
+        }
         if(placedState.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableCornerGlass){
             CornerGlassRenderer.render(tile,(com.vandorlabs.blocks.BlockProgrammableCornerGlass)placedState.getBlock(),placedState,x,y,z);
             return;
