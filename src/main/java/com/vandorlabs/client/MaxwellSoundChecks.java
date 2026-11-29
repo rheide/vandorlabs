@@ -83,6 +83,19 @@ final class MaxwellSoundChecks {
             if(idle==null||idle.synth.level()<.29||small.maxwellActiveLevel()!=0)return false;
             require(soundSystemPlaying(mc,idle.name),"fueled block drive with legacy sound defaults has a playing idle source");
             pending=mc.getIntegratedServer().addScheduledTask(()->{
+                TileEntityConstructor tile=(TileEntityConstructor)player(mc).getServerWorld().getTileEntity(SMALL);
+                DriveSettings settings=tile.driveSettings();
+                tile.configureDrive(settings.withSound(MaxwellSoundSynth.SCIFI,12,13,settings.volume));
+                player(mc).connection.setPlayerLocation(SMALL.getX()+.5,SMALL.getY()+1,SMALL.getZ()-2,0,0);
+            });
+            stage=6;return false;
+        }
+        if(stage==6){
+            MaxwellSoundPlayer.Voice idle=MaxwellSoundPlayer.voice(small);
+            if(idle==null||idle.variant!=MaxwellSoundSynth.SCIFI||idle.synth.level()<.29||!soundSystemPlaying(mc,idle.name))return false;
+            require(small.maxwellActiveLevel()==0&&mc.player.getRidingEntity()==null,"Sci-Fi plays in Block mode beside an unoccupied engine");
+            require(small.driveSettings().tone==12&&small.driveSettings().rumble==13,"engine settings reach the placed client tile");
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
                 WorldServer world=player(mc).getServerWorld();
                 com.vandorlabs.vehicle.EntityGroundVehicle craft=MaxwellRuntimeChecks.capture(world,(TileEntityConstructor)world.getTileEntity(SMALL));
                 craft.setPosition(SMALL.getX()+4,SMALL.getY(),SMALL.getZ()-4);
