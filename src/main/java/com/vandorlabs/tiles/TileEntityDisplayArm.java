@@ -18,6 +18,7 @@ public final class TileEntityDisplayArm extends TileEntityAnimatedScreenSelector
     private DisplayArmGeometry geometry;
     private DisplayArmShape shape;
     private EnumFacing geometryFacing;
+    private boolean geometrySmall;
 
     public DisplayArmSettings getArmSettings() { return arm; }
     public EnumFacing getMountFace() { return mountFace; }
@@ -56,8 +57,9 @@ public final class TileEntityDisplayArm extends TileEntityAnimatedScreenSelector
 
     public DisplayArmGeometry geometry() {
         EnumFacing facing = getScreenFacing();
-        if (geometry == null || geometryFacing != facing) {
-            geometry = DisplayArmGeometry.create(mountFace.getIndex(), facing.getIndex(), arm);
+        if (geometry == null || geometryFacing != facing || geometrySmall != isSmallInput()) {
+            geometry = DisplayArmGeometry.create(mountFace.getIndex(), facing.getIndex(), arm,isSmallInput());
+            geometrySmall=isSmallInput();
             geometryFacing = facing;
             shape = null;
         }

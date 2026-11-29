@@ -341,6 +341,7 @@ item.vandorlabs.programmable_matter_ingot.name=Programmable Matter Ingot
 item.vandorlabs.programmable_plate.name=Programmable Plate
 item.vandorlabs.industrial_alloy_ingot.name=Industrial Alloy Ingot
 item.vandorlabs.configurizer.name=Configurizer
+item.vandorlabs.display_gripper.name=Display Gripper
 item.vandorlabs.duplifier.name=Duplifier
 tile.vandorlabs.space_observation_rotating_door_bare.name=Space Observation Rotating Door (Bare)
 tile.vandorlabs.space_observation_rotating_door_framed.name=Space Observation Rotating Door (Framed)

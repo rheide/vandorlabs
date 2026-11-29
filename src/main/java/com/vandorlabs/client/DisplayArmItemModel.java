@@ -70,10 +70,11 @@ public final class DisplayArmItemModel implements IBakedModel {
         TextureAtlasSprite white = sprites.apply("vandorlabs:blocks/screen_white");
         TextureAtlasSprite screen = artwork(tag, false);
         TextureAtlasSprite input = settings.input ? artwork(tag, true) : null;
-        Key key = new Key(settings, mount, facing, housing, white, screen, input);
+        boolean small=tag!=null&&tag.getBoolean(SaveSchema.Screen.SMALL_INPUT);
+        Key key = new Key(settings, mount, facing+(small?8:0), housing, white, screen, input);
         ItemAppearanceMesh cached = variants.get(key);
         if (cached != null) return cached;
-        DisplayArmGeometry geometry = DisplayArmGeometry.create(mount, facing, settings);
+        DisplayArmGeometry geometry = DisplayArmGeometry.create(mount, facing, settings,small);
         ItemAppearanceMesh.Capture capture = new ItemAppearanceMesh.Capture(
                 1D / 16, 1D / 16, 1D / 16, 0, 0, housing, white, screen, input);
         DisplayArmMesh.draw(capture, geometry, housing, white, FULL_BRIGHT);

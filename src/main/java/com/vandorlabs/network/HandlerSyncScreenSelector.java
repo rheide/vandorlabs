@@ -57,7 +57,7 @@ public class HandlerSyncScreenSelector implements IMessageHandler<MessageSyncScr
                 if(menu.getTileEntity()==te&&menu.canInteractWith(player))te.setShallowDiagonalScreen(message.isSmallInput());
             }
             else if (player.world.getBlockState(message.getPos()).getBlock()
-                    == ModBlocks.PROGRAMMABLE_INPUT || player.world.getBlockState(message.getPos()).getBlock()==ModBlocks.PROGRAMMABLE_FULL_INPUT) {
+                    == ModBlocks.PROGRAMMABLE_INPUT || te instanceof com.vandorlabs.tiles.TileEntityDisplayArm || player.world.getBlockState(message.getPos()).getBlock()==ModBlocks.PROGRAMMABLE_FULL_INPUT) {
                 te.setSmallInput(message.isSmallInput());
             }
             if(te.getSettingsRevision()==before)return;

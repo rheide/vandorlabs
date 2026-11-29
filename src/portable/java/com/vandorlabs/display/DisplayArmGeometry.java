@@ -39,7 +39,7 @@ public final class DisplayArmGeometry {
     public final Bounds bounds;
     private final ScreenSurface.Quad screen, deck;
 
-    private DisplayArmGeometry(int mountFace, int screenFacing, DisplayArmSettings settings) {
+    private DisplayArmGeometry(int mountFace, int screenFacing, DisplayArmSettings settings, boolean small) {
         this.mountFace = mountFace >= 0 && mountFace < 6 ? mountFace : 1;
         this.screenFacing = screenFacing >= 2 && screenFacing < 6 ? screenFacing : 2;
         this.settings = settings == null ? DisplayArmSettings.DEFAULT : settings;
@@ -61,18 +61,18 @@ public final class DisplayArmGeometry {
         baseCenter = CENTER.subtract(normal.scale(8));
         Pose mount = along(baseCenter, normal);
         parts.add(new Box(BASE, mount.point(0, 0, .5), mount.xAxis, mount.yAxis,
-                mount.zAxis, 3, 3, .5));
+                mount.zAxis, 4, 4, .5));
         // Four restrained fasteners and a small socket distinguish the plate from the shaft.
         for (int x : new int[]{-1, 1}) for (int y : new int[]{-1, 1})
-            parts.add(new Box(DETAIL, mount.point(x * 2.1, y * 2.1, 1.15),
+            parts.add(new Box(DETAIL, mount.point(x * 3.1, y * 3.1, 1.15),
                     mount.xAxis, mount.yAxis, mount.zAxis, .3, .3, .15));
         parts.add(new Box(BASE, mount.point(0, 0, 1.5), mount.xAxis, mount.yAxis,
                 mount.zAxis, 1.3, 1.3, .5));
         Vec stubStart = mount.point(0, 0, 2);
         baseSocket = mount.point(0, 0, 4);
         rearSocket = display.point(0, 0, 2.5);
-        parts.add(beam(stubStart, baseSocket, .625, ARM));
-        parts.add(beam(baseSocket, rearSocket, .625, ARM));
+        parts.add(beam(stubStart, baseSocket, .875, ARM));
+        parts.add(beam(baseSocket, rearSocket, .875, ARM));
         parts.add(new Box(BASE, baseSocket, mount.xAxis, mount.yAxis, mount.zAxis,
                 .9, .9, .9));
         parts.add(new Box(BASE, display.point(0, 0, 1.5), display.xAxis,
@@ -80,14 +80,15 @@ public final class DisplayArmGeometry {
         parts.add(new Box(DETAIL, rearSocket, display.xAxis, display.yAxis,
                 display.zAxis, .9, .9, .5));
 
-        double halfHeight = s.half ? 4 : 8;
+        double halfWidth=small?6:8;
+        double halfHeight = s.half ? halfWidth/2 : halfWidth;
         parts.add(new Box(HOUSING, display.center, display.xAxis, display.yAxis,
-                display.zAxis, 8, halfHeight, 1));
+                display.zAxis, halfWidth, halfHeight, 1));
         if (s.input)
             parts.add(new Box(HOUSING, display.point(0, -halfHeight - .5, -5),
-                    display.xAxis, display.yAxis, display.zAxis, 8, .5, 4));
-        screen = SURFACES[s.half ? 1 : 0][0];
-        deck = SURFACES[s.half ? 1 : 0][1];
+                    display.xAxis, display.yAxis, display.zAxis, halfWidth, .5, 4));
+        screen = small ? ScreenSurface.quad(-6,6,-halfHeight,-1.02,halfHeight,-1.02) : SURFACES[s.half ? 1 : 0][0];
+        deck = small ? ScreenSurface.quad(-6,6,-halfHeight+.02,-9,-halfHeight+.02,-1) : SURFACES[s.half ? 1 : 0][1];
         boxes = Collections.unmodifiableList(parts);
         Bounds all = parts.get(0).bounds();
         for (int i = 1; i < parts.size(); i++) all = all.union(parts.get(i).bounds());
@@ -100,7 +101,11 @@ public final class DisplayArmGeometry {
 
     public static DisplayArmGeometry create(int mountFace, int screenFacing,
             DisplayArmSettings settings) {
-        return new DisplayArmGeometry(mountFace, screenFacing, settings);
+        return create(mountFace,screenFacing,settings,false);
+    }
+
+    public static DisplayArmGeometry create(int mountFace,int screenFacing,DisplayArmSettings settings,boolean small){
+        return new DisplayArmGeometry(mountFace,screenFacing,settings,small);
     }
 
     /** Canonical display-local artwork, transformed with display for drawing and picking. */

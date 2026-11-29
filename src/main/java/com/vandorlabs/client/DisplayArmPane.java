@@ -25,8 +25,8 @@ final class DisplayArmPane {
             EnumFacing.NORTH, EnumFacing.EAST, EnumFacing.SOUTH, EnumFacing.WEST
     };
     private static final String[] LABELS = {"Right", "Height", "Forward", "Yaw", "Tilt", "Roll"};
-    private static final int[] MINIMUM = {-32, -32, -32, -180, -90, -180};
-    private static final int[] MAXIMUM = {32, 32, 32, 180, 90, 180};
+    private static final int[] MINIMUM = {-8, -8, -8, -180, -90, -180};
+    private static final int[] MAXIMUM = {8, 8, 8, 180, 90, 180};
 
     private final TileEntityDisplayArm tile;
     private final GuiTextField[] fields = new GuiTextField[6];

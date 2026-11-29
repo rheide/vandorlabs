@@ -1,0 +1,5 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [{"item":"vandorlabs:configurizer"},{"item":"minecraft:shears"}],
+  "result": {"item":"vandorlabs:display_gripper"}
+}

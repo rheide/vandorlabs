@@ -26,12 +26,13 @@ other blocks like an Extender.
 
 | Setting | Range | Meaning |
 | --- | --- | --- |
-| Size | Full / Half height | Screen width remains 16 pixels; height is 16 or 8 pixels. |
+| Height style | Full / Half height | A half-height screen keeps half its width as its height. |
+| Size | Full / Small | The Displays tab selects a 16- or 12-pixel-wide screen and matching input deck. |
 | Input | Off / On | Adds an 8-pixel-deep, 1-pixel-thick input deck below the screen. |
 | Faces | North / East / South / West | Independent horizontal reference direction for the display. |
-| Right | −32 to +32 pixels | Positive moves toward the viewer's right when looking at the screen. |
-| Height | −32 to +32 pixels | Positive moves upward in the world. |
-| Forward | −32 to +32 pixels | Positive moves toward the direction selected by Faces. |
+| Right | −8 to +8 pixels | Positive moves toward the viewer's right when looking at the screen. |
+| Height | −8 to +8 pixels | Positive moves upward in the world. |
+| Forward | −8 to +8 pixels | Positive moves toward the direction selected by Faces. |
 | Yaw | −180° to +180° | Turns the screen about its upright reference axis. |
 | Tilt | −90° to +90° | Tilts the screen upward or downward. |
 | Roll | −180° to +180° | Rotates the screen and input deck together within the display plane. |
@@ -40,6 +41,10 @@ One block is 16 pixels. Position zero means the center of the placed display-arm
 block. A fresh arm starts with Forward = 4 pixels to leave clearance behind the
 display. **Reset pose** restores these offsets and zero angles while preserving
 size, input visibility, artwork and Faces.
+
+## Adjust the screen with a Display Gripper
+
+Craft a Configurizer with shears. Hold Use on the screen, then turn or step to drag the grabbed point. Looking up raises it. Stepping toward or away from the mounting block adjusts depth. Release Use to leave it in place. Each axis allows eight pixels of travel from the block center.
 
 ## Mounting and screen direction are independent
 

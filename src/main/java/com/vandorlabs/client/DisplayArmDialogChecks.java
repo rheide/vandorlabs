@@ -37,7 +37,7 @@ final class DisplayArmDialogChecks {
     private static final BlockPos ORIGIN = new BlockPos(8, 100, 8);
     private static final BlockPos DIALOG = position(EnumFacing.UP);
     private static final DisplayArmSettings EDITED =
-            new DisplayArmSettings(true, true, 12, 8, 16, 45, -30, 15);
+            new DisplayArmSettings(true, true, 6, 8, 4, 45, -30, 15);
     private static final Field BUTTONS = net.minecraftforge.fml.relauncher.ReflectionHelper.findField(
             GuiScreen.class, "buttonList", "field_146292_n");
     private static int stage, ticks, checks, wait;
@@ -195,6 +195,18 @@ final class DisplayArmDialogChecks {
                     "all mounts produce the same display pose");
             tile.setDisplayMode(1);
         }
+        TileEntityDisplayArm arm=(TileEntityDisplayArm)world.getTileEntity(DIALOG);
+        arm.setSmallInput(true);
+        require(Math.abs(arm.geometry().surface(0).topRight.x-arm.geometry().surface(0).topLeft.x)==12,"small screen is twelve pixels wide");
+        arm.setSmallInput(false);
+        player.setHeldItem(EnumHand.MAIN_HAND,new ItemStack(ModItems.DISPLAY_GRIPPER));
+        player.setPositionAndRotation(DIALOG.getX()-2,DIALOG.getY()+.5-player.getEyeHeight(),DIALOG.getZ()+.5,-90,0);
+        require(ModItems.DISPLAY_GRIPPER.onItemRightClick(world,player,EnumHand.MAIN_HAND).getType()==EnumActionResult.SUCCESS,"gripper grabs a reachable screen");
+        player.rotationPitch=-15;
+        ModItems.DISPLAY_GRIPPER.onUsingTick(player.getHeldItemMainhand(),player,71999);
+        require(arm.getArmSettings().height==8,"drag follows the player's view to the eight pixel stop");
+        player.stopActiveHand();
+        arm.setArmSettings(DisplayArmSettings.DEFAULT);
         player.setHeldItem(EnumHand.MAIN_HAND, ItemStack.EMPTY);
         player.connection.setPlayerLocation(DIALOG.getX() - 2, DIALOG.getY(), DIALOG.getZ() + .5, -90, 20);
         System.out.println("[vandorlabs][reprolab] display-arm-placement PASS mounts=6 facing=west");
@@ -256,8 +268,8 @@ final class DisplayArmDialogChecks {
             fields[0].setText("33");
             gui.actionPerformed(button(gui, mode == 0 ? 90 : 650));
             require(page(gui) == 11, "out-of-range numeric entry cannot leave the page");
-            fields[0].setText("-32");
-            require(pane.commit() && tile.getArmSettings().right == -32, "exact signed pixel entry");
+            fields[0].setText("-8");
+            require(pane.commit() && tile.getArmSettings().right == -8, "exact signed pixel entry");
             gui.actionPerformed(button(gui, DisplayArmPane.RESET));
             require(tile.getArmSettings().right == DisplayArmSettings.DEFAULT.right
                     && tile.getArmSettings().forward == DisplayArmSettings.DEFAULT.forward,

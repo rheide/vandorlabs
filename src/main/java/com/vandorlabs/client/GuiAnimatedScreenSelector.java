@@ -214,7 +214,7 @@ public class GuiAnimatedScreenSelector extends GuiContainer {
         frameButton=layout.control(4,98,"");redstoneButton=receiver.button();
         java.util.Collections.addAll(buttonList,modeOffButton,modeStaticButton,modeAnimatedButton,slowButton,normalButton,fastButton,frameButton,redstoneButton);
         buttonList.add(layout.control(32,142,sidesLabel()));
-        if(fullInput)buttonList.add(layout.control(30,172,""));
+        if(fullInput||displayArm)buttonList.add(layout.control(30,172,""));
         if(diagonalScreen)buttonList.add(layout.control(33,172,diagonalShapeLabel()));
         channelField=receiver.field();
         ChannelFields.configure(channelField);
