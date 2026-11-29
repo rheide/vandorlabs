@@ -1,35 +1,67 @@
 {
   "variants": {
-    "facing=north,inlet=false": {
+    "facing=north,inlet=false,running=false": {
       "model": "vandorlabs:apu",
       "y": 0
     },
-    "facing=north,inlet=true": {
+    "facing=north,inlet=false,running=true": {
+      "model": "vandorlabs:apu_running",
+      "y": 0
+    },
+    "facing=north,inlet=true,running=false": {
       "model": "vandorlabs:apu_connected",
       "y": 0
     },
-    "facing=east,inlet=false": {
+    "facing=north,inlet=true,running=true": {
+      "model": "vandorlabs:apu_connected_running",
+      "y": 0
+    },
+    "facing=east,inlet=false,running=false": {
       "model": "vandorlabs:apu",
       "y": 90
     },
-    "facing=east,inlet=true": {
+    "facing=east,inlet=false,running=true": {
+      "model": "vandorlabs:apu_running",
+      "y": 90
+    },
+    "facing=east,inlet=true,running=false": {
       "model": "vandorlabs:apu_connected",
       "y": 90
     },
-    "facing=south,inlet=false": {
+    "facing=east,inlet=true,running=true": {
+      "model": "vandorlabs:apu_connected_running",
+      "y": 90
+    },
+    "facing=south,inlet=false,running=false": {
       "model": "vandorlabs:apu",
       "y": 180
     },
-    "facing=south,inlet=true": {
+    "facing=south,inlet=false,running=true": {
+      "model": "vandorlabs:apu_running",
+      "y": 180
+    },
+    "facing=south,inlet=true,running=false": {
       "model": "vandorlabs:apu_connected",
       "y": 180
     },
-    "facing=west,inlet=false": {
+    "facing=south,inlet=true,running=true": {
+      "model": "vandorlabs:apu_connected_running",
+      "y": 180
+    },
+    "facing=west,inlet=false,running=false": {
       "model": "vandorlabs:apu",
       "y": 270
     },
-    "facing=west,inlet=true": {
+    "facing=west,inlet=false,running=true": {
+      "model": "vandorlabs:apu_running",
+      "y": 270
+    },
+    "facing=west,inlet=true,running=false": {
       "model": "vandorlabs:apu_connected",
+      "y": 270
+    },
+    "facing=west,inlet=true,running=true": {
+      "model": "vandorlabs:apu_connected_running",
       "y": 270
     }
   }

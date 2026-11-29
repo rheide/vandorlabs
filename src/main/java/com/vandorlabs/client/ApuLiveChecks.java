@@ -63,6 +63,9 @@ final class ApuLiveChecks {
         if(stage==0){pending=mc.getIntegratedServer().addScheduledTask(()->ground(mc));stage=1;return false;}
         if(stage==1){
             if(ticks<60)return false;
+            net.minecraft.block.state.IBlockState state=mc.world.getBlockState(apu).getActualState(mc.world,apu);
+            require(state.getValue(com.vandorlabs.blocks.BlockAPU.RUNNING),"active front model reaches the client");
+            require(mc.getTextureMapBlocks().getAtlasSprite("vandorlabs:blocks/apu/fan_running").getFrameCount()==24,"all 24 supplied fan frames stitched");
             pending=mc.getIntegratedServer().addScheduledTask(()->{
                 WorldServer w=player(mc).getServerWorld();TileEntityAPU tile=(TileEntityAPU)w.getTileEntity(apu);
                 TileEntityBattery store=(TileEntityBattery)w.getTileEntity(battery);
@@ -77,6 +80,7 @@ final class ApuLiveChecks {
         }
         if(stage==2){
             if(ticks<30)return false;
+            require(!mc.world.getBlockState(apu).getActualState(mc.world,apu).getValue(com.vandorlabs.blocks.BlockAPU.RUNNING),"idle front model reaches the client");
             pending=mc.getIntegratedServer().addScheduledTask(()->{
                 WorldServer w=player(mc).getServerWorld();TileEntityAPU tile=(TileEntityAPU)w.getTileEntity(apu);
                 require(tile.fuel()==fuelBefore&&!tile.running(),"Off stops the generator: "+fuelBefore+" -> "+tile.fuel());

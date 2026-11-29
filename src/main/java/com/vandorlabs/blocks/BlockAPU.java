@@ -22,13 +22,16 @@ public final class BlockAPU extends BlockVandor {
     /** Display-only: whether a pipe or tank faces the Fluid Port In. */
     public static final PropertyBool INLET=PropertyBool.create("inlet");
 
-    public BlockAPU(){super("apu");setHardness(3);setResistance(10);setDefaultState(blockState.getBaseState().withProperty(FACING,EnumFacing.NORTH).withProperty(INLET,false));}
-    @Override protected BlockStateContainer createBlockState(){return new BlockStateContainer(this,FACING,INLET);}
+    public static final PropertyBool RUNNING=PropertyBool.create("running");
+
+    public BlockAPU(){super("apu");setHardness(3);setResistance(10);setDefaultState(blockState.getBaseState().withProperty(FACING,EnumFacing.NORTH).withProperty(INLET,false).withProperty(RUNNING,false));}
+    @Override protected BlockStateContainer createBlockState(){return new BlockStateContainer(this,FACING,INLET,RUNNING);}
     @Override public IBlockState getStateFromMeta(int meta){return getDefaultState().withProperty(FACING,EnumFacing.getHorizontal(meta&3));}
     @Override public int getMetaFromState(IBlockState state){return state.getValue(FACING).getHorizontalIndex();}
     @Override public IBlockState getActualState(IBlockState state,IBlockAccess world,BlockPos pos){
         TileEntity tile=world.getTileEntity(pos);
-        return state.withProperty(INLET,tile instanceof TileEntityAPU&&((TileEntityAPU)tile).inletConnected());
+        return state.withProperty(INLET,tile instanceof TileEntityAPU&&((TileEntityAPU)tile).inletConnected())
+                .withProperty(RUNNING,tile instanceof TileEntityAPU&&((TileEntityAPU)tile).running());
     }
     @Override public IBlockState getStateForPlacement(World world,BlockPos pos,EnumFacing face,float x,float y,float z,int meta,EntityLivingBase player){
         return getDefaultState().withProperty(FACING,player.getHorizontalFacing().getOpposite());

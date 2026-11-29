@@ -1,0 +1,6 @@
+{
+  "parent": "vandorlabs:block/apu_connected",
+  "textures": {
+    "front": "vandorlabs:blocks/apu/fan_running"
+  }
+}

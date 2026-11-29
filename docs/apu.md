@@ -47,3 +47,5 @@ Both levels are transmitted from placed and carried APUs.
 
 Iron Ingots in the corners, a Bucket at the top centre, Furnaces at the middle left and right, a Programmable
 Matter Ingot in the centre and a Redstone Block at the bottom centre.
+
+The front fan animates while the APU runs and stops when generation switches off. The Fluid Port In indicator operates independently.

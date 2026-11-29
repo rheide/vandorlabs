@@ -155,8 +155,8 @@ public final class TileEntityAPU extends TileEntity implements ITickable,Redston
     @Override public NBTTagCompound getUpdateTag(){return writeToNBT(new NBTTagCompound());}
     @Override public SPacketUpdateTileEntity getUpdatePacket(){return new SPacketUpdateTileEntity(pos,0,getUpdateTag());}
     @Override public void onDataPacket(NetworkManager net,SPacketUpdateTileEntity packet){
-        boolean before=inletConnected;readFromNBT(packet.getNbtCompound());
-        if(before!=inletConnected&&world!=null)world.markBlockRangeForRenderUpdate(pos,pos);
+        boolean before=inletConnected,wasRunning=running;readFromNBT(packet.getNbtCompound());
+        if((before!=inletConnected||wasRunning!=running)&&world!=null)world.markBlockRangeForRenderUpdate(pos,pos);
     }
 
     // Activation input: adjacent redstone or any receive channel.
