@@ -45,8 +45,8 @@ public final class IndustrialDecorChecks {
                     states++;
                 }
                 Item item = Item.getItemFromBlock(block);
-                if (item instanceof ItemBlock && IndustrialDecorCompat.chipSafe(block.getStateFromMeta(0))) {
-                    ItemStack sample = new ItemStack(item);
+                if (item instanceof ItemBlock && IndustrialDecorCompat.chipSafe(block.getDefaultState())) {
+                    ItemStack sample = new ItemStack(item, 1, block.getMetaFromState(block.getDefaultState()));
                     require(BlockRecipeData.eligible(sample), "chip rejects " + name);
                     NBTTagCompound tag = new NBTTagCompound();
                     tag.setString("Owner", "fixture");
