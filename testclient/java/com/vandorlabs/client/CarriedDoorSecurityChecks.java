@@ -125,6 +125,10 @@ public final class CarriedDoorSecurityChecks {
             if(carried){craft=new EntityGroundVehicle(world);craft.install(new VehicleStructure(source,SEAT,EnumFacing.SOUTH,1));craft.setPosition(100,80,100);}
             else for(VehicleStructure.Cell cell:source)if(cell.hasTileData()){
                 BlockPos at=cell.pos.add(offset);world.states.put(at,cell.state);
+                // The native Large Door validates its foundation during scheduled reader updates.
+                if (large && cell.pos.getY() == DOOR.getY()) {
+                    world.states.put(at.down(), net.minecraft.init.Blocks.STONE.getDefaultState());
+                }
                 NBTTagCompound data=VehicleTileData.translated(cell.tileData(),offset);TileEntity tile=TileEntity.create(world,data);need(tile!=null,"native fixture tile factory");tile.setWorld(world);world.tiles.put(at,tile);
             }
             player=new Player(world);player.setPosition(102.5,80,101);player.capabilities.isCreativeMode=creative;connect(player);
