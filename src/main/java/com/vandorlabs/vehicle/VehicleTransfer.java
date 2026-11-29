@@ -547,7 +547,8 @@ public final class VehicleTransfer {
         BlockPos restoreOrigin=undo.hasKey("AssemblyOriginalOrigin",4)?BlockPos.fromLong(undo.getLong("AssemblyOriginalOrigin")):origin;
         if(!undo.getBoolean("Parking"))for(VehicleStructure.Cell cell:restoreSource.cells)world.getChunkFromBlockCoords(restoreOrigin.add(cell.pos));
         UUID id=undo.getUniqueId("Entity");
-        try{requireUnchangedRecovery(world,undo.getBoolean("Parking")?affected:restoreSource,undo.getBoolean("Parking")?origin:restoreOrigin);}
+        try{requireUnchangedRecovery(world,undo.getBoolean("Parking")?affected:restoreSource,undo.getBoolean("Parking")?origin:restoreOrigin,
+                !undo.getBoolean("Parking")&&undo.hasKey("AssemblyOriginal",10));}
         catch(RecoveryConflict changed){
             if(!recovering||!undo.getBoolean("Parking")||!ParkedOwnership.complete(world,id,affected,origin))throw changed;
             flush(world);deleteJournal(file);
@@ -583,7 +584,7 @@ public final class VehicleTransfer {
         craft.readFlightMode(tag);
     }
     /** A retained journal must not overwrite edits made after the original interrupted transfer. */
-    static void requireUnchangedRecovery(net.minecraft.world.World world,VehicleStructure snapshot,BlockPos origin)throws IOException {
+    private static void requireUnchangedRecovery(net.minecraft.world.World world,VehicleStructure snapshot,BlockPos origin,boolean nativeOriginal)throws IOException {
         List<VehicleStructure.Cell> present=new ArrayList<>();
         for(VehicleStructure.Cell cell:snapshot.cells){
             BlockPos target=origin.add(cell.pos);
@@ -592,7 +593,10 @@ public final class VehicleTransfer {
             if(world.getBlockState(target)!=cell.state)throw new RecoveryConflict("Recovery blocked by changed blocks at "+target+"; journal retained.");
             present.add(new VehicleStructure.Cell(cell.pos,cell.state,VehiclePaintings.nativeTile(cell.tileData())));
         }
-        if(!VehicleStructure.display(present).matches(world,origin))throw new RecoveryConflict("Recovery blocked by changed block contents; journal retained.");
+        VehicleStructure remaining=VehicleStructure.display(present);
+        // A native undo image can contain the original, running ramp clocks. The
+        // carried comparison freezes them. An exact native match is also safe to restore.
+        if(!(nativeOriginal&&remaining.matchesExact(world,origin))&&!remaining.matches(world,origin))throw new RecoveryConflict("Recovery blocked by changed block contents; journal retained.");
     }
     public static void blocks(WorldServer world,VehicleStructure structure,BlockPos origin,boolean place) {
         long began=System.nanoTime();

@@ -114,22 +114,24 @@ final class LoadSafetyChecks {
     }
     private static void recoveryConflicts(){
         NonRenderingChecks.MemoryWorld world=new NonRenderingChecks.MemoryWorld(false);BlockPos origin=new BlockPos(8,80,8);
-        world.setBlockState(origin,Blocks.CHEST.getDefaultState(),2);
-        net.minecraft.tileentity.TileEntityChest chest=(net.minecraft.tileentity.TileEntityChest)world.getTileEntity(origin);
-        chest.setInventorySlotContents(0,new net.minecraft.item.ItemStack(net.minecraft.init.Items.DIAMOND,7));
-        NBTTagCompound data=VehicleTileData.translated(chest.writeToNBT(new NBTTagCompound()),BlockPos.ORIGIN.subtract(origin));
-        VehicleStructure snapshot=VehicleStructure.display(Collections.singletonList(new VehicleStructure.Cell(BlockPos.ORIGIN,Blocks.CHEST.getDefaultState(),data)));
-        require(recoveryAllowed(world,snapshot,origin),"unchanged saved chest rejected");
-        chest.setInventorySlotContents(0,new net.minecraft.item.ItemStack(net.minecraft.init.Items.EMERALD,11));
-        require(!recoveryAllowed(world,snapshot,origin),"newer chest contents could be overwritten");
-        require(chest.getStackInSlot(0).getItem()==net.minecraft.init.Items.EMERALD&&chest.getStackInSlot(0).getCount()==11,"recovery check changed inventory");
-        world.setBlockState(origin,Blocks.OBSIDIAN.getDefaultState(),2);require(!recoveryAllowed(world,snapshot,origin),"replacement block could be overwritten");
-        world.setBlockState(origin,Blocks.AIR.getDefaultState(),2);require(recoveryAllowed(world,snapshot,origin),"empty interrupted transfer rejected");
+        for(boolean nativeOriginal:new boolean[]{false,true}){
+            world.setBlockState(origin,Blocks.CHEST.getDefaultState(),2);
+            net.minecraft.tileentity.TileEntityChest chest=(net.minecraft.tileentity.TileEntityChest)world.getTileEntity(origin);
+            chest.setInventorySlotContents(0,new net.minecraft.item.ItemStack(net.minecraft.init.Items.DIAMOND,7));
+            NBTTagCompound data=VehicleTileData.translated(chest.writeToNBT(new NBTTagCompound()),BlockPos.ORIGIN.subtract(origin));
+            VehicleStructure snapshot=VehicleStructure.display(Collections.singletonList(new VehicleStructure.Cell(BlockPos.ORIGIN,Blocks.CHEST.getDefaultState(),data)));
+            require(recoveryAllowed(world,snapshot,origin,nativeOriginal),"unchanged saved chest rejected");
+            chest.setInventorySlotContents(0,new net.minecraft.item.ItemStack(net.minecraft.init.Items.EMERALD,11));
+            require(!recoveryAllowed(world,snapshot,origin,nativeOriginal),"newer chest contents could be overwritten");
+            require(chest.getStackInSlot(0).getItem()==net.minecraft.init.Items.EMERALD&&chest.getStackInSlot(0).getCount()==11,"recovery check changed inventory");
+            world.setBlockState(origin,Blocks.OBSIDIAN.getDefaultState(),2);require(!recoveryAllowed(world,snapshot,origin,nativeOriginal),"replacement block could be overwritten");
+            world.setBlockState(origin,Blocks.AIR.getDefaultState(),2);require(recoveryAllowed(world,snapshot,origin,nativeOriginal),"empty interrupted transfer rejected");
+        }
         System.out.println("Recovery conflicts PASS unchanged-inventory changed-inventory replacement-block empty-cell");
     }
-    private static boolean recoveryAllowed(net.minecraft.world.World world,VehicleStructure snapshot,BlockPos origin){
+    private static boolean recoveryAllowed(net.minecraft.world.World world,VehicleStructure snapshot,BlockPos origin,boolean nativeOriginal){
         try{
-            java.lang.reflect.Method method=VehicleTransfer.class.getDeclaredMethod("requireUnchangedRecovery",net.minecraft.world.World.class,VehicleStructure.class,BlockPos.class);method.setAccessible(true);method.invoke(null,world,snapshot,origin);return true;
+            java.lang.reflect.Method method=VehicleTransfer.class.getDeclaredMethod("requireUnchangedRecovery",net.minecraft.world.World.class,VehicleStructure.class,BlockPos.class,boolean.class);method.setAccessible(true);method.invoke(null,world,snapshot,origin,nativeOriginal);return true;
         }catch(java.lang.reflect.InvocationTargetException failure){if(failure.getCause() instanceof java.io.IOException)return false;throw new IllegalStateException(failure.getCause());}
         catch(ReflectiveOperationException failure){throw new IllegalStateException(failure);}
     }

@@ -42,11 +42,13 @@ public final class VehicleRuntimeChecks {
     private static final class SignalSource extends net.minecraft.tileentity.TileEntity implements com.vandorlabs.redstone.RedstoneChannelMember {
         public boolean isChannelMemberActive(){return getWorld()!=null&&!isInvalid();}
         boolean high;public net.minecraft.tileentity.TileEntity channelTile(){return this;}public int getRedstoneChannel(){return 5317;}public void setRedstoneChannel(int channel){}public boolean hasLocalRedstoneSignal(){return high;}public void setChannelSignal(boolean signal){}
+        public com.vandorlabs.redstone.ChannelList transmittedChannels(){return getRedstoneChannels();}
+        public int transmissionRange(){return com.vandorlabs.redstone.TransmissionSettings.DEFAULT_RANGE;}
         void power(boolean on){high=on;com.vandorlabs.redstone.RedstoneChannels.inputChanged(this);}
     }
     private static void channelConversion(WorldServer world,EntityPlayerMP player,Block gear) throws Exception {
         AutopilotRuntimeChecks.run(world);
-        BlockPos base=new BlockPos(40,101,12),seat=base.up(2);
+        BlockPos base=new BlockPos(40,101,27),seat=base.up(2); // Outside the later collision runway.
         world.setBlockState(base,gear.getDefaultState(),2);((TileEntityLandingGear)world.getTileEntity(base)).configure(0,0,0,0);
         world.setBlockState(base.up(),Blocks.STONE.getDefaultState(),2);
         for(int x=1;x<=2;x++){BlockPos at=base.east(x);world.setBlockState(at,gear.getDefaultState(),2);((TileEntityLandingGear)world.getTileEntity(at)).configure(0,0,0,0);world.setBlockState(at.up(),Blocks.STONE.getDefaultState(),2);}
@@ -60,7 +62,13 @@ public final class VehicleRuntimeChecks {
             player.setHeldItem(EnumHand.MAIN_HAND,ItemStack.EMPTY);player.setPositionAndUpdate(seat.getX(),seat.getY(),seat.getZ());
             ModBlocks.PILOT_SEAT.onBlockActivated(world,seat,state,player,EnumHand.MAIN_HAND,EnumFacing.NORTH,.5F,.5F,.5F);
             require(player.getRidingEntity() instanceof com.vandorlabs.entity.EntityChairSeat,"pilot sits before channel assembly");
-            VehicleTransferRuntimeChecks.slowDisk(world,()->{source.power(true);pilot.update();VehicleService.tick(new net.minecraftforge.fml.common.gameevent.TickEvent.WorldTickEvent(net.minecraftforge.fml.relauncher.Side.SERVER,net.minecraftforge.fml.common.gameevent.TickEvent.Phase.END,world));},()->player.getRidingEntity() instanceof com.vandorlabs.entity.EntityChairSeat&&world.getBlockState(seat).getBlock()==ModBlocks.PILOT_SEAT);
+            VehicleTransferRuntimeChecks.slowDisk(world,()->{
+                source.power(true);
+                require(com.vandorlabs.redstone.RedstoneChannels.level(world,pilot.getPos(),5317)==15,"placed controller receives rising channel");
+                require(WorldActionAuthorization.onlineActor(pilot)==player,"placed controller has an authorized online actor");
+                pilot.update();
+                VehicleTransferRuntimeChecks.advanceControllerScan(world);
+            },()->player.getRidingEntity() instanceof com.vandorlabs.entity.EntityChairSeat&&world.getBlockState(seat).getBlock()==ModBlocks.PILOT_SEAT);
             require(player.getRidingEntity() instanceof EntityGroundVehicle,"rising channel signal assembles with seated pilot");
             EntityGroundVehicle craft=(EntityGroundVehicle)player.getRidingEntity();for(int settle=0;settle<30;settle++)craft.onUpdate();VehicleService.tick(new net.minecraftforge.fml.common.gameevent.TickEvent.WorldTickEvent(net.minecraftforge.fml.relauncher.Side.SERVER,net.minecraftforge.fml.common.gameevent.TickEvent.Phase.END,world));VehicleTransferRuntimeChecks.drain(world);
             require(!craft.isDead,"held high signal does not toggle repeatedly");
@@ -268,11 +276,19 @@ public final class VehicleRuntimeChecks {
         // Simulate an interrupted removal with a durable journal and a stale entity.
         EntityGroundVehicle ghost=new EntityGroundVehicle(w);ghost.install(expected);ghost.setPosition(scan.origin.getX(),scan.origin.getY(),scan.origin.getZ());w.spawnEntity(ghost);
         NBTTagCompound journal=new NBTTagCompound();journal.setInteger("Schema",1);journal.setTag("Craft",expected.write());journal.setLong("Origin",scan.origin.toLong());journal.setUniqueId("Entity",ghost.getUniqueID());journal.setDouble("X",ghost.posX);journal.setDouble("Y",ghost.posY);journal.setDouble("Z",ghost.posZ);
+        journal.setBoolean("Parking",false);journal.setFloat("Yaw",ghost.rotationYaw);
         VehicleEscalators.WorldSnapshot journalOriginal=VehicleEscalators.expandedWorldSnapshot(w,expected,scan.origin);
         journal.setTag("AssemblyOriginal",journalOriginal.structure.write());journal.setLong("AssemblyOriginalOrigin",journalOriginal.origin.toLong());
         File journalFile=new File(w.getSaveHandler().getWorldDirectory(),"data/vandorlabs-vehicle-0.nbt");
         try(java.io.FileOutputStream out=new java.io.FileOutputStream(journalFile)){net.minecraft.nbt.CompressedStreamTools.writeCompressed(journal,out);}
-        w.setBlockToAir(ORIGIN.add(1,1,1));VehicleTransfer.recover(w);
+        w.setBlockToAir(ORIGIN.add(1,1,1));
+        net.minecraft.tileentity.TileEntityChest remainingCargo=(net.minecraft.tileentity.TileEntityChest)w.getTileEntity(chestPos);
+        remainingCargo.setInventorySlotContents(0,new ItemStack(Blocks.DIAMOND_BLOCK,8));
+        VehicleTransfer.recover(w);
+        require(!ghost.isDead && w.isAirBlock(ORIGIN.add(1,1,1)) && remainingCargo.getStackInSlot(0).getCount()==8,
+                "recovery preserves changed cargo and leaves the interrupted transfer unresolved");
+        remainingCargo.setInventorySlotContents(0,new ItemStack(Blocks.DIAMOND_BLOCK,7));
+        VehicleTransfer.recover(w);
         require(expected.matches(w,scan.origin) && ghost.isDead && !VehicleTransfer.pending(w),"interrupted transfer recovery");
         EntityGroundVehicle stale=new EntityGroundVehicle(w);stale.setUniqueId(ghost.getUniqueID());stale.install(expected);stale.setPosition(ghost.posX,ghost.posY,ghost.posZ);require(!w.spawnEntity(stale),"stale recovered entity cannot load later");
         EntityGroundVehicle entity=VehicleTransfer.assemble(w,expected,scan.origin);

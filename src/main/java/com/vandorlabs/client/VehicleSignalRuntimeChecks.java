@@ -68,8 +68,8 @@ final class VehicleSignalRuntimeChecks {
             }
             RedstoneScreenContents.Row row=((TileEntityAnimatedScreenSelector)craft.view.getTileEntity(screenPos)).redstoneScreen(0).rows().get(0);
             // A world-side latch shares the same bank, even after the craft moves.
-            ExternalLatch external=new ExternalLatch(world);RedstoneChannels.register(external);
-            try{craft.setPosition(432,170,88);RedstoneChannels.latchChanged(external,false);craft.signals.tick();
+            ExternalLatch external=new ExternalLatch(world);external.setPos(new BlockPos(432,170,88));RedstoneChannels.register(external);
+            try{craft.setPosition(432,170,88);craft.signals.tick();RedstoneChannels.latchChanged(external,false);craft.signals.tick();
                 require(!craft.view.getBlockState(doorPos).getValue(BlockDoor.OPEN) && craft.view.getBlockState(gearPos).getValue(BlockTelescopicLandingGear.EXTENDED),"Taxi closes the door but keeps ground supports extended");
                 craft.hover=true;craft.view.hover=true;RedstoneChannels.latchChanged(external,true);craft.signals.tick();RedstoneChannels.latchChanged(external,false);craft.signals.tick();
                 require(!craft.view.getBlockState(gearPos).getValue(BlockTelescopicLandingGear.EXTENDED),"Hover accepts redstone gear retraction");craft.hover=false;craft.view.hover=false;
@@ -95,6 +95,8 @@ final class VehicleSignalRuntimeChecks {
     }
     private static final class ExternalLatch extends TileEntity implements RedstoneChannelLatch{
         public boolean isChannelMemberActive(){return getWorld()!=null&&!isInvalid();}
+        public ChannelList transmittedChannels(){return getRedstoneChannels();}
+        public int transmissionRange(){return TransmissionSettings.DEFAULT_RANGE;}
         boolean on;ExternalLatch(WorldServer world){setWorld(world);}
         public TileEntity channelTile(){return this;}public int getRedstoneChannel(){return CHANNEL;}public void setRedstoneChannel(int ignored){}
         public boolean hasLocalRedstoneSignal(){return on;}public void setChannelSignal(boolean ignored){}public boolean isChannelLatch(){return true;}public boolean latchOn(){return on;}public void applyLinkedLatch(boolean value){on=value;}

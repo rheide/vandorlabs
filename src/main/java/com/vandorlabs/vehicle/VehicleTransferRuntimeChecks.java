@@ -51,6 +51,12 @@ public final class VehicleTransferRuntimeChecks {
         }finally{release.countDown();blocker.get();net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(missing);}
         System.out.println("[vandorlabs][reprolab] transfer-checkpoint PASS blocked-verifier nonblocking-ticks missing-marker retry affected-chunk-readback");
     }
+    public static void advanceControllerScan(WorldServer world){
+        net.minecraftforge.fml.common.gameevent.TickEvent.WorldTickEvent end=new net.minecraftforge.fml.common.gameevent.TickEvent.WorldTickEvent(
+                net.minecraftforge.fml.relauncher.Side.SERVER,net.minecraftforge.fml.common.gameevent.TickEvent.Phase.END,world);
+        for(int step=0;step<200&&!VehicleTransfer.busy(world);step++)VehicleService.tick(end);
+        if(!VehicleTransfer.busy(world))throw new IllegalStateException("Controller scan did not queue assembly");
+    }
     public static void slowDisk(WorldServer world,Runnable request,java.util.function.BooleanSupplier unchanged)throws Exception{
         java.lang.reflect.Field field=VehicleTransfer.class.getDeclaredField("IO");field.setAccessible(true);
         java.util.concurrent.ExecutorService io=(java.util.concurrent.ExecutorService)field.get(null);

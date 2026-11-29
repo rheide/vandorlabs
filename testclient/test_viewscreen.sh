@@ -518,6 +518,9 @@ case "${1:-}" in
                 exit 2
             fi
             if [ -n "$TABLE_ENTRY" ]; then
+                if [ "$TARGET" = vehicle-render ]; then
+                    export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.vehicleRenderChecksOnly=true"
+                fi
                 TABLE_MARKER=${TABLE_ENTRY#* }
                 export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.${TABLE_ENTRY%% *}=true"
             fi

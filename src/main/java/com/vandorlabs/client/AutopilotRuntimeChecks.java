@@ -188,10 +188,12 @@ final class AutopilotRuntimeChecks {
         public boolean isChannelMemberActive(){return getWorld()!=null&&!isInvalid();}
         int channel=19202;boolean high;
         public net.minecraft.tileentity.TileEntity channelTile(){return this;}public int getRedstoneChannel(){return channel;}public void setRedstoneChannel(int value){channel=value;}public boolean hasLocalRedstoneSignal(){return high;}public void setChannelSignal(boolean ignored){}
+        public com.vandorlabs.redstone.ChannelList transmittedChannels(){return getRedstoneChannels();}
+        public int transmissionRange(){return com.vandorlabs.redstone.TransmissionSettings.DEFAULT_RANGE;}
         void power(boolean value){high=value;com.vandorlabs.redstone.RedstoneChannels.inputChanged(this);}
     }
     private static void modeChannelIntegration(WorldServer world,EntityGroundVehicle craft,BlockPos base){
-        TileEntityPilotSeat seat=(TileEntityPilotSeat)craft.view.getTileEntity(craft.structure.seat);seat.setModeChannels(1,com.vandorlabs.redstone.ChannelList.of(19201));seat.setModeChannels(2,com.vandorlabs.redstone.ChannelList.of(19202));
+        TileEntityPilotSeat seat=(TileEntityPilotSeat)craft.view.getTileEntity(craft.structure.controller().pos);seat.setModeChannels(1,com.vandorlabs.redstone.ChannelList.of(19201));seat.setModeChannels(2,com.vandorlabs.redstone.ChannelList.of(19202));
         ModeSource source=new ModeSource();source.setWorld(world);source.setPos(base.add(5,1,5));com.vandorlabs.redstone.RedstoneChannels.register(source);
         try{
             source.power(true);int mode=seat.pollMode(world);require(mode==2,"rising Hover channel selects Hover");VehicleService.modeSignal(seat,craft,mode);VehicleService.tick(new net.minecraftforge.fml.common.gameevent.TickEvent.WorldTickEvent(net.minecraftforge.fml.relauncher.Side.SERVER,net.minecraftforge.fml.common.gameevent.TickEvent.Phase.END,world));require(craft.hover&&!craft.isDead,"Hover channel service queue selects actual flight mode");require(seat.pollMode(world)==-1,"held mode channel does not repeat");
