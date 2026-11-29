@@ -4,7 +4,7 @@ package com.vandorlabs.drives;
  * Procedural Maxwell Drive engine sound, generated sample by sample (mono, 16-bit). Two variants:
  * <ul>
  * <li>Rocket: band-limited roar, low rumble with flutter, and sparse crackle, like a modern rocket engine.</li>
- * <li>Sci-fi: detuned sawtooth hum with a slow wobble, a high shimmer and a soft whoosh.</li>
+ * <li>Sci-fi: low sustained engine-room hum with soft overtones and filtered air.</li>
  * </ul>
  * Tone raises the roar's brightness or the hum's pitch; Rumble adds low end (Rocket) or wobble (Sci-fi);
  * larger drives sound deeper. Throttle changes are smoothed so the engine spools up and down.
@@ -18,8 +18,8 @@ public final class MaxwellSoundSynth {
     private final double size; // 0 for a 3 x 3 x 4, 1 for a 9 x 9 x 12
     private double tone=.5,rumble=.5,target,level;
     private long seed;
-    private double lpRoar,lpRoar2,lpRoarSlow,lpRumble,lpRumble2,lpWhoosh,lpWhoosh2,crackle,hp,lpHum,lpHum2,dc;
-    private double phaseA,phaseB,phaseC,phaseShimmer,phaseFlutter,phaseWobble;
+    private double lpRoar,lpRoar2,lpRoarSlow,lpRumble,lpRumble2,lpWhoosh,lpWhoosh2,crackle,hp,dc;
+    private double phaseA,phaseB,phaseC,phaseFlutter,phaseWobble;
 
     public MaxwellSoundSynth(int variant,int width,long seed){
         this.variant=variant;this.seed=seed^0x5DEECE66DL;
@@ -73,18 +73,18 @@ public final class MaxwellSoundSynth {
     }
 
     private double scifi(){
-        phaseWobble=wrap(phaseWobble+(.25+3*rumble)/RATE);
-        double wobble=Math.sin(2*Math.PI*phaseWobble);
-        double base=(45+120*tone)*(1-.35*size)*(1+.02*rumble*wobble)*(.9+.1*level);
-        phaseA=wrap(phaseA+base/RATE);phaseB=wrap(phaseB+base*1.005/RATE);phaseC=wrap(phaseC+base*1.998/RATE);
-        double saw=(2*phaseA-1)+(2*phaseB-1)+.5*(2*phaseC-1);
-        double hum=(250+900*level)*(1+.25*rumble*wobble);
-        lpHum+=coefficient(hum)*(saw-lpHum);lpHum2+=coefficient(hum)*(lpHum-lpHum2);
-        phaseShimmer=wrap(phaseShimmer+base*4.01/RATE);
-        double shimmer=Math.sin(2*Math.PI*phaseShimmer)*(.5+.5*Math.sin(2*Math.PI*phaseWobble*3));
-        double air=350+600*tone;
-        lpWhoosh+=coefficient(air)*(noise()-lpWhoosh);lpWhoosh2+=coefficient(air)*(lpWhoosh-lpWhoosh2);
-        return .6*lpHum2+.07*shimmer*(1-.4*size)+.9*lpWhoosh2;
+        double base=(53+37*tone)*(1-.24*size)*(.97+.03*level);
+        phaseA=wrap(phaseA+base/RATE);
+        phaseB=wrap(phaseB+base*2.002/RATE);
+        phaseC=wrap(phaseC+base*3/RATE);
+        phaseWobble=wrap(phaseWobble+.17/RATE);
+        double cycle=2*Math.PI;
+        double swell=1+.035*rumble*Math.sin(cycle*phaseWobble);
+        double hum=(.34+.16*rumble)*Math.sin(cycle*phaseA)
+                +.16*Math.sin(cycle*phaseB)+.065*Math.sin(cycle*phaseC);
+        lpWhoosh+=coefficient(150+100*tone)*(noise()-lpWhoosh);
+        lpWhoosh2+=coefficient(150)*(lpWhoosh-lpWhoosh2);
+        return swell*hum+.28*lpWhoosh2;
     }
 
     private static double coefficient(double cutoff){return 1-Math.exp(-2*Math.PI*Math.max(1,cutoff)/RATE);}

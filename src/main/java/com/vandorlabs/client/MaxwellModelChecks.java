@@ -77,6 +77,9 @@ final class MaxwellModelChecks {
             TileEntityConstructor engine=MaxwellRuntimeChecks.assemble(world,ROOT.east(x),width,EnumFacing.NORTH,0,0);
             int part=engine.maxwellCapacity()*13/20;
             require(MaxwellRuntimeChecks.inlet(engine,EnumFacing.NORTH).fill(new net.minecraftforge.fluids.FluidStack(MaxwellRuntimeChecks.testFuel(),part),true)==part,"fixture fills the "+width+" drive to 65%");
+            engine.configureMachine(new com.vandorlabs.navigation.NavigationScreenSettings(-1,false,1,true,false),
+                    new int[0],false,127,0,com.vandorlabs.redstone.ChannelList.EMPTY);
+            world.setBlockState(engine.getPos().down(),Blocks.REDSTONE_BLOCK.getDefaultState(),3);
             DRIVES.add(engine);x+=width+2;
         }
         select(MaxwellModels.CLASSIC);

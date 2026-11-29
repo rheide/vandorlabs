@@ -27,6 +27,7 @@ final class MaxwellSoundChecks {
     private static final BlockPos SMALL=new BlockPos(260,100,260),LARGE=SMALL.east(10);
     private static Future<?> pending;
     private static int stage,ticks;
+    private static int craftId;
 
     private MaxwellSoundChecks(){}
 
@@ -70,6 +71,38 @@ final class MaxwellSoundChecks {
             if(preview==null||preview.synth.level()<.6)return false;
             require(preview.playing&&large.maxwellActiveLevel()==0,"preview plays an idle drive");
             MaxwellSoundPlayer.preview=null;
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                TileEntityConstructor tile=(TileEntityConstructor)player(mc).getServerWorld().getTileEntity(SMALL);
+                tile.configureDrive(DriveSettings.read(new net.minecraft.nbt.NBTTagCompound()));
+                tile.configureMachine(new com.vandorlabs.navigation.NavigationScreenSettings(-1,false,1,false,false),new int[0],false,127,0,com.vandorlabs.redstone.ChannelList.EMPTY);
+            });
+            stage=4;return false;
+        }
+        if(stage==4){
+            MaxwellSoundPlayer.Voice idle=MaxwellSoundPlayer.voice(small);
+            if(idle==null||idle.synth.level()<.29||small.maxwellActiveLevel()!=0)return false;
+            require(soundSystemPlaying(mc,idle.name),"fueled block drive with legacy sound defaults has a playing idle source");
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                WorldServer world=player(mc).getServerWorld();
+                com.vandorlabs.vehicle.EntityGroundVehicle craft=MaxwellRuntimeChecks.capture(world,(TileEntityConstructor)world.getTileEntity(SMALL));
+                craft.setPosition(SMALL.getX()+4,SMALL.getY(),SMALL.getZ()-4);
+                require(world.spawnEntity(craft),"spawn a nearby unoccupied Taxi");
+                craftId=craft.getEntityId();
+            });
+            stage=5;return false;
+        }
+        if(stage==5){
+            net.minecraft.entity.Entity entity=mc.world.getEntityByID(craftId);
+            if(!(entity instanceof com.vandorlabs.vehicle.EntityGroundVehicle))return false;
+            com.vandorlabs.vehicle.EntityGroundVehicle craft=(com.vandorlabs.vehicle.EntityGroundVehicle)entity;
+            if(craft.view==null)return false;
+            boolean heard=false;
+            for(net.minecraft.tileentity.TileEntity tile:craft.view.tiles.values())if(tile instanceof TileEntityConstructor){
+                MaxwellSoundPlayer.Voice voice=MaxwellSoundPlayer.voice((TileEntityConstructor)tile);
+                heard|=voice!=null&&voice.synth.level()>.28&&soundSystemPlaying(mc,voice.name);
+            }
+            if(!heard)return false;
+            require(mc.player.getRidingEntity()==null,"Taxi engine is audible to a bystander");
             System.out.println("[vandorlabs] maxwell-sound PASS two drives play positional sources, larger is louder and farther, Sound Off and shutdown end them, preview plays an idle drive");
             return true;
         }

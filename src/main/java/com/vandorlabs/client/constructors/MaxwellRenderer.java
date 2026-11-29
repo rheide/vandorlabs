@@ -52,7 +52,7 @@ final class MaxwellRenderer {
             UniversalConstructorModelCache.getByKey(BODIES[model][size]).emitScaled(buffer, x, y, z, front, shape.width, shape.depth,
                     light, 1, 1, 1, 1);
             UniversalConstructorModelCache.getByKey(LIGHTS[model][size]).emitScaled(buffer, x, y, z, front, shape.width, shape.depth,
-                    level == 0 ? light : FULL_LIGHT, level == 0 ? .35F : .4F + level * .04F, 1, 1, 1);
+                    level == 0 ? light : FULL_LIGHT, level == 0 ? .35F : 1F, 1, 1, 1, level);
         } else {
         UniversalConstructorModelCache.getByKey(BODY).emitScaled(buffer, x, y, z, front, spec.width, spec.depth,
                 light, 1, widthScale, widthScale, depthScale);

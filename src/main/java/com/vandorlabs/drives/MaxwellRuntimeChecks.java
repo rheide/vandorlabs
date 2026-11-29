@@ -210,7 +210,7 @@ public final class MaxwellRuntimeChecks {
         engine.update();
     }
 
-    private static EntityGroundVehicle capture(WorldServer world, TileEntityConstructor engine) {
+    public static EntityGroundVehicle capture(WorldServer world, TileEntityConstructor engine) {
         List<VehicleStructure.Cell> cells = new ArrayList<>();
         BlockPos origin = engine.getPos().subtract(engine.pivot());
         for (BlockPos at : BlockPos.getAllInBox(origin, origin.add(engine.structureWidth() - 1,

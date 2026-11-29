@@ -70,7 +70,7 @@ On Forge, **Model** chooses the drive's appearance: **Classic** (the armored hou
 
 ![Maxwell Drive models: Classic, Exposed Bell and Armored Bell at all five sizes](models.png)
 
-On Forge, a running drive makes a generated engine sound. **Sound** chooses **Rocket** (a roar with low rumble and crackle), **Sci-Fi** (a detuned hum with a slow wobble and a soft whoosh) or **Off**. Three sliders shape it: **Tone** brightens the Rocket roar or raises the Sci-Fi hum, **Rumble** adds low end to Rocket or wobble to Sci-Fi, and **Volume** sets its level. The sound follows the throttle, spooling up and down. Larger drives sound deeper and louder and carry farther, from about 54 blocks for a 3 × 3 × 4 to 114 blocks for a 9 × 9 × 12. **Preview** plays the sound at full throttle while the dialog is open, so you can tune an idle drive. The game's Blocks volume applies, and the four nearest running drives are heard at once.
+On Forge, a running drive makes a generated engine sound. **Sound** chooses **Rocket** (a roar with low rumble and crackle), **Sci-Fi** (a low engine-room hum with soft overtones) or **Off**. Three sliders shape it: **Tone** brightens the Rocket roar or raises the Sci-Fi hum, **Rumble** adds low end to Rocket or depth to Sci-Fi, and **Volume** sets its level. The sound follows the throttle, spooling up and down. Larger drives sound deeper and louder and carry farther, from about 54 blocks for a 3 × 3 × 4 to 114 blocks for a 9 × 9 × 12. **Preview** plays the sound at full throttle while the dialog is open, so you can tune an idle drive. The game's Blocks volume applies, and the four nearest running drives are heard at once.
 
 - **Activation: Disabled** lets the drive run automatically during powered Flight and its takeoff roll.
 - **Activation: Redstone ON** uses the stronger of the physical input and any assigned receiving channel. **Activation: Redstone OFF** inverts that signal.
@@ -87,3 +87,5 @@ On Forge, reducing an analog signal in flight lowers the supported altitude. The
 Sneak-right-click to dismantle, keeping the tank in its Core. Breaking the Core restores the remaining frame blocks. Mining a reserved cell dismantles the machine and removes that cell.
 
 [All multiblock guides](../README.md)
+
+A fueled drive in flight-demand control idles audibly in Block and Taxi modes. Redstone-controlled engines follow their activation signal. Exposed Bell and Armored Bell heat from red to white as thrust reaches maximum.

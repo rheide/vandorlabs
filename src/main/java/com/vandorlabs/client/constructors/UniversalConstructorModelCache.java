@@ -187,11 +187,24 @@ public final class UniversalConstructorModelCache {
 
         public void emitScaled(BufferBuilder buffer,double x,double y,double z,EnumFacing facing,double width,double depth,
                                int light,float brightness,double widthScale,double heightScale,double depthScale){
+            emitScaled(buffer,x,y,z,facing,width,depth,light,brightness,widthScale,heightScale,depthScale,0);
+        }
+
+        public void emitScaled(BufferBuilder buffer,double x,double y,double z,EnumFacing facing,double width,double depth,
+                               int light,float brightness,double widthScale,double heightScale,double depthScale,int heat){
             if(cachedWidth!=width||cachedDepth!=depth){java.util.Arrays.fill(oriented,null);cachedWidth=width;cachedDepth=depth;}
             int index=facing.getHorizontalIndex();double[] data=oriented[index];
             if(data==null){data=prepare(facing,width,depth);oriented[index]=data;}
             boolean rotated=facing.getAxis()==EnumFacing.Axis.X;
             double scaleX=rotated?depthScale:widthScale,scaleZ=rotated?widthScale:depthScale;
+            if(heat>0){
+                net.minecraft.client.renderer.texture.TextureAtlasSprite white=Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite("vandorlabs:blocks/screen_white");
+                float t=heat/15F;
+                for(int i=0;i<data.length;i+=9)buffer.pos(x+data[i]*scaleX,y+data[i+1]*heightScale,z+data[i+2]*scaleZ)
+                        .color(.65F+.35F*t,.12F+.88F*t*t,.025F+.975F*t*t*t,1F)
+                        .tex(white.getInterpolatedU(8),white.getInterpolatedV(8)).lightmap(light&65535,light>>>16&65535).endVertex();
+                return;
+            }
             for(int i=0;i<data.length;i+=9)buffer.pos(x+data[i]*scaleX,y+data[i+1]*heightScale,z+data[i+2]*scaleZ)
                     .color((float)data[i+3]*brightness,(float)data[i+4]*brightness,(float)data[i+5]*brightness,(float)data[i+6])
                     .tex(data[i+7],data[i+8]).lightmap(light&65535,light>>>16&65535).endVertex();

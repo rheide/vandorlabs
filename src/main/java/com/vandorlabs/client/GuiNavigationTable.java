@@ -73,6 +73,7 @@ public class GuiNavigationTable extends GuiMaterialPicker {
     @Override protected void keyTyped(char ch,int key)throws IOException{if(redstonePane()&&channels.textboxKeyTyped(ch,key))save();else super.keyTyped(ch,key);}
     @Override public void updateScreen(){channels.updateCursorCounter();}
     @Override public void onGuiClosed(){org.lwjgl.input.Keyboard.enableRepeatEvents(false);if(previewing())MaxwellSoundPlayer.preview=null;super.onGuiClosed();}
+    DriveSettings previewSettings(){return engine;}
     private boolean previewing(){return MaxwellSoundPlayer.preview!=null&&MaxwellSoundPlayer.preview==tile;}
     /** Tone, Rumble and Volume use the shared slider, like the Turntable Controller's Height. */
     private GuiButton soundSlider(int id,GuiButton row){
