@@ -35,9 +35,12 @@ final class SynthesisInteractionLiveChecks {
             if(action==2)ModuleBatteryData.receive(expected,4321,false);if(action>=7&&action<=10)ModuleBatteryData.receive(expected,10000,false);
             server(mc,()->{
                 EntityPlayerMP p=player(mc);TileEntityConstructor t=tile(p);p.closeScreen();p.setSneaking(false);p.interactionManager.setGameType(GameType.SURVIVAL);p.inventory.clear();p.inventory.currentItem=0;p.setHeldItem(EnumHand.MAIN_HAND,expected.copy());p.setHeldItem(EnumHand.OFF_HAND,ItemStack.EMPTY);p.capabilities.allowFlying=true;p.capabilities.isFlying=true;p.sendPlayerAbilities();
-                if(action==0){for(int slot=0;slot<6;slot++)t.synthesisInventory().setStackInSlot(slot,ItemStack.EMPTY);t.clear();NBTTagCompound saved=t.writeToNBT(new NBTTagCompound());saved.getCompoundTag("Synthesis").setBoolean("Active",false);saved.getCompoundTag("Synthesis").setInteger("Work",0);t.readFromNBT(saved);t.configureSynthesisRedstone(1,com.vandorlabs.redstone.ChannelList.EMPTY);}
+                if(action==0){
+                    // The preceding dismantle fixture drops its physical chip and sample in this same bay.
+                    for(net.minecraft.entity.item.EntityItem drop:p.world.getEntitiesWithinAABB(net.minecraft.entity.item.EntityItem.class,new AxisAlignedBB(ROOT).grow(6)))drop.setDead();
+                    for(int slot=0;slot<6;slot++)t.synthesisInventory().setStackInSlot(slot,ItemStack.EMPTY);t.clear();NBTTagCompound saved=t.writeToNBT(new NBTTagCompound());saved.getCompoundTag("Synthesis").setBoolean("Active",false);saved.getCompoundTag("Synthesis").setInteger("Work",0);t.readFromNBT(saved);t.configureSynthesisRedstone(1,com.vandorlabs.redstone.ChannelList.EMPTY);}
                 if(action==6)t.synthesisInventory().setStackInSlot(1,com.vandorlabs.machines.SynthesisRuntime.result(0));
-                p.connection.setPlayerLocation(eye.x,eye.y-p.getEyeHeight(),eye.z,0,0);p.inventoryContainer.detectAndSendChanges();p.world.notifyBlockUpdate(ROOT,p.world.getBlockState(ROOT),p.world.getBlockState(ROOT),3);
+                p.connection.setPlayerLocation(eye.x,eye.y-p.getEyeHeight(),eye.z,0,0);p.sendContainerToPlayer(p.inventoryContainer);p.inventoryContainer.detectAndSendChanges();p.world.notifyBlockUpdate(ROOT,p.world.getBlockState(ROOT),p.world.getBlockState(ROOT),3);
             });stage=1;ticks=0;return false;
         }
         if(stage==1){
