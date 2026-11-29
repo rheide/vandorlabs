@@ -329,6 +329,9 @@ public final class SceneProfile {
         if(step==0||step==2){boolean open=step==0;mc.getIntegratedServer().addScheduledTask(()->{
             net.minecraft.world.WorldServer world=mc.getIntegratedServer().getWorld(0);net.minecraft.block.state.IBlockState state=world.getBlockState(pos);
             if(state.getBlock() instanceof com.vandorlabs.blocks.BlockVandorDoor)((com.vandorlabs.blocks.BlockVandorDoor)state.getBlock()).toggleDoor(world,pos,open);
+            com.vandorlabs.segmented.SegmentedDoorTile segmented=com.vandorlabs.segmented.SegmentedDoorTile.at(world,pos);
+            EntityPlayerMP player=mc.getIntegratedServer().getPlayerList().getPlayerByUsername(mc.player.getName());
+            if(segmented!=null&&player!=null)try{segmented.operate(player,open);}catch(RuntimeException refused){System.out.println("[vandorlabs] scene-profile cycle refused: "+refused.getMessage());}
         });}
         shotStep++;stageStart=now;
     }
