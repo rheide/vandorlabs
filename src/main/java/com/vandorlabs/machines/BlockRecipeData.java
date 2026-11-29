@@ -34,8 +34,9 @@ public final class BlockRecipeData {
             if(!(block instanceof BlockSlab||block instanceof BlockTrapDoor)){AxisAlignedBB box;try{box=state.getBoundingBox(null,BlockPos.ORIGIN);}catch(RuntimeException unsafe){return false;}if(box==null||box.minX!=0||box.minY!=0||box.minZ!=0||box.maxX!=1||box.maxY!=1||box.maxZ!=1)return false;}
         }else {
             IBlockState state=state(stack);
-            if(block.hasTileEntity(state)||stack.getItem()!=Item.getItemFromBlock(block)
-                    ||block.getMetaFromState(state)!=stack.getMetadata()
+            if(block.hasTileEntity(state)&&(stack.getMetadata()!=0||stack.hasTagCompound())
+                    ||stack.getItem()!=Item.getItemFromBlock(block)
+                    ||block.getMetaFromState(state)!=stack.getMetadata()&&com.vandorlabs.vehicle.ScienceFictionBuildingCompat.defaultChipState(stack)==null
                     ||stack.hasTagCompound()&&stack.getTagCompound().hasKey("BlockEntityTag"))return false;
             if(!(com.vandorlabs.vehicle.StructuralDecorCompat.chipSafe(state)
                     ||com.vandorlabs.vehicle.IndustrialDecorCompat.chipSafe(state)
@@ -45,12 +46,16 @@ public final class BlockRecipeData {
             NBTTagCompound data=stack.getTagCompound();for(String key:data.getKeySet())if(!key.equals("BlockEntityTag")&&!key.equals("display"))return false;
             if(data.hasKey("BlockEntityTag")&&!data.hasKey("BlockEntityTag",10))return false;
             NBTTagCompound tile=data.getCompoundTag("BlockEntityTag");for(String key:tile.getKeySet())if(!APPEARANCE.contains(key))return false;
+            if(data.hasKey("display")&&!data.hasKey("display",10))return false;
             if(data.hasKey("display",10)){NBTTagCompound display=data.getCompoundTag("display");for(String key:display.getKeySet())if(!key.equals("Name")&&!key.equals("LocName"))return false;}
         }
         try{java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();net.minecraft.nbt.CompressedStreamTools.write(stack.writeToNBT(new NBTTagCompound()),new java.io.DataOutputStream(bytes));return bytes.size()<=MAX_BYTES&&!stack.serializeNBT().hasKey("ForgeCaps");}catch(java.io.IOException invalid){return false;}
     }
     private static boolean whole(IBlockState state){if(state.getRenderType()!=EnumBlockRenderType.MODEL)return false;try{AxisAlignedBB box=state.getBoundingBox(null,BlockPos.ORIGIN);return box!=null&&box.minX==0&&box.minY==0&&box.minZ==0&&box.maxX==1&&box.maxY==1&&box.maxZ==1;}catch(RuntimeException invalid){return false;}}
-    public static IBlockState state(ItemStack stack){return Block.getBlockFromItem(stack.getItem()).getStateFromMeta(stack.getMetadata());}
+    public static IBlockState state(ItemStack stack){
+        IBlockState placed=com.vandorlabs.vehicle.ScienceFictionBuildingCompat.defaultChipState(stack);
+        return placed!=null?placed:Block.getBlockFromItem(stack.getItem()).getStateFromMeta(stack.getMetadata());
+    }
     public static ItemStack read(ItemStack chip){
         if(!CatalogChipData.catalog(chip)||!chip.getTagCompound().hasKey("CatalogBlock",10))return ItemStack.EMPTY;NBTTagCompound data=chip.getTagCompound().getCompoundTag("CatalogBlock");if(!data.hasKey("Version",3)||data.getInteger("Version")!=VERSION||!data.hasKey("Stack",10)||!data.hasKey("State",10))return ItemStack.EMPTY;
         ItemStack stack=new ItemStack(com.vandorlabs.persistence.RenamedBlocks.itemData(data.getCompoundTag("Stack")));if(stack.getCount()!=1||!eligible(stack)||!NBTUtil.writeBlockState(new NBTTagCompound(),state(stack)).equals(com.vandorlabs.persistence.RenamedBlocks.stateTag(data.getCompoundTag("State"))))return ItemStack.EMPTY;return stack;

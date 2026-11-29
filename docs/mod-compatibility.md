@@ -24,6 +24,7 @@ The [moving machines guide](moving-optional-machines.md) lists supported machine
 
 - Textures from other mods cannot be selected for Programmable Blocks, Doors or other
   programmable surfaces; use the built-in catalog or [filesystem textures](filesystem-textures.md).
-- Synthesis Tower chips accept selected vanilla, Vandor and optional-mod building blocks. The chart identifies supported optional families. Foreign tile entities, capability payloads and custom block-entity data cannot be digitized.
+
+The Synthesis Tower learns selected vanilla, Vandor and optional-mod building items, including the pristine, single-cell decorative items identified in the chart. The scanner rejects foreign block-entity data and capability payloads.
 
 <!-- Keep this page current: update it in the same change as any optional-mod adapter, copy, transfer or rendering integration (see agent-notes/feature-regressions.md, Optional mod adapters). -->
