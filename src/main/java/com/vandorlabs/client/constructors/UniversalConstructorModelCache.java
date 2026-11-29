@@ -129,6 +129,7 @@ public final class UniversalConstructorModelCache {
      */
     public static final class Mesh {
         private final Face[] faces;
+        private float[] thermalUv;
         private final double[][] oriented=new double[4][];
         private double cachedWidth=Double.NaN,cachedDepth=Double.NaN;
 
@@ -198,18 +199,11 @@ public final class UniversalConstructorModelCache {
             boolean rotated=facing.getAxis()==EnumFacing.Axis.X;
             double scaleX=rotated?depthScale:widthScale,scaleZ=rotated?widthScale:depthScale;
             if(heat>0){
-                net.minecraft.client.renderer.texture.TextureAtlasSprite liner=Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite(MaxwellRenderer.BELL_HEAT);
+                if(thermalUv==null)thermalUv=thermalCoordinates(width);
                 float t=heat/15F,red=.39F+.61F*t,green=.12F+.88F*t,blue=.10F+.90F*t*t;
-                // Project the thermal field down the nozzle axis. Every facet of the
-                // actual cavity gets its own portion, including the recessed throat.
-                double radius=width*5/12,uvScale=7.95/radius;
-                for(int i=0;i<data.length;i+=9){
-                    double transverse=rotated?data[i+2]:data[i];
-                    if(facing==EnumFacing.WEST||facing==EnumFacing.SOUTH)transverse=width-transverse;
-                    double u=Math.max(.01,Math.min(15.99,8+(transverse-width*.5)*uvScale));
-                    double v=Math.max(.01,Math.min(15.99,8-(data[i+1]-width*.5)*uvScale));
+                for(int i=0,uv=0;i<data.length;i+=9,uv+=2){
                     buffer.pos(x+data[i]*scaleX,y+data[i+1]*heightScale,z+data[i+2]*scaleZ)
-                            .color(red,green,blue,1F).tex(liner.getInterpolatedU(u),liner.getInterpolatedV(v))
+                            .color(red,green,blue,1F).tex(thermalUv[uv],thermalUv[uv+1])
                             .lightmap(light&65535,light>>>16&65535).endVertex();
                 }
                 return;
@@ -217,6 +211,20 @@ public final class UniversalConstructorModelCache {
             for(int i=0;i<data.length;i+=9)buffer.pos(x+data[i]*scaleX,y+data[i+1]*heightScale,z+data[i+2]*scaleZ)
                     .color((float)data[i+3]*brightness,(float)data[i+4]*brightness,(float)data[i+5]*brightness,(float)data[i+6])
                     .tex(data[i+7],data[i+8]).lightmap(light&65535,light>>>16&65535).endVertex();
+        }
+
+        /** Project the liner in unrotated nozzle space, including the recessed chamber and bezel. */
+        private float[] thermalCoordinates(double width){
+            net.minecraft.client.renderer.texture.TextureAtlasSprite liner=Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite(MaxwellRenderer.BELL_HEAT);
+            float[] result=new float[faces.length*8];
+            double uvScale=7.95/(width*5/12);
+            int i=0;
+            for(Face face:faces)for(int p=0;p<face.data.length;p+=9){
+                double u=Math.max(.01,Math.min(15.99,8+(face.data[p]-width*.5)*uvScale));
+                double v=Math.max(.01,Math.min(15.99,8-(face.data[p+1]-width*.5)*uvScale));
+                result[i++]=liner.getInterpolatedU(u);result[i++]=liner.getInterpolatedV(v);
+            }
+            return result;
         }
 
         private double[] prepare(EnumFacing facing,double width,double depth){
