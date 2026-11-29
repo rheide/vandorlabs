@@ -23,7 +23,7 @@ import net.minecraft.world.*;
 
 /** Real click, asynchronous vehicle assembly, native foreign data and client display pixels. */
 final class ForeignBuildingLiveChecks {
-    private static final BlockPos BASE=new BlockPos(1600,110,160),SEAT=BASE.add(2,2,1);
+    static final BlockPos BASE=new BlockPos(1600,110,160),SEAT=BASE.add(2,2,1);
     private static int stage,ticks;private static boolean clicked,complete;private static UUID vehicle;private static BlockPos parkedSeat;
     private static List<VehicleStructure.Cell> parked;private static BlockPos parkedOrigin;
     private static void require(boolean ok,String why){if(!ok)throw new IllegalStateException("foreign-building-live stage="+stage+" tick="+ticks+": "+why);}
@@ -87,13 +87,16 @@ final class ForeignBuildingLiveChecks {
     private static void place(WorldServer world,EntityPlayerMP actor,BlockPos pos,String id,int meta){
         IBlockState state=block(id).getStateFromMeta(meta);world.setBlockState(pos,state,2);state.getBlock().onBlockPlacedBy(world,pos,state,actor,new ItemStack(state.getBlock()));
     }
-    private static void setup(WorldServer world,EntityPlayerMP actor){
+    static void prepareWheeledPlatform(WorldServer world,EntityPlayerMP actor){
         actor.dismountRidingEntity();actor.setGameType(GameType.CREATIVE);actor.capabilities.isFlying=true;actor.sendPlayerAbilities();actor.inventory.currentItem=0;actor.setHeldItem(EnumHand.MAIN_HAND,ItemStack.EMPTY);actor.inventoryContainer.detectAndSendChanges();
         for(BlockPos p:BlockPos.getAllInBox(BASE.add(-3,-1,-3),BASE.add(12,7,8))){world.getChunkFromBlockCoords(p);world.setBlockState(p,p.getY()==BASE.getY()-1?Blocks.STONE.getDefaultState():Blocks.AIR.getDefaultState(),2);}
         BlockTelescopicLandingGear gear=null;for(Block b:Block.REGISTRY)if(b instanceof BlockTelescopicLandingGear&&!(b instanceof BlockNonWheeledLandingGear)){gear=(BlockTelescopicLandingGear)b;break;}
         require(gear!=null,"native wheel support fixture");for(BlockPos p:Arrays.asList(BASE,BASE.east(8),BASE.south(4))){world.setBlockState(p,gear.getDefaultState(),2);require(((TileEntityLandingGear)world.getTileEntity(p)).configure(0,0,0,0),"retracted supports");}
         for(int x=0;x<=8;x++)for(int z=0;z<=4;z++)world.setBlockState(BASE.add(x,1,z),Blocks.STONE.getDefaultState(),2);
         place(world,actor,SEAT,"vandorlabs:pilot_seat",0);place(world,actor,BASE.add(1,2,1),"vandorlabs:vehicle_controller",0);place(world,actor,BASE.add(3,2,1),"vandorlabs:impulse_engine",0);
+    }
+    private static void setup(WorldServer world,EntityPlayerMP actor){
+        prepareWheeledPlatform(world,actor);
         place(world,actor,BASE.add(1,2,2),"libvulpes:coil0",0);place(world,actor,BASE.add(4,2,2),"cfm:cabinet_oak",0);
         ((net.minecraft.inventory.IInventory)world.getTileEntity(BASE.add(4,2,2))).setInventorySlotContents(0,new ItemStack(Items.DIAMOND,3));
         place(world,actor,BASE.add(4,2,3),"cfm:modern_tv",0);place(world,actor,BASE.add(7,2,2),"thermalfoundation:glass",0);place(world,actor,BASE.add(8,2,2),"galacticraftcore:slab_gc_half",0);

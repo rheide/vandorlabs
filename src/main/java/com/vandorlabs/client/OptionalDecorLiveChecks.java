@@ -20,12 +20,13 @@ final class OptionalDecorLiveChecks {
                 StructuralDecorChecks.verify(world);
                 IndustrialDecorChecks.run(world);
                 ScienceFictionBuildingChecks.run(world);
-                System.out.println("[vandorlabs] optional-decor PASS");
             });
         }
         if (!pending.isDone()) return false;
         try {
             pending.get();
+            if (net.minecraftforge.fml.common.Loader.isModLoaded("fp") && !OptionalDecorTaxiChecks.tick(mc)) return false;
+            System.out.println("[vandorlabs] optional-decor PASS");
             return true;
         } catch (ExecutionException failure) {
             throw new IllegalStateException("Optional decoration checks", failure.getCause());
