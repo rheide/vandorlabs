@@ -50,11 +50,13 @@ public final class WallChunkBake {
     /**
      * Atlas-backed diagonal glass whose geometry stays in its section: rails in the solid layer,
      * the pane in the translucent layer (or solid when its material is opaque), as with
-     * Programmable Glass terrain. Animated display glazing and lit inserts keep the tile renderer.
+     * Programmable Glass terrain. Animated display glazing, lit inserts and Vehicle Status panels
+     * keep the tile renderer.
      */
     private static boolean glazing(TileEntityAnimatedScreenSelector tile,IBlockState state){
+        // A Vehicle Status panel is drawn by the tile renderer, so that glass keeps it.
         if(((BlockProgrammableWall)state.getBlock()).getShape()!=BlockProgrammableWall.Shape.DIAGONAL||!GlazingDisplay.atlasStatic(tile)
-                ||GlassInsertLighting.block(tile,0)!=0)return false;
+                ||GlassInsertLighting.block(tile,0)!=0||tile.showsGlassVehicleDisplay())return false;
         return com.vandorlabs.render.DiagonalChunkPolicy.contained(tile.getPos().getX(),tile.getPos().getY(),tile.getPos().getZ(),
                 state.getValue(BlockProgrammableWall.FACING).getIndex(),state.getValue(BlockProgrammableWall.INVERTED),
                 tile.isDiagonalHalfHeight(),tile.isDiagonalFullWidth());
