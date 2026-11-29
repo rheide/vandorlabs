@@ -28,8 +28,24 @@ public final class JfrSceneSummary {
     public static void main(String[] args) throws Exception {
         if(args.length>1)loadNames(args[1]);
         Map<String,Group> groups=new TreeMap<>();
+        // Allocation samples on the client thread, weighted by the bytes each sample represents.
+        Map<String,Long> allocClass=new HashMap<>(),allocSite=new HashMap<>(),allocVandor=new HashMap<>(),allocInner=new HashMap<>();long allocTotal=0;
         for(RecordedEvent event:RecordingFile.readAllEvents(Paths.get(args[0]))){
             String type=event.getEventType().getName();
+            if(type.equals("jdk.ObjectAllocationInNewTLAB")||type.equals("jdk.ObjectAllocationOutsideTLAB")){
+                RecordedThread t=event.getThread("eventThread");
+                if(t==null||!"Client thread".equals(t.getJavaName())||event.getStackTrace()==null)continue;
+                long bytes=type.endsWith("InNewTLAB")?event.getLong("tlabSize"):event.getLong("allocationSize");
+                allocTotal+=bytes;
+                allocClass.merge(event.getClass("objectClass").getName(),bytes,Long::sum);
+                List<RecordedFrame> frames=event.getStackTrace().getFrames();
+                String site=null,vandor=null,inner=null;
+                for(RecordedFrame f:frames){String label=frame(f);if(site==null&&!label.startsWith("java.")&&!label.startsWith("sun."))site=label;if(label.startsWith("com.vandorlabs.")&&!label.contains("SceneProfile")){vandor=label;if(inner==null)inner=label+" <- "+site;}}
+                if(inner!=null)allocInner.merge(inner,bytes,Long::sum);
+                if(site!=null)allocSite.merge(site,bytes,Long::sum);
+                if(vandor!=null)allocVandor.merge(vandor,bytes,Long::sum);
+                continue;
+            }
             if(!type.equals("jdk.ExecutionSample")&&!type.equals("jdk.NativeMethodSample"))continue;
             RecordedThread thread=event.getThread("sampledThread");
             String name=thread==null?"?":String.valueOf(thread.getJavaName());
@@ -50,6 +66,13 @@ public final class JfrSceneSummary {
             }
             if(outer!=null){g.vandor++;bump(g.outer,outer);bump(g.inner,inner);if(frame(frames.get(0)).startsWith("com.vandorlabs."))bump(g.vandorSelf,inner);}
         }
+        if(allocTotal>0){
+            System.out.printf(Locale.ROOT,"=== client allocation samples: %.1f MB sampled%n",allocTotal/1048576.0);
+            printBytes("allocated class",allocClass,allocTotal,20);
+            printBytes("first non-JDK allocation frame",allocSite,allocTotal,30);
+            printBytes("outermost Vandor Labs frame",allocVandor,allocTotal,20);
+            printBytes("innermost Vandor Labs frame <- allocation site",allocInner,allocTotal,25);
+        }
         for(Map.Entry<String,Group> e:groups.entrySet()){
             Group g=e.getValue();
             System.out.printf(Locale.ROOT,"=== %s: %d samples, %.1f%% with Vandor Labs frames%n",e.getKey(),g.samples,100.0*g.vandor/Math.max(1,g.samples));
@@ -69,6 +92,11 @@ public final class JfrSceneSummary {
         System.out.println("-- "+title);
         map.entrySet().stream().sorted((a,b)->b.getValue()-a.getValue()).limit(limit)
                 .forEach(x->System.out.printf(Locale.ROOT,"%6.2f%% %6d  %s%n",100.0*x.getValue()/Math.max(1,total),x.getValue(),x.getKey()));
+    }
+    private static void printBytes(String title,Map<String,Long> map,long total,int limit){
+        System.out.println("-- "+title);
+        map.entrySet().stream().sorted((a,b)->Long.compare(b.getValue(),a.getValue())).limit(limit)
+                .forEach(x->System.out.printf(Locale.ROOT,"%6.2f%% %9.1f MB  %s%n",100.0*x.getValue()/Math.max(1,total),x.getValue()/1048576.0,x.getKey()));
     }
     private static void loadNames(String zip) throws Exception {
         try(ZipFile file=new ZipFile(zip)){

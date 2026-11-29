@@ -279,13 +279,18 @@ public final class SceneProfile {
         String[] specs=SHOTS.split(";");
         if(shot>=specs.length){DoorChunkBake.setEnabled(true);WallChunkBake.setEnabled(true);camera=null;finish(mc);return;}
         long waited=now-stageStart;
+        // Report progress while a close-up waits for quiet chunks; never wait indefinitely.
+        if(shotStep>0&&waited>10_000_000_000L&&now-lastShotLog>10_000_000_000L){lastShotLog=now;
+            System.out.println("[vandorlabs] scene-profile shot "+shot+" waiting "+mc.renderGlobal.getDebugInfoRenders()+" "+WallChunkBake.diagnostics()+" "+DoorChunkBake.diagnostics());}
+        boolean quiet=mc.renderGlobal.hasNoChunkUpdates()||waited>40_000_000_000L;
         if(shotStep==0){
             double[] v=new double[6];
-            if(specs[shot].startsWith("near:")||specs[shot].startsWith("at:")){
+            cycleDoor=specs[shot].startsWith("cycle:")?specs[shot]:null;
+            if(specs[shot].startsWith("near:")||specs[shot].startsWith("at:")||cycleDoor!=null){
                 // near:<block id>:<n> views the n-th nearest such block to the benchmark camera; at:x:y:z one block.
                 String spec=specs[shot].substring(specs[shot].indexOf(':')+1);int split=spec.lastIndexOf(':');
                 BlockPos target;
-                if(specs[shot].startsWith("at:")){String[] xyz=spec.split(":");target=new BlockPos(Integer.parseInt(xyz[0]),Integer.parseInt(xyz[1]),Integer.parseInt(xyz[2]));}
+                if(!specs[shot].startsWith("near:")){String[] xyz=spec.split(":");target=new BlockPos(Integer.parseInt(xyz[0]),Integer.parseInt(xyz[1]),Integer.parseInt(xyz[2]));}
                 else target=nearest(mc,spec.substring(0,split),Integer.parseInt(spec.substring(split+1)));
                 if(target==null){line("shot_"+shot,"no "+spec);shot++;return;}
                 line("shot_"+shot+"_target",target.toString());
@@ -303,8 +308,29 @@ public final class SceneProfile {
             camera=new double[]{v[0],v[1],v[2],Math.toDegrees(Math.atan2(-dx,dz)),Math.toDegrees(-Math.atan2(dy,Math.sqrt(dx*dx+dz*dz)))};
             place(mc);shotStep=1;stageStart=now;return;
         }
-        if(shotStep==1&&waited>6_000_000_000L&&mc.renderGlobal.hasNoChunkUpdates()){shot(mc,"baked");DoorChunkBake.setEnabled(false);WallChunkBake.setEnabled(false);shotStep=2;stageStart=now;return;}
-        if(shotStep==2&&waited>4_000_000_000L&&mc.renderGlobal.hasNoChunkUpdates()){shot(mc,"tesr");DoorChunkBake.setEnabled(true);WallChunkBake.setEnabled(true);shotStep=0;shot++;stageStart=now;}
+        if(cycleDoor!=null){cycle(mc,now,waited);return;}
+        if(shotStep==1&&waited>6_000_000_000L&&quiet){shot(mc,"baked");DoorChunkBake.setEnabled(false);WallChunkBake.setEnabled(false);shotStep=2;stageStart=now;return;}
+        if(shotStep==2&&waited>4_000_000_000L&&quiet){shot(mc,"tesr");DoorChunkBake.setEnabled(true);WallChunkBake.setEnabled(true);shotStep=0;shot++;stageStart=now;}
+    }
+    /**
+     * cycle:x:y:z opens and closes a door through the integrated server, capturing it at rest,
+     * while moving, settled open (after its tile renderer hands back to chunk geometry) and closed.
+     */
+    private static String cycleDoor;
+    private static long lastShotLog;
+    private static void cycle(Minecraft mc,long now,long waited){
+        String[] xyz=cycleDoor.substring(6).split(":");BlockPos pos=new BlockPos(Integer.parseInt(xyz[0]),Integer.parseInt(xyz[1]),Integer.parseInt(xyz[2]));
+        long[] at={6_000_000_000L,150_000_000L,3_000_000_000L,150_000_000L,3_000_000_000L};
+        String[] names={"rest","opening","open","closing","closed"};
+        int step=shotStep-1;
+        if(step>=names.length){shotStep=0;shot++;stageStart=now;return;}
+        if(waited<at[step]||step==0&&!mc.renderGlobal.hasNoChunkUpdates()&&waited<40_000_000_000L)return;
+        shot(mc,names[step]);
+        if(step==0||step==2){boolean open=step==0;mc.getIntegratedServer().addScheduledTask(()->{
+            net.minecraft.world.WorldServer world=mc.getIntegratedServer().getWorld(0);net.minecraft.block.state.IBlockState state=world.getBlockState(pos);
+            if(state.getBlock() instanceof com.vandorlabs.blocks.BlockVandorDoor)((com.vandorlabs.blocks.BlockVandorDoor)state.getBlock()).toggleDoor(world,pos,open);
+        });}
+        shotStep++;stageStart=now;
     }
     private static BlockPos nearest(Minecraft mc,String id,int n){
         net.minecraft.block.Block block=net.minecraft.block.Block.getBlockFromName(id);if(block==null)return null;
