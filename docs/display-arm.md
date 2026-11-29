@@ -42,9 +42,15 @@ block. A fresh arm starts with Forward = 4 pixels to leave clearance behind the
 display. **Reset pose** restores these offsets and zero angles while preserving
 size, input visibility, artwork and Faces.
 
-## Adjust the screen with a Display Gripper
+## Adjust the screen with an Alignifier
 
-Craft a Configurizer with shears. Hold Use on the screen, then turn or step to drag the grabbed point. Looking up raises it. Stepping toward or away from the mounting block adjusts depth. Release Use to leave it in place. Each axis allows eight pixels of travel from the block center.
+Craft a Configurizer with shears. Sneak-right-click to cycle the instrument's mode. Its hotbar screen changes colour and symbol, and the selected item name shows the mode. Aim at the display and hold Use while moving your view. Release to keep the adjustment.
+
+| Mode | Horizontal drag | Vertical drag |
+| --- | --- | --- |
+| Position · cyan arrows | Right | Height |
+| Aim · amber sight | Yaw | Tilt |
+| Depth / Roll · violet dial | Roll | Forward (look up to bring it forward) |
 
 ## Mounting and screen direction are independent
 

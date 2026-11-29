@@ -1,0 +1,20 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "vandorlabs:items/alignifier"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "vandorlabs:alignment_mode": 1
+      },
+      "model": "vandorlabs:item/alignifier_aim"
+    },
+    {
+      "predicate": {
+        "vandorlabs:alignment_mode": 2
+      },
+      "model": "vandorlabs:item/alignifier_depth_roll"
+    }
+  ]
+}

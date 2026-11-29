@@ -44,7 +44,7 @@ public final class ModItems {
             .setCreativeTab(VandorLabs.VANDOR_LABS_TAB);
     public static final Item INFUSER_CORE = new Item().setRegistryName(VandorLabs.MODID,"infuser_core").setUnlocalizedName("vandorlabs.infuser_core").setCreativeTab(VandorLabs.VANDOR_LABS_TAB);
     public static final Item CONFIGURIZER = new ItemConfigurizer();
-    public static final Item DISPLAY_GRIPPER = new ItemDisplayGripper();
+    public static final Item ALIGNIFIER = new ItemAlignifier();
     public static final Item DUPLIFIER = new ItemDuplifier();
 
     public static final ItemProgrammableArmor PROGRAMMABLE_HELMET = new ItemProgrammableArmor("programmable_helmet", net.minecraft.inventory.EntityEquipmentSlot.HEAD);
@@ -69,7 +69,7 @@ public final class ModItems {
         event.getRegistry().register(INDUSTRIAL_ALLOY_INGOT);
         event.getRegistry().register(INFUSER_CORE);
         event.getRegistry().register(CONFIGURIZER);
-        event.getRegistry().register(DISPLAY_GRIPPER);
+        event.getRegistry().register(ALIGNIFIER);
         event.getRegistry().register(DUPLIFIER);
         event.getRegistry().register(PROGRAMMABLE_HELMET);
         event.getRegistry().register(PROGRAMMABLE_CHESTPLATE);
@@ -100,7 +100,8 @@ public final class ModItems {
         ModelLoader.setCustomModelResourceLocation(INDUSTRIAL_ALLOY_INGOT, 0,
                 new ModelResourceLocation(INDUSTRIAL_ALLOY_INGOT.getRegistryName(), "inventory"));
         ModelLoader.setCustomModelResourceLocation(INFUSER_CORE,0,new ModelResourceLocation(INFUSER_CORE.getRegistryName(),"inventory"));
-        ModelLoader.setCustomModelResourceLocation(DISPLAY_GRIPPER,0,new ModelResourceLocation(DISPLAY_GRIPPER.getRegistryName(),"inventory"));
+        ALIGNIFIER.addPropertyOverride(new ResourceLocation(VandorLabs.MODID,"alignment_mode"),(stack,world,entity)->ItemAlignifier.mode(stack));
+        ModelLoader.setCustomModelResourceLocation(ALIGNIFIER,0,new ModelResourceLocation(ALIGNIFIER.getRegistryName(),"inventory"));
         ModelLoader.setCustomModelResourceLocation(CONFIGURIZER, 0,
                 new ModelResourceLocation(CONFIGURIZER.getRegistryName(), "inventory"));
         ModelLoader.setCustomModelResourceLocation(PROGRAMMABLE_HELMET, 0,

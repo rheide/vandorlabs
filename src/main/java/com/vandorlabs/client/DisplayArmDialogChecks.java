@@ -155,6 +155,29 @@ final class DisplayArmDialogChecks {
                         .shot("removed", 4 - 3.3, -.35, -1.7, -62, 12);
                 if (!gallery.tick(mc, output)) return false;
                 renderedPresence(output);
+                mc.gameSettings.hideGUI=false;
+                server(mc,(world,player)->{
+                    for(int i=0;i<3;i++){
+                        ItemStack stack=new ItemStack(ModItems.ALIGNIFIER);
+                        stack.setTagInfo("AlignmentMode",new net.minecraft.nbt.NBTTagInt(i));
+                        player.inventory.setInventorySlotContents(i,stack);
+                    }
+                    player.inventoryContainer.detectAndSendChanges();
+                });
+                stage=7;wait=0;return false;
+            case 7:
+                if(!serverDone||++wait<10)return false;
+                java.util.Set<net.minecraft.client.renderer.block.model.IBakedModel> icons=new java.util.HashSet<>();
+                for(int i=0;i<3;i++){
+                    ItemStack stack=mc.player.inventory.getStackInSlot(i);
+                    if(stack.getItem()!=ModItems.ALIGNIFIER)return false;
+                    net.minecraft.client.renderer.block.model.IBakedModel icon=mc.getRenderItem().getItemModelWithOverrides(stack,mc.world,mc.player);
+                    require(icon!=mc.getRenderItem().getItemModelMesher().getModelManager().getMissingModel(),"Alignifier mode model exists");
+                    icons.add(icon);
+                }
+                require(icons.size()==3,"distinct Alignifier hotbar models");
+                ImageIO.write(ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),
+                        "png",new File(output,"display-arm-alignifier-hotbar.png"));
                 System.out.println("[vandorlabs][reprolab] display-arm PASS checks=" + checks
                         + " six clicked mounts, independent west-facing pose, settings widgets,"
                         + " geometry packets, ordinary/Configurizer dialogs, rendered variants");
@@ -199,13 +222,30 @@ final class DisplayArmDialogChecks {
         arm.setSmallInput(true);
         require(Math.abs(arm.geometry().surface(0).topRight.x-arm.geometry().surface(0).topLeft.x)==12,"small screen is twelve pixels wide");
         arm.setSmallInput(false);
-        player.setHeldItem(EnumHand.MAIN_HAND,new ItemStack(ModItems.DISPLAY_GRIPPER));
+        player.setHeldItem(EnumHand.MAIN_HAND,new ItemStack(ModItems.ALIGNIFIER));
         player.setPositionAndRotation(DIALOG.getX()-2,DIALOG.getY()+.5-player.getEyeHeight(),DIALOG.getZ()+.5,-90,0);
-        require(ModItems.DISPLAY_GRIPPER.onItemRightClick(world,player,EnumHand.MAIN_HAND).getType()==EnumActionResult.SUCCESS,"gripper grabs a reachable screen");
-        player.rotationPitch=-15;
-        ModItems.DISPLAY_GRIPPER.onUsingTick(player.getHeldItemMainhand(),player,71999);
-        require(arm.getArmSettings().height==8,"drag follows the player's view to the eight pixel stop");
+        require(ModItems.ALIGNIFIER.onItemRightClick(world,player,EnumHand.MAIN_HAND).getType()==EnumActionResult.SUCCESS,"Alignifier grabs a reachable screen");
+        player.rotationPitch=-15;player.rotationYaw+=8;
+        ModItems.ALIGNIFIER.onUsingTick(player.getHeldItemMainhand(),player,71999);
+        require(arm.getArmSettings().right!=0 && arm.getArmSettings().height==8,"Position follows both drag axes to the eight pixel stop");
         player.stopActiveHand();
+        for(int mode=1;mode<=2;mode++){
+            arm.setArmSettings(DisplayArmSettings.DEFAULT);
+            player.setPositionAndRotation(DIALOG.getX()-2,DIALOG.getY()+.5-player.getEyeHeight(),DIALOG.getZ()+.5,-90,0);
+            player.setSneaking(true);
+            ModItems.ALIGNIFIER.onItemRightClick(world,player,EnumHand.MAIN_HAND);
+            player.setSneaking(false);
+            ItemStack tool=player.getHeldItemMainhand();
+            require(com.vandorlabs.items.ItemAlignifier.mode(tool)==mode,"cycle and persist Alignifier mode");
+            require(ModItems.ALIGNIFIER.onItemRightClick(world,player,EnumHand.MAIN_HAND).getType()==EnumActionResult.SUCCESS,"grab in each mode");
+            player.rotationYaw+=20;player.rotationPitch-=12;
+            ModItems.ALIGNIFIER.onUsingTick(tool,player,71999);
+            DisplayArmSettings adjusted=arm.getArmSettings();
+            require(adjusted.right==0&&adjusted.height==0,"angle and depth modes preserve screen position");
+            if(mode==1)require(adjusted.yaw==40&&adjusted.pitch==24&&adjusted.roll==0&&adjusted.forward==4,"Aim adjusts yaw and tilt");
+            else require(adjusted.roll==40&&adjusted.forward==8&&adjusted.yaw==0&&adjusted.pitch==0,"Depth / Roll adjusts the remaining axes");
+            player.stopActiveHand();
+        }
         arm.setArmSettings(DisplayArmSettings.DEFAULT);
         player.setHeldItem(EnumHand.MAIN_HAND, ItemStack.EMPTY);
         player.connection.setPlayerLocation(DIALOG.getX() - 2, DIALOG.getY(), DIALOG.getZ() + .5, -90, 20);
