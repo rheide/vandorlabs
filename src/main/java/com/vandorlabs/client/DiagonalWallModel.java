@@ -17,6 +17,12 @@ public final class DiagonalWallModel implements IBakedModel {
     public DiagonalWallModel(IBakedModel delegate){this.delegate=delegate;}
     @Override public List<BakedQuad> getQuads(IBlockState state,EnumFacing side,long seed) {
         if(side!=null || !(state instanceof IExtendedBlockState))return Collections.emptyList();
+        com.vandorlabs.blocks.WallChunkState prepared=((IExtendedBlockState)state).getValue(com.vandorlabs.blocks.WallChunkState.PROPERTY);
+        if(prepared!=null){
+            boolean translucentLayer=net.minecraftforge.client.MinecraftForgeClient.getRenderLayer()==net.minecraft.util.BlockRenderLayer.TRANSLUCENT;
+            Object layer=translucentLayer?prepared.translucent:prepared.mesh;
+            @SuppressWarnings("unchecked") List<BakedQuad> quads=layer==null?Collections.<BakedQuad>emptyList():(List<BakedQuad>)layer;return quads;
+        }
         DiagonalWallState shape=((IExtendedBlockState)state).getValue(DiagonalWallState.PROPERTY);
         if(shape==null)return Collections.emptyList();
         TextureAtlasSprite wall=Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite(ScreenHousingTextures.texture(shape.texture));

@@ -94,7 +94,7 @@ public final class GlassFrameRetained {
             try{JOINED.setVertexState(JOINED.new State(records,new VertexFormat(format)));}finally{JOINED.finishDrawing();}
             buffer=new VertexBuffer(format);buffer.bufferData(JOINED.getByteBuffer());retainedBytes+=bytes;accounted=true;uploads++;
         }
-        boolean current(){return buffer!=null&&section.current&&format.equals(BlockSurfaceFormat.get());}
+        boolean current(){return buffer!=null&&section.current&&VertexFormats.same(format,BlockSurfaceFormat.get());}
         void delete(){if(buffer!=null){buffer.deleteGlBuffers();buffer=null;}if(accounted){retainedBytes-=bytes;accounted=false;}}
         void draw(double x,double y,double z){
             boolean shadow=VehicleRenderPass.shadow();
@@ -220,7 +220,7 @@ public final class GlassFrameRetained {
             if(!SECTIONS.isEmpty())reset(world);unavailable="frame-retained-disabled";return;
         }
         VertexFormat current=BlockSurfaceFormat.get();
-        if(format==null||!format.equals(current)){reload();format=new VertexFormat(current);}
+        if(format==null||!VertexFormats.same(format,current)){reload();format=new VertexFormat(current);}
         if(drawFailed||!BlockMeshVbo.supportsRetained(current)||(current.getNextOffset()>32&&(SHADER_TILE==null||!VehicleShaderContext.available()))){
             for(Section section:SECTIONS.values()){if(!section.groups.isEmpty())section.retire();DIRTY.add(section.key);}
             unavailable=drawFailed?"frame-draw-failed":"unsupported-frame-shader-hooks";return;

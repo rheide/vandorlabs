@@ -251,8 +251,14 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
         setRedstoneChannels(com.vandorlabs.redstone.ChannelData.read(tag,tag.getInteger("SpaceDoorChannel")));
         if(tag.hasKey("SpaceDoorPlacementDepth",3))setPlacementDepth(tag.getInteger("SpaceDoorPlacementDepth"));readSecurity(tag);
     }
+    /** Client-only rest-pose chunk geometry; any synced change returns the door to its tile renderer. */
+    public volatile com.vandorlabs.blocks.DoorChunkState chunkState;
+    public void dropChunkState(){
+        if(chunkState==null)return;chunkState=null;
+        if(world!=null&&world.isRemote)world.markBlockRangeForRenderUpdate(pos,pos);
+    }
     @Override public void readFromNBT(NBTTagCompound tag) {
-        super.readFromNBT(tag);frameAppearance.read(tag);glassAppearance=DoorGlassAppearance.read(tag);fluids.read(tag);waterOutlets=tag.getInteger("DoorWaterOutlets")&255;
+        super.readFromNBT(tag);dropChunkState();frameAppearance.read(tag);glassAppearance=DoorGlassAppearance.read(tag);fluids.read(tag);waterOutlets=tag.getInteger("DoorWaterOutlets")&255;
         tileTexture=tag.getBoolean("DoorTileTexture");
         textureLayout=tag.hasKey("DoorTextureLayout",3) && com.vandorlabs.render.TextureLayoutMode.valid(tag.getInteger("DoorTextureLayout"))?tag.getInteger("DoorTextureLayout"):-1;
         faceTexture=tag.hasKey("DoorFaceTexture",3) && tag.getInteger("DoorFaceTexture")>=0?ScreenHousingTextures.clamp(tag.getInteger("DoorFaceTexture")):-1;
@@ -304,11 +310,19 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
         if(world.isRemote&&!(world instanceof com.vandorlabs.vehicle.VehicleWorld)){
             Block block=getBlockType();
             if(getClass()==TileEntitySpaceDoor.class
-                    &&block.getClass()==com.vandorlabs.blocks.BlockConfigurableSpaceDoor.class)
+                    &&block.getClass()==com.vandorlabs.blocks.BlockConfigurableSpaceDoor.class){
+                // A door at rest whose geometry is already in its chunk section needs no
+                // opaque tile pass, and no per-tile shader overhead with it.
+                com.vandorlabs.blocks.DoorChunkState prepared=chunkState;
+                if(prepared!=null&&(pass==0||prepared.translucent!=null)&&prepared.settled()&&prepared.open==((getBlockMetadata()&4)!=0))return false;
                 return (getBlockMetadata()&8)==0;
+            }
             if(getClass()==TileEntityLargeProgrammableDoor.class
-                    &&block.getClass()==com.vandorlabs.blocks.BlockLargeProgrammableDoor.class)
+                    &&block.getClass()==com.vandorlabs.blocks.BlockLargeProgrammableDoor.class){
+                com.vandorlabs.blocks.DoorChunkState prepared=chunkState;
+                if(prepared!=null&&pass==0&&prepared.settled()&&prepared.open==((getBlockMetadata()&4)!=0))return false;
                 return ((TileEntityLargeProgrammableDoor)this).isAnchor();
+            }
         }
         return isLowerDoor();
     }

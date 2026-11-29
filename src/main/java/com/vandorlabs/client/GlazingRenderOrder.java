@@ -107,20 +107,29 @@ final class GlazingRenderOrder {
         double left,right,bottom,top;
         Plane(Draw d){draw=d;axis=d.axis;coordinate=d.plane;}
         void add(Draw d,double cx,double cy,double cz){
-            net.minecraft.util.math.AxisAlignedBB b=new net.minecraft.util.math.AxisAlignedBB(d.tile.getPos());
+            // Bounds are accumulated as scalars: this runs for every glazing draw, every frame.
+            net.minecraft.util.math.BlockPos p=d.tile.getPos();
+            double x0=p.getX(),y0=p.getY(),z0=p.getZ(),x1=x0+1,y1=y0+1,z1=z0+1;
             boolean apertureBounds=false;
             if(d.tile instanceof com.vandorlabs.tiles.TileEntityAnimatedScreenSelector){
                 net.minecraft.util.math.AxisAlignedBB retained=PortholeRetained.paneBounds((com.vandorlabs.tiles.TileEntityAnimatedScreenSelector)d.tile);
-                if(retained!=null){b=retained;apertureBounds=true;}
+                if(retained!=null){x0=retained.minX;y0=retained.minY;z0=retained.minZ;x1=retained.maxX;y1=retained.maxY;z1=retained.maxZ;apertureBounds=true;}
             }
-            if(d.tile instanceof com.vandorlabs.tiles.TileEntityCanopy){java.util.List<net.minecraft.util.math.AxisAlignedBB> boxes=((com.vandorlabs.tiles.TileEntityCanopy)d.tile).boxes();if(!boxes.isEmpty()){b=boxes.get(0);for(int i=1;i<boxes.size();i++)b=b.union(boxes.get(i));}}
-            if(!apertureBounds&&axis==0)b=new net.minecraft.util.math.AxisAlignedBB(coordinate-.0625,b.minY,b.minZ,coordinate+.0625,b.maxY,b.maxZ);
-            if(!apertureBounds&&axis==2)b=new net.minecraft.util.math.AxisAlignedBB(b.minX,b.minY,coordinate-.0625,b.maxX,b.maxY,coordinate+.0625);
-            minX=b.minX;minZ=b.minZ;maxX=b.maxX;maxZ=b.maxZ;
+            if(d.tile instanceof com.vandorlabs.tiles.TileEntityCanopy){
+                java.util.List<net.minecraft.util.math.AxisAlignedBB> boxes=((com.vandorlabs.tiles.TileEntityCanopy)d.tile).boxes();
+                if(!boxes.isEmpty()){
+                    x0=y0=z0=Double.POSITIVE_INFINITY;x1=y1=z1=Double.NEGATIVE_INFINITY;
+                    for(int i=0;i<boxes.size();i++){net.minecraft.util.math.AxisAlignedBB c=boxes.get(i);
+                        x0=Math.min(x0,c.minX);y0=Math.min(y0,c.minY);z0=Math.min(z0,c.minZ);x1=Math.max(x1,c.maxX);y1=Math.max(y1,c.maxY);z1=Math.max(z1,c.maxZ);}
+                }
+            }
+            if(!apertureBounds&&axis==0){x0=coordinate-.0625;x1=coordinate+.0625;}
+            if(!apertureBounds&&axis==2){z0=coordinate-.0625;z1=coordinate+.0625;}
+            minX=x0;minZ=z0;maxX=x1;maxZ=z1;
             left=bottom=Double.POSITIVE_INFINITY;right=top=Double.NEGATIVE_INFINITY;
             int inFront=0;
             for(int v=0;v<8;v++){
-                double x=((v&1)==0?b.minX:b.maxX)-cx,y=((v&2)==0?b.minY:b.maxY)-cy,z=((v&4)==0?b.minZ:b.maxZ)-cz;
+                double x=((v&1)==0?x0:x1)-cx,y=((v&2)==0?y0:y1)-cy,z=((v&4)==0?z0:z1)-cz;
                 double depth=-(x*matrix.get(2)+y*matrix.get(6)+z*matrix.get(10));
                 if(depth<=.001)continue;
                 inFront++;

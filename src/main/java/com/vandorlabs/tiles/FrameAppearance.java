@@ -74,9 +74,23 @@ public final class FrameAppearance {
     public void migrateLegacyFrame(){int choice=ScreenHousingTextures.screenIndex("frames/frames-screen-full/frame_bolted_1254");if(choice>0)front=choice;}
     public static double aspect(int choice){com.google.gson.JsonObject e=choice<0?null:ScreenHousingTextures.entry(choice);return e!=null&&e.has("frameAspect")?Math.max(1,e.get("frameAspect").getAsDouble()):1;}
     public static boolean border(int choice){com.google.gson.JsonObject e=choice<0?null:ScreenHousingTextures.entry(choice);return e==null||!e.has("frameBorder")||e.get("frameBorder").getAsBoolean();}
-    public String rail(String fallback){if(front<0)return fallback;com.google.gson.JsonObject e=ScreenHousingTextures.entry(front);return e!=null&&e.has("frameRail")&&border(front)?"vandorlabs:blocks/"+e.get("frameRail").getAsString():front(fallback);}
+    /** Resolved frame-rail texture per choice, or NO_RAIL; requested for every frame draw. */
+    private static volatile String[] RAILS=new String[0];
+    private static final String NO_RAIL=new String("");
+    private static String railTexture(int choice){
+        String[] cache=RAILS;
+        if(choice<cache.length&&cache[choice]!=null)return cache[choice]==NO_RAIL?null:cache[choice];
+        com.google.gson.JsonObject e=ScreenHousingTextures.entry(choice);
+        String rail=e!=null&&e.has("frameRail")&&border(choice)?"vandorlabs:blocks/"+e.get("frameRail").getAsString():null;
+        synchronized(FrameAppearance.class){
+            String[] grown=RAILS.length>choice?RAILS.clone():java.util.Arrays.copyOf(RAILS,Math.max(choice+1,RAILS.length*2));
+            grown[choice]=rail==null?NO_RAIL:rail;RAILS=grown;
+        }
+        return rail;
+    }
+    public String rail(String fallback){if(front<0)return fallback;String rail=railTexture(front);return rail!=null?rail:front(fallback);}
     public String front(String fallback){return front<0?fallback:ScreenHousingTextures.texture(front);}
-    public static String interiorTexture(int choice,String fallback){if(choice<0)return fallback;com.google.gson.JsonObject e=ScreenHousingTextures.entry(choice);return e!=null&&e.has("frameRail")&&border(choice)?"vandorlabs:blocks/"+e.get("frameRail").getAsString():ScreenHousingTextures.texture(choice);}
+    public static String interiorTexture(int choice,String fallback){if(choice<0)return fallback;String rail=railTexture(choice);return rail!=null?rail:ScreenHousingTextures.texture(choice);}
     public String interior(String fallback){return interiorTexture(interior,fallback);}
     public int exteriorChoice(){return exterior==-2?interior:exterior;}
     public String exterior(String fallback){return interiorTexture(exteriorChoice(),fallback);}

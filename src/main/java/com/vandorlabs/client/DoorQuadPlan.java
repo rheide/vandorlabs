@@ -22,6 +22,9 @@ final class DoorQuadPlan {
         // animation applies only when passed an extended blockstate.
         return model.getClass().getName().equals("net.minecraftforge.client.model.ModelLoader$VanillaModelWrapper$1")
                 || model.getClass()==SimpleBakedModel.class
+                // FoamFix bakes unanimated JSON models into this wrapper, whose getQuads delegates
+                // to its immutable parent.
+                || model.getClass()==net.minecraftforge.client.model.PerspectiveMapWrapper.class
                 || model.getClass()==net.minecraftforge.client.model.obj.OBJModel.OBJBakedModel.class
                 || model instanceof DoorGlassModel
                 || model instanceof FrameDoorModel

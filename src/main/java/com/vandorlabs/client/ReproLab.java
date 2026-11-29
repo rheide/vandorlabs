@@ -584,6 +584,7 @@ public class ReproLab {
     @SideOnly(Side.CLIENT)
     @SubscribeEvent
     public void onDocumentationRender(TickEvent.RenderTickEvent event) {
+        if(SceneProfile.enabled()){SceneProfile.render(event);return;}
         if(LargeVehicleBenchmark.enabled()){LargeVehicleBenchmark.render(event);return;}
         if(WorldSceneBenchmark.enabled()){WorldSceneBenchmark.render(event);return;}
         if(event.phase==TickEvent.Phase.END && enabled)renderedFrames++;
@@ -608,6 +609,7 @@ public class ReproLab {
         }
         Minecraft mc = Minecraft.getMinecraft();
         if(!gpuReported){gpuReported=true;System.out.println("[vandorlabs][reprolab] OpenGL renderer="+org.lwjgl.opengl.GL11.glGetString(org.lwjgl.opengl.GL11.GL_RENDERER)+" vendor="+org.lwjgl.opengl.GL11.glGetString(org.lwjgl.opengl.GL11.GL_VENDOR));}
+        if(SceneProfile.enabled()){SceneProfile.tick(mc,outDir);return;}
         if(LargeVehicleBenchmark.enabled()){LargeVehicleBenchmark.tick(mc,outDir);return;}
         if(WorldSceneBenchmark.enabled()){WorldSceneBenchmark.tick(mc,outDir);return;}
         if(Boolean.getBoolean("vandorlabs.vehicleNetworkChecksOnly")) {

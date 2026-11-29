@@ -131,19 +131,28 @@ public class BlockProgrammableWall extends BlockAnimatedScreenSelector {
     @Override protected BlockStateContainer createBlockState() {
         return new net.minecraftforge.common.property.ExtendedBlockState(this,
                 new IProperty<?>[]{FACING, INVERTED, DEPTH},
-                new net.minecraftforge.common.property.IUnlistedProperty<?>[]{DiagonalWallState.PROPERTY});
+                new net.minecraftforge.common.property.IUnlistedProperty<?>[]{DiagonalWallState.PROPERTY,WallChunkState.PROPERTY});
     }
 
     @Override public IBlockState getExtendedState(IBlockState state,IBlockAccess world,BlockPos pos) {
-        return DiagonalWallState.baked(state,world,pos)
-                ?((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(
-                        DiagonalWallState.PROPERTY,new DiagonalWallState(state,world,pos)):state;
+        if(DiagonalWallState.baked(state,world,pos))
+            return ((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(
+                    DiagonalWallState.PROPERTY,new DiagonalWallState(state,world,pos));
+        // A plain flat wall carries the geometry its tile renderer prepared; see WallChunkState.
+        if((getClass()==BlockProgrammableWall.class&&shape==Shape.PLAIN||shape==Shape.DIAGONAL&&(getClass()==BlockProgrammableWall.class||this instanceof BlockProgrammableDiagonalGlass))&&state instanceof net.minecraftforge.common.property.IExtendedBlockState){
+            TileEntity raw=world.getTileEntity(pos);
+            WallChunkState prepared=raw instanceof TileEntityAnimatedScreenSelector?((TileEntityAnimatedScreenSelector)raw).wallChunk:null;
+            if(prepared!=null&&prepared.mesh!=null&&prepared.matches(state)){prepared.emitted();return ((net.minecraftforge.common.property.IExtendedBlockState)state).withProperty(WallChunkState.PROPERTY,prepared.lit(WallChunkState.buildLight(world,pos)));}
+        }
+        return state;
     }
 
     @Override public int getPackedLightmapCoords(IBlockState state,IBlockAccess world,BlockPos pos) {
         if(state instanceof net.minecraftforge.common.property.IExtendedBlockState) {
             DiagonalWallState snapshot=((net.minecraftforge.common.property.IExtendedBlockState)state).getValue(DiagonalWallState.PROPERTY);
             if(snapshot!=null)return snapshot.light;
+            WallChunkState prepared=((net.minecraftforge.common.property.IExtendedBlockState)state).getValue(WallChunkState.PROPERTY);
+            if(prepared!=null&&prepared.light>=0)return prepared.light;
         }
         return super.getPackedLightmapCoords(state,world,pos);
     }

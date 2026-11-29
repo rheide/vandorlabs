@@ -41,6 +41,13 @@ public final class LoadedTileIndex<T extends TileEntity> {
         }
         return out==null?Collections.emptyList():out;
     }
+    /** Every loaded, identity-checked tile in a world that satisfies the filter. */
+    public synchronized List<T> loaded(World world,java.util.function.Predicate<T> filter){
+        Entries<T> entries=worlds.get(world);if(entries==null)return Collections.emptyList();
+        List<T> out=null;
+        for(T tile:entries.keys.keySet())if(!tile.isInvalid()&&filter.test(tile)&&world.isBlockLoaded(tile.getPos())&&world.getTileEntity(tile.getPos())==tile){if(out==null)out=new ArrayList<>();out.add(tile);}
+        return out==null?Collections.emptyList():out;
+    }
     private static boolean inside(TileEntity tile,AxisAlignedBB b){BlockPos p=tile.getPos();return SpatialBuckets.intersectsTile(p.getX(),p.getY(),p.getZ(),b.minX,b.minY,b.minZ,b.maxX,b.maxY,b.maxZ);}
     private static <T extends TileEntity> boolean valid(World world,T tile,AxisAlignedBB b,java.util.function.Predicate<T> filter){return !tile.isInvalid()&&inside(tile,b)&&(filter==null||filter.test(tile))&&world.isBlockLoaded(tile.getPos())&&world.getTileEntity(tile.getPos())==tile;}
     private synchronized void unload(World world){worlds.remove(world);}

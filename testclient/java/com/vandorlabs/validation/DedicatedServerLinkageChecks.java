@@ -73,7 +73,8 @@ public final class DedicatedServerLinkageChecks {
         // Immutable mesh/light snapshots are built by getExtendedState/rendering only.
         if(owner.equals("net/minecraft/world/IBlockAccess")&&name.equals("getCombinedLight"))
             return c.name.equals("com/vandorlabs/blocks/DiagonalWallState")&&m.name.equals("<init>")
-                ||c.name.equals("com/vandorlabs/blocks/ProgrammableHousingState")&&m.name.equals("neighborLight");
+                ||c.name.equals("com/vandorlabs/blocks/ProgrammableHousingState")&&m.name.equals("neighborLight")
+                ||c.name.equals("com/vandorlabs/blocks/WallChunkState")&&m.name.equals("buildLight");
         // This join sampler is behind tile.getWorld().isRemote; the rest of extend is shared.
         if(c.name.equals("com/vandorlabs/blocks/ProgrammableHousingState")&&m.name.equals("extend")
                 &&owner.equals("com/vandorlabs/client/JoinedHousingFaces")&&name.equals("sample"))return true;

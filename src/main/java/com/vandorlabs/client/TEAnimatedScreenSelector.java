@@ -391,6 +391,7 @@ public class TEAnimatedScreenSelector
             double z, float partialTicks, int destroyStage, float alpha, BufferBuilder buffer) {
         IBlockState state=tile.getWorld().getBlockState(tile.getPos());
         if(state.getBlock() instanceof BlockProgrammableWall){
+            if(WallChunkBake.covered(tile,state))return;
             TextureAtlasSprite wall=wallSprite(tile),metal=Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite(tile.frameAppearance.interior("vandorlabs:blocks/programmable_glass/metal_side"));
             StaticSurfaceMesh mesh=DiagonalWallMeshCache.get(tile,state,wall,metal,null);
             if(tile.getMainTextureLayout()!=0)mesh=GlassSurfaceMapping.map(mesh,wall,GlassSurfaceGroups.mainLayout(tile),false,0,0,tile.getMainTextureLayout());
@@ -1049,6 +1050,7 @@ public class TEAnimatedScreenSelector
     }
     private void renderProgrammableWall(TileEntityAnimatedScreenSelector te,
             IBlockState state, double x, double y, double z) {
+        if(net.minecraftforge.client.MinecraftForgeClient.getRenderPass()!=1&&WallChunkBake.covered(te,state))return;
         if(((BlockProgrammableWall)state.getBlock()).isPortholeShape()&&PortholeRetained.draw(te,x,y,z))return;
         if(FlatPanelBarRenderer.render(te,state,x,y,z))return;
         BlockProgrammableWall wallBlock = (BlockProgrammableWall) state.getBlock();
