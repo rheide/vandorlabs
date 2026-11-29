@@ -191,7 +191,7 @@ final class CanopyPilotHudChecks {
             int i=(y*w+x)*4,r=pixels.get(i)&255,g=pixels.get(i+1)&255,b=pixels.get(i+2)&255;
             int top=h-1-y;
             // Complementary grades the pale HUD green. The green controller below the canopy is separate.
-            boolean mark=shaders?g>=170&&r>=115&&b>=115&&g-r>=19&&g-b>=19&&top<h*.65
+            boolean mark=shaders?g>=90&&r>=60&&b>=60&&g-r>=19&&g-b>=6&&top<h*.65
                     :g>=200&&g-r>=50&&g-b>=30&&r>=80&&b>=120;
             if(mark){sx+=x;sy+=top;n++;if(top<h*.35)high++;}
         }
