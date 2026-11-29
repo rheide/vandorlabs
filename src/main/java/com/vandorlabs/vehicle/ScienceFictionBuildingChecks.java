@@ -132,7 +132,8 @@ public final class ScienceFictionBuildingChecks {
             carried = VehicleRotation.rotate(carried, view, 1);
         }
         require(original.write().equals(carried.write()), "saved block state, tile and cargo round trip " + state);
-        boolean chipExpected = !sample.hasTileData() && !(state.getBlock() instanceof BlockDoor);
+        boolean chipExpected = ScienceFictionBuildingCompat.labMaterialChip(state)
+                || !sample.hasTileData() && !(state.getBlock() instanceof BlockDoor);
         require(ScienceFictionBuildingCompat.chip(state) == chipExpected, "chip eligibility " + state);
     }
 }

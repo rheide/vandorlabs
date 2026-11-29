@@ -9,6 +9,9 @@ import net.minecraft.block.BlockDoor;
 import net.minecraft.block.BlockSlab;
 import net.minecraft.block.BlockStairs;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.ResourceLocation;
@@ -33,6 +36,9 @@ public final class ScienceFictionBuildingCompat {
             "hazard_floor", "beaker_set", "conical_flask", "test_tube_rack", "measuring_cylinder",
             "pipette_stand", "petri_culture", "microscope", "research_clipboard", "laboratory_tablet",
             "reagent_bottles", "safety_goggles");
+
+    private static final Set<String> LAB_MATERIALS = names("reinforced_wall", "light_strip_wall", "ventilation_wall",
+            "observation_glass", "laboratory_floor", "grated_floor", "hazard_floor");
 
     private ScienceFictionBuildingCompat() {}
 
@@ -67,7 +73,27 @@ public final class ScienceFictionBuildingCompat {
     }
 
     public static boolean chip(IBlockState state) {
-        return tileFree(state) && !(state.getBlock() instanceof BlockDoor);
+        return labMaterialChip(state) || tileFree(state) && !(state.getBlock() instanceof BlockDoor);
+    }
+
+    /** These one-cell finishes have ordinary empty LabItems. Placement creates the mod's initial LabEntity. */
+    public static boolean labMaterialChip(IBlockState state) {
+        Block block = state.getBlock();
+        ResourceLocation id = block.getRegistryName();
+        return id != null && id.getResourceDomain().equals("madscience") && LAB_MATERIALS.contains(id.getResourcePath())
+                && block.getClass().getName().equals("com.gamefantom.madscience.LabBlock")
+                && Item.getItemFromBlock(block).getClass().getName().equals("com.gamefantom.madscience.LabItem");
+    }
+
+    /** The sign's normal item has damage zero; native block metadata zero means DOWN, an illegal facing. */
+    public static IBlockState defaultChipState(ItemStack stack) {
+        if (stack.isEmpty() || stack.getMetadata() != 0 || stack.hasTagCompound() || !(stack.getItem() instanceof ItemBlock)) return null;
+        Block block = ((ItemBlock)stack.getItem()).getBlock();
+        ResourceLocation id = block.getRegistryName();
+        if (id == null || !id.getResourceDomain().equals("scpnewblocksandstairs") || !SCP_SIGNS.contains(id.getResourcePath())
+                || !block.getClass().getName().startsWith("net.mcreator.scpfr.block.") || Item.getItemFromBlock(block) != stack.getItem())
+            return null;
+        return block.getDefaultState();
     }
 
     public static boolean supported(VehicleStructure.Cell cell, TileEntity tile) {
