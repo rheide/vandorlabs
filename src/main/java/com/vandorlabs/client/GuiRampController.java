@@ -43,7 +43,9 @@ public class GuiRampController extends GuiContainer {
         RampDialog.State state=new RampDialog.State();state.start=startSlider==null?lastStartHalf:startSlider.getValueInt();state.end=endSlider==null?lastEndHalf:endSlider.getValueInt();
         state.tread=treadField==null?controller.treadPixels:parseOffset(treadField);if(!ControllerPlatform.validTreadPixels(state.tread))state.tread=controller.treadPixels;
         state.power=powerOn;state.elevator=elevator;state.extend=extendSegments;state.speed=speed;state.match=matchTextures;state.interpolation=interpolation;state.escalator=escalator;state.moat=moat;state.vertical=verticalLayout;state.travel=travelAxis;state.direction=direction.getIndex();state.analog=analogDeployment;
-        state.scanFacing=com.vandorlabs.blocks.BlockRampController.scanFacing(controller.getWorld().getBlockState(controller.getPos())).getIndex();return state;
+        // The block can be gone (or not yet synced) while the dialog is open; keep the travel direction then.
+        net.minecraft.block.state.IBlockState placed=controller.getWorld().getBlockState(controller.getPos());
+        state.scanFacing=(placed.getBlock() instanceof com.vandorlabs.blocks.BlockRampController?com.vandorlabs.blocks.BlockRampController.scanFacing(placed):direction).getIndex();return state;
     }
     @Override public void initGui() {
         RampDialog.Panel panel=new RampDialog.Panel(height);ySize=panel.height;super.initGui();buttonList.clear();Keyboard.enableRepeatEvents(true);

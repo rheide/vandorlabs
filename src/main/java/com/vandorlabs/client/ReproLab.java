@@ -1171,6 +1171,7 @@ public class ReproLab {
                 }
                 if(Boolean.getBoolean("vandorlabs.connectionAcceptanceOnly"))FlatPanelJoinRuntimeChecks.check(mc.player);
                 if(System.getProperty("vandorlabs.reproShotPrefix","").startsWith("gallery_close_control_")){TwinPowerLeverChecks.checkModels(mc);RockerSwitchChecks.checkModels(mc);}
+                if(SHOTS.isEmpty())throw new IllegalStateException("No gallery shots match prefix '"+System.getProperty("vandorlabs.reproShotPrefix","")+"'; use a focus defined in test_viewscreen.sh or run_windows.py");
                 Shot firstShot=SHOTS.get(shotIndex);
                 if(firstShot.name.equals("gallery_distant_geometry")) {
                     mc.gameSettings.renderDistanceChunks=12;

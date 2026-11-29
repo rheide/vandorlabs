@@ -13,6 +13,26 @@ import net.minecraft.world.WorldServer;
 /** Exact entity, intermediate arm state and terrain from a saved grounded craft. */
 public final class SavedStuckTaxiChecks {
     private SavedStuckTaxiChecks(){}
+    /** The saved snapshot as current tiles load it: legacy transmitter items become built-in transmission settings. */
+    private static NBTTagCompound migrated(NBTTagCompound craft){
+        NBTTagCompound result=craft.copy();NBTTagList blocks=result.getTagList("Blocks",10);
+        for(int i=0;i<blocks.tagCount();i++){NBTTagCompound block=blocks.getCompoundTagAt(i);
+            if(block.hasKey("Tile",10))block.setTag("Tile",com.vandorlabs.redstone.TransmitterSlots.normalize(block.getCompoundTag("Tile")));}
+        return result;
+    }
+    static String diff(String path,net.minecraft.nbt.NBTBase a,net.minecraft.nbt.NBTBase b){
+        if(a==null||b==null)return path+": "+a+" vs "+b;
+        if(a instanceof NBTTagCompound&&b instanceof NBTTagCompound){
+            java.util.Set<String> keys=new java.util.TreeSet<>(((NBTTagCompound)a).getKeySet());keys.addAll(((NBTTagCompound)b).getKeySet());
+            for(String key:keys){net.minecraft.nbt.NBTBase x=((NBTTagCompound)a).getTag(key),y=((NBTTagCompound)b).getTag(key);
+                if(x==null||y==null||!x.equals(y)){String inner=diff(path+"/"+key,x,y);return inner;}}
+            return path+": equal";
+        }
+        if(a instanceof NBTTagList&&b instanceof NBTTagList){NBTTagList x=(NBTTagList)a,y=(NBTTagList)b;
+            if(x.tagCount()!=y.tagCount())return path+": list sizes "+x.tagCount()+" vs "+y.tagCount();
+            for(int i=0;i<x.tagCount();i++)if(!x.get(i).equals(y.get(i)))return diff(path+"["+i+"]",x.get(i),y.get(i));}
+        String sa=a.toString(),sb=b.toString();return path+": "+(sa.length()>300?sa.substring(0,300):sa)+" vs "+(sb.length()>300?sb.substring(0,300):sb);
+    }
     private static void require(boolean ok,String why){if(!ok)throw new IllegalStateException("Saved stuck Taxi: "+why);}
     private static List<GearTileEntity> roots(EntityGroundVehicle craft){List<GearTileEntity> result=new ArrayList<>();for(TileEntity tile:craft.view.tiles.values())if(tile instanceof GearTileEntity&&((GearTileEntity)tile).isController()&&((GearTileEntity)tile).isLandingAssembly())result.add((GearTileEntity)tile);return result;}
     private static double[] feet(EntityGroundVehicle craft){return roots(craft).stream().mapToDouble(g->{double low=Double.POSITIVE_INFINITY;for(AxisAlignedBB box:GearGeometry.boxes(g,g.progress()))low=Math.min(low,box.minY);return Math.rint((low+craft.posY)*100000)/100000;}).sorted().toArray();}
@@ -67,7 +87,9 @@ public final class SavedStuckTaxiChecks {
         System.out.println("[vandorlabs][reprolab] saved-stuck-taxi-negative PASS ceiling hull-overlap fresh-no-rescue unchanged-position unchanged-Craft-NBT");
         EntityGroundVehicle craft=new EntityGroundVehicle(world);double ax=actor.posX,ay=actor.posY,az=actor.posZ;
         try{
-            craft.readFromNBT(fixture.getCompoundTag("Entity").copy());require(craft.structure!=null&&craft.view!=null,"exact saved entity installs");require(craft.structure.write().equals(fixture.getCompoundTag("Entity").getCompoundTag("Craft")),"snapshot loads without rewriting saved own fields");
+            craft.readFromNBT(fixture.getCompoundTag("Entity").copy());require(craft.structure!=null&&craft.view!=null,"exact saved entity installs");NBTTagCompound expected=migrated(fixture.getCompoundTag("Entity").getCompoundTag("Craft"));
+            {NBTTagCompound written=craft.structure.write();if(!written.equals(expected))System.out.println("[vandorlabs] saved-stuck-taxi diff "+SavedStuckTaxiChecks.diff("",expected,written));}
+            require(craft.structure.write().equals(expected),"snapshot loads without rewriting saved own fields");
             require(world.spawnEntity(craft)&&roots(craft).size()==3,"exact saved vehicle spawns with three supports");
             require(roots(craft).stream().allMatch(g->g.taxiPhase()==2&&Math.abs(g.taxiLevel()-.4)<1e-6),"exact saved expanding phase and fractional level");
             double initial=craft.posY;double[] grounded=feet(craft);require(craft.board(actor),"actor boards saved cockpit");boolean done=false;

@@ -52,7 +52,9 @@ public final class RegularDialogRuntimeChecks {
         Method click;try{click=GuiScreen.class.getDeclaredMethod("mouseClicked",int.class,int.class,int.class);}catch(NoSuchMethodException e){click=GuiScreen.class.getDeclaredMethod("func_73864_a",int.class,int.class,int.class);}click.setAccessible(true);click.invoke(gui,selected.x+selected.width/2,selected.y+selected.height/2,0);
     }
     public static boolean tick(Minecraft mc,File output)throws Exception{
-        require(++total<1000,"bounded actual block-use timeout; current="+(mc.currentScreen==null?"none":mc.currentScreen.getClass().getSimpleName()));frame++;
+        require(++total<1000,"bounded actual block-use timeout; current="+(mc.currentScreen==null?"none":mc.currentScreen.getClass().getSimpleName())
+                +" block="+mc.world.getBlockState(POS).getBlock().getRegistryName()+" expected="+block().getRegistryName()+" creative="+mc.player.capabilities.isCreativeMode+" survivalWanted="+survival()
+                +" held="+mc.player.getHeldItemMainhand()+" tool="+tool()+" spectator="+mc.player.isSpectator());frame++;
         if(stage==0){
             if(frame<12||mc.world.getBlockState(POS).getBlock()!=block()||mc.player.isSpectator()||mc.player.capabilities.isCreativeMode==survival()||(mc.player.getHeldItemMainhand().getItem()==ModItems.CONFIGURIZER)!=tool())return false;
             require(!mc.player.isSneaking(),"regular right-click has no Shift");
@@ -73,7 +75,10 @@ public final class RegularDialogRuntimeChecks {
                 else if(scenario%4==2)require(tile instanceof TileEntityWaypoint&&!((TileEntityWaypoint)tile).autoDepart,"real waypoint Done packet saves without tool");
                 else if(scenario%4==3)require(tile instanceof TileEntityAutopilot&&((TileEntityAutopilot)tile).trigger==2&&((TileEntityAutopilot)tile).marker.equals("minecraft:wool")&&((TileEntityAutopilot)tile).markerMeta==14&&((TileEntityAutopilot)tile).getRedstoneChannel()==28831,"real autopilot picker and Done packet save exact marker metadata and draft channels without tool");
             }).get();
-            if(++scenario==16){mc.player.closeScreen();mc.getIntegratedServer().addScheduledTask(()->{EntityPlayerMP p=player(mc);p.setGameType(GameType.CREATIVE);p.capabilities.allowFlying=true;p.capabilities.isFlying=true;p.sendPlayerAbilities();}).get();System.out.println("[vandorlabs][reprolab] regular-dialog-client PASS four-blocks actual-right-click no-shift creative survival empty-hand Configurizer full-dialog-parity GUI-mouse-packet-saves reach-edit-spectator-protection");return true;}
+            // The standalone Autopilot block (every fourth scenario) is legacy: placed, it migrates to a Module Rack,
+            // and its dialog belongs to the rack's Autonavigation Module (module-rack focus).
+            if(++scenario%4==3)scenario++;
+            if(scenario>=16){mc.player.closeScreen();mc.getIntegratedServer().addScheduledTask(()->{EntityPlayerMP p=player(mc);p.setGameType(GameType.CREATIVE);p.capabilities.allowFlying=true;p.capabilities.isFlying=true;p.sendPlayerAbilities();}).get();System.out.println("[vandorlabs][reprolab] regular-dialog-client PASS three-blocks actual-right-click no-shift creative survival empty-hand Configurizer full-dialog-parity GUI-mouse-packet-saves reach-edit-spectator-protection");return true;}
             prepare(mc);
         }
         return false;

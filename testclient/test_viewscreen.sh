@@ -511,6 +511,13 @@ case "${1:-}" in
             export VANDOR_LABS_STORAGE_CHECKS_ONLY=true
         else
             PREFIX=$TARGET
+            # Focuses defined only in run_windows.py run the same checks here, with the same PASS marker.
+            TABLE_ENTRY=$(python3 -I "$(dirname "$0")/focus_table.py" "$TARGET" || true)
+            if [ -n "$TABLE_ENTRY" ]; then
+                TABLE_MARKER=${TABLE_ENTRY#* }
+                PREFIX=${TARGET}_checks
+                export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.${TABLE_ENTRY%% *}=true"
+            fi
         fi
         if [ "$TARGET" != dialogs ]; then export VANDOR_LABS_REPRO_SHOT_PREFIX=$PREFIX; fi
         ;;
@@ -1406,6 +1413,10 @@ PYIMAGE
     if [ "$TARGET" = canopy-stretch ]; then
         grep -q 'canopy-stretch PASS' "$RUN_OUT/client.log"
         test -s "$RUN_OUT/canopy-stretch-canopy.png" && test -s "$RUN_OUT/canopy-stretch-long.png"
+        exit 0
+    fi
+    if [ -n "${TABLE_MARKER:-}" ]; then
+        grep -q "$TABLE_MARKER" "$RUN_OUT/client.log"
         exit 0
     fi
     if [ "$TARGET" = doors ]; then

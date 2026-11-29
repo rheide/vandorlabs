@@ -39,6 +39,8 @@ public final class SavedTaxiFollowupChecks {
         System.out.println("[vandorlabs][saved-taxi-geometry] PASS cells="+cells+" actualSavedWorld/queuedInspection/asyncGeometry/Taxi/park/recapture/editedSourceRefused/retry");
     }
 
+    /** These fixtures predate the receiver block's deliberate registry rename (no legacy remap in worlds). */
+    private static String fixtureName(String name){return "vandorlabs:redstone_receiver".equals(name)?"vandorlabs:redstone_receiver_block":name;}
     private static void require(boolean ok,String why){if(!ok)throw new IllegalStateException("Saved Taxi followup: "+why);}
     private static NBTTagCompound load(WorldServer world,String name)throws Exception{
         return loadResource(world,"followups3-"+name);
@@ -53,7 +55,7 @@ public final class SavedTaxiFollowupChecks {
         for(int n=0;n<cells.tagCount();n++){NBTTagCompound cell=cells.getCompoundTagAt(n);int x=cell.getInteger("X"),y=cell.getInteger("Y"),z=cell.getInteger("Z");minX=Math.min(minX,x);minY=Math.min(minY,y);minZ=Math.min(minZ,z);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);maxZ=Math.max(maxZ,z);}
         for(BlockPos at:BlockPos.getAllInBox(new BlockPos(minX-2,minY,maxZ+2),new BlockPos(maxX+2,maxY+3,minZ-2))){world.getChunkFromBlockCoords(at);world.setBlockToAir(at);}
         // Install the entire palette before loading any native tile's saved topology.
-        for(int n=0;n<cells.tagCount();n++){NBTTagCompound cell=cells.getCompoundTagAt(n);Block block=Block.getBlockFromName(cell.getString("Name"));require(block!=null,"saved registry "+cell.getString("Name"));world.setBlockState(position(cell),block.getStateFromMeta(cell.getInteger("Meta")),2);}
+        for(int n=0;n<cells.tagCount();n++){NBTTagCompound cell=cells.getCompoundTagAt(n);Block block=Block.getBlockFromName(fixtureName(cell.getString("Name")));require(block!=null,"saved registry "+cell.getString("Name"));world.setBlockState(position(cell),block.getStateFromMeta(cell.getInteger("Meta")),2);}
         for(int n=0;n<cells.tagCount();n++){NBTTagCompound cell=cells.getCompoundTagAt(n);if(cell.hasKey("Tile",10)){TileEntity tile=TileEntity.create(world,cell.getCompoundTag("Tile").copy());require(tile!=null,"saved tile factory");world.setTileEntity(position(cell),tile);}}
         for(EntityPainting old:world.getEntitiesWithinAABB(EntityPainting.class,new AxisAlignedBB(minX,minY,minZ,maxX+1,maxY+4,maxZ+1)))world.removeEntityDangerously(old);
         NBTTagList entities=fixture.getTagList("Entities",10);

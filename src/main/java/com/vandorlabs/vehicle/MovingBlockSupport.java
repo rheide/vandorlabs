@@ -131,7 +131,18 @@ public final class MovingBlockSupport {
             return;
         }
         if(carriedCapability){before.removeTag("ForgeCaps");after.removeTag("ForgeCaps");}
-        if(!com.vandorlabs.surface.TextureJoinMigration.same(before,after))throw new IllegalArgumentException("Cannot preserve all block data for "+cell.state.getBlock().getRegistryName()+" (changed: "+changedKeys(before,after)+"); operation cancelled before changing the structure");
+        // Loading migrates legacy transmitter data; that is not a loss of saved block data.
+        before=com.vandorlabs.redstone.TransmitterSlots.migrated(before);
+        // The arm Surface departure flag only matters mid-travel: older saves lack it, and some kept it at an end
+        // of travel, where current arms omit it. Compare it only when both sides record it.
+        if(tile instanceof com.vandorlabs.gear.GearTileEntity&&(!before.hasKey("SurfaceDepartureActive")||!after.hasKey("SurfaceDepartureActive"))){
+            before.removeTag("SurfaceDepartureActive");after.removeTag("SurfaceDepartureActive");
+        }
+        if(!com.vandorlabs.surface.TextureJoinMigration.same(before,after))throw new IllegalArgumentException("Cannot preserve all block data for "+cell.state.getBlock().getRegistryName()+" (changed: "+changedKeys(before,after)+detail(before,after)+"); operation cancelled before changing the structure");
+    }
+    private static String detail(NBTTagCompound before,NBTTagCompound after){
+        String key="SurfaceDepartureActive";
+        return before.hasKey(key)||after.hasKey(key)?" saved="+before.getTag(key)+" loaded="+after.getTag(key)+" progress="+after.getTag("GearProgress"):"";
     }
     /** Top-level keys whose values differ, for the refusal message. */
     private static String changedKeys(net.minecraft.nbt.NBTTagCompound before,net.minecraft.nbt.NBTTagCompound after){

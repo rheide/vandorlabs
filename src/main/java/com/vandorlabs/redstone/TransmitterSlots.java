@@ -11,6 +11,15 @@ public final class TransmitterSlots {
     private static final NBTTagCompound NO_DATA=new NBTTagCompound();
     private TransmitterSlots(){}
     /** Upgrade installed development-version modules into settings, without creating inventory. */
+    /**
+     * Saved block data as current tiles load it: legacy transmitter items become built-in settings and the obsolete
+     * TransmitterSchema marker is dropped. Data-preservation checks compare against this, not the raw save.
+     */
+    public static NBTTagCompound migrated(NBTTagCompound source){
+        NBTTagCompound result=normalize(source);
+        if(result.hasKey("TransmitterSchema")){if(result==source)result=source.copy();result.removeTag("TransmitterSchema");}
+        return result;
+    }
     public static NBTTagCompound normalize(NBTTagCompound source){
         NBTTagCompound original=source.getCompoundTag("ForgeData");
         if(!original.hasKey("VandorTransmitters",10))return source;
