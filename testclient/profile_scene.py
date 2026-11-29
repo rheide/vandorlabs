@@ -7,7 +7,8 @@ instance option files, installs the test JAR, starts the launcher, attaches Java
 Flight Recorder to the client once the scene has settled, and gathers the report,
 screenshot, recording and its summary into OUTPUT/LABEL.
 """
-import argparse, glob, os, re, shutil, subprocess, sys, time
+import argparse, glob, os, re, shutil, signal, subprocess, sys, time
+from pathlib import Path
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--jar", required=True)
@@ -32,6 +33,22 @@ game = next(p for p in (os.path.join(a.instance, "minecraft"), os.path.join(a.in
 out = os.path.join(a.output, a.label)
 if os.path.exists(out):
     sys.exit("output exists: " + out)
+for name in (a.label, a.save):
+    if not name or name in (".", "..") or Path(name).name != name:
+        ap.error("save and label must each be one directory name")
+save = Path(game, "saves", a.save).resolve()
+repro = Path(a.reprolab).resolve()
+for target in (save, repro):
+    for source in (a.pristine, a.jar, a.options, a.output, a.instance):
+        source = Path(source).resolve()
+        if target == source or target in source.parents:
+            ap.error("profile destination overlaps a required input: " + str(target))
+if not Path(a.pristine, "level.dat").is_file() or not Path(a.jar).is_file():
+    ap.error("missing pristine level.dat or candidate JAR")
+if Path(a.pristine).resolve() in save.parents or save == repro or save in repro.parents or repro in save.parents:
+    ap.error("the benchmark save, pristine source and reprolab directory must be separate")
+if repro.is_dir() and any(repro.iterdir()):
+    ap.error("use an empty reprolab output directory")
 os.makedirs(out)
 
 def log(msg):
@@ -46,10 +63,11 @@ for name in ("options.txt", "optionsof.txt", "optionsshaders.txt"):
     if os.path.isfile(src):
         shutil.copy2(src, os.path.join(game, name))
 for jar in glob.glob(os.path.join(game, "mods", "vandorlabs*.jar")):
-    os.remove(jar)
-shutil.copy2(a.jar, os.path.join(game, "mods", "vandorlabs-bench.jar"))
-shutil.rmtree(a.reprolab, ignore_errors=True)
-os.makedirs(a.reprolab)
+    if Path(jar).resolve() != Path(a.jar).resolve():
+        os.remove(jar)
+if Path(a.jar).resolve().parent != Path(game, "mods").resolve() or not Path(a.jar).name.startswith("vandorlabs"):
+    shutil.copy2(a.jar, os.path.join(game, "mods", "vandorlabs-bench.jar"))
+os.makedirs(a.reprolab, exist_ok=True)
 
 latest = os.path.join(game, "logs", "latest.log")
 started = time.time()
@@ -60,11 +78,33 @@ subprocess.Popen(a.launch, shell=True, stdin=subprocess.DEVNULL, stdout=subproce
 
 def client_pid():
     """The launcher-started client is the javaw whose command line names this instance."""
+    if os.name != "nt":
+        matches = []
+        for proc in Path("/proc").glob("[0-9]*"):
+            try:
+                if (proc / "cwd").resolve() == Path(game).resolve() and (proc / "exe").resolve().name == "java":
+                    matches.append(proc.name)
+            except OSError:
+                continue
+        return matches[0] if len(matches) == 1 else None
+    env = dict(os.environ, VANDOR_PROFILE_INSTANCE=str(Path(a.instance).resolve()))
     r = subprocess.run(["powershell", "-NoProfile", "-Command",
-        "Get-CimInstance Win32_Process -Filter \"name='javaw.exe'\" | ? { $_.CommandLine -like '*%s*' } | %% ProcessId" % os.path.basename(os.path.normpath(a.instance))],
-        capture_output=True, text=True)
+        """Get-CimInstance Win32_Process -Filter "name='javaw.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($env:VANDOR_PROFILE_INSTANCE, [StringComparison]::OrdinalIgnoreCase) -ge 0 } | Select-Object -ExpandProperty ProcessId"""],
+        env=env, capture_output=True, text=True)
     ids = r.stdout.split()
-    return ids[0] if ids else None
+    return ids[0] if len(ids)==1 and ids[0].isdigit() else None
+
+def alive(pid):
+    if os.name == "nt":
+        rows = subprocess.run(["tasklist", "/FI", "PID eq " + pid, "/FO", "CSV", "/NH"], capture_output=True, text=True)
+        return ('","' + pid + '","') in rows.stdout
+    return Path("/proc", pid).exists()
+
+def stop(pid):
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True)
+    elif alive(pid):
+        os.kill(int(pid), signal.SIGKILL)
 
 pid = None
 last_growth = time.time()
@@ -112,24 +152,24 @@ if not result or "PASS" not in result:
     if stuck:
         with open(os.path.join(out, "threads.txt"), "w", encoding="utf-8") as f:
             subprocess.run([os.path.join(a.java_home, "bin", "jcmd"), stuck, "Thread.print"], stdout=f, stderr=subprocess.STDOUT, timeout=60)
-        subprocess.run(["taskkill", "/F", "/PID", stuck], capture_output=True)
+        stop(stuck)
         pid = None
 
 # Give the client time to exit by itself, then stop it.
 deadline = time.time() + 90
 while pid and time.time() < deadline:
-    r = subprocess.run(["tasklist", "/FI", "PID eq " + pid], capture_output=True, text=True)
-    if pid not in r.stdout:
+    if not alive(pid):
         break
     time.sleep(2)
 else:
     if pid:
-        subprocess.run(["taskkill", "/F", "/PID", pid], capture_output=True)
+        stop(pid)
 
 for f in glob.glob(os.path.join(a.reprolab, "**", "*"), recursive=True):
     if os.path.isfile(f):
         shutil.copy2(f, out)
-shutil.copy2(latest, os.path.join(out, "latest.log"))
+if os.path.isfile(latest):
+    shutil.copy2(latest, os.path.join(out, "latest.log"))
 if os.path.isfile(jfr) and a.summary_tool:
     java = os.path.join(a.java_home, "bin", "java")
     cp = a.summary_tool + os.pathsep + os.path.join(a.java_home, "jre", "lib", "jfr.jar")

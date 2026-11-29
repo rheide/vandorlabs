@@ -30,6 +30,7 @@ launcher starts.
 
 ## Running
 
+Use a disposable launcher instance and an empty reprolab output directory.
 `profile_scene.py` restores a pristine save and the instance option files, installs the test
 JAR as the only Vandor Labs JAR, starts the launcher, attaches Java Flight Recorder with
 `jcmd` once the scene has settled, and collects the report, screenshot, recording and a
