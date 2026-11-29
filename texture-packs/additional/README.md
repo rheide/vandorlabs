@@ -63,3 +63,10 @@ pass, matching Programmable Glass.
 Exposed Bell and Armored Bell Maxwell Drive models. They are 64×64 logical-pixel
 artwork; the supplied 256×256 copies were nearest-neighbor enlargements and were
 reduced losslessly. They are model materials only, not selectable finishes.
+
+## APU panels
+
+`blocks/apu/` holds eleven 140×140 panels split from two supplied 3 × 2 APU sheets with
+`tools/import_apu_textures.py APU1 APU2`, using the Storage sets' 70px reduction and 2x enlargement. The bottom
+plate appears in both sheets; one copy is kept. Seven are in the Tech category and four in Hull, appended after
+all existing choices.

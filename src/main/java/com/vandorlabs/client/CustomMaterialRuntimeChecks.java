@@ -201,14 +201,14 @@ final class CustomMaterialRuntimeChecks {
             require(choice==ScreenHousingTextures.LEGACY_COUNT+187+i&&id.equals(ScreenHousingTextures.IDS[choice])&&!ScreenHousingTextures.visible(choice),"retired Fuel Port choice identity/visibility: "+id);
             require(ScreenHousingTextures.texture(choice).equals(fallback)&&ScreenHousingTextures.fullTexture(choice).equals(fallback),"retired Fuel Port uses retained fallback: "+id);
         }
-        require(counts.get("Hull")==22 && counts.get("Panels")==19 && counts.get("Industrial")==14 && counts.get("Tech")==23 && counts.get("Doors/Segmented")==8,"approved Hull/Panels/Industrial/Tech and Segmented category counts: "+counts);
+        require(counts.get("Hull")==26 && counts.get("Panels")==19 && counts.get("Industrial")==14 && counts.get("Tech")==30 && counts.get("Doors/Segmented")==8,"approved Hull/Panels/Industrial/Tech and Segmented category counts: "+counts);
         HousingTextureList moved=new HousingTextureList(0,0,180,32);
         require(moved.selected()==32 && "Heavy Bulkhead 1".equals(HousingTextureList.name(32)) && "Industrial".equals(ScreenHousingTextures.category(32)),"moved saved choice changed identity");
         try {
             java.lang.reflect.Field expanded=HousingTextureList.class.getDeclaredField("expanded");expanded.setAccessible(true);
             require(((java.util.Set<?>)expanded.get(moved)).contains("Industrial"),"moved material did not expand its new category");
         }catch(ReflectiveOperationException e){throw new RuntimeException(e);}
-        System.out.println("[vandorlabs][reprolab] industrial-category-runtime PASS Hull=22 Panels=19 Industrial=14 Tech=23; Port Hull retained, Fuel Port Dual/Round hidden, saved material opens new category");
+        System.out.println("[vandorlabs][reprolab] industrial-category-runtime PASS Hull=26 (4 APU) Panels=19 Industrial=14 Tech=30 (7 APU); Port Hull retained, Fuel Port Dual/Round hidden, saved material opens new category");
         int amber=ScreenHousingTextures.screenIndex("lights/amber_hex_on");
         for(String finish:new String[]{"pale_grey","industrial_grey","dark_cyan_metallic"})for(String variant:new String[]{"plain","speaker","light_on","light_off"}){
             String id="ceiling/"+finish+"/"+variant;int choice=ScreenHousingTextures.screenIndex(id);require(choice>=ScreenHousingTextures.LEGACY_COUNT,"retained ceiling choice "+id);

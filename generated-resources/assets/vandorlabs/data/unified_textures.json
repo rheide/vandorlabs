@@ -7644,5 +7644,71 @@
     "label": "Programmable Matter",
     "category": "Materials",
     "source": "matter/matter"
+  },
+  {
+    "id": "apu_power_panel",
+    "label": "APU Power Panel",
+    "category": "Tech",
+    "source": "apu/power_panel"
+  },
+  {
+    "id": "apu_braced_panel",
+    "label": "APU Braced Panel",
+    "category": "Hull",
+    "source": "apu/braced_panel"
+  },
+  {
+    "id": "apu_teal_hull",
+    "label": "APU Teal Hull",
+    "category": "Hull",
+    "source": "apu/teal_hull"
+  },
+  {
+    "id": "apu_radiator",
+    "label": "APU Radiator",
+    "category": "Tech",
+    "source": "apu/radiator"
+  },
+  {
+    "id": "apu_intake_vents",
+    "label": "APU Intake Vents",
+    "category": "Tech",
+    "source": "apu/intake_vents"
+  },
+  {
+    "id": "apu_fan",
+    "label": "APU Fan",
+    "category": "Tech",
+    "source": "apu/fan"
+  },
+  {
+    "id": "apu_service_panel",
+    "label": "APU Service Panel",
+    "category": "Hull",
+    "source": "apu/service_panel"
+  },
+  {
+    "id": "apu_turbine",
+    "label": "APU Turbine",
+    "category": "Tech",
+    "source": "apu/turbine"
+  },
+  {
+    "id": "apu_generator_panel",
+    "label": "APU Generator Panel",
+    "category": "Tech",
+    "source": "apu/generator_panel"
+  },
+  {
+    "id": "apu_exhaust",
+    "label": "APU Exhaust",
+    "category": "Tech",
+    "source": "apu/exhaust"
+  },
+  {
+    "id": "apu_base_plate",
+    "label": "APU Base Plate",
+    "category": "Hull",
+    "source": "apu/base_plate"
   }
 ]
