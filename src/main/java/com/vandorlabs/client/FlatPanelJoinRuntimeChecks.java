@@ -140,7 +140,7 @@ final class FlatPanelJoinRuntimeChecks {
                     }
                     if(center==1) {
                         TileEntityProgrammableGlass glass=(TileEntityProgrammableGlass)tile;
-                        glass.setAppearance(0,false);
+                        glass.setAppearance(2,false);
                         FlatPanelBarRenderer.Material changed=FlatPanelBarRenderer.barMaterial(tile,state,bar.frontArm);
                         require(changed.opaque==null && changed.transparent!=materials[1].transparent,"center frame/tint setting retained stale T appearance");
                         glass.setAppearance(1,true);

@@ -33,6 +33,8 @@ final class JoinedCanopySeatRuntimeChecks {
             world.setBlockState(LEVER.down(),Blocks.STONE.getDefaultState(),3);BlockIndustrialLever lever=(BlockIndustrialLever)Block.getBlockFromName("vandorlabs:industrial_power_lever");world.setBlockState(LEVER,lever.getDefaultState().withProperty(BlockIndustrialLever.FLOOR,true),3);((TileEntityRedstoneChannel)world.getTileEntity(LEVER)).setRedstoneChannels(ChannelList.of(CHANNEL));root(world).large.redstone=true;root(world).setRedstoneChannels(ChannelList.of(CHANNEL));power(world,true);
         }).get();stage=1;return false;}
         TileEntityCanopy client=TileEntityCanopy.at(mc.world,ROOT);if(client==null)return false;
+        if ((stage==1 || stage==3 || stage==5) && client.progress==1 && client.targetOpen
+                && !mc.getIntegratedServer().callFromMainThread(()->root(world(mc)).progress==1 && root(world(mc)).targetOpen).get())return false;
         if(stage==1&&client.progress==1&&client.targetOpen){mc.getIntegratedServer().addScheduledTask(()->{WorldServer world=world(mc);shared(world);CanopySweepRuntimeChecks.run(root(world));power(world,false); // Resume the exact saved pending-close shape, not merely an open reload.
             root(world).waitingForReservations=true;reload(world);
         }).get();stage=2;hold=0;}
@@ -44,9 +46,6 @@ final class JoinedCanopySeatRuntimeChecks {
         else if(stage==3&&client.progress==1&&client.targetOpen){mc.getIntegratedServer().addScheduledTask(()->{shared(world(mc));root(world(mc)).toggle();}).get();stage=4;hold=0;}
         else if(stage==4&&client.progress==0&&!client.targetOpen){if(++hold>=30){mc.getIntegratedServer().addScheduledTask(()->{WorldServer world=world(mc);shared(world);require(RedstoneChannels.level(world,CHANNEL)==15,"manual close holds while powered");power(world,false);power(world,true);}).get();stage=5;hold=0;}}
         else if(stage==5&&client.progress==1&&client.targetOpen){
-            // Client animation can reach its endpoint one tick before the
-            // authoritative shell. This fixture tests a fully open refusal.
-            if(!mc.getIntegratedServer().callFromMainThread(()->root(world(mc)).progress==1&&root(world(mc)).targetOpen).get())return false;
             mc.getIntegratedServer().addScheduledTask(()->{WorldServer world=world(mc);shared(world);world.setBlockToAir(SEAT);BlockPos foreign=BACK;require(world.isAirBlock(foreign),"removed seat frees released backrest for ordinary blocker");world.setBlockState(foreign,Blocks.GOLD_BLOCK.getDefaultState(),3);power(world,false);}).get();stage=6;hold=0;}
         else if(stage==6&&client.waitingForReservations&&!client.targetOpen){if(++hold>=25){mc.getIntegratedServer().addScheduledTask(()->{WorldServer world=world(mc);require(root(world).progress==1&&world.getBlockState(BACK).getBlock()==Blocks.GOLD_BLOCK,"ordinary foreign block still prevents closing: progress="+root(world).progress+" target="+root(world).targetOpen+" waiting="+root(world).waitingForReservations+" blocker="+world.getBlockState(BACK));require(world.isAirBlock(SEAT),"foreign-block test did not recreate removed seat");world.setBlockToAir(BACK);restoreSeat(world);}).get();stage=7;hold=0;}}
         else if(stage==7&&client.progress==0&&!client.targetOpen&&!client.waitingForReservations){if(++hold>=40){mc.getIntegratedServer().addScheduledTask(()->{WorldServer world=world(mc);shared(world);for(BlockPos at:BlockPos.getAllInBox(ROOT.add(-5,-3,-4),ROOT.add(5,5,4)))world.setBlockToAir(at);}).get();stage=8;System.out.println("[vandorlabs][reprolab] joined-canopy-seat PASS three-wide normal-world-ticks recreated-upper shared-closed-backrest pending-NBT-reload repeated-cycles manual-HIGH-close real-channel-OFF foreign-blocker authoritative-client");return true;}}

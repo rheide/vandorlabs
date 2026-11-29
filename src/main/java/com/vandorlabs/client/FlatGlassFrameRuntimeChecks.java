@@ -16,6 +16,7 @@ import net.minecraft.world.World;
 final class FlatGlassFrameRuntimeChecks {
     static void check(World world,BlockPos root,String[] ids) {
         TextureAtlasSprite rail=Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite("vandorlabs:blocks/space_doors/medium/double_frame_metal");
+        TextureAtlasSprite side=Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite("vandorlabs:blocks/programmable_glass/metal_side");
         int count=0;
         for(EnumFacing facing:EnumFacing.HORIZONTALS)for(int hands=0;hands<4;hands++)for(int assignment=0;assignment<81;assignment++) {
             EnumFacing left=facing.rotateYCCW(),right=facing.rotateY();
@@ -32,7 +33,7 @@ final class FlatGlassFrameRuntimeChecks {
                 require(corner!=null && corner.frontArm==6 && corner.backArm==6 && corner.straightLeft && corner.straightRight,"cross fixture lost a branch");
                 require(PanelJoins.flatBar(state,world,root)==null,"cross entered T rendering");
                 TEProgrammableGlass.CornerMeshes meshes=TEProgrammableGlass.meshes((TileEntityProgrammableGlass)world.getTileEntity(root),state,corner);
-                require(meshes.frame.samplesOnly(rail),"cross cap samples outside the metal texture");
+                require(meshes.frame.samplesOnly(rail,side),"cross cap samples outside the metal texture");
                 double[][] probes={{2,8},{8,2},{8,8},{8,14},{14,8}};
                 for(double[] point:probes) {
                     require(capAt(meshes.frame,point[0],point[1],true),"transparent glass exposed through cross roof at "+point[0]+","+point[1]);

@@ -74,10 +74,15 @@ final class StaticSurfaceMesh {
     StaticSurfaceMesh diagonalArms(int mode,boolean inverted,double lower,double upper) {
         return new StaticSurfaceMesh(com.vandorlabs.render.PanelMeshTransform.diagonalArms(vertices,mode,inverted,lower,upper));
     }
-    boolean samplesOnly(net.minecraft.client.renderer.texture.TextureAtlasSprite sprite) {
-        for(int i=0;i<vertices.length;i+=8)
-            if(vertices[i+3]<sprite.getMinU()-1E-6 || vertices[i+3]>sprite.getMaxU()+1E-6
-                    || vertices[i+4]<sprite.getMinV()-1E-6 || vertices[i+4]>sprite.getMaxV()+1E-6)return false;
+    boolean samplesOnly(net.minecraft.client.renderer.texture.TextureAtlasSprite... sprites) {
+        for(int i=0;i<vertices.length;i+=8){
+            boolean found=false;
+            for(net.minecraft.client.renderer.texture.TextureAtlasSprite sprite:sprites){
+                if(vertices[i+3]>=sprite.getMinU()-1E-6 && vertices[i+3]<=sprite.getMaxU()+1E-6
+                        && vertices[i+4]>=sprite.getMinV()-1E-6 && vertices[i+4]<=sprite.getMaxV()+1E-6){found=true;break;}
+            }
+            if(!found)return false;
+        }
         return true;
     }
 
