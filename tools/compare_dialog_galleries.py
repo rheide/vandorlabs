@@ -24,7 +24,7 @@ FAMILIES = {
     'Screen': 'AnimatedScreenSelector', 'Seat': 'ProgrammableChair', 'Segmented': 'SegmentedDoor',
     'Storage': 'ProgrammableStorage', 'Surface': 'ProgrammableSurface', 'Track': 'Track',
     'Trapdoor': 'ProgrammableTrapdoor', 'Turntable': 'Turntable', 'VehicleController': 'VehicleController',
-    'Waypoint': 'Waypoint', 'Wireless': 'WirelessRedstone', 'Transmitter': 'TransmitterItem',
+    'Waypoint': 'Autopilot', 'Wireless': 'WirelessRedstone', 'Transmitter': 'TransmitterItem',
 }
 
 
@@ -38,7 +38,10 @@ def read(path):
 
 
 def key(label):
-    return '-'.join(part for part in re.split(r'[^a-z0-9]+', label.lower()) if part and not part.isdigit())
+    # Older Forge manifests prefixed tab captions with widget IDs. Preserve numeric
+    # state labels such as 0, 1-5 and 11-15, which are distinct activation pages.
+    normalized = re.sub(r'[^a-z0-9]+', '-', label.lower()).strip('-')
+    return re.sub(r'(?:^|(?<=-))\d+-(?=[a-z])', '', normalized)
 
 
 def pair(source, native):
