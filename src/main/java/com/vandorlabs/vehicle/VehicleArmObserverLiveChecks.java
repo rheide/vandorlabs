@@ -149,7 +149,12 @@ public final class VehicleArmObserverLiveChecks {
         if(stage==6||stage==8||stage==10){
             click(player,POWER);
             if(!clicked||!power||!hullScan||!clientHull)return false;
-            if(ticks>85)need(scan&&clientArm,"Arm-owned Dish resumes scanning on the same live power switch as the hull Dish, "+state);
+            if(ticks>85){
+                NBTTagCompound published=craft.structure.at(arm.getPos()).tileData();
+                need(scan&&clientArm,"Arm-owned Dish resumes scanning on the same live power switch as the hull Dish, "+state
+                    +" snapshotStatus="+arm.payload().blocks.at(attached.getPos()).tileBoolean("CarriedObserverScanning")
+                    +" rootPublished="+published.getCompoundTag("ArmPayload").equals(arm.payload().write()));
+            }
             if(scan&&clientArm){
                 if(stage==10){
                     System.out.println("[vandorlabs] vehicle-arm-observer PASS wired hull/Arm ownership/real switch cycles/live client/reload");

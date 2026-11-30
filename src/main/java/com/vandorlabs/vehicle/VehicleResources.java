@@ -191,7 +191,8 @@ public final class VehicleResources {
         nextChannel=nextRoute=0;
         for(TileEntity tile:view.tiles.values()){
             if(tile instanceof ResourcePortTile)ports.add((ResourcePortTile)tile);
-            if(tile instanceof GearTileEntity&&((GearTileEntity)tile).isController())arms.add((GearTileEntity)tile);
+            // The installed topology can settle after a reload without another tile revision.
+            if(tile instanceof GearTileEntity)arms.add((GearTileEntity)tile);
             if(tile instanceof TileEntityModuleRack)racks.add((TileEntityModuleRack)tile);
             if(tile instanceof TileEntityAPU&&view.structure.isActive(tile.getPos()))apus.add((TileEntityAPU)tile);
             if(tile instanceof TileEntityConstructor){
