@@ -235,14 +235,13 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
     private com.vandorlabs.ui.ProgrammableBlockDialog.State cubeState(){return new com.vandorlabs.ui.ProgrammableBlockDialog.State(tile.getHousingTexture(),textureLayout,tile.getFaceTextures().enabled,tile.getFaceTextures().choices(),faceTarget);}
     private void initCubeLayout(){
         com.vandorlabs.ui.ProgrammableDialogLayout layout=new com.vandorlabs.ui.ProgrammableDialogLayout(width,height);
-        com.vandorlabs.ui.ProgrammableBlockDialog.State state=cubeState();
+        ProgrammableBlockDialog.State state=cubeState();
         buttonList.clear();
-        for(com.vandorlabs.ui.ProgrammableBlockDialog.Control c:com.vandorlabs.ui.ProgrammableBlockDialog.controls(layout,state,I18n.format("gui.done"))){
+        for(DialogControl c:ProgrammableBlockDialog.controls(layout,state,I18n.format("gui.done"),tile.textureJoin())){
             GuiButton button=c.tab?new DialogTabButton(c.id,c.x,c.y,c.width,c.height,c.label):new GuiButton(c.id,c.x,c.y,c.width,c.height,c.label);
             button.enabled=c.enabled;buttonList.add(button);
         }
-        TextureJoinPane.install(buttonList,tile,layout.controlsX,layout.top+54,154,layout.doneY);
-        listX=layout.listX;listY=com.vandorlabs.ui.ProgrammableBlockDialog.listY(layout,state);rows=com.vandorlabs.ui.ProgrammableBlockDialog.listRows(layout,state);
+        listX=layout.listX;listY=ProgrammableBlockDialog.listY(layout,state);rows=ProgrammableBlockDialog.listRows(layout,state);
         textureList=new HousingTextureList(listX,listY,layout.listWidth,selected).visibleRows(rows).custom(this::choose);
     }
     private boolean cubeAction(GuiButton button){
@@ -316,7 +315,7 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
     @Override protected void mouseClicked(int mouseX, int mouseY, int button)
             throws IOException {
         if(navigationPage){if(!navigation.click(mouseX,mouseY,button))super.mouseClicked(mouseX,mouseY,button);return;}
-        if(GuiOptionCycle.rightClick(mc,buttonList,mouseX,mouseY,button,this::actionPerformed,101,102,103,104,105,106,109,110,111,112,113,114,115,116,131,240,241,CORNER_SIZE,CORNER_SLOPE,DiagonalGlassDialog.FRAME))return;
+        if(GuiOptionCycle.rightClick(mc,buttonList,mouseX,mouseY,button,this::actionPerformed,101,102,103,104,105,106,109,110,111,112,113,114,115,116,131,WallVariantDialog.TEXTURE_JOIN,CORNER_SIZE,CORNER_SLOPE,DiagonalGlassDialog.FRAME))return;
         if(framePage){if(framePane.click(mouseX,mouseY,button))return;super.mouseClicked(mouseX,mouseY,button);return;}if(redstonePage){super.mouseClicked(mouseX,mouseY,button);return;}
         int before=textureList.selected();
         if(textureList.click(mouseX,mouseY,button)){if(before!=textureList.selected())choose(textureList.selected());return;}

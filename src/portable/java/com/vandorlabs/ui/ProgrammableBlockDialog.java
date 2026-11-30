@@ -1,6 +1,7 @@
 package com.vandorlabs.ui;
 
 import com.vandorlabs.render.TextureLayoutMode;
+import com.vandorlabs.surface.TextureJoinSettings;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -65,5 +66,10 @@ public final class ProgrammableBlockDialog {
             for(int i=0;i<result.size();i++){Control c=result.get(i);if(!c.tab&&c.id!=DONE)result.set(i,new Control(c.id,c.x,first+ordered.indexOf(c.y)*step,c.width,Math.min(20,step-2),c.label,false,c.enabled));}
         }
         return Collections.unmodifiableList(result);
+    }
+
+    public static List<DialogControl> controls(ProgrammableDialogLayout panel,State state,String doneLabel,
+                                               TextureJoinSettings textureJoin) {
+        return WallVariantDialog.textureJoin(panel,controls(panel,state,doneLabel),textureJoin);
     }
 }

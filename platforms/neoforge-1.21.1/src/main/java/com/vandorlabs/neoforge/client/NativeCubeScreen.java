@@ -58,7 +58,13 @@ public final class NativeCubeScreen extends AbstractContainerScreen<Programmable
     @Override protected void init(){super.init();panel=new ProgrammableDialogLayout(width,height);rebuild(true);}
     private void rebuild(boolean center){
         if(porthole!=null)picker=porthole.showNavigation()?null:porthole.picker();else if(wallState!=null&&wallState.exterior){if(exteriorPicker==null)exteriorPicker=new NativeMaterialPicker(selectedTexture(),com.vandorlabs.neoforge.shape.NativeWallDialog::surfaceOption,this::choose).originalArtwork("vandorlabs:frame-default/metal_side").sampling(false);picker=exteriorPicker;}else picker=mainPicker;
-        clearWidgets();controls=porthole!=null?porthole.controls(panel):diagonal!=null?DiagonalWallDialog.controls(panel,diagonal,Component.translatable("gui.done").getString()):wallState!=null?PlainWallDialog.controls(panel,wallState,Component.translatable("gui.done").getString()):shapeState==null?ProgrammableBlockDialog.controls(panel,state,Component.translatable("gui.done").getString()):SlabStairDialog.controls(panel,shapeState,stair,Component.translatable("gui.done").getString());
+        clearWidgets();
+        String done=Component.translatable("gui.done").getString();
+        if(porthole!=null)controls=porthole.controls(panel);
+        else if(diagonal!=null)controls=DiagonalWallDialog.controls(panel,diagonal,done);
+        else if(wallState!=null)controls=PlainWallDialog.controls(panel,wallState,done);
+        else if(shapeState!=null)controls=SlabStairDialog.controls(panel,shapeState,stair,done);
+        else controls=ProgrammableBlockDialog.controls(panel,state,done,textureJoin);
         if(cornerSize>=0&&!wallState.exterior){
             var rows=new ArrayList<DialogControl>(controls);
             rows.addAll(WallVariantDialog.corner(panel,cornerSize,cornerMetadata));
@@ -66,8 +72,6 @@ public final class NativeCubeScreen extends AbstractContainerScreen<Programmable
         }
         if(wallState!=null&&!wallState.exterior||porthole!=null&&porthole.textureJoinPage())
             controls=WallVariantDialog.textureJoin(panel,controls,textureJoin);
-        else if(shapeState==null&&wallState==null&&porthole==null)
-            controls=NativeTextureJoinControls.add(controls,textureJoin,panel);
         for(var control:controls){
             if(shapeState!=null&&control.id==SlabStairDialog.TREAD){treadSlider=new NativeIntegerSlider(control.x,control.y,control.width,control.height,0,3,SlabStairDialog.treadIndex(shapeState.tread),value->Component.literal(SlabStairDialog.treadLabel(shapeState.tread)),value->{shapeState=shapeState.chooseTread(value);state=shapeState.housing;send();treadSlider.setMessage(Component.literal(SlabStairDialog.treadLabel(shapeState.tread)));}).sourceForge();treadSlider.active=control.enabled;addRenderableWidget(treadSlider);continue;}
             addRenderableWidget(NativeDialogWidgets.button(control,ignored->action(control.id,1)));
@@ -100,7 +104,7 @@ public final class NativeCubeScreen extends AbstractContainerScreen<Programmable
     }
     public void choose(int choice){if(porthole!=null){porthole.choose(choice);return;}if(diagonal!=null){diagonal=diagonal.choose(choice);wallState=diagonal.wall;state=wallState.base.housing;send();rebuild(false);return;}if(wallState!=null){wallState=wallState.choose(choice);state=wallState.base.housing;}else if(shapeState==null)state=state.choose(choice);else{shapeState=shapeState.choose(choice);state=shapeState.housing;}send();rebuild(false);}
     @Override public boolean mouseClicked(double x,double y,int button){
-        if(button==0||button==1)for(var control:controls)if(control.enabled&&(button==0||control.id==WallVariantDialog.TEXTURE_JOIN||control.id==241||control.id==CORNER_SIZE||control.id==CORNER_SLOPE||porthole!=null&&porthole.reverseOption(control.id)||diagonal!=null&&DiagonalWallDialog.geometryOperation(control.id)||control.id==ProgrammableBlockDialog.FACE_OVERRIDES||control.id==ProgrammableBlockDialog.TEXTURE_LAYOUT||shapeState!=null&&control.id==SlabStairDialog.ORIENTATION)&&x>=control.x&&x<control.x+control.width&&y>=control.y&&y<control.y+control.height){if(shapeState!=null&&control.id==SlabStairDialog.TREAD)return button==0&&super.mouseClicked(x,y,button);action(control.id,button==1?-1:1);return true;}
+        if(button==0||button==1)for(var control:controls)if(control.enabled&&(button==0||control.id==WallVariantDialog.TEXTURE_JOIN||control.id==CORNER_SIZE||control.id==CORNER_SLOPE||porthole!=null&&porthole.reverseOption(control.id)||diagonal!=null&&DiagonalWallDialog.geometryOperation(control.id)||control.id==ProgrammableBlockDialog.FACE_OVERRIDES||control.id==ProgrammableBlockDialog.TEXTURE_LAYOUT||shapeState!=null&&control.id==SlabStairDialog.ORIENTATION)&&x>=control.x&&x<control.x+control.width&&y>=control.y&&y<control.y+control.height){if(shapeState!=null&&control.id==SlabStairDialog.TREAD)return button==0&&super.mouseClicked(x,y,button);action(control.id,button==1?-1:1);return true;}
         return picker!=null&&picker.click(x,y,button)||super.mouseClicked(x,y,button);
     }
     @Override public boolean keyPressed(int key,int scan,int modifiers){return picker!=null&&picker.keyPressed(key,scan,modifiers)||super.keyPressed(key,scan,modifiers);}

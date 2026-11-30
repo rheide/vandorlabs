@@ -1,8 +1,10 @@
 package com.vandorlabs.client;
 
 import com.vandorlabs.tiles.TileEntityAnimatedScreenSelector;
+import com.vandorlabs.ui.DialogControl;
 import com.vandorlabs.ui.ProgrammableBlockDialog;
 import com.vandorlabs.ui.ProgrammableDialogLayout;
+import com.vandorlabs.ui.WallVariantDialog;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.util.List;
@@ -57,11 +59,14 @@ final class CubeDialogRuntimeChecks {
             gui.setWorldAndResolution(mc,size[0],size[1]);
             ProgrammableDialogLayout p=new ProgrammableDialogLayout(size[0],size[1]);
             ProgrammableBlockDialog.State state=new ProgrammableBlockDialog.State(tile.getHousingTexture(),tile.getMainTextureLayout(),tile.getFaceTextures().enabled,tile.getFaceTextures().choices(),-1);
-            GuiButton join=button(gui,240),done=button(gui,100);
+            GuiButton join=button(gui,WallVariantDialog.TEXTURE_JOIN),done=button(gui,ProgrammableBlockDialog.DONE);
+            GuiButton texture=button(gui,ProgrammableBlockDialog.TEXTURE_LAYOUT);
             require(join.displayString.equals(tile.textureJoin().directionLabel()),"join caption");
+            require(join.x==texture.x&&join.width==texture.width&&join.y>texture.y+texture.height&&join.y-texture.y<=24,
+                    "join row directly below the texture layout");
             require(join.y+join.height<done.y,"join row stays above Done");
             java.lang.reflect.Field allButtons=net.minecraftforge.fml.relauncher.ReflectionHelper.findField(GuiScreen.class,"buttonList","field_146292_n");for(Object candidate:(List<?>)allButtons.get(gui))require(((GuiButton)candidate).id!=241,"retired parity control absent");
-            for(ProgrammableBlockDialog.Control c:ProgrammableBlockDialog.controls(p,state,"Done")){
+            for(DialogControl c:ProgrammableBlockDialog.controls(p,state,"Done",tile.textureJoin())){
                 GuiButton b=button(gui,c.id);require(b.x==c.x&&b.y==c.y&&b.width==c.width&&b.height==c.height,"actual widget bounds "+c.id);
                 require(b.displayString.equals(c.label),"actual widget label "+c.id+" "+b.displayString);
             }

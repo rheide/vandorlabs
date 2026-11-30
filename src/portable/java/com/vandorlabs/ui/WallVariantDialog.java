@@ -10,7 +10,7 @@ import java.util.TreeMap;
 
 import static com.vandorlabs.ui.DialogControl.Kind.*;
 
-/** Right-column controls shared by the wall, diagonal wall and porthole editors. */
+/** Right-column controls shared by programmable surface editors. */
 public final class WallVariantDialog {
     public static final int TEXTURE_JOIN=240, CORNER_SIZE=272, CORNER_SLOPE=273;
     public static final DialogStyle.Shell SHELL=new DialogStyle.Shell(DialogStyle.DARK.body,DialogStyle.DARK.header,24,8,5,24);
