@@ -23,15 +23,15 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <p>You can pack any registered mod item that an onboard chest normally accepts, including a machine or door as an item. Its item count, damage and saved item data travel in the chest. The chest itself must qualify for vehicle movement, and the craft must fit the normal snapshot size limit. This cargo rule applies to every row.</p>
 <details><summary>How installed blocks are checked</summary><p>When you place a block in the hull, the craft must be able to capture its block state, rotate its facing and restore its saved tile data. Some assemblies require both halves or every linked part.</p></details>
 <h2>Content mods</h2>
-<p><strong>✓</strong> indicates support for the listed families. <strong>×</strong> indicates no dedicated support or, in the restriction column, that the restriction does not apply.</p>
+<p><strong>✓</strong> indicates support for the listed families. <strong>×</strong> indicates no dedicated support or, in the restriction column, that the restriction does not apply. A blank in Doors / hatches or Transfer means that feature is inapplicable to the mod’s blocks.</p>
 <details open><summary>Column definitions</summary><dl>
 <dt>Installed on vehicle</dt><dd>The listed blocks retain their state and orientation through capture, rotation and parking. Linked assemblies must be complete. Machinery and multiblocks require explicit support.</dd>
 <dt>Turntable</dt><dd>A tick covers the listed building blocks or supported machines on a floor or ceiling Turntable. Restore snaps to the nearest quarter turn. It uses the vehicle rotation adapters. Captured machines pause, linked assemblies must fit inside the scan, and onboard transfer networks require a vehicle. On a wall mount, blocks with tile data must return to their original heading before Restore. Other blocks need a valid sideways orientation.</dd>
-<dt>Doors / hatches</dt><dd>The vehicle can carry at least one door, trapdoor or hatch family. Include both halves of two-block doors. Fence gates are listed separately among the materials.</dd>
+<dt>Doors / hatches</dt><dd>The vehicle can carry at least one door, trapdoor or hatch family. Include both halves of two-block doors. Fence gates are listed separately among the materials. This cell is blank for mods without door or hatch blocks.</dd>
 <dt>Copy handling</dt><dd>Dedicated copying support. Ordinary tile-free blocks may also work with the Copy Controller.</dd>
 <dt>Chip</dt><dd>The Synthesis Tower can learn a supported block item and reproduce its variant. Configured inventories, external capabilities and foreign block-entity data are excluded.</dd>
 <dt>Full cubes only</dt><dd>A restriction on chip samples. A tick means the adapter explicitly requires a full-cube model as well as a matching block family. See the Chip column for whether scanning is available at all.</dd>
-<dt>Transfer</dt><dd>RF, fluid or item routing works aboard the craft or through a settled Arm endpoint.</dd>
+<dt>Transfer</dt><dd>RF, fluid or item routing works aboard the craft or through a settled Arm endpoint. This cell is blank for mods without an applicable resource or transfer system. Decorative pipes and cables do not count.</dd>
 <dt>Runs aboard</dt><dd>At least one supported machine or network operates while carried. Other supported machines travel idle and resume when parked.</dd>
 </dl></details>
 <div class="matrix" role="region" aria-label="Content mod compatibility, scroll horizontally on small screens" tabindex="0"><table>
@@ -49,21 +49,21 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <tr id="mod-14"><th scope="row">Architect Mod<span class="families" id="note-14">Blueprints and tools (chest cargo)</span></th>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-15"><th scope="row">ArchitectureCraft Renovated<span class="families" id="note-15">Shaped blocks with their mounting side, rotation, mirror, inset and secondary material</span></th>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-13"><th scope="row">Carpenter’s Blocks Port <sup><a href="#note-13" aria-label="Footnote 1">1</a></sup><span class="families">Skinned blocks, slabs (including vertical) and hatches</span></th>
@@ -73,17 +73,17 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-16"><th scope="row">Chisel<span class="families" id="note-16">Carved blocks, falling variants, ice, carpets and panes</span></th>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-31"><th scope="row">Fantom’s Mad Science <sup><a href="#note-31" aria-label="Footnote 2">2</a></sup><span class="families">Single-cell lab walls, floors, glass, conduits, lights and empty lab props</span></th>
@@ -93,7 +93,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-32"><th scope="row">Futurepack Mod <sup><a href="#note-32" aria-label="Footnote 3">3</a></sup><span class="families">Panels, grating, metal, stairs, gates, fences, slabs, panes, neon bricks, ores and the composite door</span></th>
@@ -129,7 +129,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <tr id="mod-8"><th scope="row">Immersive Engineering <sup><a href="#note-8" aria-label="Footnote 6">6</a></sup><span class="families">Stone decoration, treated wood, sheet metal, storage blocks, stairs, toolboxes, posts and watermills</span></th>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
@@ -173,13 +173,13 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-22"><th scope="row">Matter Overdrive<span class="families" id="note-22">Decorative plates, beams, coils, vents, industrial glass, tritanium and ores</span></th>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
@@ -189,7 +189,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <tr id="mod-4"><th scope="row">Mekanism <sup><a href="#note-4" aria-label="Footnote 10">10</a></sup><span class="families">Cables, pipes, tubes, transporters, processing machines, factories, storage and complete Dynamic Tanks</span></th>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
@@ -199,7 +199,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <tr id="mod-5"><th scope="row">Mekanism Generators <sup><a href="#note-5" aria-label="Footnote 11">11</a></sup><span class="families">Standalone Reactor Glass</span></th>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
@@ -213,23 +213,23 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-21"><th scope="row">Modern Warfare Cubed<span class="families" id="note-21">Copper, graphite, lead, sulfur and tin ores</span></th>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-23"><th scope="row">Modular Powersuits<span class="families" id="note-23">Power Armor Tinker Table</span></th>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
@@ -249,11 +249,11 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <tr id="mod-24"><th scope="row">Nef’s Medieval Pub Decoration<span class="families" id="note-24">Tables, desks, shelves, mugs, books, fruit boxes and small props</span></th>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-25"><th scope="row">NTM Doors<span class="families" id="note-25">Concrete slabs, stairs and pillars in releases with the concrete building set</span></th>
@@ -269,7 +269,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <tr id="mod-7"><th scope="row">RFTools <sup><a href="#note-7" aria-label="Footnote 13">13</a></sup><span class="families">Power Cells, generators, crafters, logic blocks, screens, wireless redstone and storage terminals</span></th>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
@@ -279,7 +279,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <tr id="mod-30"><th scope="row">Robotic Parts<span class="families" id="note-30">Empty, unnamed component box</span></th>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
@@ -309,11 +309,11 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <tr id="mod-29"><th scope="row">Star Wars in MC<span class="families" id="note-29">Scribed and activated quartz, ore crystals, base buttons, power cells and clear glass</span></th>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-26"><th scope="row">Techguns CE<span class="families" id="note-26">Concrete, metal panels, slabs, stairs, fences, ladders, windows, lamps, sandbags and the two-half bunker door</span></th>
@@ -329,7 +329,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <tr id="mod-1"><th scope="row">Thermal Dynamics <sup><a href="#note-1" aria-label="Footnote 14">14</a></sup><span class="families">Fluiducts, Fluxducts, item ducts and their attachments</span></th>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
@@ -339,7 +339,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <tr id="mod-2"><th scope="row">Thermal Expansion <sup><a href="#note-2" aria-label="Footnote 15">15</a></sup><span class="families">Standalone machines, dynamos, Energy Cells, Fluid Tanks and Caches</span></th>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
@@ -349,7 +349,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <tr id="mod-3"><th scope="row">Thermal Foundation <sup><a href="#note-3" aria-label="Footnote 16">16</a></sup><span class="families">Glass, ores, rockwool and storage blocks</span></th>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
