@@ -208,10 +208,10 @@ final class CanopyPilotHudChecks {
 
     private static final class HudPixels {
         final int width,height;
-        final int[] rowInk;
+        final int[] rowInk,columnInk;
         int minX,minY,maxX,maxY,pixels,keylined;
         long sumX,sumY;
-        HudPixels(int width,int height){this.width=width;this.height=height;minX=width;minY=height;rowInk=new int[height];}
+        HudPixels(int width,int height){this.width=width;this.height=height;minX=width;minY=height;rowInk=new int[height];columnInk=new int[width];}
         static HudPixels inspect(java.awt.image.BufferedImage image){
             HudPixels result=new HudPixels(image.getWidth(),image.getHeight());
             int[] rgb=image.getRGB(0,0,result.width,result.height,null,0,result.width);
@@ -222,9 +222,12 @@ final class CanopyPilotHudChecks {
                 if(g<140||g-r<15||g-b<10||b<55)continue;
                 result.minX=Math.min(result.minX,x);result.maxX=Math.max(result.maxX,x);
                 result.minY=Math.min(result.minY,y);result.maxY=Math.max(result.maxY,y);
-                result.sumX+=x;result.sumY+=y;result.pixels++;result.rowInk[y]++;
+                result.sumX+=x;result.sumY+=y;result.pixels++;result.rowInk[y]++;result.columnInk[x]++;
                 if(hasOutline(rgb,result.width,x,y,g))result.keylined++;
             }
+            // A lone graded pixel outside the strokes must not enlarge the measured HUD.
+            while(result.minX<result.maxX&&result.columnInk[result.minX]<2)result.minX++;
+            while(result.maxX>result.minX&&result.columnInk[result.maxX]<2)result.maxX--;
             return result;
         }
         private static boolean hasOutline(int[] rgb,int width,int x,int y,int green){
