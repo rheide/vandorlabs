@@ -19,8 +19,8 @@ public final class GearDialog {
   public Panel(int screenWidth,int screenHeight){width=Math.min(380,screenWidth-12);height=Math.min(244,screenHeight-12);if(width<232||height<188)throw new IllegalArgumentException("Mechanism dialog needs a larger view");leftColumn=12;columnWidth=(width-36)/2;rightColumn=24+columnWidth;doneY=height-54;}
  }
  public static final class Control extends DialogControl {
-  public final Kind kind;public final int minimum,maximum;public final double value;
-  private Control(int id,int x,int y,int width,int height,String label,boolean tab,boolean enabled,Kind kind,int minimum,int maximum,double value){super(id,x,y,width,height,label,tab,enabled);this.kind=kind;this.minimum=minimum;this.maximum=maximum;this.value=value;}
+  public final GearDialog.Kind kind;public final int minimum,maximum;public final double value;
+  private Control(int id,int x,int y,int width,int height,String label,boolean tab,boolean enabled,GearDialog.Kind kind,int minimum,int maximum,double value){super(id,tab ? DialogControl.Kind.TAB : DialogControl.Kind.valueOf(kind.name()),x,y,width,height,label,enabled);this.kind=kind;this.minimum=minimum;this.maximum=maximum;this.value=value;}
  }
  private static Control button(int id,String label,boolean enabled){return new Control(id,0,0,0,20,label,false,enabled,Kind.BUTTON,0,0,0);}
  private static Control slider(int id,String label,int low,int high,double value,boolean enabled){return new Control(id,0,0,0,20,label,false,enabled,Kind.SLIDER,low,high,value);}

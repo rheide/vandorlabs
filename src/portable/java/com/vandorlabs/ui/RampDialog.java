@@ -17,8 +17,8 @@ public final class RampDialog {
  }
  public static final class Panel{public final int height;public final boolean compact;public Panel(int screenHeight){height=Math.min(HEIGHT,screenHeight-8);compact=height<HEIGHT;}public int statusY(){return height-24;}public int treadLabelY(){return compact?148:158;}}
  public static final class Control extends DialogControl{
-  public final Kind kind;public final int minimum,maximum,value;
-  private Control(int id,int x,int y,int w,int h,String text,boolean tab,boolean enabled,Kind kind,int min,int max,int value){super(id,x,y,w,h,text,tab,enabled);this.kind=kind;minimum=min;maximum=max;this.value=value;}
+  public final RampDialog.Kind kind;public final int minimum,maximum,value;
+  private Control(int id,int x,int y,int w,int h,String text,boolean tab,boolean enabled,RampDialog.Kind kind,int min,int max,int value){super(id,tab ? DialogControl.Kind.TAB : DialogControl.Kind.valueOf(kind.name()),x,y,w,h,text,enabled);this.kind=kind;minimum=min;maximum=max;this.value=value;}
  }
  private static Control c(int id,int x,int y,int w,int h,String text,boolean enabled){return new Control(id,x,y,w,h,text,false,enabled,Kind.BUTTON,0,0,0);}
  public static String offsetLabel(String title,int half){return title+" offset: "+half/2D+" blocks";}

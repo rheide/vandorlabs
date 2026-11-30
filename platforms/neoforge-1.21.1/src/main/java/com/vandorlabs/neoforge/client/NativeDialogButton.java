@@ -1,5 +1,6 @@
 package com.vandorlabs.neoforge.client;
 
+import com.vandorlabs.ui.DialogButtonSkin;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -9,12 +10,14 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Forge GuiButton artwork, half-width cropping and text colors, with native input/narration. */
 public class NativeDialogButton extends Button {
-    private static final ResourceLocation ART=ResourceLocation.parse("vandorlabs:textures/gui/source_buttons.png");
+    private static final ResourceLocation ART=ResourceLocation.parse(DialogButtonSkin.TEXTURE);
     public NativeDialogButton(int x,int y,int width,int height,Component title,OnPress press){this(x,y,width,height,title,press,DEFAULT_NARRATION);}
     private NativeDialogButton(int x,int y,int width,int height,Component title,OnPress press,CreateNarration narration){super(x,y,width,height,title,press,narration);}
-    @Override protected void renderWidget(GuiGraphics graphics,int mouseX,int mouseY,float partial){int row=!active?0:isHovered()?40:20,half=getWidth()/2;
-        graphics.blit(ART,getX(),getY(),0,row,half,getHeight(),200,60);graphics.blit(ART,getX()+half,getY(),200-half,row,half,getHeight(),200,60);
-        graphics.drawCenteredString(Minecraft.getInstance().font,getMessage(),getX()+getWidth()/2,getY()+(getHeight()-8)/2,!active?0xa0a0a0:isHovered()?0xffffa0:0xe0e0e0);
+    @Override protected void renderWidget(GuiGraphics graphics,int mouseX,int mouseY,float partial){
+        DialogButtonSkin.draw((x,y,w,h,u,v,sw,sh) -> graphics.blit(ART,x,y,w,h,u,v,sw,sh,200,60),
+                getX(),getY(),getWidth(),getHeight(),active,isHovered());
+        graphics.drawCenteredString(Minecraft.getInstance().font,getMessage(),getX()+getWidth()/2,
+                getY()+(getHeight()-8)/2,DialogButtonSkin.textColor(active,isHovered()));
     }
     public static Builder builder(Component title,OnPress press){return new Builder(title,press);}
     public static final class Builder extends Button.Builder {

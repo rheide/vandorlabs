@@ -23,8 +23,12 @@ public final class NativeDialogVisuals {
             graphics.flush();
             net.minecraft.client.Minecraft.getInstance().getTextureManager().bindForSetup(LOGO);
             net.minecraft.client.Minecraft.getInstance().getTextureManager().getTexture(LOGO).setFilter(false,false);
+            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1, 1, 1, 1);
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
             graphics.blit(LOGO,DialogStyle.logoLeft(left,width,headerHeight),DialogStyle.logoTop(top,headerHeight),0,0,w,h,w,h);
             graphics.flush();
+            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
         }
     }
     public static void tab(GuiGraphics graphics,Font font,String label,int left,int top,int width,int height,boolean enabled,int mouseX,int mouseY){
