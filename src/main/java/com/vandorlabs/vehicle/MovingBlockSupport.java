@@ -46,6 +46,7 @@ public final class MovingBlockSupport {
             }
             return true;
         }
+        if(domain.equals("industrialrenewal"))return IndustrialRenewalVehicle.supported(cell,tile);
         if(IndustrialDecorCompat.domain(domain))return IndustrialDecorCompat.supported(cell,tile);
         if(ScienceFictionBuildingCompat.domain(domain))return ScienceFictionBuildingCompat.supported(cell,tile);
         if(StructuralDecorCompat.domain(domain)){
