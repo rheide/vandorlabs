@@ -193,11 +193,7 @@ public class GuiAnimatedScreenSelector extends GuiContainer {
         int redstoneWidth=Math.min(400,xSize-24),redstoneX=layout.left+(xSize-redstoneWidth)/2;
         receiver=new ReceiverPane(40,0,mc.fontRenderer,redstoneX,layout.top+58,redstoneWidth,te.getRedstoneChannels(),RedstoneActivationButton.mode(redstoneEnabled,redstoneInverted));
         super.initGui();buttonList.clear();buttonList.add(new GuiButton(198,redstoneX,layout.top+130,redstoneWidth,20,"Transmitter..."));Keyboard.enableRepeatEvents(true);
-        int tabs=console?5:4,rows=layout.rows(true);
-        buttonList.add(layout.fullTab(90,0,tabs,"Displays"));
-        if(console)buttonList.add(layout.fullTab(91,1,tabs,"Controls"));
-        buttonList.add(layout.fullTab(console?92:91,console?2:1,tabs,"Sides"));
-        buttonList.add(layout.fullTab(console?93:92,tabs-1,tabs,"Redstone"));buttonList.add(layout.fullTab(197,tabs-2,tabs,"Frame"));
+        int rows=layout.rows(true);
         listLeft=layout.listX;listTop=guiTop+54;listRight=listLeft+layout.listWidth;listBottom=listTop+rows*HousingTextureList.ROW_HEIGHT;
         String[] ids=new String[entries.size()],labels=new String[entries.size()];
         for(int i=0;i<ids.length;i++){ids[i]=entries.get(i).option.bareId;labels[i]=entries.get(i).name;}
@@ -225,7 +221,6 @@ public class GuiAnimatedScreenSelector extends GuiContainer {
         if(textureTab==0&&!rowsPage()){if(framePane==null)framePane=new FrameAppearancePane(this,te).splitRedstone(this::openRows);framePane.initDisplay(buttonList);}
         if(activationPane==null)activationPane=new DisplayActivationPane(this,te,false);activationPane.init(layout,buttonList,textureTab,console?3:2);
         if(displayArm){
-            addArmTab();
             if(armPage()){
                 for(GuiButton button:buttonList)if(button.id!=20&&!isTopTab(button.id))button.visible=false;
                 channelField.setVisible(false);
@@ -237,30 +232,6 @@ public class GuiAnimatedScreenSelector extends GuiContainer {
 
     private static boolean isTopTab(int id){return id>=90&&id<=93||id==197||id==199||id>=650&&id<=653;}
 
-    /** Activation may expand Displays into several state tabs; reserve space for Arm afterwards. */
-    private void addArmTab(){
-        GuiButton arm=layout.fullTab(199,0,1,"Arm");arm.enabled=!armPage();
-        List<GuiButton> tabs=new ArrayList<>();
-        for(GuiButton button:buttonList)if(isTopTab(button.id))tabs.add(button);
-        tabs.sort(Comparator.comparingInt(button->button.x));
-        tabs.add(arm);
-        int available=layout.width-24-2*(tabs.size()-1),minimum=0;
-        int[] widths=new int[tabs.size()];
-        for(int index=0;index<tabs.size();index++){
-            widths[index]=fontRenderer.getStringWidth(tabs.get(index).displayString)+8;
-            minimum+=widths[index];
-        }
-        int extra=Math.max(0,available-minimum),x=layout.left+12;
-        for(int index=0;index<tabs.size();index++){
-            GuiButton button=tabs.get(index);
-            int tabWidth=minimum>available?available/tabs.size():widths[index]+extra/tabs.size();
-            if(index==tabs.size()-1)tabWidth=layout.left+layout.width-12-x;
-            button.x=x;button.y=layout.top+30;button.width=tabWidth;
-            button.displayString=fontRenderer.trimStringToWidth(button.displayString,Math.max(0,tabWidth-4));
-            x+=tabWidth+2;
-        }
-        buttonList.add(arm);
-    }
     private void refreshTabs(){for(GuiButton b:buttonList)if(b.id==197)b.enabled=!framePage();for(GuiButton b:buttonList)if(b.id>=90 && b.id<=(console?93:92))b.enabled=b.id-90!=textureTab;}
 
     private String diagonalShapeLabel(){return "Profile: "+(te.isShallowDiagonalScreen()?"Shallow":"Full");}

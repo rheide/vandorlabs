@@ -1,6 +1,8 @@
 package com.vandorlabs.client;
 
 import com.vandorlabs.tiles.TileEntityAnimatedScreenSelector;
+import com.vandorlabs.ui.ScreenNotebook;
+import com.vandorlabs.ui.DialogControl;
 import com.vandorlabs.network.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
@@ -17,28 +19,30 @@ final class DisplayActivationPane {
         this.layout=layout;int mode=tile.activationMode();
         active=mode>0&&page==tile.activationSurfaceSlot();
         if(active&&(selected<0||mode==1&&selected!=0&&selected!=3))selected=mode==1?3:0;
-        List<GuiButton> tabs=new ArrayList<>();for(GuiButton b:buttons)if(b.id>=90&&b.id<=93||b.id==197)tabs.add(b);
-        tabs.sort(Comparator.comparingInt(b->b.x));buttons.removeAll(tabs);
-        List<GuiButton> all=new ArrayList<>();
-        for(GuiButton tab:tabs)if(tab.id==90+tile.activationSurfaceSlot()&&mode>0){for(int s=0;s<4;s++)if(mode==2||s==0||s==3){GuiButton b=new DialogTabButton(650+s,0,0,0,18,mode==1?(s==0?"Off":"On"):new String[]{"0","1-5","6-10","11-15"}[s]);b.enabled=!active||s!=selected;all.add(b);}}else all.add(tab);
-        if(mode==0)buttons.addAll(all);
-        else {
-            int available=layout.width-24-2*(all.size()-1),minimum=0;int[] widths=new int[all.size()];
-            for(int i=0;i<all.size();i++){widths[i]=Math.max(14,Minecraft.getMinecraft().fontRenderer.getStringWidth(all.get(i).displayString)+4);minimum+=widths[i];}
-            int extra=Math.max(0,available-minimum),x=layout.left+12;
-            for(int i=0;i<all.size();i++){GuiButton b=all.get(i);b.x=x;b.y=layout.top+30;b.width=widths[i]+extra/all.size()+(i<extra%all.size()?1:0);x+=b.width+2;buttons.add(b);}
+        boolean paired=redstonePage==3, upperFirst=tile.activationSurfaceSlot()==1;
+        boolean primaryControls=upperFirst || input && !(tile.getBlockType() instanceof com.vandorlabs.blocks.BlockDiagonalHalfConsole);
+        int selectedTab=page==10?ScreenNotebook.FRAME:page==11?ScreenNotebook.ARM:
+                page==redstonePage?ScreenNotebook.REDSTONE:page==redstonePage-1?ScreenNotebook.SIDES:90+page;
+        for(DialogControl c:ScreenNotebook.tabs(layout.shared(),primaryControls,paired,upperFirst,
+                tile instanceof com.vandorlabs.tiles.TileEntityDisplayArm,selectedTab,tile.activationSurfaceSlot(),mode,selected).controls()){
+            int id=c.id>=ScreenNotebook.STATE?650+c.id-ScreenNotebook.STATE:c.id==ScreenNotebook.FRAME?197:
+                    c.id==ScreenNotebook.ARM?199:c.id==ScreenNotebook.SIDES?90+redstonePage-1:
+                    c.id==ScreenNotebook.REDSTONE?90+redstonePage:c.id;
+            buttons.add(ForgeDialogWidgets.button(new DialogControl(id,c.kind,c.x,c.y,c.width,c.height,c.label,c.enabled)));
         }
         if(page==redstonePage){for(GuiButton b:buttons)if(b.id==0){b.visible=false;GuiButton activation=new net.minecraftforge.fml.client.config.GuiButtonExt(640,b.x,b.y,b.width-84,20,"Activation: "+new String[]{"Disabled","Digital","Analog"}[mode]);buttons.add(activation);buttons.add(new GuiButton(641,b.x+b.width-80,b.y,80,20,tile.isRedstoneInverted()?"Signal: Low":"Signal: High"));break;}}
         if(!active)return;
-        for(GuiButton b:buttons)if(!(b.id>=90&&b.id<=93||b.id==197||b.id>=650&&b.id<=653||b.id==20||b.id==30||b.id==3004))b.visible=false;
+        for(GuiButton b:buttons)if(!(b.id>=90&&b.id<=93||b.id==197||b.id==199||b.id>=650&&b.id<=653||b.id==20||b.id==30||b.id==3004))b.visible=false;
         picker=new HousingTextureList(layout.listX,layout.top+54,layout.listWidth,tile.activationTexture(selected),8,null,
             value->HousingTextureList.generalTexture(value)||(input?ScreenTextureList.artwork(value,true):HousingTextureList.displayTexture(value)))
             .visibleRows(layout.rows(true)).keepView(picker).custom(value->save(value,tile.activationPlayback(selected),tile.activationSpeed(selected)));
         if(pickerState!=selected||pickerMode!=mode)picker.revealSelected();
         pickerState=selected;pickerMode=mode;
         boolean sharedRows=tile.activation.texture(selected)<0&&tile.baseSurfaceTexture(tile.activationSurfaceSlot())==TileEntityAnimatedScreenSelector.REDSTONE_SURFACE;
-        for(int i=0;i<3;i++){GuiButton b=layout.choice(660+i,i,3,66,new String[]{"Off","Static","Animated"}[i]);b.enabled=!sharedRows&&tile.activationPlayback(selected)!=i;buttons.add(b);b=layout.choice(663+i,i,3,100,new String[]{"Slow","Normal","Fast"}[i]);b.enabled=!sharedRows&&tile.activationSpeed(selected)!=i;buttons.add(b);}
-        int resetY=input?(buttons.stream().anyMatch(b->b.id==30&&b.visible)?152:128):148;GuiButton inherit=layout.control(666,resetY,"Use Shared Artwork");inherit.enabled=tile.activation.texture(selected)>=0;buttons.add(inherit);
+        boolean sizeChoice=buttons.stream().anyMatch(b->b.id==30&&b.visible);
+        for(DialogControl c:ScreenNotebook.stateControls(layout.shared(),tile.activationPlayback(selected),
+                tile.activationSpeed(selected),sharedRows,tile.activation.texture(selected)>=0,input,sizeChoice).controls())
+            if(c.kind!=DialogControl.Kind.LABEL)buttons.add(ForgeDialogWidgets.button(c));
     }
     boolean action(GuiButton button){
         if(button.id>=650&&button.id<=653){selected=button.id-650;return true;}
