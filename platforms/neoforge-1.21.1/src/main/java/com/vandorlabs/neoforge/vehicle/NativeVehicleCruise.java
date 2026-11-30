@@ -19,16 +19,28 @@ final class NativeVehicleCruise {
     static final int SKY_OFFSET = 4096;
     private static final int DESTINATION_RADIUS = 4;
     private final NativeGroundVehicle craft;
+    private final NativeFlightTerrain arrivalTerrain;
+    private boolean approaching;
     private double x, z;
     private NativeCruiseTerrain pending;
     private int nextPixel, publishedX, publishedZ, publishedStep;
 
-    NativeVehicleCruise(NativeGroundVehicle craft) { this.craft = craft; }
+    NativeVehicleCruise(NativeGroundVehicle craft) {
+        this.craft = craft;
+        arrivalTerrain = new NativeFlightTerrain(craft);
+    }
 
     boolean active() { return craft.getEntityData().get(NativeGroundVehicle.CRUISE_ROUTE).getY() == 1; }
     double altitude() { return craft.getY() - (active() ? SKY_OFFSET : 0); }
     double x() { return !active() ? craft.getX() : craft.level().isClientSide ? craft.getEntityData().get(NativeGroundVehicle.CRUISE_ROUTE).getX() : x; }
     double z() { return !active() ? craft.getZ() : craft.level().isClientSide ? craft.getEntityData().get(NativeGroundVehicle.CRUISE_ROUTE).getZ() : z; }
+
+    boolean approaching() { return approaching; }
+
+    void closeArrival() {
+        approaching = false;
+        arrivalTerrain.close();
+    }
 
     boolean allowsTransit() { return craft.level().dimension() == Level.OVERWORLD; }
 
@@ -45,15 +57,29 @@ final class NativeVehicleCruise {
         if (!(craft.level() instanceof ServerLevel level) || !active()) return;
         var border = level.getWorldBorder();
         double height = Math.min(FlightEnvelope.MAX_ALTITUDE, altitude() + motion.y);
-        if (height <= FlightEnvelope.WORLD_CEILING) {
-            arrive(level);
-            return;
-        }
         // Reserve room for the complete hull when the logical route approaches the world border.
         double margin = Math.min(48, border.getSize() * .2);
         x = Mth.clamp(x + motion.x, border.getMinX() + margin, border.getMaxX() - margin);
         z = Mth.clamp(z + motion.z, border.getMinZ() + margin, border.getMaxZ() - margin);
-        if (craft.tickCount % 3 == 0) publishRoute();
+        boolean descendingToGround = motion.y <= 0 && height <= FlightEnvelope.CRUISE_ALTITUDE;
+        if (height <= FlightEnvelope.WORLD_CEILING || approaching && motion.y <= 0 || descendingToGround) {
+            publishRoute();
+            var bounds = craft.getBoundingBox().move(x - craft.getX(), 0, z - craft.getZ()).inflate(1e-5);
+            boolean ready = arrivalTerrain.arrivalReady(level, x, z, bounds, motion);
+            if (height <= FlightEnvelope.WORLD_CEILING || approaching) {
+                approaching = true;
+                if (ready) {
+                    arrive(level);
+                    return;
+                }
+                // Keep the geographic route and its saved altitude valid while the moving destination warms.
+                double bottomOffset = Math.max(0, craft.getY() - craft.getBoundingBox().minY);
+                height = Math.max(FlightEnvelope.WORLD_CEILING + bottomOffset + .01, height);
+            }
+        } else {
+            closeArrival();
+            if (craft.tickCount % 3 == 0) publishRoute();
+        }
         craft.setPos(craft.getX(), SKY_OFFSET + height, craft.getZ());
         NativeVehicleObservers.updateCruise(craft);
         updateTerrain(level, height);
@@ -95,14 +121,13 @@ final class NativeVehicleCruise {
         var chunks = level.getChunkSource();
         var center = new ChunkPos(BlockPos.containing(x, level.getMinBuildHeight(), z));
         chunks.addRegionTicket(TicketType.POST_TELEPORT, center, DESTINATION_RADIUS, craft.getId());
-        var offset = craft.getBoundingBox().move(x - craft.getX(), 0, z - craft.getZ());
-        if (!NativeVehicleHull.loadedColumns(level, offset.inflate(1e-5))) return;
         double bottomOffset = Math.max(0, craft.getY() - craft.getBoundingBox().minY);
         craft.getEntityData().set(NativeGroundVehicle.CRUISE_ROUTE, BlockPos.ZERO);
         NativeVehicleObservers.removeCruise(craft);
         pending = null;
         publishedStep = 0;
         relocate(x, level.getMaxBuildHeight() + bottomOffset + .01, z);
+        closeArrival();
     }
 
     private void publishRoute() {
@@ -144,6 +169,7 @@ final class NativeVehicleCruise {
     }
 
     void restore(Route state) {
+        closeArrival();
         craft.getEntityData().set(NativeGroundVehicle.CRUISE_ROUTE, BlockPos.ZERO);
         if (state == null) return;
         double altitude = craft.getY() - SKY_OFFSET;

@@ -145,6 +145,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     @Override public void onRemovedFromLevel() {
         if (resources != null) resources.closeOutputs();
         flightTerrain.close();
+        cruise.closeArrival();
         NativeVehicleObservers.removeCruise(this);
         super.onRemovedFromLevel();
     }
@@ -229,6 +230,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
     public float groundClearance() { return highFlight() || flightAltitude() >= FlightEnvelope.WORLD_CEILING ? -1 : entityData.get(CLEARANCE); }
     public boolean highFlight() { return cruise.active(); }
+    boolean approachingTerrain() { return cruise.approaching(); }
     public double flightAltitude() { return cruise.altitude(); }
     public double routeX() { return cruise.x(); }
     public double routeZ() { return cruise.z(); }
@@ -1120,13 +1122,17 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     private void flightDescent(double ceiling) {
-        speed = approach(speed, 0, Math.max(.09, speed / 15));
         elevatorRate = rollRate = 0;
         approachClearance = Double.NaN;
         boolean landing = flightPhase == LANDING;
         boolean cruiseRecovery = flightPhase == CRUISE_RETURN_HOVER;
         boolean resumeHover = cruiseRecovery || flightPhase == RETURN_HOVER;
         float bank = AircraftAttitude.levelBank(hullBank());
+        if (cruise.active() && landing && ceiling == 0 && emergencyOwner == null && pilot() != null) {
+            cruiseGlide(bank);
+            return;
+        }
+        speed = approach(speed, 0, Math.max(.09, speed / 15));
         float pitch = (float)approach(hullPitch(), 0, 1.5);
         if (cruise.active()) {
             double target = landing || resumeHover ? FlightEnvelope.REENTRY_ALTITUDE : ceiling;
@@ -1152,6 +1158,21 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         setOnGround(grounded);
         setDeltaMovement(Vec3.ZERO);
         if (grounded && (landing || resumeHover)) finishFlight(resumeHover ? HOVER : TAXI);
+    }
+
+    private void cruiseGlide(float bank) {
+        float pitch = AircraftAttitude.recoveryPitch(hullPitch(), hullPitch(), 0, true);
+        double target = FlightTuning.GLIDE_SPEED + Math.min(FlightTuning.GLIDE_DIVE_MAX_GAIN,
+                Math.max(0, -pitch) * FlightTuning.GLIDE_DIVE_GAIN_PER_DEGREE);
+        double deceleration = Math.min(FlightTuning.MAX_FLIGHT_DECELERATION,
+                FlightTuning.FLIGHT_DECELERATION + Math.max(0, speed - target) * FlightTuning.FLIGHT_DECELERATION_PER_EXCESS);
+        speed = approach(speed, target, speed < target ? FlightTuning.GLIDE_ACCELERATION : deceleration);
+        double drop = AircraftAttitude.bankSink(Math.toRadians(bank), speed) - Math.sin(Math.toRadians(pitch)) * speed;
+        speed = FlightEnvelope.descentSpeed(speed, flightAltitude(), Math.max(.06, drop));
+        var travel = NativeVehicleHull.rotate(new Vec3(facing().getStepX() * speed, 0, facing().getStepZ() * speed),
+                getYRot(), pitch, facing());
+        flightMove(new Vec3(travel.x, Math.min(-.06, travel.y - AircraftAttitude.bankSink(Math.toRadians(bank), speed)), travel.z),
+                getYRot(), pitch, bank, false);
     }
 
     private void finishFlight(int nextMode) {

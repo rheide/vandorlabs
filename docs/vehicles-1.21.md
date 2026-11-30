@@ -42,13 +42,15 @@ the reduction from lift plates, effective weight, and the highest altitude the c
 Select Flight from Vehicle Status. On a runway, build forward speed and then hold **S**
 to raise the nose. **W** lowers it and **A/D** steer. Above Y=256 the pilot sees a
 seed map of the Overworld and the instruments follow the aircraft’s geographic
-coordinates. The departure area stays loaded while occupied. Terrain along the
-route can stay unloaded until the craft descends at its destination. An aircraft
-with sufficient thrust reaches Y=10,000 and up to 15 blocks per tick (300 m/s).
+coordinates. The departure area stays loaded while occupied. The aircraft keeps
+moving as the server prepares the terrain around it and ahead of its heading for
+reentry. Terrain along the high-altitude route can stay unloaded. An aircraft with
+sufficient thrust reaches Y=10,000 and up to 15 blocks per tick (300 m/s).
 Airspeed increases gradually above Y=256. At the same altitude, a larger thrust reserve
 relative to the loaded craft’s effective weight allows a higher cruise speed. If thrust
 falls below takeoff requirements in high cruise, a hover-capable craft levels
-out around Y=200, or above higher terrain. A Maxwell-only craft lands.
+out around Y=200, or above higher terrain. A Maxwell-only craft glides into reentry
+with a pilot aboard after it loses power, then descends to land.
 
 ![A native Maxwell aircraft in high cruise with the seed terrain below and the afterburner lit](images/gallery/native-maxwell-cruise.png)
 

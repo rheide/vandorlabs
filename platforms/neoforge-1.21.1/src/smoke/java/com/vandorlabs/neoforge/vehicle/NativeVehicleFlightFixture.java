@@ -25,6 +25,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -62,6 +63,10 @@ public final class NativeVehicleFlightFixture {
     private static double expectedRoll, rollStart, rollEnd;
     private static double lastRouteX, lastRouteZ, peakSpeed;
     private static boolean reachedTarget;
+    private static final String ARRIVAL = System.getProperty("vandorlabs.vehicleFlightArrival", "");
+    private static Vec3 arrivalStart, lastArrival;
+    private static int movingArrivalTicks;
+    private static final java.util.Set<ChunkPos> WARM_ARRIVAL_CHUNKS = new java.util.HashSet<>();
     private static boolean aheadReady;
     private static float priorPitch, priorBank;
     public static final BlockPos SPEED_FULL = new BlockPos(0, 1, 2);
@@ -405,9 +410,11 @@ public final class NativeVehicleFlightFixture {
             }
             case REENTRY -> {
                 if (craft.highFlight() && craft.flightAltitude() < descendingFrom - 2 && craft.flightAltitude() > 300) {
+                    if (!ARRIVAL.isEmpty() && arrivalStart == null) prepareArrivalProbe(world);
                     craft.setPos(craft.getX(), NativeVehicleCruise.SKY_OFFSET + 258.0, craft.getZ());
                     craft.setOldPosAndRot();
                 }
+                if (arrivalStart != null) checkArrival(world);
                 if (craft.highFlight()) return;
                 require(!craft.chunkPosition().equals(departure) && actor.getVehicle() == craft
                         && craft.getY() >= world.getMaxBuildHeight(), "bounded destination reentry relocates the actual mounted pilot");
@@ -456,6 +463,52 @@ public final class NativeVehicleFlightFixture {
                 System.out.println("[vandorlabs][vehicle-flight-player] server PASS formed Maxwell runway high transit no route chunk loads reentry fuel-loss landing");
             }
         }
+    }
+
+    private static void prepareArrivalProbe(ServerLevel world) {
+        arrivalStart = new Vec3(craft.routeX(), 0, craft.routeZ());
+        lastArrival = arrivalStart;
+        var center = new ChunkPos(BlockPos.containing(arrivalStart));
+        require(world.getChunkSource().getChunkNow(center.x, center.z) == null, "remote arrival starts outside resident terrain");
+        if (ARRIVAL.equals("warm")) {
+            var movement = craft.getDeltaMovement().multiply(1, 0, 1).normalize();
+            for (int step = 0; step <= 5; step++) {
+                var heading = arrivalStart.add(movement.scale(step * 16));
+                var chunk = new ChunkPos(BlockPos.containing(heading));
+                for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+                    var warm = new ChunkPos(chunk.x + x, chunk.z + z);
+                    if (WARM_ARRIVAL_CHUNKS.add(warm)) {
+                        world.setChunkForced(warm.x, warm.z, true);
+                        world.getChunk(warm.x, warm.z);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void checkArrival(ServerLevel world) {
+        var current = new Vec3(craft.routeX(), 0, craft.routeZ());
+        if (craft.highFlight()) {
+            if (craft.approachingTerrain()) {
+                require(current.distanceToSqr(lastArrival) > .0025 && actor.getVehicle() == craft,
+                        "a seated aircraft advances its route while native terrain is pending");
+                require(craft.flightAltitude() > FlightEnvelope.WORLD_CEILING, "waiting pose stays within saved geographic flight");
+                movingArrivalTicks++;
+            }
+            lastArrival = current;
+            return;
+        }
+        var heading = craft.getDeltaMovement().multiply(1, 0, 1).normalize();
+        var ahead = new ChunkPos(BlockPos.containing(current.add(heading.scale(32))));
+        require(world.getChunkSource().getChunkNow(ahead.x, ahead.z) != null, "two chunks ahead are ready on the first physical frame");
+        require(current.distanceToSqr(lastArrival) > .0025 && current.distanceToSqr(arrivalStart) > .0025,
+                "the handoff tick preserves forward progress");
+        require(ARRIVAL.equals("cold") ? movingArrivalTicks > 0 : movingArrivalTicks == 0,
+                "expected terrain readiness class " + ARRIVAL + " with waiting ticks=" + movingArrivalTicks);
+        for (var chunk : WARM_ARRIVAL_CHUNKS) world.setChunkForced(chunk.x, chunk.z, false);
+        WARM_ARRIVAL_CHUNKS.clear();
+        System.out.println("[vandorlabs][vehicle-flight-player] " + ARRIVAL + " moving terrain handoff PASS waiting="
+                + movingArrivalTicks + " blocks=" + current.distanceTo(arrivalStart));
     }
 
     private static void tickThrusterFlight(net.minecraft.server.level.ServerLevel world) {

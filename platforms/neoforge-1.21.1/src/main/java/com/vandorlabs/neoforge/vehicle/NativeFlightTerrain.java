@@ -6,10 +6,13 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 /** Keep a short, bounded strip of terrain ready ahead of the physical aircraft. */
 final class NativeFlightTerrain {
@@ -59,6 +62,34 @@ final class NativeFlightTerrain {
                 if (level.getWorldBorder().isWithinBounds(chunk)) required.add(chunk);
             }
         }
+        request(level, required);
+    }
+
+    /** Warm the destination hull and two columns of usable terrain in its direction of travel. */
+    boolean arrivalReady(ServerLevel level, double x, double z, AABB hull, Vec3 motion) {
+        var required = new LinkedHashSet<ChunkPos>();
+        var before = new ChunkPos(BlockPos.containing(hull.minX, 0, hull.minZ));
+        var after = new ChunkPos(BlockPos.containing(hull.maxX, 0, hull.maxZ));
+        var speed = motion.horizontalDistance();
+        double dx = speed < .05 ? 0 : motion.x / speed;
+        double dz = speed < .05 ? 0 : motion.z / speed;
+        var lead = new ChunkPos(BlockPos.containing(x + 32 * dx, 0, z + 32 * dz));
+        var center = new ChunkPos(BlockPos.containing(x, 0, z));
+        if (level.getWorldBorder().isWithinBounds(lead)) required.add(lead);
+        required.add(center);
+        for (int chunkX = before.x; chunkX <= after.x; chunkX++) {
+            for (int chunkZ = before.z; chunkZ <= after.z; chunkZ++) {
+                required.add(new ChunkPos(chunkX, chunkZ));
+            }
+        }
+        var next = new ChunkPos(BlockPos.containing(x + 16 * dx, 0, z + 16 * dz));
+        if (level.getWorldBorder().isWithinBounds(next)) required.add(next);
+        request(level, required);
+        var chunks = level.getChunkSource();
+        return required.stream().allMatch(chunk -> chunks.getChunkNow(chunk.x, chunk.z) != null);
+    }
+
+    private void request(ServerLevel level, Set<ChunkPos> required) {
         var chunks = level.getChunkSource();
         held.removeIf(chunk -> {
             if (required.contains(chunk)) return false;
