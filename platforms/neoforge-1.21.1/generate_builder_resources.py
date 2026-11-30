@@ -8,8 +8,12 @@ from PIL import Image
 ROOT=Path(__file__).resolve().parents[2]
 OUT=Path(__file__).resolve().parent/'build/generated/builder-resources'
 IDS=('synthesis_tower','assembly_press','enclosed_gantry')
+SOURCE=ROOT/'src/main/resources/assets/vandorlabs'
+MAXWELL_SOURCE=SOURCE/'models/block/longburn_drive/longburn_drive'
+MAXWELL_BELLS=tuple(path.relative_to(MAXWELL_SOURCE).with_suffix('').as_posix()
+                    for path in sorted(MAXWELL_SOURCE.glob('maxwell_v2/*/*/*_minecraft.obj')))
 DRIVES={
-    'longburn_drive':('maxwell_body','drive_lights','active/drive_lights'),
+    'longburn_drive':('maxwell_body','drive_lights','active/drive_lights')+MAXWELL_BELLS,
     'meridian_core':('static','active/drive_body','active/drive_lights'),
     'vector_fold_array':('static','active/static'),
     'paladyne_navigation_computer':tuple(mode+'/complete' for mode in ('off','idle','computing')),
@@ -17,8 +21,6 @@ DRIVES={
     'oculus_drive':tuple(mode+'/parts/'+part for mode in ('standby','charging','active')
                          for part in ('static','field','shutter_upper','shutter_lower')),
 }
-SOURCE=ROOT/'src/main/resources/assets/vandorlabs'
-
 def main():
     if OUT.exists():shutil.rmtree(OUT)
     assets=OUT/'assets/vandorlabs';textures={};shared={};manifest={}
@@ -119,7 +121,7 @@ def main():
     write(assets/'blockstates/constructor_part.json',{'variants':{'':{'model':'vandorlabs:block/builders/empty'}}})
     # Dynamic fabrication uses the same exact RF/Item Port sprites as the static finished preview.
     for name in ('power_in_on','power_in_off','matter_in_off','matter_out_off','fluid_in_off'):texture('vandorlabs:blocks/resource_ports/'+name)
-    for name in ('maxwell_gauge','maxwell_gauge_bar'):texture('vandorlabs:blocks/longburn_drive/'+name)
+    for name in ('maxwell_gauge','maxwell_gauge_bar','maxwell_bell_heat'):texture('vandorlabs:blocks/longburn_drive/'+name)
     write(assets/'data/native_builders.json',{'designs':manifest,'textures':textures,'shared':shared})
     # Fail unexpected overlaps across the complete generated tree and canonical resources.
     # Known shared textures above are omitted only after exact-byte validation.

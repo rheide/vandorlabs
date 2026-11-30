@@ -40,13 +40,18 @@ def main():
             path=Path(part+'.obj')
             assert (assets/'models/block/drives'/design/path).read_bytes()==(SOURCE/'models/block'/source_spec['model']/path).read_bytes()
     assert drive_specs['longburn_drive']['surfaces']==[] and drive_specs['longburn_drive']['chip_anchor'] is None
-    assert set(drive_specs['longburn_drive']['meshes'])=={'maxwell_body','drive_lights','active/drive_lights'}
-    assert {'vandorlabs:blocks/longburn_drive/maxwell_'+part for part in ('casing','gauge','gauge_bar')} <= manifest['textures'].keys()
+    bells={f'maxwell_v2/{variant}/{size}/{part}_minecraft'
+           for variant in ('01_exposed_bell','03_armored_bell')
+           for size in ('3x3x4','4x4x5','5x5x7','6x6x8','9x9x12') for part in ('body','lights')}
+    assert set(drive_specs['longburn_drive']['meshes'])=={'maxwell_body','drive_lights','active/drive_lights'}|bells
+    assert {'vandorlabs:blocks/longburn_drive/maxwell_'+part for part in ('casing','gauge','gauge_bar','bell_heat')} <= manifest['textures'].keys()
     assert 'vandorlabs:blocks/resource_ports/fluid_in_off' in manifest['shared']
     maxwell_sprites=assets/'textures/blocks/longburn_drive'
     for name,resolution in (('casing',64),('gauge',64),('gauge_bar',16)):
         with Image.open(maxwell_sprites/f'maxwell_{name}.png') as image:
             assert image.size==(resolution,resolution)
+    source_heat=ROOT/'texture-packs/additional/assets/vandorlabs/textures/blocks/longburn_drive/maxwell_bell_heat.png.mcmeta'
+    assert (maxwell_sprites/source_heat.name).read_bytes()==source_heat.read_bytes()
     expected_loot={design+'_core.json' for design in IDS}|{row['block']+'.json' for row in drive_specs.values()}
     assert {p.name for p in (OUT/'data/vandorlabs/loot_table/blocks').glob('*.json')}==expected_loot
     assert not list(OUT.rglob('recipe')) and not list(OUT.rglob('recipes'))
