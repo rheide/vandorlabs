@@ -124,6 +124,7 @@ final class VehicleFlightClientChecks {
             NBTTagCompound data=VehicleTileData.translated(member.writeToNBT(new NBTTagCompound()),offset);
             cells.add(new VehicleStructure.Cell(at.add(offset),world.getBlockState(at),data));
         }
+        if(Boolean.getBoolean("vandorlabs.segmentedFlightOnly"))SegmentedFlightChecks.install(cells);
         EntityGroundVehicle craft=new EntityGroundVehicle(world);
         craft.install(new VehicleStructure(cells,SEAT,EnumFacing.NORTH,4));
         craft.setPosition(ORIGIN.getX(),ORIGIN.getY(),ORIGIN.getZ());
@@ -231,6 +232,12 @@ final class VehicleFlightClientChecks {
             }
             climbY=craft.posY;
             next();return false;
+        }
+        if(stage==4&&Boolean.getBoolean("vandorlabs.segmentedFlightOnly")){
+            return SegmentedFlightChecks.tick(craft,()->mc.getIntegratedServer().callFromMainThread(()->{
+                EntityGroundVehicle actual=server(mc);
+                return actual.flying()&&actual.signals.click(SegmentedFlightChecks.SWITCH,player(mc));
+            }));
         }
         if(stage==4&&frame>=23){
             if(craft.posY<=climbY+1&&frame<60)return false;

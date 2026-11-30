@@ -127,6 +127,19 @@ public final class SegmentedDoorTile extends TileEntity implements net.minecraft
         List<SegmentedDoorTile> roots;
         try{roots=columns();}catch(IllegalArgumentException tooWide){return;}
         boolean changed=false;for(SegmentedDoorTile root:roots)changed|=root.powerHandledRevision!=root.powerRevision;if(!changed)return;
+        applyPower(roots);
+    }
+
+    /** The physical server owns carried motion. VehicleWorld itself is a read-only view. */
+    public List<SegmentedDoorTile> refreshVehiclePower(){
+        if(!(world instanceof com.vandorlabs.vehicle.VehicleWorld)||physicalClient())return Collections.emptyList();
+        List<SegmentedDoorTile> roots;
+        try{roots=columns();}catch(IllegalArgumentException incomplete){return Collections.emptyList();}
+        applyPower(roots);
+        return roots;
+    }
+
+    private void applyPower(List<SegmentedDoorTile> roots){
         boolean signal=false,enabled=false;
         List<SegmentedDoorTile> loaded;try{loaded=members(roots);}catch(IllegalArgumentException incomplete){return;}
         for(SegmentedDoorTile member:loaded){enabled|=member.localRedstone||!member.channels.isEmpty();signal|=member.channelSignal||member.localRedstone&&world.isBlockPowered(member.pos);}

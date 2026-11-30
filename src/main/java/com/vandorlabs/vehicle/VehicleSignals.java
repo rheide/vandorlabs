@@ -3,6 +3,7 @@ package com.vandorlabs.vehicle;
 import com.vandorlabs.blocks.*;
 import com.vandorlabs.tiles.*;
 import com.vandorlabs.redstone.*;
+import com.vandorlabs.segmented.SegmentedDoorTile;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.math.*;
@@ -16,6 +17,8 @@ public final class VehicleSignals {
     final VehicleResources resources;
     private final Map<RedstoneChannelMember,Link> links=new IdentityHashMap<>();
     private final Set<BlockPos> dirty=new LinkedHashSet<>();
+    private boolean hasLocalSegmentedDoors;
+    private final Set<SegmentedDoorTile> pendingSegmentedDoors=new LinkedHashSet<>();
     private final Map<Link,Integer> deferredLevels=new IdentityHashMap<>();
     private final Set<RedstoneScreenContents.Row> screenPulses=Collections.newSetFromMap(new IdentityHashMap<>());
     private boolean detached;
@@ -73,6 +76,11 @@ public final class VehicleSignals {
             if(craft.transferInProgress){deferredLevels.put(this,level);return;}
             TileEntity tile=source.channelTile();BlockPos pos=tile.getPos();
             if(tile instanceof TileEntityCanopy){TileEntityCanopy canopy=(TileEntityCanopy)tile;if(canopy.large.redstone && canopy.targetOpen!=((level>0)==canopy.large.activateOnPower))VehicleCanopies.toggle(craft,pos);}
+            else if(tile instanceof SegmentedDoorTile){
+                SegmentedDoorTile section=(SegmentedDoorTile)tile;
+                section.setChannelSignal(level>0);
+                pendingSegmentedDoors.add(section.root());
+            }
             else if(tile instanceof TileEntityLandingGear){TileEntityLandingGear gear=(TileEntityLandingGear)tile;if(gear.getMode()!=0){
                 IBlockState state=craft.view.getBlockState(pos);boolean extend=gear.getMode()==1?level>0:level==0;
                 if(state.getValue(BlockTelescopicLandingGear.EXTENDED)!=extend)VehicleLandingGear.setExtended(craft,pos,extend);
@@ -152,6 +160,7 @@ public final class VehicleSignals {
         revision=craft.view.tileRevision;
         cockpits.clear();
         maxwellEngines.clear();
+        hasLocalSegmentedDoors=false;
         tokenSlots.clear();securityDoors.clear();wirelessPorts.clear();storageOutputs.clear();
         Set<RedstoneChannelMember> wanted=Collections.newSetFromMap(new IdentityHashMap<>());
         for(TileEntity tile:craft.view.tiles.values()){
@@ -160,6 +169,12 @@ public final class VehicleSignals {
             if(!vehicleAdapterActive(tile))continue;
             for(StorageChannelOutput storage:StorageChannelOutput.all(tile))
                 if(!storage.transmittedChannels().isEmpty()){add(wanted,storage);storageOutputs.add(storage);}
+            if(tile instanceof SegmentedDoorTile){
+                SegmentedDoorTile section=(SegmentedDoorTile)tile;
+                add(wanted,section);
+                hasLocalSegmentedDoors|=section.localRedstone;
+                if(section.isRoot())pendingSegmentedDoors.add(section);
+            }
             if(tile instanceof com.vandorlabs.tiles.TileEntityAPU)add(wanted,(RedstoneChannelMember)tile);
             if(tile instanceof TileEntityWirelessRedstone)wirelessPorts.add((TileEntityWirelessRedstone)tile);
             if(tile instanceof TileEntitySpaceDoor&&((TileEntitySpaceDoor)tile).isSecurityRoot())securityDoors.add((TileEntitySpaceDoor)tile);
@@ -216,7 +231,7 @@ public final class VehicleSignals {
         com.vandorlabs.navigation.NavigationVehicle.tick(craft);
         flush();
     }
-    public void close(){detached=true;for(Link link:links.values())RedstoneChannels.unregister(link);links.clear();deferredLevels.clear();dirty.clear();releases.clear();screenPulses.clear();pendingThrusters.clear();resources.close();}
+    public void close(){detached=true;for(Link link:links.values())RedstoneChannels.unregister(link);links.clear();pendingSegmentedDoors.clear();deferredLevels.clear();dirty.clear();releases.clear();screenPulses.clear();pendingThrusters.clear();resources.close();}
     public void open(){detached=false;revision=-1;}
     public void persist(){if(!craft.world.isRemote && !detached){
         resources.flushChanges(dirty,true);
@@ -323,7 +338,27 @@ public final class VehicleSignals {
         if(tile instanceof com.vandorlabs.coupler.TileCoupler)return ((com.vandorlabs.coupler.TileCoupler)tile).currentData(original);
         return VehicleTileData.retainCapabilities(original,tile.writeToNBT(new NBTTagCompound()));
     }
+    private void queueLocalSegment(BlockPos pos){
+        TileEntity tile=craft.view.getTileEntity(pos);
+        if(tile instanceof SegmentedDoorTile&&((SegmentedDoorTile)tile).localRedstone)
+            pendingSegmentedDoors.add(((SegmentedDoorTile)tile).root());
+    }
+
     private void flush(){
+        if(hasLocalSegmentedDoors)for(BlockPos source:dirty){
+            if(!craft.view.getBlockState(source).canProvidePower())continue;
+            for(net.minecraft.util.EnumFacing side:net.minecraft.util.EnumFacing.values()){
+                BlockPos neighbor=source.offset(side);
+                queueLocalSegment(neighbor);
+                if(craft.view.getBlockState(neighbor).isNormalCube())
+                    for(net.minecraft.util.EnumFacing face:net.minecraft.util.EnumFacing.values())queueLocalSegment(neighbor.offset(face));
+            }
+        }
+        while(!pendingSegmentedDoors.isEmpty()){
+            SegmentedDoorTile root=pendingSegmentedDoors.iterator().next();
+            pendingSegmentedDoors.remove(root);
+            if(craft.view.getTileEntity(root.getPos())==root)pendingSegmentedDoors.removeAll(root.refreshVehiclePower());
+        }
         if(dirty.isEmpty())return;
         Map<BlockPos,NBTTagCompound> saved=new HashMap<>();boolean fullSnapshot=false,variableNavigation=false;
         for(BlockPos pos:new ArrayList<>(dirty)){
