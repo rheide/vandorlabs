@@ -49,7 +49,7 @@ public final class NativeBufferClientChecks {
    case 6->{if(capture||!ack(mc,2))return;portGui.onClose();mode(3);stage=7;}
    case 7->{if(!ack(mc,3)||!mc.player.getMainHandItem().isEmpty()||mc.player.position().distanceToSqr(2.5,96,-3)>.01)return;use(mc,NativeBufferClientFixture.TANK);stage=8;}
    case 8->{if(gui==null||gui.getMenu().amount()!=5000||gui.getMenu().capacity()!=16000)return;mode(4);click(gui,"Redstone",0);transmit(gui,"97432");stage=15;}
-   case 15->{if(!tank.fullness().transmittedChannels().contains(97432)||tank.fullness().localRedstone())return;click(gui,"Housing",0);click(gui,"Shape:",1);click(gui,"Texture:",1);stage=9;}
+   case 15->{if(!tank.fullness().transmittedChannels().contains(97432)||tank.fullness().localRedstone())return;click(gui,"General",0);click(gui,"Shape:",1);click(gui,"Texture:",1);stage=9;}
    case 9->{if(!ack(mc,4)||!tank.blockShape()||tank.settings().layout!=2)return;gui.onClose();mode(5);stage=10;}
    case 10->{if(!ack(mc,5)||!mc.player.getMainHandItem().is(VandorLabsBootstrap.CONFIGURIZER.get()))return;use(mc,NativeBufferClientFixture.TANK);stage=11;}
    case 11->{if(gui==null||gui.getMenu().amount()!=5000||gui.getMenu().capacity()!=16000)return;mode(6);stage=12;}
