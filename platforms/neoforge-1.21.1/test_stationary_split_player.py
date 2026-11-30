@@ -13,8 +13,14 @@ from navigation_test_artifact import snapshot
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--xvfb', action='store_true')
+    parser.add_argument('--rows', action='store_true', help='Check the split Redstone picker and physical controls in one run')
     args = parser.parse_args()
     properties = ['vandorlabs.stationarySplitCheck=true']
+    if args.rows:
+        out = run_connected_player('stationary-split', args.xvfb,
+                                   [*properties, 'vandorlabs.stationarySplitRows=true'], gradle=('--offline',))
+        print(f'Stationary split Redstone rows passed: {out}', flush=True)
+        return
     frozen = ('-x', 'compileJava', '-x', 'compileSmokeJava', '-x', 'processResources')
     with TemporaryDirectory(prefix='stationary-split-candidate-') as temporary:
         holder = Path(temporary)

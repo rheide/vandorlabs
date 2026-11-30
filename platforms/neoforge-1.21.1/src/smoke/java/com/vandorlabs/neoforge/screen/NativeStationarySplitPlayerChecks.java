@@ -2,6 +2,9 @@ package com.vandorlabs.neoforge.screen;
 
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
 import com.vandorlabs.neoforge.client.NativeScreenScreen;
+import com.vandorlabs.neoforge.redstone.NativeRedstoneChannels;
+import com.vandorlabs.persistence.FrameSettings;
+import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.screen.ScreenFamily;
 import com.vandorlabs.screen.VehicleInstrument;
 import java.io.IOException;
@@ -38,9 +41,11 @@ public final class NativeStationarySplitPlayerChecks {
     private static final int TOP=VehicleInstrument.RESERVES.choice, BOTTOM=VehicleInstrument.COMPASS.choice;
     private static ServerPlayer actor;
     private static int lastMenu=-1, opens;
-    private static boolean complete;
+    private static final int TOP_CHANNEL=83121, BOTTOM_CHANNEL=83122;
+    private static boolean complete, armed, clicked;
 
     private static boolean enabled(){return Boolean.getBoolean(PROPERTY);}
+    private static boolean rows(){return Boolean.getBoolean("vandorlabs.stationarySplitRows");}
     private static boolean cold(){return Boolean.getBoolean(COLD);}
     private static String phase(){return cold()?"cold restart":"initial configure and reopen";}
 
@@ -76,8 +81,12 @@ public final class NativeStationarySplitPlayerChecks {
             if(lastMenu!=menu.containerId){lastMenu=menu.containerId;opens++;}
             return;
         }
-        if(opens<(cold()?1:2))return;
         var screen=(NativeScreenEntity)actor.serverLevel().getBlockEntity(ROOT);
+        if(rows()){
+            checkRows(screen);
+            return;
+        }
+        if(opens<(cold()?1:2))return;
         need(configured(screen),"authoritative full Screen preserves both selected instruments");
         var data=screen.saveWithoutMetadata(actor.serverLevel().registryAccess());
         need(data.getBoolean("DisplaySplit")&&data.getInt("DisplaySplitTop")==TOP&&data.getInt("DisplaySplitBottom")==BOTTOM,
@@ -86,10 +95,61 @@ public final class NativeStationarySplitPlayerChecks {
         System.out.println(MARKER+" server PASS "+phase()+" with two saved signed choices");
     }
 
+    private static void checkRows(NativeScreenEntity screen){
+        if(opens<1)return;
+        need(configured(screen),"both half choices and their own row settings reached the authority, top="
+                +screen.visual().frames().splitTop+" "+screen.controls(NativeScreenSplitRows.TOP)
+                +", bottom="+screen.visual().frames().splitBottom+" "+screen.controls(NativeScreenSplitRows.BOTTOM));
+        if(!armed){
+            actor.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+            actor.inventoryMenu.broadcastChanges();
+            armed=true;
+            return;
+        }
+        var world=actor.serverLevel();
+        int top=NativeRedstoneChannels.level(world,ROOT,TOP_CHANNEL);
+        int bottom=NativeRedstoneChannels.level(world,ROOT,BOTTOM_CHANNEL);
+        if(!clicked){
+            if(top!=15||bottom!=10)return;
+            actor.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(VandorLabsBootstrap.CONFIGURIZER.get()));
+            actor.inventoryMenu.broadcastChanges();
+            clicked=true;
+            return;
+        }
+        if(opens<2)return;
+        var data=screen.saveWithoutMetadata(world.registryAccess());
+        var picked=NativeScreenItemSettings.choices(screen,world.registryAccess());
+        com.vandorlabs.neoforge.vehicle.NativeSplitScreenVehicleChecks.check(screen,data,TOP_CHANNEL,BOTTOM_CHANNEL);
+        need(data.getInt("DisplaySplitTop")==FrameSettings.SPLIT_REDSTONE
+                &&data.getInt("DisplaySplitBottom")==FrameSettings.SPLIT_REDSTONE,"both signed Redstone choices are saved");
+        for(int slot=NativeScreenSplitRows.TOP;slot<=NativeScreenSplitRows.BOTTOM;slot++){
+            var key=NativeScreenSplitRows.key(slot);
+            var saved=NativeScreenControls.read(data.getCompound(key),4).rows().getFirst();
+            var copy=NativeScreenControls.read(picked.getCompound(key),4).rows().getFirst();
+            int channel=slot==NativeScreenSplitRows.TOP?TOP_CHANNEL:BOTTOM_CHANNEL;
+            need(saved.latchedLevel(channel)==(slot==NativeScreenSplitRows.TOP?15:10),"latched level survives capture for slot "+slot);
+            need(copy.channels().equals(ChannelList.of(channel))&&copy.latchedLevel(channel)==0,"pick retains choices and clears active ownership for slot "+slot);
+        }
+        var frame=screen.visual().frames();
+        var disabled=new FrameSettings(frame.front,frame.interior,frame.exterior,frame.artworkVersion,
+                frame.splitTop,frame.splitBottom,frame.tile,frame.displayFit,false,frame.bare);
+        need(screen.applyFrames(new NativeScreenFrameEdit(disabled))&&NativeRedstoneChannels.level(world,ROOT,TOP_CHANNEL)==0
+                &&NativeRedstoneChannels.level(world,ROOT,BOTTOM_CHANNEL)==0,"turning Split off withdraws both output sources");
+        need(screen.applyFrames(new NativeScreenFrameEdit(frame))&&NativeRedstoneChannels.level(world,ROOT,TOP_CHANNEL)==15
+                &&NativeRedstoneChannels.level(world,ROOT,BOTTOM_CHANNEL)==10,"turning Split back on restores both saved sources");
+        complete=true;
+        System.out.println(MARKER+" server PASS split Redstone banks, exact saves, and publication");
+    }
+
     private static boolean configured(NativeScreenEntity screen){
         if(screen==null||screen.inert())return false;
         var frame=screen.visual().frames();
-        return frame.split&&frame.splitTop==TOP&&frame.splitBottom==BOTTOM;
+        if(!rows())return frame.split&&frame.splitTop==TOP&&frame.splitBottom==BOTTOM;
+        return frame.split&&frame.splitTop==FrameSettings.SPLIT_REDSTONE&&frame.splitBottom==FrameSettings.SPLIT_REDSTONE
+                &&screen.controls(NativeScreenSplitRows.TOP).rows().size()==1
+                &&screen.controls(NativeScreenSplitRows.BOTTOM).rows().size()==1
+                &&screen.controls(NativeScreenSplitRows.TOP).rows().getFirst().label().equals("Upper toggle")
+                &&screen.controls(NativeScreenSplitRows.BOTTOM).rows().getFirst().label().equals("Lower");
     }
 
     private static void need(boolean pass,String detail){
@@ -132,12 +192,14 @@ public final class NativeStationarySplitPlayerChecks {
                     if(!(game.screen instanceof NativeScreenScreen editor))return;
                     need(editor.getMenu().hostPos().equals(ROOT),"Configurizer opens the real placed Screen");
                     if(cold())readPicks(editor);
+                    else if(rows())configureRows(editor);
                     else configure(editor);
                     editor.onClose();
                     next(3);
                 }
                 case 3 -> {
                     if(game.screen!=null||!configured(screen))return;
+                    if(rows()){next(9);return;}
                     game.options.hideGui=true;
                     aim(game);
                     capture=true;captured=false;
@@ -157,15 +219,36 @@ public final class NativeStationarySplitPlayerChecks {
                 }
                 case 6 -> {
                     if(!(game.screen instanceof NativeScreenScreen editor))return;
-                    readPicks(editor);
+                    if(rows())readRows(editor);else readPicks(editor);
                     editor.onClose();
                     next(7);
                 }
                 case 7 -> {
                     if(game.screen!=null||frames<15)return;
-                    System.out.println(MARKER+" client PASS real Frame buttons, retained picks and separately rendered halves after "+phase());
+                    System.out.println(MARKER+" client PASS "+(rows()?"actual split Redstone picker, separate physical clicks and retained rows":"real Frame buttons, retained picks and separately rendered halves after "+phase()));
                     game.stop();
                     next(8);
+                }
+                case 9 -> {
+                    if(!p.getMainHandItem().isEmpty())return;
+                    aimRow(game,64,12);next(10);
+                }
+                case 10 -> {
+                    if(frames<5)return;
+                    open(game);next(11);
+                }
+                case 11 -> {
+                    if(!screen.controls(NativeScreenSplitRows.TOP).rows().getFirst().active(game.level.getGameTime()))return;
+                    aimRow(game,97,76);next(12);
+                }
+                case 12 -> {
+                    if(frames<5)return;
+                    open(game);next(13);
+                }
+                case 13 -> {
+                    if(!p.getMainHandItem().is(VandorLabsBootstrap.CONFIGURIZER.get())
+                            ||screen.controls(NativeScreenSplitRows.BOTTOM).rows().getFirst().level()!=10)return;
+                    game.options.hideGui=true;aim(game);capture=true;captured=false;next(4);
                 }
                 default -> {}
             }
@@ -181,6 +264,43 @@ public final class NativeStationarySplitPlayerChecks {
             click(editor,3004);
             click(editor,119);
             click(editor,3600-BOTTOM);
+        }
+
+        private static void configureRows(NativeScreenScreen editor){
+            click(editor,93);
+            click(editor,3007);
+            pickRows(editor,3003);
+            click(editor,590);
+            editor.rowLabel(0).setValue("Upper toggle");
+            editor.rowChannels(0).setValue(Integer.toString(TOP_CHANNEL));
+            click(editor,580);
+            pickRows(editor,3004);
+            click(editor,590);
+            editor.rowLabel(0).setValue("Lower");
+            editor.rowChannels(0).setValue(Integer.toString(BOTTOM_CHANNEL));
+            click(editor,700);
+            click(editor,580);
+        }
+
+        private static void readRows(NativeScreenScreen editor){
+            click(editor,93);
+            pickRows(editor,3003);
+            need(editor.rowLabel(0).getValue().equals("Upper toggle")&&editor.rowChannels(0).getValue().equals(Integer.toString(TOP_CHANNEL)),
+                    "Top reopens its own row and channel");
+            click(editor,580);
+            pickRows(editor,3004);
+            need(editor.rowLabel(0).getValue().equals("Lower")&&editor.rowChannels(0).getValue().equals(Integer.toString(BOTTOM_CHANNEL)),
+                    "Bottom reopens its own row and channel");
+            click(editor,580);
+        }
+
+        private static void pickRows(NativeScreenScreen editor,int half){
+            click(editor,half);
+            var picker=editor.activePicker();
+            picker.searchField().setValue("Redstone (Half)");
+            int row=picker.rows().indexOf(FrameSettings.SPLIT_REDSTONE)-picker.scroll();
+            need(row>=0&&row<picker.visible(),"split Redstone appears in the material picker");
+            need(editor.mouseClicked(editor.panel().listX+30,picker.top()+22*row+11,0)&&editor.page()==5,"material click opens the selected row editor");
         }
 
         private static void readPicks(NativeScreenScreen editor){
@@ -207,9 +327,19 @@ public final class NativeStationarySplitPlayerChecks {
             game.gameMode.useItemOn(game.player,InteractionHand.MAIN_HAND,(BlockHitResult)game.hitResult);
         }
 
-        private static void aim(Minecraft game){
+        private static void aim(Minecraft game){aim(game,TARGET);}
+
+        private static void aimRow(Minecraft game,int column,int line){
+            var owner=(NativeScreenEntity)game.level.getBlockEntity(ROOT);
+            var frame=owner.visual().frames();
+            double inset=frame.front>=0&&!frame.bare?1D/16:0;
+            double span=1-2*inset;
+            aim(game,new Vec3(ROOT.getX()+1-inset-span*column/128,ROOT.getY()+1-inset-span*line/128,ROOT.getZ()+.01));
+        }
+
+        private static void aim(Minecraft game,Vec3 target){
             var p=game.player;
-            var ray=TARGET.subtract(p.getEyePosition());
+            var ray=target.subtract(p.getEyePosition());
             float yaw=(float)-Math.toDegrees(Math.atan2(ray.x,ray.z)),pitch=(float)-Math.toDegrees(Math.atan2(ray.y,ray.horizontalDistance()));
             p.setYRot(yaw);p.setYHeadRot(yaw);p.setXRot(pitch);
             p.connection.send(new ServerboundMovePlayerPacket.Rot(yaw,pitch,p.onGround()));
@@ -223,19 +353,21 @@ public final class NativeStationarySplitPlayerChecks {
             if(game.screen!=null||game.getOverlay()!=null)return;
             capture=false;
             try(var image=Screenshot.takeScreenshot(game.getMainRenderTarget())){
-                image.writeToFile(game.gameDirectory.toPath().resolve(cold()?"split-instruments-cold.png":"split-instruments.png"));
+                image.writeToFile(game.gameDirectory.toPath().resolve(rows()?"split-redstone.png":cold()?"split-instruments-cold.png":"split-instruments.png"));
                 int cx=image.getWidth()/2,cy=image.getHeight()/2;
                 int upperBar=0,lowerBar=0,upperNeedle=0,lowerNeedle=0;
                 for(int y=cy-135;y<cy+135;y++)for(int x=cx-130;x<cx+130;x++){
                     int abgr=image.getPixelRGBA(x,y);
                     int r=abgr&255,g=abgr>>>8&255,b=abgr>>>16&255;
-                    boolean reserve=Math.abs(r-0x32)<=3&&Math.abs(g-0x44)<=3&&Math.abs(b-0x4f)<=3;
-                    boolean compass=r>=232&&g>=166&&g<=204&&b>=59&&b<=107;
+                    boolean reserve=rows()?Math.abs(r-0x30)<=3&&Math.abs(g-0xc5)<=3&&Math.abs(b-0x8a)<=3
+                            :Math.abs(r-0x32)<=3&&Math.abs(g-0x44)<=3&&Math.abs(b-0x4f)<=3;
+                    boolean compass=rows()?Math.abs(r-0x38)<=3&&Math.abs(g-0xdd)<=3&&Math.abs(b-0xe4)<=3
+                            :r>=232&&g>=166&&g<=204&&b>=59&&b<=107;
                     if(y<cy){if(reserve)upperBar++;if(compass)upperNeedle++;}
                     else{if(reserve)lowerBar++;if(compass)lowerNeedle++;}
                 }
                 need(upperBar>40&&lowerNeedle>8&&lowerBar<upperBar/4&&upperNeedle<lowerNeedle/4,
-                        "Fuel/Battery bars in Top and Compass needle in Bottom, pixels "
+                        (rows()?"active toggle in Top and active slider in Bottom, pixels ":"Fuel/Battery bars in Top and Compass needle in Bottom, pixels ")
                                 +upperBar+"/"+lowerBar+" and "+upperNeedle+"/"+lowerNeedle);
             }
             captured=true;
