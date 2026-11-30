@@ -92,7 +92,7 @@ On Forge and NeoForge, the **APU** burns Maxwell Drive fuel into RF. On a vehicl
 
 ## Iris doors
 
-Forge Iris doors have four to eight solid pivoting blades. Inset has four straight diagonal corners. Other framed doors can use them too through the Frame tab. Full opens the corners. The solid leaves rotate just past center to close and park at the edge once they clear the opening. Under **Doors → Iris**, choose Windowed, Hazard Shutter, Pressure Seal, Sensor Interlock or Observation Window. Each of the four MCTrek finishes has separate artwork for four through eight blades. See [Programmable Doors](../space-doors.md).
+On both loaders, regular and Large Iris doors have four to eight solid pivoting blades. Inset has four straight diagonal corners. Other framed doors can use them too through the Frame tab. Full opens the corners. The solid leaves rotate just past center to close and park at the edge once they clear the opening. Under **Doors → Iris**, choose Windowed, Hazard Shutter, Pressure Seal, Sensor Interlock or Observation Window. Each of the four MCTrek finishes has separate artwork for four through eight blades. See [Programmable Doors](../space-doors.md).
 
 ![Iris doors](../images/gallery/version-3.1/door-iris.png)
 

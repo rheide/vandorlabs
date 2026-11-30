@@ -2,6 +2,8 @@
 
 ## 3.1.0
 
+- NeoForge Programmable Doors and Large Programmable Doors support Iris (Inset) and Iris (Full), four through eight moving blades, and all five Iris finishes.
+
 - NeoForge packages screen animations in their compact format, reducing the download by 57 MB while preserving the original frames.
 
 - Forge Iris doors seal at the center when viewed from an angle. Opening a shutter computes collision only for its current position.

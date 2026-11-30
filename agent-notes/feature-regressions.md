@@ -48,9 +48,7 @@ which every agent session loads.
 - Carried APUs are ticked by VehicleResources (carried tiles have no native ticks): they supply observers before
   Module Rack batteries and recharge those batteries while running. Their RF and fuel level outputs are
   StorageChannelOutput members on their own channel lists. Check APU changes with the `apu` focus.
-- Iris doors (DoorPanelSplit.IRIS) rotate five solid blades about fixed pivots in the Forge TESR, so they are kept
-  out of OpaqueDoorBatch; the right leaf's frame starts at the door centre. The shared dialog list (NeoForge)
-  does not offer Iris. Check door motion changes with `large-door-iris` and `doors`.
+- Iris doors rotate four through eight blades about fixed pivots. Keep them in the animated rendering path on both loaders. Check Forge with `large-door-iris` and `doors`, and NeoForge with `test_large_door_world_client.py --iris-only`.
 - The Maxwell engine sound streams raw PCM into Minecraft's paulscode sound system (MaxwellSoundPlayer, via
   reflected SoundManager fields). Feeding is paced against wall-clock time with a short lead; check it with
   the `maxwell-sound` focus, which also writes WAV renders of each variant.

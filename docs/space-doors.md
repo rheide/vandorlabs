@@ -88,7 +88,7 @@ The Large Programmable Door needs a clear 3×3 opening and three solid supports 
 Choose **Sliding Sideways** to move the left and right halves away from a
 vertical seam. **Sliding Split** moves the upper and lower halves away from a
 horizontal seam. **Sliding X** retracts four triangular panels toward the edges.
-On Forge, choose **Iris (Inset)** for an opening with four straight, solid diagonal corners, or **Iris (Full)** to open the corners too. **Blades** selects four through eight leaves. Each leaf stays on its own pivot and remains visible outside the open doorway. Each blade stops as soon as its outline clears the opening. Both variants close at their opening speed. Paired regular doors and joined Large Doors each share one shutter.
+On Forge 1.12.2 and NeoForge 1.21.1, choose **Iris (Inset)** for an opening with four straight, solid diagonal corners, or **Iris (Full)** to open the corners too. **Blades** selects four through eight leaves. Each leaf stays on its own pivot and remains visible outside the open doorway. Each blade stops as soon as its outline clears the opening. Both variants close at their opening speed. Paired regular doors and joined Large Doors each share one shutter.
 
 For other opening styles, choose **Frame → Corners → Diagonal** to use the same straight corner cuts. **Square** is the default. On a joined Large Door, the corners belong to the outer frame.
 
