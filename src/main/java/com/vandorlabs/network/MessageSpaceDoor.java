@@ -130,13 +130,19 @@ public class MessageSpaceDoor implements IMessage {
                 }
                 // A joined Large Door group shares one configuration, like a paired door and its mate.
                 java.util.List<TileEntitySpaceDoor> joined=new java.util.ArrayList<>();
-                if(tile instanceof com.vandorlabs.tiles.TileEntityLargeProgrammableDoor)
-                    for(com.vandorlabs.tiles.TileEntityLargeProgrammableDoor member:((com.vandorlabs.tiles.TileEntityLargeProgrammableDoor)tile).joinedGroup().members)
-                        if(member!=tile&&member.usable(player))joined.add(member);
+                if (tile instanceof com.vandorlabs.tiles.TileEntityLargeProgrammableDoor) {
+                    for (com.vandorlabs.tiles.TileEntityLargeProgrammableDoor member
+                            : ((com.vandorlabs.tiles.TileEntityLargeProgrammableDoor)tile).joinedGroup().members) {
+                        if (member == tile) continue;
+                        if (member.usable(player)) joined.add(member);
+                        else if (m.frameCorners != 0) return;
+                    }
+                }
                 m.apply(tile);
                 for (TileEntitySpaceDoor member : joined) m.apply(member);
                 if (other != null) m.apply(other);
-                if (tile.getBlockType() instanceof com.vandorlabs.blocks.BlockLargeProgrammableDoor)
+                if (tile instanceof com.vandorlabs.tiles.TileEntityLargeProgrammableDoor
+                        && tile.getBlockType() instanceof com.vandorlabs.blocks.BlockLargeProgrammableDoor)
                     ((com.vandorlabs.blocks.BlockLargeProgrammableDoor)tile.getBlockType()).joinChanged(tile.getWorld(),
                             (com.vandorlabs.tiles.TileEntityLargeProgrammableDoor)tile);
             });

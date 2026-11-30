@@ -59,6 +59,17 @@ final class SpaceDoorRuntimeChecks {
         check(tile(world,source).isSliding() && tile(world,source).getPlacementDepth()==1
                 && tile(world,source).getSlideDirection()==0,
                 "new door without a placement hit defaults to the near edge");
+        TileEntitySpaceDoor frameSource = tile(world, source);
+        frameSource.setDiagonalFrame(true);
+        NBTTagCompound corners = com.vandorlabs.items.ProgrammableSettings.capture(world,source);
+        ItemStack configured = com.vandorlabs.items.ProgrammableSettings.applyToItem(blank.copy(),corners);
+        check(item.placeBlockAt(configured,player,world,target,EnumFacing.UP,.5F,.5F,.5F,state(block))
+                && tile(world,target).diagonalFrame(),"Duplifier-configured item places the selected diagonal frame");
+        frameSource.setDiagonalFrame(false);
+        NBTTagCompound square = com.vandorlabs.items.ProgrammableSettings.capture(world,source);
+        check(com.vandorlabs.items.ProgrammableSettings.apply(world,target,square)
+                && !tile(world,target).diagonalFrame(),"Duplifier restores square corners on the placed door");
+        clear(world,target);
         check(tile(world,source).shouldRenderInPass(0)
                 && !tile(world,source.up()).shouldRenderInPass(0),
                 "only the lower door tile may submit the opaque pass");
