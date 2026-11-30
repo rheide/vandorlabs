@@ -4,11 +4,14 @@ import com.vandorlabs.neoforge.transfer.NativeVanillaStorage;
 import com.vandorlabs.copier.core.CopyGeometry;
 import com.vandorlabs.copier.core.CopySettings;
 import com.vandorlabs.neoforge.surface.NativeSurfaceLayout;
+import com.vandorlabs.neoforge.credentials.NativeCredentialReaderBlock;
+import com.vandorlabs.neoforge.credentials.NativeCredentialReaderEntity;
 import com.vandorlabs.neoforge.transfer.*;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.server.level.*;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.properties.*;
@@ -85,7 +88,23 @@ final class NativeCopyPlan {
         return new NativeCopyPlan(sourceVolume==null?null:new NativeTransferSnapshot(inputCells,LIMITS),new NativeTransferSnapshot(originals,LIMITS),new NativeTransferSnapshot(targets.values(),LIMITS),new NativeTransferSnapshot(costCells,LIMITS),supply,materials,sourceVolume,targetVolume,List.copyOf(held),root,actor,chip,chipMount);
     }
     void validate(NativeCopyControllerEntity root,ServerPlayer player){var world=(ServerLevel)root.getLevel();authorize(world,player);if(!root.installed()||!root.key().equals(owner)||!player.getUUID().equals(actor)||player.isCreative()!=creative||!settings.equals(root.settings()))throw new IllegalArgumentException("Copy Controller settings or actor changed");targetVolume.requireLoaded(world);if(input!=null){sourceVolume.requireLoaded(world);if(!input.matches(world,NativeCopyTiles::same))throw new IllegalArgumentException("Input blocks or private contents changed");}else{var reader=chipMount(world,root.getBlockPos());if(reader==null||!reader.getBlockPos().equals(chipMount)||!ItemStack.matches(reader.getItem(0),chip))throw new IllegalArgumentException("Construction chip or mount changed");}if(!before.matches(world,NativeCopyTiles::same)||!world.getEntities(null,targetVolume.bounds()).isEmpty())throw new IllegalArgumentException("Output space changed");if(supply!=null)supply.validate(world);}
-    static com.vandorlabs.neoforge.credentials.NativeCredentialReaderEntity chipMount(ServerLevel world,BlockPos root){com.vandorlabs.neoforge.credentials.NativeCredentialReaderEntity found=null;for(Direction side:Direction.values()){var at=root.relative(side);if(world.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4)==null)continue;if(world.getBlockEntity(at) instanceof com.vandorlabs.neoforge.credentials.NativeCredentialReaderEntity reader&&reader.chip()&&!reader.inert()&&reader.getBlockState().getValue(com.vandorlabs.neoforge.credentials.NativeCredentialReaderBlock.FACING)==side){if(found!=null)throw new IllegalArgumentException("Attach only one construction Data Chip Mount");found=reader;}}return found;}
+    static NativeCredentialReaderEntity mountedChip(Level world, BlockPos root, Direction side) {
+        var at = root.relative(side);
+        return world != null && world.hasChunkAt(at)
+                && world.getBlockEntity(at) instanceof NativeCredentialReaderEntity reader && reader.chip() && !reader.inert()
+                && reader.getBlockState().getValue(NativeCredentialReaderBlock.FACING) == side ? reader : null;
+    }
+
+    static NativeCredentialReaderEntity chipMount(ServerLevel world, BlockPos root) {
+        NativeCredentialReaderEntity found = null;
+        for (var side : Direction.values()) {
+            var reader = mountedChip(world, root, side);
+            if (reader == null) continue;
+            if (found != null) throw new IllegalArgumentException("Attach only one construction Data Chip Mount");
+            found = reader;
+        }
+        return found;
+    }
     private static void linked(ServerLevel world,NativeSurfacePrism volume,BlockPos pos,net.minecraft.world.level.block.state.BlockState state){if(state.getBlock() instanceof DoorBlock||state.getBlock() instanceof DoublePlantBlock){var other=pos.relative(state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF)==DoubleBlockHalf.LOWER?Direction.UP:Direction.DOWN);if(!volume.contains(other)||world.getBlockState(other).getBlock()!=state.getBlock())throw new IllegalArgumentException("Capture both halves of the input block");}if(state.getBlock() instanceof BedBlock){var direction=state.getValue(BedBlock.FACING);var other=pos.relative(state.getValue(BedBlock.PART)==BedPart.FOOT?direction:direction.getOpposite());if(!volume.contains(other)||world.getBlockState(other).getBlock()!=state.getBlock())throw new IllegalArgumentException("Capture both bed halves");}}
     ItemStack chip(){return chip.copy();}
     BlockPos chipPosition(){return chipMount;}

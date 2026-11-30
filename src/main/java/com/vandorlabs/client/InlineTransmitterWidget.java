@@ -3,6 +3,7 @@ package com.vandorlabs.client;
 import com.vandorlabs.VandorLabs;
 import com.vandorlabs.redstone.*;
 import com.vandorlabs.network.*;
+import com.vandorlabs.ui.InlineTransmissionDialog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.inventory.GuiContainer;
@@ -28,19 +29,20 @@ public final class InlineTransmitterWidget {
         ChannelList observed;int observedRange;boolean observedLocal,dirty,shown,navigation;int savedAt=-1000;
         Placement(GuiContainer gui,GuiButton anchor,int selector,RedstoneChannelMember member,Placement draft){
             this.anchor=anchor;this.selector=selector;this.owner=new java.lang.ref.WeakReference<>(gui);
-            field=new GuiTextField(1980,Minecraft.getMinecraft().fontRenderer,anchor.x+100,anchor.y+44,anchor.width-100,18);ChannelFields.configure(field);
+            field=new GuiTextField(1980,Minecraft.getMinecraft().fontRenderer,anchor.x+InlineTransmissionDialog.CHANNEL_X,
+                    anchor.y+InlineTransmissionDialog.channelY(false),anchor.width-InlineTransmissionDialog.CHANNEL_X,InlineTransmissionDialog.CHANNEL_HEIGHT);ChannelFields.configure(field);
             boolean pending=draft!=null&&(draft.dirty||Minecraft.getMinecraft().player.ticksExisted-draft.savedAt<=40);
             observed=pending?draft.observed:TransmitterSlots.channels(member);observedRange=pending?draft.observedRange:member.transmissionRange();observedLocal=pending?draft.observedLocal:TransmitterSlots.localRedstone(member.channelTile());field.setText(pending?draft.field.getText():ChannelFields.text(observed));dirty=pending&&draft.dirty;if(pending)savedAt=draft.savedAt;
-            local=new net.minecraftforge.fml.client.config.GuiButtonExt(1982,anchor.x,anchor.y+22,anchor.width,20,"");
-            range=new GuiSlider(1981,anchor.x,anchor.y,anchor.width,20,"","",0,6,index(observedRange),false,true,s->{int index=s.getValueInt();s.setValue(index);s.displayString="Range: "+TransmitterSlots.RANGES[index]+" blocks";GuiContainer current=owner.get();if(current!=null&&rangeReady())save(current,this);});
+            local=new net.minecraftforge.fml.client.config.GuiButtonExt(1982,anchor.x,anchor.y+InlineTransmissionDialog.ROW,anchor.width,InlineTransmissionDialog.CONTROL_HEIGHT,"");
+            range=new GuiSlider(1981,anchor.x,anchor.y,anchor.width,InlineTransmissionDialog.CONTROL_HEIGHT,"","",0,6,index(observedRange),false,true,s->{int index=s.getValueInt();s.setValue(index);s.displayString=InlineTransmissionDialog.rangeLabel(index);GuiContainer current=owner.get();if(current!=null&&rangeReady())save(current,this);});
             range.displayString="Range: "+observedRange+" blocks";label();
             // A Dish or Array transmits a navigation link; Local Redstone does not apply, so hide
             // the toggle instead of showing a disabled placeholder.
             navigation=member instanceof com.vandorlabs.tiles.TileEntityConstructor&&com.vandorlabs.navigation.NavigationSources.radius((com.vandorlabs.tiles.TileEntityConstructor)member)>0;
-            if(navigation){local.enabled=false;local.visible=false;field.y=anchor.y+22;}
+            if(navigation){local.enabled=false;local.visible=false;field.y=anchor.y+InlineTransmissionDialog.channelY(true);}
         }
         boolean rangeReady(){return range!=null;}
-        void label(){local.displayString="Local Redstone: "+(observedLocal?"On":"Off");}
+        void label(){local.displayString=InlineTransmissionDialog.localLabel(observedLocal);}
     }
     private InlineTransmitterWidget(){}
     private static int index(int value){for(int i=0;i<TransmitterSlots.RANGES.length;i++)if(TransmitterSlots.RANGES[i]==value)return i;return 2;}
@@ -62,10 +64,13 @@ public final class InlineTransmitterWidget {
             RedstoneChannelMember member=binding.source(0);if(member==null||!TransmitterSlots.supported(member))continue;
             // This page has no material preview: share its body instead of inheriting
             // a material picker's narrow settings column or a cockpit's half column.
-            button.width=Math.min(400,gui.getXSize()-24);button.x=gui.getGuiLeft()+(gui.getXSize()-button.width)/2;
+            button.width=InlineTransmissionDialog.width(gui.getXSize());button.x=InlineTransmissionDialog.x(gui.getGuiLeft(),gui.getXSize());
             Placement p=state.buttons.get(button);if(p==null){p=new Placement(gui,button,0,member,state.draft);state.buttons.put(button,p);}
-            p.shown=true;p.range.width=button.width;p.local.width=button.width;p.field.width=button.width-100;p.range.x=button.x;p.range.y=button.y;p.local.x=button.x;p.local.y=button.y+22;
-            p.field.x=button.x+100;p.field.y=button.y+(p.navigation?22:44);p.field.setVisible(!sharedScreen(gui));button.visible=false;
+            p.shown=true;p.range.width=button.width;p.local.width=button.width;
+            p.field.width=button.width-InlineTransmissionDialog.CHANNEL_X;p.range.x=button.x;p.range.y=button.y;
+            p.local.x=button.x;p.local.y=button.y+InlineTransmissionDialog.ROW;
+            p.field.x=button.x+InlineTransmissionDialog.CHANNEL_X;p.field.y=button.y+InlineTransmissionDialog.channelY(p.navigation);
+            p.field.setVisible(!sharedScreen(gui));button.visible=false;
         }
         for(Placement p:state.buttons.values())if(!p.shown){save(gui,p);p.field.setFocused(false);p.field.setVisible(false);}
         return state;
@@ -104,7 +109,7 @@ public final class InlineTransmitterWidget {
         DialogOverlay.prepare();
         try{if(s!=null)for(Placement p:s.buttons.values())if(p.shown){
             p.range.drawButton(mc,event.getMouseX(),event.getMouseY(),event.getRenderPartialTicks());p.local.drawButton(mc,event.getMouseX(),event.getMouseY(),event.getRenderPartialTicks());p.field.drawTextBox();
-            if(p.field.getVisible())mc.fontRenderer.drawString(gui instanceof GuiCockpit?"Default channels":"Transmit channels",p.anchor.x,p.field.y+5,0xdae8f0);
+            if(p.field.getVisible())mc.fontRenderer.drawString(gui instanceof GuiCockpit?"Default channels":InlineTransmissionDialog.CHANNEL_LABEL,p.anchor.x,p.field.y+InlineTransmissionDialog.CHANNEL_LABEL_OFFSET,0xdae8f0);
         }}finally{restore(s);}
     }
 }

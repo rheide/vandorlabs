@@ -27,6 +27,12 @@ public final class NativeCopyControllerEntity extends BlockEntity implements Nat
     public NativeCopyControllerEntity(BlockEntityType<?> type,BlockPos pos,BlockState state){super(type,pos,state);}
     public boolean inert(){return inert;}
     public CopySettings settings(){return settings;}
+    public boolean hasChipMount() {
+        for (var side : Direction.values()) {
+            if (NativeCopyPlan.mountedChip(level, worldPosition, side) != null) return true;
+        }
+        return false;
+    }
     public UUID key(){return key;}
     public UUID actorId(){return actor;}
     public String status(){return status;}

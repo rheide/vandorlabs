@@ -2,6 +2,7 @@ package com.vandorlabs.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
+import com.vandorlabs.ui.RedstoneActivation;
 
 /** Shared redstone activation selector; parents retain their saved mode indices and cycling. */
 public final class RedstoneActivationButton extends GuiButton {
@@ -18,10 +19,10 @@ public final class RedstoneActivationButton extends GuiButton {
     @Override public void drawButton(Minecraft mc,int mouseX,int mouseY,float partial){
         if(!visible)return;
         hovered=mouseX>=x&&mouseY>=y&&mouseX<x+width&&mouseY<y+height;
-        drawRect(x,y,x+width,y+height,enabled?(hovered?0xff354958:0xff24323e):0xff202a32);
-        int edge=enabled?(hovered?0xffa4d4e8:0xff607c8c):0xff3e505c;
+        drawRect(x,y,x+width,y+height,RedstoneActivation.body(enabled,hovered));
+        int edge=RedstoneActivation.border(enabled,hovered);
         drawRect(x,y,x+width,y+1,edge);drawRect(x,y+height-1,x+width,y+height,edge);
         drawRect(x,y,x+1,y+height,edge);drawRect(x+width-1,y,x+width,y+height,edge);
-        drawCenteredString(mc.fontRenderer,displayString,x+width/2,y+(height-8)/2,enabled?0xffe0e8ec:0xff82939f);
+        drawCenteredString(mc.fontRenderer,displayString,x+width/2,y+(height-8)/2,RedstoneActivation.text(enabled));
     }
 }

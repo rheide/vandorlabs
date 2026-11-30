@@ -23,7 +23,7 @@ public final class NativeDialogWidgets {
     }
     public static NativeIntegerSlider slider(DialogControl c,int min,int max,int value,String prefix,IntConsumer change) {
         var slider=new NativeIntegerSlider(c.x,c.y,c.width,c.height,min,max,value,
-                n->Component.literal(prefix+n),change);
+                n->Component.literal(prefix+n),change).sourceForge();
         slider.active=c.enabled;
         return slider;
     }

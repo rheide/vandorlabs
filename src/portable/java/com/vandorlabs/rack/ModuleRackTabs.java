@@ -17,6 +17,6 @@ public final class ModuleRackTabs {
         int x=0;for(int before=0;before<index;before++)x+=width(available,modules,before)+GAP;return x;
     }
     public static String moduleLabel(int slot) {
-        if(!ModuleRackGeometry.validSlot(slot))throw new IllegalArgumentException("Rack module slot");return "Auto"+(slot+1);
+        if(!ModuleRackGeometry.validSlot(slot))throw new IllegalArgumentException("Rack module slot");return "Nav"+(slot+1);
     }
 }

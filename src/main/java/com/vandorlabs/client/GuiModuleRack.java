@@ -5,6 +5,8 @@ import com.vandorlabs.network.*;
 import com.vandorlabs.rack.AutopilotModuleSettings;
 import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.tiles.TileEntityModuleRack;
+import com.vandorlabs.ui.ModuleRackDialog;
+import static com.vandorlabs.ui.ModuleRackDialog.*;
 import net.minecraft.client.gui.*;
 import net.minecraft.item.*;
 import net.minecraft.block.Block;
@@ -18,6 +20,7 @@ public final class GuiModuleRack extends GuiMaterialPicker {
     private boolean emit,powerOut;
     private GuiTextField channels;
     private InventorySamplePicker routePicker;
+    private ModuleRackDialog.Layout panel;
     private final AutopilotModuleSettings[] drafts=new AutopilotModuleSettings[4];
     private final long[] sequences=new long[4];
     public GuiModuleRack(TileEntityModuleRack tile) {
@@ -33,38 +36,31 @@ public final class GuiModuleRack extends GuiMaterialPicker {
     @Override protected HousingTextureList materialPicker(){return page==0?textures:null;}
     @Override public void initGui() {
         HousingTextureList previous=textures;
-        xSize=Math.min(348,width-12);ySize=Math.min(250,height-12);
+        panel=new ModuleRackDialog.Layout(width,height);
+        xSize=panel.width;ySize=panel.height;
         super.initGui();buttonList.clear();routePicker=null;channels=null;
-        int modules=tile.autopilotCount(),available=xSize-24,index=2;
-        buttonList.add(new DialogTabButton(100,guiLeft+12,guiTop+32,com.vandorlabs.rack.ModuleRackTabs.width(available,modules,0),20,"Housing"));
-        buttonList.add(new DialogTabButton(101,guiLeft+12+com.vandorlabs.rack.ModuleRackTabs.offset(available,modules,1),guiTop+32,com.vandorlabs.rack.ModuleRackTabs.width(available,modules,1),20,"Redstone"));
-        for(int slot=0;slot<4;slot++)if(drafts[slot]!=null){
-            buttonList.add(new DialogTabButton(102+slot,guiLeft+12+com.vandorlabs.rack.ModuleRackTabs.offset(available,modules,index),guiTop+32,com.vandorlabs.rack.ModuleRackTabs.width(available,modules,index),20,"Nav"+(slot+1)));index++;
+        AutopilotModuleSettings config=page>=2?drafts[page-2]:null;
+        for (ModuleRackDialog.Control control : panel.controls(knownKinds,page,modulePage,
+                config==null?0:config.activation,emit,powerOut)) {
+            GuiButton button;
+            if (control.tab) button=new DialogTabButton(control.id,control.x,control.y,control.width,control.height,control.label);
+            else if (control.id==ACTIVATION) button=new RedstoneActivationButton(control.id,control.x,control.y,control.width,config.activation);
+            else button=new net.minecraftforge.fml.client.config.GuiButtonExt(control.id,control.x,control.y,control.width,control.height,control.label);
+            button.enabled=control.enabled;
+            buttonList.add(button);
         }
-        for(GuiButton button:buttonList)button.enabled=button.id!=100+page;
-        if(page==0)textures=HousingTextureList.forHousing(guiLeft+12,guiTop+64,xSize-24,housing,
-                Math.max(2,(ySize-110)/HousingTextureList.ROW_HEIGHT),"vandorlabs:blocks/module_rack/housing")
+        if(page==0)textures=HousingTextureList.forHousing(guiLeft+FIELD_X,guiTop+PICKER_Y,panel.fullWidth,housing,
+                panel.pickerRows,"vandorlabs:blocks/module_rack/housing")
                 .custom(value->{housing=value;send();}).keepView(previous);
-        else if(page==1){
-            buttonList.add(new net.minecraftforge.fml.client.config.GuiButtonExt(0,guiLeft+12,guiTop+64,xSize-24,20,"Emit Redstone: "+(emit?"On":"Off")));
-            buttonList.add(new net.minecraftforge.fml.client.config.GuiButtonExt(90,guiLeft+12,guiTop+92,xSize-24,20,"Transmitter..."));
-            buttonList.add(new net.minecraftforge.fml.client.config.GuiButtonExt(8,guiLeft+12,guiTop+174,xSize-24,20,"Power Port: "+(powerOut?"Out":"In")));
-        }else{
-            int half=(xSize-28)/2;
-            buttonList.add(new DialogTabButton(200,guiLeft+12,guiTop+58,half,20,"General"));
-            buttonList.add(new DialogTabButton(201,guiLeft+16+half,guiTop+58,half,20,"Redstone"));
-            for(GuiButton button:buttonList)if(button.id>=200)button.enabled=button.id!=200+modulePage;
-            AutopilotModuleSettings config=drafts[page-2];
-            if(modulePage==1){
-                channels=new GuiTextField(10,fontRenderer,guiLeft+12,guiTop+100,xSize-24,18);
+        else if(config!=null){
+            if(modulePage==1) {
+                channels=new GuiTextField(10,fontRenderer,guiLeft+FIELD_X,guiTop+CHANNEL_Y,panel.fullWidth,18);
                 ChannelFields.configure(channels);channels.setText(config.channels.toString());
-                buttonList.add(new RedstoneActivationButton(2,guiLeft+12,guiTop+130,xSize-24,config.activation));
-            }else routePicker=InventorySamplePicker.hotbar(guiLeft+(xSize-162)/2,guiTop+138,GuiModuleRack::routeBlock,stack->{
+            }else routePicker=InventorySamplePicker.hotbar(panel.sampleX(),guiTop+SAMPLE_Y,GuiModuleRack::routeBlock,stack->{
                 Block block=((ItemBlock)stack.getItem()).getBlock();
                 drafts[page-2]=new AutopilotModuleSettings(config.channels,config.activation,block.getRegistryName().toString(),stack.getMetadata());sendModule();
             });
         }
-        buttonList.add(new net.minecraftforge.fml.client.config.GuiButtonExt(1,guiLeft+12,guiTop+ySize-30,xSize-24,20,"Done"));
         org.lwjgl.input.Keyboard.enableRepeatEvents(true);
     }
     GuiButton control(int id){for(GuiButton button:buttonList)if(button.id==id)return button;return null;}
@@ -102,12 +98,12 @@ public final class GuiModuleRack extends GuiMaterialPicker {
         if(page==0&&textures!=null)textures.draw(fontRenderer,x,y);
     }
     @Override protected void drawGuiContainerForegroundLayer(int x,int y){
-        fontRenderer.drawString("Module Rack",12,10,0xFFFFFF);
-        if(page==0)fontRenderer.drawString("Wall texture",12,54,0xDAE8F0);
+        fontRenderer.drawString(TITLE,12,10,0xFFFFFF);
+        if(page==0)fontRenderer.drawString(WALL_TEXTURE,FIELD_X,HOUSING_LABEL_Y,0xDAE8F0);
         else if(page>=2){
-            fontRenderer.drawString(modulePage==0?"Route marker block":"Receive channels",12,84,0xDAE8F0);
-            if(tile.autopilotCount()>1)fontRenderer.drawString("Only one Autonavigation Module per craft.",12,modulePage==0?180:170,0xEAAF66);
-            else if(modulePage==0)fontRenderer.drawString("A pulse runs until the next waypoint.",12,180,0xAAAAAA);
+            fontRenderer.drawString(modulePage==0?ROUTE_MARKER:RECEIVE_CHANNELS,FIELD_X,MODULE_LABEL_Y,0xDAE8F0);
+            if(tile.autopilotCount()>1)fontRenderer.drawString(SINGLE_MODULE,FIELD_X,modulePage==0?ROUTE_HINT_Y:REDSTONE_HINT_Y,0xEAAF66);
+            else if(modulePage==0)fontRenderer.drawString(ROUTE_HINT,FIELD_X,ROUTE_HINT_Y,0xAAAAAA);
         }
     }
     @Override public void drawScreen(int x,int y,float partial){
@@ -116,10 +112,10 @@ public final class GuiModuleRack extends GuiMaterialPicker {
         if(routePicker!=null){
             AutopilotModuleSettings config=drafts[page-2];Block block=Block.getBlockFromName(config.marker);
             ItemStack marker=block==null?ItemStack.EMPTY:new ItemStack(block,1,config.markerMetadata);
-            net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();itemRender.renderItemAndEffectIntoGUI(marker,guiLeft+12,guiTop+102);
+            net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();itemRender.renderItemAndEffectIntoGUI(marker,guiLeft+FIELD_X,guiTop+MARKER_Y);
             net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();DialogOverlay.prepare();
-            fontRenderer.drawString(fontRenderer.trimStringToWidth(marker.isEmpty()?config.marker:marker.getDisplayName(),xSize-52),guiLeft+36,guiTop+102,0xFFFFFF);
-            fontRenderer.drawString(fontRenderer.trimStringToWidth(config.marker+" : "+config.markerMetadata,xSize-52),guiLeft+36,guiTop+113,0xAAAAAA);routePicker.draw(x,y);
+            fontRenderer.drawString(fontRenderer.trimStringToWidth(marker.isEmpty()?config.marker:marker.getDisplayName(),panel.markerLabelWidth()),guiLeft+MARKER_LABEL_X,guiTop+MARKER_Y,0xFFFFFF);
+            fontRenderer.drawString(fontRenderer.trimStringToWidth(markerDetail(config.marker,config.markerMetadata),panel.markerLabelWidth()),guiLeft+MARKER_LABEL_X,guiTop+MARKER_DETAIL_Y,0xAAAAAA);routePicker.draw(x,y);
         }
     }
     @Override public void onGuiClosed(){super.onGuiClosed();org.lwjgl.input.Keyboard.enableRepeatEvents(false);}
