@@ -713,14 +713,14 @@ final class NativeVehicleHull {
 
     record TargetHit(BlockPos pos, double distance) {}
 
-    TargetHit trace(NativeGroundVehicle craft, NativeGroundVehicle.Ray rootRay, Set<BlockPos> riddenSeat) {
+    TargetHit trace(NativeGroundVehicle craft, NativeGroundVehicle.Ray rootRay, Set<BlockPos> riddenSeat, float partial) {
         BlockPos result = null;
         double distance = rootRay.start().distanceToSqr(rootRay.end());
         var rays = craft.bodyCount() > 1 ? new NativeGroundVehicle.Ray[craft.bodyCount()] : null;
         if (rays != null) rays[0] = rootRay;
         for (var target : targets) {
             if (riddenSeat.contains(target.pos)) continue;
-            var ray = targetRay(craft, rootRay, rays, target.pos);
+            var ray = targetRay(craft, rootRay, rays, target.pos, partial);
             for (var shape : target.shapes) {
                 var hit = shape.clip(ray.start(), ray.end());
                 if (hit.isEmpty()) continue;
@@ -734,17 +734,17 @@ final class NativeVehicleHull {
         }
         var closest = new TargetHit(result, distance);
         for (var root : craft.armPayloadRoots()) {
-            var ray = targetRay(craft, rootRay, rays, root);
+            var ray = targetRay(craft, rootRay, rays, root, partial);
             closest = craft.closerArmPayload(root, ray.start(), ray.end(), closest);
         }
         return closest;
     }
 
     private static NativeGroundVehicle.Ray targetRay(NativeGroundVehicle craft, NativeGroundVehicle.Ray rootRay,
-                                                      NativeGroundVehicle.Ray[] rays, BlockPos owner) {
+                                                      NativeGroundVehicle.Ray[] rays, BlockPos owner, float partial) {
         if (rays == null) return rootRay;
         int body = craft.bodyAt(owner);
-        if (rays[body] == null) rays[body] = rootRay.inBody(craft.bodyTransform(body, 1F));
+        if (rays[body] == null) rays[body] = rootRay.inBody(craft.bodyTransform(body, partial));
         return rays[body];
     }
 

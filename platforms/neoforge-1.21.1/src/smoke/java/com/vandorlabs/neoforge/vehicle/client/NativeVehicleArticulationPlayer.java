@@ -14,7 +14,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -33,6 +35,7 @@ public final class NativeVehicleArticulationPlayer {
     private static int stage;
     private static boolean movingRender;
     private static boolean seated;
+    private static boolean gapChecked;
 
     @SubscribeEvent public static void message(ClientChatReceivedEvent.System event) {
         String text = event.getMessage().getString();
@@ -81,7 +84,8 @@ public final class NativeVehicleArticulationPlayer {
         var craft = available.getFirst();
         if (!craft.admitted() || craft.visual() == null || craft.bodyCount() != 2) return;
         if (message.equals(COMPLETE)) {
-            require(cold() || movingRender && seated, "captured a moving rendered body and a replicated passenger pose");
+            require(cold() || movingRender && seated && gapChecked,
+                    "captured interpolated geometry, a replicated passenger and terrain visible through the bend");
             require(craft.bodyTransform(1, 1F).angle() >= TURN - 1, "the client sees the saved joint angle");
             verifyRender(mc, craft, 1F);
             stage = 5;
@@ -105,6 +109,10 @@ public final class NativeVehicleArticulationPlayer {
             mc.options.keyUp.setDown(false);
             mc.options.keyRight.setDown(false);
             mc.options.keyJump.setDown(false);
+            if (!gapChecked) {
+                verifyGapPick(mc, craft);
+                gapChecked = true;
+            }
             if (ticks % 5 == 0 && clickSeat(mc, craft, CHAIR)) stage = 4;
         }
         if (stage == 4 && player.getVehicle() == craft && !craft.isPilot(player)) {
@@ -149,6 +157,45 @@ public final class NativeVehicleArticulationPlayer {
         var before = craft.bodyTransform(1, 0F).point(MARKER.getX(), MARKER.getY(), MARKER.getZ());
         var next = craft.bodyTransform(1, 1F).point(MARKER.getX(), MARKER.getY(), MARKER.getZ());
         return new Vec3(before[0], before[1], before[2]).distanceToSqr(new Vec3(next[0], next[1], next[2])) > .0001;
+    }
+
+    private static void verifyGapPick(Minecraft mc, NativeGroundVehicle craft) {
+        var player = mc.player;
+        var original = player.position();
+        float yaw = player.getYRot(), pitch = player.getXRot();
+        var bounds = craft.getBoundingBox();
+        double floor = ROOT.getY() - 2;
+        try {
+            player.setYRot(0);
+            player.setXRot(90);
+            for (int column = 1; column < 8; column++) {
+                for (int row = 1; row < 8; row++) {
+                    double x = Mth.lerp(column / 8D, bounds.minX, bounds.maxX);
+                    double z = Mth.lerp(row / 8D, bounds.minZ, bounds.maxZ);
+                    var target = BlockPos.containing(x, floor, z);
+                    if (!mc.level.getBlockState(target).is(Blocks.STONE)) continue;
+                    player.setPos(x, bounds.maxY + .1 - player.getEyeHeight(), z);
+                    var start = player.getEyePosition();
+                    var end = new Vec3(x, floor + 1, z);
+                    var coarse = ProjectileUtil.getEntityHitResult(player, start, end,
+                            player.getBoundingBox().expandTowards(end.subtract(start)).inflate(1),
+                            entity -> entity == craft, start.distanceToSqr(end));
+                    if (coarse == null || craft.hit(player) != null) continue;
+                    mc.gameRenderer.pick(1F);
+                    require(mc.hitResult instanceof BlockHitResult hit && target.equals(hit.getBlockPos()),
+                            "normal crosshair picks the road through the bent hull's empty space at " + target
+                                    + ", result=" + mc.hitResult);
+                    System.out.println("[vandorlabs][vehicle-articulation-player] articulated crosshair gap PASS");
+                    return;
+                }
+            }
+            throw new AssertionError("The articulation fixture has no empty space inside the vehicle's coarse bounds");
+        } finally {
+            player.setPos(original);
+            player.setYRot(yaw);
+            player.setXRot(pitch);
+            mc.gameRenderer.pick(1F);
+        }
     }
 
     private static void verifyRender(Minecraft mc, NativeGroundVehicle craft, float partial) {

@@ -879,13 +879,31 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             var terrain = level().clip(new ClipContext(start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, actor));
             if (terrain.getType() != HitResult.Type.MISS) end = terrain.getLocation();
         }
-        return new Ray(NativeVehicleHull.inverse(start, position(), getYRot(), hullPitch(), hullBank(), facing()),
-                NativeVehicleHull.inverse(end, position(), getYRot(), hullPitch(), hullBank(), facing()));
+        return rootRay(start, end, position(), getYRot(), hullPitch(), hullBank());
+    }
+
+    private Ray rootRay(Vec3 start, Vec3 end, Vec3 at, float yaw, float pitch, float bank) {
+        return new Ray(NativeVehicleHull.inverse(start, at, yaw, pitch, bank, facing()),
+                NativeVehicleHull.inverse(end, at, yaw, pitch, bank, facing()));
+    }
+
+    private NativeVehicleHull.TargetHit trace(Ray ray, Entity actor, float partial) {
+        var seat = actor.getVehicle() == this ? assignedSeat(actor) : null;
+        return hull.trace(this, ray, seat == null ? Set.of() : seat.cells(), partial);
     }
 
     private NativeVehicleHull.TargetHit trace(Ray ray, Player actor) {
-        var seat = actor.getVehicle() == this ? assignedSeat(actor) : null;
-        return hull.trace(this, ray, seat == null ? Set.of() : seat.cells());
+        return trace(ray, actor, 1F);
+    }
+
+    /** Crosshair position on the drawn hull, along a camera ray already clipped against terrain. */
+    public Vec3 pickBody(Entity actor, Vec3 start, Vec3 end, float partial) {
+        if (!admitted()) return null;
+        float yaw = Mth.rotLerp(partial, yRotO, getYRot());
+        var ray = rootRay(start, end, getPosition(partial), yaw, renderPitch(partial), renderBank(partial));
+        var hit = trace(ray, actor, partial);
+        if (hit.pos() == null) return null;
+        return start.lerp(end, Math.sqrt(hit.distance() / start.distanceToSqr(end)));
     }
 
     public BlockPos hit(Player actor) {

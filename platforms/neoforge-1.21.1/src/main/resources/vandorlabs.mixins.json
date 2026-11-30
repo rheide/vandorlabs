@@ -49,6 +49,7 @@
   "client": [
     "NativeSlotPositionAccess",
     "DoorPickMixin",
+    "NativeVehiclePickMixin",
     "NativeRampRenderPositionAccess",
     "CameraContainedFluidMixin",
     "LiquidBlockRendererContainedMixin",
