@@ -68,7 +68,10 @@ final class NativeVehicleCouplings {
 
     static Plan detach(NativeTransferSnapshot original, BlockPos clicked, BlockPos anchor, Rotation rotation,
                        HolderLookup.Provider registries, boolean capturedArms, boolean manual) {
-        var sections = separate(original, clicked, manual);
+        return detach(separate(original, clicked, manual), anchor, rotation, registries, capturedArms);
+    }
+
+    static Plan detach(Sections sections, BlockPos anchor, Rotation rotation, HolderLookup.Provider registries, boolean capturedArms) {
         var fragment = NativeVehicleStructure.translate(sections.detached(), anchor, rotation, registries);
         if (capturedArms) fragment = NativeVehicleArms.parking(fragment, registries);
         return new Plan(sections.retained(), fragment);
@@ -101,9 +104,26 @@ final class NativeVehicleCouplings {
 
     static BlockPos detachedController(Sections sections) {
         var cells = map(sections.detached());
-        // Search from the released head so the nearest controller becomes the new lead.
-        for (var pos : connected(cells, sections.detachedHead()))
-            if (cells.get(pos).state.is(NativeVehicleBindings.CONTROLLER)) return pos;
+        // Prefer the nearest connected section, independent of the length of its hull.
+        var seen = new HashSet<BlockPos>();
+        var pending = new ArrayDeque<BlockPos>();
+        pending.add(sections.detachedHead());
+        while (!pending.isEmpty()) {
+            var head = pending.removeFirst();
+            if (seen.contains(head)) continue;
+            var section = section(cells, head);
+            seen.addAll(section);
+            for (var pos : section) {
+                var cell = cells.get(pos);
+                if (cell.state.is(NativeVehicleBindings.CONTROLLER)) return pos;
+                if (!(cell.state.getBlock() instanceof NativeCouplerBlock)) continue;
+                var face = NativeCouplerBlock.facing(cell.state);
+                var matePosition = pos.relative(face);
+                var mate = cells.get(matePosition);
+                if (mate != null && !seen.contains(matePosition) && NativeCouplerBlock.pair(cell.state, mate.state, face))
+                    pending.add(matePosition);
+            }
+        }
         return null;
     }
 

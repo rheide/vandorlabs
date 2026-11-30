@@ -189,9 +189,11 @@ public final class NativeVehicleTransfer {
         var hull = craft.snapshot();
         boolean attach = !NativeVehicleCouplings.attached(hull, head);
         boolean continuous = signal || !craft.getPassengers().isEmpty() || !stationary(craft);
-        if (!attach && NativeVehicleCouplings.detachedController(NativeVehicleCouplings.separate(hull, head, !signal)) != null
-                && (continuous || craft.articulation().isJoint(head))) {
-            splitArticulated(world, player, craft, root, entity, head, signal, continuous);
+        var sections = attach ? null : NativeVehicleCouplings.separate(hull, head, !signal);
+        var detachedController = attach ? null : NativeVehicleCouplings.detachedController(sections);
+        if (detachedController != null && (continuous || craft.articulation().isJoint(head))) {
+            splitArticulated(world, player, craft, root, entity, hull, head, detachedController,
+                    sections.detachedHead(), signal, continuous);
             return;
         }
         if (!craft.couplersAligned())
@@ -208,12 +210,11 @@ public final class NativeVehicleTransfer {
             var parked = NativeVehicleScan.trailer(world, mate, root, craft.owner(), player.getUUID());
             plan = NativeVehicleCouplings.attach(hull, head, root, rotation, parked, world.registryAccess(), true, !signal);
         } else {
-            var sections = NativeVehicleCouplings.separate(hull, head, !signal);
-            if (NativeVehicleCouplings.detachedController(sections) != null) {
+            if (detachedController != null) {
                 split(world, player, craft, root, entity, head, rotation);
                 return;
             }
-            plan = NativeVehicleCouplings.detach(hull, head, root, rotation, world.registryAccess(), true, !signal);
+            plan = NativeVehicleCouplings.detach(sections, root, rotation, world.registryAccess(), true);
         }
         var data = new CompoundTag();
         data.putInt("Schema", continuous ? CONTINUOUS_COUPLING : 5);
@@ -252,25 +253,25 @@ public final class NativeVehicleTransfer {
     }
 
     private static void splitArticulated(ServerLevel world, ServerPlayer player, NativeGroundVehicle craft, BlockPos root,
-                                         CompoundTag old, BlockPos head, boolean signal, boolean continuous) {
+                                         CompoundTag old, NativeTransferSnapshot hull, BlockPos head, BlockPos controller,
+                                         BlockPos detachedHead, boolean signal, boolean continuous) {
         var saved = NativeGroundVehicle.readSavedVehicle(old, world.registryAccess());
-        var sections = NativeVehicleCouplings.separate(saved.snapshot(), head, !signal);
-        var controller = NativeVehicleCouplings.detachedController(sections);
         var centre = craft.toWorld(controller, new Vec3(controller.getX(), controller.getY(), controller.getZ()));
-        var clicked = saved.snapshot().cells().stream().filter(cell -> cell.pos.equals(head)).findFirst().orElseThrow();
+        var clicked = hull.cells().stream().filter(cell -> cell.pos.equals(head)).findFirst().orElseThrow();
         var face = NativeCouplerBlock.facing(clicked.state);
         var from = craft.toWorld(head);
         var toward = craft.toWorld(head, new Vec3(head.getX() + face.getStepX(), head.getY() + .5 + face.getStepY(),
                 head.getZ() + face.getStepZ())).subtract(from);
-        if (sections.detached().cells().stream().anyMatch(cell -> cell.pos.equals(head))) toward = toward.scale(-1);
+        if (head.equals(detachedHead)) toward = toward.scale(-1);
         var witness = new NativeTransferSnapshot(List.of(new NativeRawCell(root,
                 NativeVehicleScan.requireLoaded(world, root).getBlockState(root), null, LIMITS.tileBytes())), LIMITS);
+        boolean rigid = !craft.articulation().isJoint(head);
         var heights = new LinkedHashSet<Double>();
         heights.add(centre.y);
-        heights.add(Math.rint(centre.y * 16) / 16);
-        heights.add(Math.rint(centre.y * 2) / 2);
-        boolean rigid = !craft.articulation().isJoint(head);
-        if (rigid) heights = new LinkedHashSet<>(List.of(centre.y));
+        if (!rigid) {
+            heights.add(Math.rint(centre.y * 16) / 16);
+            heights.add(Math.rint(centre.y * 2) / 2);
+        }
         var separations = rigid ? new double[]{0} : new double[]{0, .125, .25};
         for (double height : heights) for (double separation : separations) {
             var candidate = new Vec3(centre.x, height, centre.z).add(toward.scale(separation));
@@ -379,7 +380,8 @@ public final class NativeVehicleTransfer {
 
     private static boolean mayTransfer(ServerLevel world, ServerPlayer player, NativeGroundVehicle craft, Receipt receipt) {
         if (receipt.continuousHead != null)
-            return mayCouple(world, player, craft, receipt.continuousHead) && allRidersRecorded(receipt.original, craft);
+            return mayCouple(world, player, craft, receipt.continuousHead)
+                && assignments(receipt.original).equals(craft.liveSeatAssignments());
         return receipt.coupled == null ? mayPark(world, player, craft) : mayOperateStopped(world, player, craft);
     }
 
@@ -923,6 +925,9 @@ public final class NativeVehicleTransfer {
                     throw new IllegalArgumentException("The Vehicle Controller or its authorization changed");
                 }
             }
+            if (NativeGearJournal.intersectsTransfer(world, receipt.held)) {
+                throw new IllegalArgumentException("Wait for the stationary Arm ownership transfer to finish");
+            }
             if (receipt.detached != null) {
                 var detachedAnchor = receipt.detached.anchor();
                 if (!NativeVehicleScan.requireLoaded(world, detachedAnchor).getBlockState(detachedAnchor).isAir()
@@ -952,9 +957,6 @@ public final class NativeVehicleTransfer {
                         throw new IllegalArgumentException("Both sections must have clear poses and ground support");
                 }
                 return;
-            }
-            if (NativeGearJournal.intersectsTransfer(world, receipt.held)) {
-                throw new IllegalArgumentException("Wait for the stationary Arm ownership transfer to finish");
             }
             if (!receipt.placesTerrain) {
                 if (receipt.coupled == null && (!receipt.riders.keySet().equals(riderIdentities(
@@ -1100,7 +1102,7 @@ public final class NativeVehicleTransfer {
             }
             if (receipt.riderCheckpoint != null || error.isEmpty()) {
                 var riders = receipt.continuousHead == null ? receipt.riders.keySet() : receipt.riderTargets(rollback).keySet();
-                NativeVehicleRiderReceipts.released(world, riders);
+                NativeVehicleRiderReceipts.released(world, header.operation(), riders);
             }
             var player = world.getServer().getPlayerList().getPlayer(header.actor());
             if (rollback && !error.isEmpty()) com.mojang.logging.LogUtils.getLogger()

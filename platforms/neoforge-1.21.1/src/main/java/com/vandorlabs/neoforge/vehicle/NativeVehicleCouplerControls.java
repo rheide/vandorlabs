@@ -46,7 +46,7 @@ final class NativeVehicleCouplerControls {
         if (heads.isEmpty() || !(craft.level() instanceof ServerLevel world)) return;
         long now = world.getGameTime();
         boolean tryTransfer = now >= retryAt;
-        var changes = tryTransfer ? new ArrayList<BlockPos>() : null;
+        ArrayList<BlockPos> changes = null;
         for (var entry : heads.entrySet()) {
             var pos = entry.getKey();
             var head = entry.getValue();
@@ -54,9 +54,12 @@ final class NativeVehicleCouplerControls {
             boolean manual = head.input.overridden();
             boolean requested = head.input.sample(powered, head.inverted);
             if (manual && !head.input.overridden()) resources.expireCouplerOverride(pos);
-            if (changes != null && requested != head.paired) changes.add(pos);
+            if (tryTransfer && requested != head.paired) {
+                if (changes == null) changes = new ArrayList<>();
+                changes.add(pos);
+            }
         }
-        if (changes == null || changes.isEmpty() || craft.owner() == null) return;
+        if (changes == null || craft.owner() == null) return;
         retryAt = now + 10;
         var actor = world.getServer().getPlayerList().getPlayer(craft.owner());
         if (actor == null || actor.serverLevel() != world || actor.hasDisconnected()) return;

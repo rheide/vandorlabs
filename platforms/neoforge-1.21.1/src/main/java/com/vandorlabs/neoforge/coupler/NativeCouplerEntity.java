@@ -145,8 +145,7 @@ public final class NativeCouplerEntity extends BlockEntity implements NativeChan
     }
 
     public static void expireManualState(CompoundTag tag) {
-        tag.remove(OVERRIDE);
-        tag.remove(MANUAL);
+        tag.putBoolean(OVERRIDE, false);
     }
 
     private void read(CompoundTag tag) {

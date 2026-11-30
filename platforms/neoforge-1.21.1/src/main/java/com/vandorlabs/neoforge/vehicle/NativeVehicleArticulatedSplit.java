@@ -97,14 +97,18 @@ final class NativeVehicleArticulatedSplit {
         after = new RigidTransform[source.bodies()];
         for (int b = 0; b < before.length; b++) before[b] = after[b] = sourceRoot.then(source.body(b, 1, false));
         var retainedBodies = new LinkedHashSet<Integer>();
-        for (var cell : sections.retained().cells()) retainedBodies.add(source.bodyAt(cell.pos));
+        for (var cell : sections.retained().cells()) {
+            int previousBody = source.bodyAt(cell.pos);
+            if (retainedBodies.add(previousBody))
+                after[previousBody] = sourceRoot.then(retained.body(retained.bodyAt(cell.pos), 1, false));
+        }
         var mapped = new HashMap<Integer, Integer>();
         var shift = RigidTransform.translation(-controller.getX(), -controller.getY(), -controller.getZ());
         for (var cell : detached.cells()) {
             int prior = source.bodyAt(cell.pos.offset(controller)), next = split.bodyAt(cell.pos);
             var pose = detachedRoot.then(split.body(next, 1, false)).then(shift);
             if (retainedBodies.contains(prior)) {
-                if (!rigid || !samePose(before[prior], pose))
+                if (!rigid || !samePose(after[prior], pose))
                     throw new IllegalArgumentException("The released rigid Coupler would move a shared body");
                 continue;
             }
