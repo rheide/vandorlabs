@@ -711,6 +711,47 @@ final class NativeVehicleHull {
         return Math.abs(amount * left) < EPSILON ? 0 : amount * left;
     }
 
+    boolean cabinInside(int body, AABB rider) {
+        return bodyBounds[body].inflate(0, 2, 0).intersects(rider);
+    }
+
+    boolean cabinClear(int body, AABB rider) {
+        return cabinClear(groups, body, rider) && cabinClear(mechanismGroups(), body, rider);
+    }
+
+    private static boolean cabinClear(List<Group> shapes, int body, AABB rider) {
+        for (var group : shapes) {
+            if (group.body != body || !group.bounds.intersects(rider)) continue;
+            for (var shape : group.shapes) if (shape.intersects(rider)) return false;
+        }
+        return true;
+    }
+
+    double clipCabin(int body, AABB rider, double distance, Direction.Axis axis) {
+        if (distance == 0) return 0;
+        var sweep = rider.expandTowards(axis == Direction.Axis.X ? distance : 0, axis == Direction.Axis.Y ? distance : 0, axis == Direction.Axis.Z ? distance : 0)
+            .inflate(EPSILON);
+        distance = clipCabin(groups, body, rider, sweep, distance, axis);
+        return clipCabin(mechanismGroups(), body, rider, sweep, distance, axis);
+    }
+
+    private static double clipCabin(List<Group> shapes, int body, AABB rider, AABB sweep, double distance, Direction.Axis axis) {
+        var first = Direction.Axis.values()[(axis.ordinal() + 1) % 3];
+        var second = Direction.Axis.values()[(axis.ordinal() + 2) % 3];
+        for (var group : shapes) {
+            if (group.body != body || !group.bounds.intersects(sweep)) continue;
+            for (var shape : group.shapes) {
+                if (shape.min(first) >= rider.max(first) - EPSILON || shape.max(first) <= rider.min(first) + EPSILON
+                        || shape.min(second) >= rider.max(second) - EPSILON || shape.max(second) <= rider.min(second) + EPSILON) continue;
+                if (distance > 0 && shape.min(axis) >= rider.max(axis) - EPSILON)
+                    distance = Math.min(distance, Math.max(0, shape.min(axis) - rider.max(axis)));
+                else if (distance < 0 && shape.max(axis) <= rider.min(axis) + EPSILON)
+                    distance = Math.max(distance, Math.min(0, shape.max(axis) - rider.min(axis)));
+            }
+        }
+        return distance;
+    }
+
     record TargetHit(BlockPos pos, double distance) {}
 
     TargetHit trace(NativeGroundVehicle craft, NativeGroundVehicle.Ray rootRay, Set<BlockPos> riddenSeat, float partial) {

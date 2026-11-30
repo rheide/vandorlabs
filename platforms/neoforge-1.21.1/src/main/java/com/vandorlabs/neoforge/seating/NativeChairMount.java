@@ -18,6 +18,34 @@ public final class NativeChairMount extends Entity {
     @Override protected void defineSynchedData(SynchedEntityData.Builder data){data.define(CHAIR,BlockPos.ZERO);data.define(HEIGHT,0F);data.define(VALID,false);}
     public BlockPos chairPos(){return entityData.get(VALID)?entityData.get(CHAIR):null;}
     public void updatePose(NativeChairEntity owner){entityData.set(CHAIR,owner.getBlockPos());entityData.set(HEIGHT,(float)owner.cushion());entityData.set(VALID,true);var offset=owner.cushionOffset();setPos(owner.getBlockPos().getX()+offset.x,owner.getBlockPos().getY(),owner.getBlockPos().getZ()+offset.z);setYRot((float)owner.yaw());for(var passenger:getPassengers())positionRider(passenger);}
+    public static boolean restoreVehicleRider(net.minecraft.server.level.ServerPlayer rider, BlockPos at) {
+        var world = rider.serverLevel();
+        if (!NativeSeatBlock.loaded(world, at) || com.vandorlabs.neoforge.ramp.NativeRampHeldOwners.blocked(world, at)
+                || !(world.getBlockEntity(at) instanceof NativeChairEntity owner) || owner.inert()
+                || NativeSeatBlock.proxy(owner.getBlockState())
+                || !((NativeSeatBlock) owner.getBlockState().getBlock()).complete(world, at)) return false;
+        if (rider.getVehicle() instanceof NativeChairMount chair && at.equals(chair.chairPos())) return true;
+        if (rider.isPassenger()) return false;
+        var nearby = world.getEntitiesOfClass(NativeChairMount.class, new net.minecraft.world.phys.AABB(at).inflate(2));
+        for (var chair : nearby) {
+            if (at.equals(chair.chairPos()))
+                return chair.getPassengers().isEmpty() && mountRider(chair, rider);
+        }
+        var chair = new NativeChairMount(NativeSeatBindings.MOUNT, world);
+        chair.updatePose(owner);
+        if (!world.addFreshEntity(chair)) return false;
+        if (mountRider(chair, rider)) return true;
+        chair.discard();
+        return false;
+    }
+
+    private static boolean mountRider(NativeChairMount chair, net.minecraft.server.level.ServerPlayer rider) {
+        if (!rider.startRiding(chair, true)) return false;
+        chair.positionRider(rider);
+        rider.connection.teleport(rider.getX(), rider.getY(), rider.getZ(), rider.getYRot(), rider.getXRot());
+        return true;
+    }
+
     @Override protected void addPassenger(Entity passenger) {
         super.addPassenger(passenger);
         var chair = chairPos();
