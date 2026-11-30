@@ -43,6 +43,8 @@ public final class NativeVehicleArticulationFixture {
     private static int stoppedTicks;
     private static int boardedTicks;
     private static int brakeTicks;
+    private static int drivingTicks;
+    private static double maxGroundTurn;
 
     public static String phase() { return System.getProperty("vandorlabs.vehicleArticulationChecks", ""); }
     public static boolean cold() { return phase().equals("cold"); }
@@ -92,7 +94,7 @@ public final class NativeVehicleArticulationFixture {
                 .setValue(NativeCouplerBlock.FACING, face).setValue(NativeCouplerBlock.LOCKED, true));
         var tile = world.getBlockEntity(at);
         var raw = NativeCouplerEntity.manualState(tile.saveWithFullMetadata(world.registryAccess()), true);
-        raw.putBoolean("CouplerArticulation", true);
+        raw.putBoolean(NativeCouplerEntity.ARTICULATION, true);
         tile.loadWithComponents(raw, world.registryAccess());
         tile.setChanged();
     }
@@ -121,15 +123,22 @@ public final class NativeVehicleArticulationFixture {
         if (stage == 0 && craft.onGround()) {
             origin = craft.position();
             require(craft.pilotSeat().equals(PILOT), "captured reference Pilot Seat");
+            System.out.println("[vandorlabs][vehicle-articulation-player] settled " + telemetry(craft));
             positionForSeat(craft, PILOT);
             stage = 1;
             notice(PILOT_READY);
-        } else if (stage == 1 && craft.onGround() && horizontalTurn(craft) >= TURN
-                && craft.position().distanceToSqr(origin) > 1) {
-            require(player.getVehicle() == craft && craft.isPilot(player), "connected pilot turned the craft");
-            System.out.println("[vandorlabs][vehicle-articulation-player] turned " + telemetry(craft));
-            stage = 2;
-            notice(BRAKE);
+        } else if (stage == 1 && player.getVehicle() == craft && craft.isPilot(player)) {
+            if (craft.onGround()) maxGroundTurn = Math.max(maxGroundTurn, horizontalTurn(craft));
+            require(++drivingTicks < 180, "Taxi steering did not bend the trailer, max grounded angle="
+                    + maxGroundTurn + " " + telemetry(craft));
+            if (craft.onGround() && horizontalTurn(craft) >= TURN && craft.position().distanceToSqr(origin) > 1) {
+                var hinge = new Vec3(HEAD.getX(), HEAD.getY() + .5, HEAD.getZ() + .5);
+                require(craft.toWorld(HEAD, hinge).distanceToSqr(craft.toWorld(MATE, hinge)) < 1e-8,
+                        "the turning Couplers share the same physical pivot");
+                System.out.println("[vandorlabs][vehicle-articulation-player] turned " + telemetry(craft));
+                stage = 2;
+                notice(BRAKE);
+            }
         } else if (stage == 2) {
             if (++brakeTicks == 15)
                 System.out.println("[vandorlabs][vehicle-articulation-player] after braking " + telemetry(craft));

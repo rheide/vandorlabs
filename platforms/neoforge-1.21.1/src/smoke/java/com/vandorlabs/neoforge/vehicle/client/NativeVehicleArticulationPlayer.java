@@ -96,7 +96,7 @@ public final class NativeVehicleArticulationPlayer {
                 mc.options.keyUp.setDown(true);
                 mc.options.keyRight.setDown(true);
             }
-            if (!movingRender && Math.abs(craft.bodyTransform(1, 0F).angle() - craft.bodyTransform(1, 1F).angle()) > .3) {
+            if (!movingRender && changingPose(craft)) {
                 verifyRender(mc, craft, .5F);
                 movingRender = true;
             }
@@ -143,6 +143,12 @@ public final class NativeVehicleArticulationPlayer {
         float yaw = Mth.rotLerp(partial, craft.yRotO, craft.getYRot());
         return craft.rotateLocalDirection(new Vec3(body[0], body[1], body[2]), yaw,
                 craft.renderPitch(partial), craft.renderBank(partial));
+    }
+
+    private static boolean changingPose(NativeGroundVehicle craft) {
+        var before = craft.bodyTransform(1, 0F).point(MARKER.getX(), MARKER.getY(), MARKER.getZ());
+        var next = craft.bodyTransform(1, 1F).point(MARKER.getX(), MARKER.getY(), MARKER.getZ());
+        return new Vec3(before[0], before[1], before[2]).distanceToSqr(new Vec3(next[0], next[1], next[2])) > .0001;
     }
 
     private static void verifyRender(Minecraft mc, NativeGroundVehicle craft, float partial) {
