@@ -9,5 +9,6 @@ public final class CouplerInput {
     public void manual(boolean requested){override=true;manual=requested;}
     public boolean overridden(){return override;}
     public boolean manualRequested(){return manual;}
+    public boolean requested(boolean powered,boolean inverted){return override&&(!known||power==powered)?manual:powered!=inverted;}
     public boolean sample(boolean powered,boolean inverted){if(known&&powered!=power)override=false;known=true;power=powered;return override?manual:powered!=inverted;}
 }

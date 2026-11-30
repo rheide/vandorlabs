@@ -128,6 +128,27 @@ public final class NativeCouplerEntity extends BlockEntity implements NativeChan
         level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }
 
+    public static ChannelList readChannels(CompoundTag tag) {
+        var bank = ChannelList.of(tag.getIntArray(CHANNELS));
+        return bank.isEmpty() && tag.contains("RedstoneChannel", Tag.TAG_INT)
+                ? ChannelList.of(tag.getInt("RedstoneChannel")) : bank;
+    }
+
+    public static CouplerInput readInput(CompoundTag tag) {
+        var result = new CouplerInput();
+        result.read(tag.getBoolean(OVERRIDE), tag.getBoolean(MANUAL));
+        return result;
+    }
+
+    public static boolean inverted(CompoundTag tag) {
+        return tag.getBoolean(INVERTED);
+    }
+
+    public static void expireManualState(CompoundTag tag) {
+        tag.remove(OVERRIDE);
+        tag.remove(MANUAL);
+    }
+
     private void read(CompoundTag tag) {
         if ((tag.contains(CHANNELS) && !tag.contains(CHANNELS, Tag.TAG_INT_ARRAY))
                 || (tag.contains("RedstoneChannel") && !tag.contains("RedstoneChannel", Tag.TAG_INT)))
@@ -135,9 +156,7 @@ public final class NativeCouplerEntity extends BlockEntity implements NativeChan
         for (var key : List.of(INVERTED, ARTICULATION, OVERRIDE, MANUAL))
             if (tag.contains(key) && (!tag.contains(key, Tag.TAG_BYTE) || tag.getByte(key) < 0 || tag.getByte(key) > 1))
                 throw new IllegalArgumentException("Coupler control data");
-        var bank = ChannelList.of(tag.getIntArray(CHANNELS));
-        if (bank.isEmpty() && tag.contains("RedstoneChannel", Tag.TAG_INT)) bank = ChannelList.of(tag.getInt("RedstoneChannel"));
-        channels = bank;
+        channels = readChannels(tag);
         inverted = tag.getBoolean(INVERTED);
         articulated = tag.getBoolean(ARTICULATION);
         input.read(tag.getBoolean(OVERRIDE), tag.getBoolean(MANUAL));

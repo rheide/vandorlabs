@@ -55,6 +55,7 @@ final class NativeVehicleResources {
     private final Map<BlockPos, List<Endpoint>> mounted;
     private final List<ArmLink> armLinks = new ArrayList<>();
     private final NativeVehicleArms arms;
+    final NativeVehicleCouplerControls couplers;
     private final Map<BlockPos, BufferSignal> outputPositions = new HashMap<>();
     private final Map<Integer, List<BufferSignal>> outputChannels = new HashMap<>();
     private final List<NativeVehicleObservers.Receiver> observers;
@@ -71,6 +72,7 @@ final class NativeVehicleResources {
         var registries = world.registryAccess();
         this.propulsion = propulsion;
         this.controls = controls;
+        couplers = new NativeVehicleCouplerControls(snapshot);
         var mounted = new LinkedHashMap<BlockPos, List<Endpoint>>();
         availableBytes = NativeVehicleStructure.LIMITS.bytes() - snapshot.decodedBytes - controls.reservedBytes();
         boolean speedInstalled = false;
@@ -414,6 +416,14 @@ final class NativeVehicleResources {
             if (signal == 15) break;
         }
         return signal;
+    }
+
+    void expireCouplerOverride(BlockPos position) {
+        var cell = states.get(position);
+        var settings = cell.tile();
+        com.vandorlabs.neoforge.coupler.NativeCouplerEntity.expireManualState(settings);
+        updates.put(position, new NativeRawCell(position, cell.state, settings, NativeVehicleStructure.LIMITS.tileBytes()));
+        changed = true;
     }
 
     NativeTransferSnapshot snapshot(NativeTransferSnapshot withPropulsion, HolderLookup.Provider registries) {

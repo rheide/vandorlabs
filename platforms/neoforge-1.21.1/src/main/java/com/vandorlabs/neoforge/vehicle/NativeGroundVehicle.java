@@ -174,6 +174,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private Vec3 target;
     private float targetYaw, clientPitch, previousClientPitch, clientBank, previousClientBank;
     private int interpolation;
+    private boolean couplerDiscard;
 
     public NativeGroundVehicle(EntityType<? extends NativeGroundVehicle> type, Level level) {
         super(type, level);
@@ -561,7 +562,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     // High Flight belongs to the entity chunk. A single rider's RootVehicle would otherwise
     // take the craft out of the world when that rider leaves, stranding other assigned riders.
     @Override public boolean hasExactlyOnePlayerPassenger() {
-        return !highFlight() && super.hasExactlyOnePlayerPassenger();
+        return !highFlight() && !NativeVehicleTransfer.escrowed(this) && super.hasExactlyOnePlayerPassenger();
     }
 
     boolean mayMount(Entity rider) {
@@ -621,7 +622,13 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         return bodyOffset(at, fallback);
     }
 
+    void discardForCoupler() {
+        couplerDiscard = true;
+        discard();
+    }
+
     @Override public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        if (couplerDiscard) return passenger.position();
         if (admitted() && mode()==TAXI && onGround()) {
             var seat=BlockPos.containing(passenger.position());
             var heading=Direction.fromYRot(getYRot()+facing().toYRot());
@@ -720,7 +727,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         }
         BlockPos target = traced.pos();
         if (target == null) return InteractionResult.PASS;
-        if (hull.isCoupler(target) && actor.getItemInHand(hand).isEmpty() && !actor.isPassenger()) {
+        if (hull.isCoupler(target) && actor.getItemInHand(hand).isEmpty() && (!actor.isPassenger() || actor.getVehicle() == this)) {
             if (actor instanceof ServerPlayer server) NativeVehicleTransfer.toggleCoupler(server, this, target);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
@@ -996,6 +1003,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         }
         if (meters.sample(this, resources, tickCount % 5 == 0)) entityData.set(METER_LEVELS, meters.publicData());
         drive();
+        resources.couplers.tick(this, resources);
         publishAutonavigation();
         publishSpeedHold();
         if (flightPhase == CRUISE && !highFlight() && pilot() != null) flightTerrain.update();
