@@ -4,7 +4,7 @@
 
 - Pair two Vehicle Status instruments on a full-height NeoForge screen and operate each half independently in Block and Vehicle modes.
 
-- Name a scanned NeoForge craft and write its construction design and silhouette to a mounted Vehicle Chip from the parked Vehicle Controller. The Copy Controller can rebuild supported hulls with a Pilot Seat, Advanced Pilot Chair, or settled Cockpit from the written chip, including Screens and Consoles.
+- Name a scanned NeoForge craft and write its construction design and silhouette to a mounted Vehicle Chip from the parked Vehicle Controller. The Copy Controller can rebuild supported hulls with a Pilot Seat, Advanced Pilot Chair, or settled Cockpit from the written chip, including Screens, Consoles and complete fuel-free Maxwell Drives.
 - Follow marked Taxi and Hover routes in NeoForge with an Autonavigation Module. The mounted pilot can start or stop from Vehicle Status, configure timed and redstone Waypoint departures, stop in Block mode and reassemble, proceed with Next, and resume a saved route.
 
 - Port the speed-hold Autopilot Module to NeoForge. The Autopilot display on full screens, half screens and programmable glass lets the mounted pilot lock airspeed, adjust the target and engage or disengage speed hold in powered Flight.

@@ -1,6 +1,8 @@
 package com.vandorlabs.neoforge.copier;
 
+import com.vandorlabs.neoforge.builders.NativeBuilderCoreBlock;
 import com.vandorlabs.neoforge.builders.NativeBuilderEntity;
+import com.vandorlabs.neoforge.builders.NativeDriveDesign;
 import com.vandorlabs.neoforge.builders.NativeBuilderPartBlock;
 import com.vandorlabs.neoforge.builders.NativeBuilderTransfer;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
@@ -12,8 +14,11 @@ import net.minecraft.server.level.ServerLevel;
 
 final class NativeCopyBuilders {
     static Set<BlockPos> validate(List<NativeRawCell> cells,boolean constructionChip){
-        if(constructionChip&&cells.stream().anyMatch(cell->NativeBuilderTransfer.builder(cell.state)))
-            throw new IllegalArgumentException("Copy builders from a complete stationary input area");
+        if (constructionChip && cells.stream().anyMatch(cell -> cell.state.getBlock() instanceof NativeBuilderCoreBlock core
+                && core.design.drive() != NativeDriveDesign.LONGBURN))
+            throw new IllegalArgumentException("Only a complete empty Maxwell Drive can be copied from a Vehicle Chip");
+        // The stationary validator also rejects saved fuel, active burn and every partial/orphan frame.
+
         return NativeBuilderTransfer.validate(cells,true);
     }
 

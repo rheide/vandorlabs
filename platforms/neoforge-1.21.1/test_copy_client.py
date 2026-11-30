@@ -15,8 +15,8 @@ def main():
     parser.add_argument('--navigation-table', action='store_true')
     parser.add_argument('--joined-navigation-table', action='store_true')
     parser.add_argument('--journal-console', action='store_true')
-    parser.add_argument('--vehicle-blueprint', nargs='?', const='pilot', choices=('pilot', 'advanced', 'cockpit', 'withdrawn'),
-                        help='Write, construct and reload a Vehicle Chip with the selected pilot station')
+    parser.add_argument('--vehicle-blueprint', nargs='?', const='pilot', choices=('pilot', 'advanced', 'cockpit', 'withdrawn', 'maxwell'),
+                        help='Write, construct and reload the selected Vehicle Chip hull')
     parser.add_argument('--with-jei', action='store_true', help='Check the installed JEI catalog and search')
     options = parser.parse_args()
     if options.xvfb and os.name == 'nt':

@@ -33,7 +33,7 @@ public final class NativeVehicleBlueprintPlayerChecks {
     @SubscribeEvent public static void chat(ClientChatReceivedEvent.System event) {
         if (enabled()) {
             message = event.getMessage().getString();
-            if (message.equals("Pilot station ready")) stationReady = true;
+            if (message.equals("Source hull ready")) stationReady = true;
         }
     }
 
@@ -65,7 +65,7 @@ public final class NativeVehicleBlueprintPlayerChecks {
             }
             case 2 -> {
                 if (!(mc.screen instanceof NativeVehicleControllerScreen screen) || !screen.getMenu().mayChangeSecurity()
-                        || authoredStation() && !stationReady) return;
+                        || awaitsHull() && !stationReady) return;
                 click(screen, screen.scanButton());
                 next();
             }
@@ -107,18 +107,18 @@ public final class NativeVehicleBlueprintPlayerChecks {
                 if (!(mc.screen instanceof NativeCopyScreen screen)) return;
                 click(screen, screen.control(11));
                 var slider = screen.heightSlider();
-                double x = slider.getX() + 4 + (slider.getWidth() - 8) * (3 - 1) / 15.0;
+                double x = slider.getX() + 4 + (slider.getWidth() - 8) * (HEIGHT - 1) / 15.0;
                 double y = slider.getY() + 5;
                 require(screen.mouseClicked(x, y, 0), "set Copy height through its slider");
                 screen.mouseReleased(x, y, 0);
-                require(slider.getIntValue() == 3, "set three-block hull height");
+                require(slider.getIntValue() == HEIGHT, "set the full hull height");
                 screen.incrementField().setValue("7");
                 next();
             }
             case 9 -> {
                 if (!(mc.screen instanceof NativeCopyScreen screen)
                         || !(world.getBlockEntity(COPY) instanceof NativeCopyControllerEntity copy)
-                        || copy.output() == null || !copy.settings().chip || copy.settings().height != 3 || copy.settings().increment != 7) return;
+                        || copy.output() == null || !copy.settings().chip || copy.settings().height != HEIGHT || copy.settings().increment != 7) return;
                 click(screen, screen.control(1));
                 next();
             }

@@ -28,7 +28,7 @@ Mount a Card Slot on the Controller, configure its accepted company, and insert 
 3. Open the Controller and select **Scan craft**. Open **Design**, enter a vehicle name, and select **Write Vehicle Chip**.
 4. Right-click the mount with an empty hand to recover the written chip. Detach the mount before assembling the craft.
 
-The Vehicle Controller’s owner can write a chip after a successful scan. The construction data contains the supported hull and its silhouette. The authoring mount and the original controller owner are excluded. Use the [Copy Controller’s Vehicle Chip source](copy-controller.md#copying-from-a-vehicle-chip) to rebuild a supported hull with a Pilot Seat, Advanced Pilot Chair, or settled Cockpit.
+The Vehicle Controller’s owner can write a chip after a successful scan. The construction data contains the supported hull and its silhouette. The authoring mount and the original controller owner are excluded. Use the [Copy Controller’s Vehicle Chip source](copy-controller.md#copying-from-a-vehicle-chip) to rebuild a supported hull with a Pilot Seat, Advanced Pilot Chair, or settled Cockpit. An empty, fully formed Maxwell Drive retains its bell and sound settings in the copied hull.
 
 ## Construction limits
 
