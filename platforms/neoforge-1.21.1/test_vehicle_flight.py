@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise mounted native Maxwell Flight from runway through virtual transit and touchdown."""
 import argparse
+import os
 from connected_player_fixture import run_connected_player
 from native_test_artifacts import retain_artifacts
 
@@ -26,6 +27,8 @@ def main():
         output = run_connected_player('dual-maxwell', args.xvfb, ['vandorlabs.dualMaxwellChecks=true'])
         print('Native dual Maxwell throttle and Flight envelope passed: ' + str(output), flush=True)
     elif args.engine_menu:
+        if args.xvfb:
+            os.environ.setdefault('ALSOFT_DRIVERS', 'null')
         output = run_connected_player('vehicle-engine', args.xvfb, properties + ['vandorlabs.carriedEngineMenu=true'])
         print('Native carried Maxwell settings and purge passed: ' + str(output), flush=True)
     elif args.impact:

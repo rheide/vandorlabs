@@ -166,7 +166,7 @@ public final class NativeVehiclePropulsion {
     boolean configure(BlockPos core, NativeDriveSettings edit, ChannelList channels) {
         var old = drives.get(core);
         if (old == null) return false;
-        var settings = NativeDriveSettings.maxwell(edit.redstone(), edit.inverted(), edit.levels());
+        var settings = NativeDriveSettings.maxwell(edit.redstone(), edit.inverted(), edit.levels(), edit.engine());
         if (settings.equals(old.settings) && channels.equals(old.channels)) return true;
         var raw = old.core.tile();
         raw.put("Drive", settings.save());
@@ -179,6 +179,20 @@ public final class NativeVehiclePropulsion {
     }
 
     void fuelChanged() { changed = true; }
+
+    CompoundTag engineSettings() {
+        var tag = new CompoundTag();
+        if (drives.isEmpty()) return tag;
+        var packed = new int[drives.size() * 2];
+        int i = 0;
+        for (var entry : drives.entrySet()) {
+            var settings = entry.getValue().settings;
+            packed[i++] = gaugePosition(entry.getKey());
+            packed[i++] = settings.engine().packed() | (settings.redstone() ? 1 << 16 : 0);
+        }
+        tag.putIntArray("Engines", packed);
+        return tag;
+    }
 
     private static double blockMass(BlockState state) {
         String name = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
@@ -234,6 +248,16 @@ public final class NativeVehiclePropulsion {
 
     static boolean gaugeArrayValid(int[] gauges) {
         return gauges.length <= GAUGE_LIMIT && gauges.length % 2 == 0;
+    }
+
+    static boolean engineArrayValid(int[] engines) {
+        if (!gaugeArrayValid(engines)) return false;
+        for (int i = 1; i < engines.length; i += 2) {
+            int packed = engines[i];
+            if ((packed & ~0x1ffff) != 0 || (packed & 3) >= com.vandorlabs.drives.MaxwellModels.COUNT
+                    || (packed >> 2 & 3) >= com.vandorlabs.drives.MaxwellSoundSynth.VARIANTS) return false;
+        }
+        return true;
     }
 
     int[] gauges() {

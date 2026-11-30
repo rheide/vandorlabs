@@ -130,9 +130,8 @@ public final class MaxwellSoundPlayer {
     }
 
     private static double engineLevel(TileEntityConstructor tile){
-        if(tile.maxwellActiveLevel()>0)return tile.maxwellActiveLevel()/15D;
-        // Flight-demand control leaves a fueled, ready engine at idle on the ground.
-        return tile.formed() && tile.maxwellFuel()>0 && !tile.screenSettings().redstone ? .32 : 0;
+        return MaxwellSoundSynth.engineLevel(tile.maxwellActiveLevel(), tile.formed() && tile.maxwellFuel()>0,
+                tile.screenSettings().redstone);
     }
 
     private static void feed(SoundSystem system,Voice voice){

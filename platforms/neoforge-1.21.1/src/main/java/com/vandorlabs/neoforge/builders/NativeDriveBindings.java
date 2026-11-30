@@ -76,7 +76,7 @@ public final class NativeDriveBindings {
     }
 
     public record Edit(int window, BlockPos root, NativeDriveSettings config, ChannelList channels) implements CustomPacketPayload {
-        private static final int HEADER_BYTES = 25;
+        private static final int HEADER_BYTES = 27;
         private static final Type<Edit> TYPE = new Type<>(ID);
         static final StreamCodec<RegistryFriendlyByteBuf, Edit> CODEC = new StreamCodec<>() {
             @Override public Edit decode(RegistryFriendlyByteBuf input) {
@@ -86,10 +86,12 @@ public final class NativeDriveBindings {
                 var root = input.readBlockPos();
                 int flags = input.readUnsignedByte(), particles = input.readUnsignedByte();
                 int threshold = input.readUnsignedByte(), speed = input.readUnsignedByte();
-                int display = input.readInt(), keyboard = input.readInt(), count = input.readUnsignedByte();
+                int display = input.readInt(), keyboard = input.readInt();
+                var engine = NativeDriveSettings.Engine.unpack(input.readUnsignedShort());
+                int count = input.readUnsignedByte();
                 if (flags > 15 || count > ChannelList.MAX_CHANNELS || input.readableBytes() != count * 4) throw invalid();
                 var config = new NativeDriveSettings((flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0,
-                        particles, threshold, display, keyboard, (flags & 8) != 0, speed);
+                        particles, threshold, display, keyboard, (flags & 8) != 0, speed, engine);
                 int[] channels = new int[count];
                 for (int i = 0; i < count; i++) channels[i] = input.readInt();
                 return new Edit(window, root, config, ChannelList.of(channels));
@@ -103,6 +105,7 @@ public final class NativeDriveBindings {
                 output.writeBlockPos(edit.root());
                 output.writeByte(flags).writeByte(config.particles()).writeByte(config.threshold()).writeByte(config.speed());
                 output.writeInt(config.display()).writeInt(config.keyboard());
+                output.writeShort(config.engine().packed());
                 output.writeByte(edit.channels().size());
                 for (int i = 0; i < edit.channels().size(); i++) output.writeInt(edit.channels().get(i));
             }
@@ -125,7 +128,7 @@ public final class NativeDriveBindings {
     }
 
     @SubscribeEvent public static void payload(RegisterPayloadHandlersEvent event) {
-        if (NativeBuilderBindings.enabled()) event.registrar("1").playToServer(Edit.TYPE, Edit.CODEC,
+        if (NativeBuilderBindings.enabled()) event.registrar("2").playToServer(Edit.TYPE, Edit.CODEC,
                 (edit, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player) apply(player, edit);
                 }));

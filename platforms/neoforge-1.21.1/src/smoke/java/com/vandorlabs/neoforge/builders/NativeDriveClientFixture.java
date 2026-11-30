@@ -1,10 +1,13 @@
 package com.vandorlabs.neoforge.builders;
 
 import com.vandorlabs.machines.CoreLayout;
+import com.vandorlabs.drives.MaxwellModels;
+import com.vandorlabs.drives.MaxwellSoundSynth;
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
 import com.vandorlabs.neoforge.builders.client.NativeDriveScreen;
 import com.vandorlabs.neoforge.builders.client.NativeBuilderScreen;
 import com.vandorlabs.neoforge.credentials.NativeCredentialItems;
+import com.vandorlabs.neoforge.client.NativeIntegerSlider;
 import com.vandorlabs.redstone.ChannelList;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
@@ -36,6 +39,8 @@ final class NativeDriveClientFixture {
     private static final boolean MAXWELL_ONLY=Boolean.getBoolean("vandorlabs.maxwellClient");
     private static final int LAST_ACTION=MAXWELL_ONLY?4:TOWER_ACTION+2;
     private static final ChannelList BANK = ChannelList.of(317, 318);
+    private static final NativeDriveSettings.Engine MAXWELL_ENGINE = new NativeDriveSettings.Engine(MaxwellModels.EXPOSED_BELL,
+            MaxwellSoundSynth.SCIFI, 12, 5, 11);
 
     private static BlockPos root(int drive) { return NativeBuilderClientFixture.ROOT.east(drive * 8); }
     private static BlockPos ack(int stage) { return root(Math.min(stage/4+1,TOWER)).offset(-3,-1,3+stage%4); }
@@ -110,7 +115,7 @@ final class NativeDriveClientFixture {
             }
             case 1 -> {
                 need(player.containerMenu == player.inventoryMenu && settings.redstone() && settings.inverted()==tile.drive().engine() && settings.levels()==tile.drive().engine()
-                        && (tile.maxwell() ? tile.maxwellFuel() > 0 && settings.equals(NativeDriveSettings.maxwell(true, true, true))
+                        && (tile.maxwell() ? tile.maxwellFuel() > 0 && settings.equals(NativeDriveSettings.maxwell(true, true, true, MAXWELL_ENGINE))
                         : !settings.animated() && settings.speed() == 0 && settings.particles() == 0 && settings.threshold() == 8)
                         && tile.channels().equals(BANK),
                         "ordinary open sends real Drive controls and reverse cycling");
@@ -128,7 +133,7 @@ final class NativeDriveClientFixture {
                 }else if(tile.maxwell()){
                     need(player.containerMenu == player.inventoryMenu && NativeCredentialItems.company(player.getMainHandItem()) == 3
                             && tile.getItem(3).isEmpty(), "Maxwell opens its controls without taking the held chip");
-                    System.out.println("[vandorlabs][builder-client] maxwell-controls PASS filledGauge/normalAndConfigurator/activationAndSignalBothDirections/purge/noChip");
+                    System.out.println("[vandorlabs][builder-client] maxwell-controls PASS filledGauge/normalAndConfigurator/activationAndSignalBothDirections/bellAndSoundSliders/purge/noChip");
                 }else{
                     need(NativeCredentialItems.company(player.getMainHandItem())==3&&tile.getItem(3).isEmpty()
                             &&tile.driveActivity()==(tile.drive().defaultActivity()+2)%3,
@@ -166,7 +171,7 @@ final class NativeDriveClientFixture {
     @EventBusSubscriber(modid = "vandorlabs", value = Dist.CLIENT)
     public static final class ClientChecks {
         private static int step, delay;
-        private static boolean sent, disconnected, complete, scrolled, activationEdited, maxwellWorldShot, maxwellMenuShot;
+        private static boolean sent, disconnected, complete, scrolled, activationEdited, maxwellWorldShot, maxwellMenuShot, maxwellAudioEdited;
         private static String capture;
 
         @SubscribeEvent public static void screenshot(net.neoforged.neoforge.client.event.RenderFrameEvent.Post event) throws java.io.IOException {
@@ -248,7 +253,24 @@ final class NativeDriveClientFixture {
                     if (!(mc.screen instanceof NativeDriveScreen drive)) return;
                     if (action == 1) {
                         if (tile.maxwell() && tile.maxwellFuel() <= 0) return;
+                        if (tile.maxwell() && !maxwellAudioEdited) {
+                            if (!NativeMaxwellSoundProbe.enginePlaying()) return;
+                            click(drive, "Model: Classic", 0);
+                            click(drive, "Model: Exposed Bell", 1);
+                            click(drive, "Model: Classic", 1);
+                            click(drive, "Model: Armored Bell", 1);
+                            click(drive, "Model: Exposed Bell", 1);
+                            click(drive, "Model: Classic", 0);
+                            click(drive, "Sound: Rocket", 0);
+                            click(drive, "Preview: Off", 0);
+                            slider(drive, "Tone", MAXWELL_ENGINE.tone());
+                            slider(drive, "Rumble", MAXWELL_ENGINE.rumble());
+                            slider(drive, "Volume", MAXWELL_ENGINE.volume());
+                            maxwellAudioEdited = true;
+                            return;
+                        }
                         if (tile.maxwell() && !maxwellMenuShot) {
+                            if (!NativeMaxwellSoundProbe.previewPlaying()) return;
                             maxwellMenuShot = true;
                             capture = "native-maxwell-engine-menu";
                             return;
@@ -261,6 +283,7 @@ final class NativeDriveClientFixture {
                         need(drive.children().stream().anyMatch(widget -> widget instanceof EditBox field && BANK.equals(ChannelList.parse(field.getValue()))),
                                 "Configurator opens identical controls and persisted channels");
                         if (tile.maxwell()){
+                            need(drive.getMenu().settings().engine().equals(MAXWELL_ENGINE), "Reopened Maxwell retains bell and edited sound");
                             click(drive, "Engine", 0);
                             click(drive, "Purge Tank", 0);
                         }
@@ -349,6 +372,17 @@ final class NativeDriveClientFixture {
                 click(screen, "Engine", 0);
                 click(screen, "Particles Light", 1);
             }
+        }
+
+        private static void slider(NativeDriveScreen screen, String label, int value) {
+            var slider = screen.children().stream().filter(NativeIntegerSlider.class::isInstance).map(NativeIntegerSlider.class::cast)
+                    .filter(widget -> widget.getMessage().getString().startsWith(label + ":")).findFirst().orElseThrow();
+            double x = slider.getX() + 4 + (slider.getWidth() - 8) * value / 15D;
+            double y = slider.getY() + slider.getHeight() * .5;
+            need(screen.mouseClicked(slider.getX() + 5, y, 0) && screen.mouseDragged(x, y, 0, x - slider.getX() - 5, 0),
+                    "actual drag updates " + label);
+            screen.mouseReleased(x, y, 0);
+            need(slider.getIntValue() == value, label + " lands on " + value);
         }
 
         private static void click(NativeDriveScreen screen, String label, int button) {

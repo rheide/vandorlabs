@@ -1,5 +1,8 @@
 package com.vandorlabs.neoforge.vehicle;
 
+import com.vandorlabs.drives.MaxwellEngine;
+import com.vandorlabs.neoforge.builders.NativeBuilderCoreBlock;
+import com.vandorlabs.neoforge.builders.NativeBuilderFormation;
 import com.vandorlabs.neoforge.transfer.NativeSnapshotAppearance;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
 import java.util.ArrayList;
@@ -14,6 +17,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 /** The public model of a carried craft. Inventory and tile ownership data stay on the server. */
 public final class NativeVehicleVisual {
@@ -32,12 +36,25 @@ public final class NativeVehicleVisual {
     }
 
     private final List<Cell> cells;
+    public record Maxwell(BlockPos core, Vec3 center, int width) {}
+    private final List<Maxwell> engines;
 
     private NativeVehicleVisual(List<Cell> cells) {
         this.cells = List.copyOf(cells);
+        var engines = new ArrayList<Maxwell>();
+        for (var cell : cells) {
+            if (!(cell.state.getBlock() instanceof NativeBuilderCoreBlock core) || !core.design.id().equals(MaxwellEngine.DESIGN)
+                    || !cell.state.getValue(NativeBuilderCoreBlock.FORMED)) continue;
+            var shape = NativeBuilderFormation.savedLayout(core.design, cell.state.getValue(NativeBuilderCoreBlock.FACING), cell.appearance);
+            var center = new Vec3(cell.pos.getX() + shape.extentX() * .5 - shape.pivotX() - .5,
+                    cell.pos.getY() + shape.height * .5, cell.pos.getZ() + shape.extentZ() * .5 - shape.pivotZ() - .5);
+            engines.add(new Maxwell(cell.pos, center, shape.width));
+        }
+        this.engines = List.copyOf(engines);
     }
 
     public List<Cell> cells() { return cells; }
+    public List<Maxwell> maxwellEngines() { return engines; }
 
     static CompoundTag project(NativeTransferSnapshot snapshot, HolderLookup.Provider registries) {
         var rows = new ListTag();

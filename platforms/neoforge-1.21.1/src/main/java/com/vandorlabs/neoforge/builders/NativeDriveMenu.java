@@ -43,6 +43,7 @@ public final class NativeDriveMenu extends AbstractContainerMenu {
     }
 
     public BlockPos root() { return tile == null ? initial.root() : tile.getBlockPos(); }
+    public NativeGroundVehicle craft() { return craft; }
     public NativeDriveDesign design() { return tile == null ? NativeDriveDesign.LONGBURN : tile.drive(); }
     public boolean maxwell() { return design() == NativeDriveDesign.LONGBURN; }
     public NativeDriveSettings settings() { return tile == null ? initial.config() : tile.driveSettings(); }

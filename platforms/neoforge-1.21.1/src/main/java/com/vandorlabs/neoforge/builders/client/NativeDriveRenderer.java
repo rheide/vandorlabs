@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import com.vandorlabs.drives.DriveControlPolicy;
 import com.vandorlabs.drives.DriveShutterPose;
 import com.vandorlabs.drives.MaxwellEngine;
+import com.vandorlabs.drives.MaxwellModels;
 import com.vandorlabs.machines.CoreLayout;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -42,8 +43,10 @@ final class NativeDriveRenderer {
     private record Surface(float[][] corners, float[] normal) {}
     private record Artwork(List<String> models, Surface[] surfaces) {}
     private record Material(ResourceLocation location, float usedU, float usedV, NativeMaterialPlayback.Material playback) {}
+    private record Bell(NativeBuilderModel body, NativeBuilderModel lights) {}
     private static final Map<NativeDriveDesign, Artwork> ARTWORK = loadArtwork();
     private static Map<NativeDriveDesign, Map<String, NativeBuilderModel>> baked = Map.of();
+    private static Bell[][] bells;
     private static final Map<Integer, Material> MATERIALS = new LinkedHashMap<>(32, .75F, true);
     private record Shutters(UUID identity, DriveShutterPose pose) {}
     private static final Map<Level, LinkedHashMap<BlockPos, Shutters>> SHUTTERS = new WeakHashMap<>();
@@ -63,6 +66,7 @@ final class NativeDriveRenderer {
     private static final ResourceLocation INLET = ResourceLocation.parse("vandorlabs:blocks/resource_ports/fluid_in_off");
     private static final ResourceLocation GAUGE = ResourceLocation.parse("vandorlabs:blocks/longburn_drive/maxwell_gauge");
     private static final ResourceLocation FUEL_BAR = ResourceLocation.parse("vandorlabs:blocks/longburn_drive/maxwell_gauge_bar");
+    private static final ResourceLocation BELL_HEAT = ResourceLocation.parse("vandorlabs:blocks/longburn_drive/maxwell_bell_heat");
 
     static ResourceLocation model(NativeDriveDesign drive, String file) {
         return ResourceLocation.fromNamespaceAndPath("vandorlabs", "block/drives/" + drive.id + "/" + file);
@@ -84,7 +88,19 @@ final class NativeDriveRenderer {
             }
             next.put(drive, Map.copyOf(parts));
         }
+        int[] widths = MaxwellEngine.widths();
+        var newBells = new Bell[MaxwellModels.COUNT][widths[widths.length - 1] + 1];
+        var maxwell = next.get(NativeDriveDesign.LONGBURN);
+        for (int model = 1; model < MaxwellModels.COUNT; model++) for (int width : widths) {
+            var body = maxwell.get(MaxwellModels.body(model, width).replace(".obj", ""));
+            var lights = maxwell.get(MaxwellModels.lights(model, width).replace(".obj", ""));
+            if (body == null || lights == null || body.vertexCount() == 0 || lights.vertexCount() == 0)
+                throw new IllegalStateException("Missing Maxwell bell geometry " + MaxwellModels.label(model) + " " + width);
+            bytes += lights.prepareHeat(width);
+            newBells[model][width] = new Bell(body, lights);
+        }
         if (bytes > 8 * 1024 * 1024) throw new IllegalStateException("Drive mesh generation byte budget");
+        bells = newBells;
         baked = Map.copyOf(next);
         MATERIALS.clear();
     }
@@ -155,20 +171,27 @@ final class NativeDriveRenderer {
 
     private static void renderMaxwell(NativeBuilderEntity tile, CoreLayout shape, Map<String, NativeBuilderModel> mesh,
                                       PoseStack poses, VertexConsumer out, int light, int overlay, int level) {
-        float widthScale = shape.width / (float) MaxwellEngine.BASE_WIDTH;
-        float depthScale = shape.depth / (float) MaxwellEngine.depth(MaxwellEngine.BASE_WIDTH);
-        poses.pushPose();
-        try {
-            poses.scale(widthScale, widthScale, depthScale);
-            mesh.get("maxwell_body").emit(poses.last(), out, light, overlay);
-            mesh.get(level == 0 ? "drive_lights" : "active/drive_lights").emitTinted(poses.last(), out,
-                    BRIGHT, overlay, level == 0 ? .35F : .4F + level * .04F);
-        } finally {
-            poses.popPose();
+        var atlas = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS);
+        var bell = bells[tile.driveSettings().engine().model()][shape.width];
+        if (bell != null) {
+            bell.body.emit(poses.last(), out, light, overlay);
+            if (level == 0) bell.lights.emitTinted(poses.last(), out, light, overlay, .35F);
+            else bell.lights.emitHeat(poses.last(), out, BRIGHT, overlay, atlas.apply(BELL_HEAT), level);
+        } else {
+            float widthScale = shape.width / (float) MaxwellEngine.BASE_WIDTH;
+            float depthScale = shape.depth / (float) MaxwellEngine.depth(MaxwellEngine.BASE_WIDTH);
+            poses.pushPose();
+            try {
+                poses.scale(widthScale, widthScale, depthScale);
+                mesh.get("maxwell_body").emit(poses.last(), out, light, overlay);
+                mesh.get(level == 0 ? "drive_lights" : "active/drive_lights").emitTinted(poses.last(), out,
+                        BRIGHT, overlay, level == 0 ? .35F : .4F + level * .04F);
+            } finally {
+                poses.popPose();
+            }
         }
         int x = MaxwellEngine.faceCenter(shape.width), y = MaxwellEngine.faceCenter(shape.height);
         int z = MaxwellEngine.faceCenter(shape.depth);
-        var atlas = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS);
         var inlet = atlas.apply(INLET);
         var pose = poses.last();
         instrument(pose, out, inlet, Direction.NORTH, x, y, 0, .4375F, -.4375F, .4375F, .001F, light, overlay);
@@ -176,7 +199,7 @@ final class NativeDriveRenderer {
         instrument(pose, out, inlet, Direction.EAST, shape.width - 1, y, z, .4375F, -.4375F, .4375F, .001F, light, overlay);
         instrument(pose, out, atlas.apply(GAUGE), Direction.NORTH, x + 1, y, 0, .4375F, -.4375F, .4375F, .001F, light, overlay);
         var bar = atlas.apply(FUEL_BAR);
-        int filled = MaxwellEngine.bars(tile.maxwellFuel(), FUEL_BARS);
+        int filled = MaxwellEngine.bars(tile.maxwellFuel(), tile.maxwellCapacity(), FUEL_BARS);
         for (int i = 0; i < filled; i++) {
             float bottom = (-21 + 6 * i) * .875F / 64;
             instrument(pose, out, bar, Direction.NORTH, x + 1, y, 0, .26F, bottom, bottom + 4 * .875F / 64,

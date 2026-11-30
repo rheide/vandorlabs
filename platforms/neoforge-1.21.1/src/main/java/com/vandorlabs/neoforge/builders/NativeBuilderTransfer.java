@@ -85,7 +85,7 @@ public final class NativeBuilderTransfer {
         var fields=NativeBuilderData.normalizedSnapshot(raw);
         if(drive!=null){
             if(!fields.contains("Drive",Tag.TAG_COMPOUND))throw new IllegalArgumentException("Missing standalone drive controls");
-            var settings=NativeDriveSettings.read(fields.getCompound("Drive"),drive.exhaust);
+            var settings=NativeDriveSettings.read(fields.getCompound("Drive"),drive.exhaust,drive==NativeDriveDesign.LONGBURN);
             if(drive==NativeDriveDesign.LONGBURN){
                 fields.remove(MaxwellEngine.WIDTH_TAG);
             }else if(!settings.redstone()||settings.inverted()||!drive.accepts(settings))

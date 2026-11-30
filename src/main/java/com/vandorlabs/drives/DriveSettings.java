@@ -5,7 +5,8 @@ import net.minecraft.nbt.NBTTagCompound;
 
 /** Shared redstone controls for Core-mounted drives, plus the Maxwell Drive's cosmetic model and engine sound. */
 public final class DriveSettings {
-    public static final int DEFAULT_TONE=8,DEFAULT_RUMBLE=8,DEFAULT_VOLUME=10;
+    public static final int DEFAULT_TONE=MaxwellSoundSynth.DEFAULT_TONE,DEFAULT_RUMBLE=MaxwellSoundSynth.DEFAULT_RUMBLE,
+            DEFAULT_VOLUME=MaxwellSoundSynth.DEFAULT_VOLUME;
     public static final DriveSettings DEFAULT=new DriveSettings(false,false,1,8);
     public static final int BYTES=9;
     public final boolean levels,inverted;public final int particles,threshold,model;

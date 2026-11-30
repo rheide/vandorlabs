@@ -20,6 +20,7 @@ def main():
  if options.couplers_only:env['JAVA_TOOL_OPTIONS']+=' -Dvandorlabs.couplerClient=true'
  if options.parts_only:env['JAVA_TOOL_OPTIONS']+=' -Dvandorlabs.builderPartsClient=true'
  drives=options.drives_only or options.maxwell_only
+ if drives and options.xvfb:env.setdefault('ALSOFT_DRIVERS','null')
  if drives:env['JAVA_TOOL_OPTIONS']+=' -Dvandorlabs.driveClient=true'
  if options.maxwell_only:env['JAVA_TOOL_OPTIONS']+=' -Dvandorlabs.maxwellClient=true'
  with frozen(out,require_source_unchanged=not (options.maxwell_only or options.couplers_only)):

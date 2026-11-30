@@ -200,7 +200,8 @@ public final class UniversalConstructorModelCache {
             double scaleX=rotated?depthScale:widthScale,scaleZ=rotated?widthScale:depthScale;
             if(heat>0){
                 if(thermalUv==null)thermalUv=thermalCoordinates(width);
-                float t=heat/15F,red=.39F+.61F*t,green=.12F+.88F*t,blue=.10F+.90F*t*t;
+                float t=heat/15F,red=com.vandorlabs.drives.MaxwellModels.heatRed(t),green=com.vandorlabs.drives.MaxwellModels.heatGreen(t),
+                        blue=com.vandorlabs.drives.MaxwellModels.heatBlue(t);
                 for(int i=0,uv=0;i<data.length;i+=9,uv+=2){
                     buffer.pos(x+data[i]*scaleX,y+data[i+1]*heightScale,z+data[i+2]*scaleZ)
                             .color(red,green,blue,1F).tex(thermalUv[uv],thermalUv[uv+1])
@@ -217,11 +218,10 @@ public final class UniversalConstructorModelCache {
         private float[] thermalCoordinates(double width){
             net.minecraft.client.renderer.texture.TextureAtlasSprite liner=Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite(MaxwellRenderer.BELL_HEAT);
             float[] result=new float[faces.length*8];
-            double uvScale=7.95/(width*5/12);
             int i=0;
             for(Face face:faces)for(int p=0;p<face.data.length;p+=9){
-                double u=Math.max(.01,Math.min(15.99,8+(face.data[p]-width*.5)*uvScale));
-                double v=Math.max(.01,Math.min(15.99,8-(face.data[p+1]-width*.5)*uvScale));
+                double u=16*com.vandorlabs.drives.MaxwellModels.heatCoordinate(face.data[p],width);
+                double v=16*com.vandorlabs.drives.MaxwellModels.heatCoordinate(width-face.data[p+1],width);
                 result[i++]=liner.getInterpolatedU(u);result[i++]=liner.getInterpolatedV(v);
             }
             return result;

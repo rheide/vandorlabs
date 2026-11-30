@@ -11,6 +11,7 @@ package com.vandorlabs.drives;
  */
 public final class MaxwellSoundSynth {
     public static final int OFF=0,ROCKET=1,SCIFI=2,VARIANTS=3;
+    public static final int DEFAULT_TONE=8,DEFAULT_RUMBLE=8,DEFAULT_VOLUME=10;
     public static final float RATE=22050;
     private static final String[] LABELS={"Off","Rocket","Sci-Fi"};
 
@@ -110,4 +111,9 @@ public final class MaxwellSoundSynth {
     public static double sizeGain(int width){return .87+.035*width;}
     /** Distance in blocks over which a drive's sound fades out: bigger drives carry farther. */
     public static double fadeDistance(int width){return 24+10*width;}
+
+    /** Fueled flight-demand drives keep the same idle sound on both platforms. */
+    public static double engineLevel(int throttle, boolean fueled, boolean redstone) {
+        return throttle > 0 ? throttle / 15D : fueled && !redstone ? .32 : 0;
+    }
 }

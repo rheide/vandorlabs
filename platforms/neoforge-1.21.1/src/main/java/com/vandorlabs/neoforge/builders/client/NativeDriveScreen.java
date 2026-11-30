@@ -1,12 +1,14 @@
 package com.vandorlabs.neoforge.builders.client;
 
-import com.vandorlabs.drives.MaxwellEngine;
+import com.vandorlabs.drives.MaxwellModels;
+import com.vandorlabs.drives.MaxwellSoundSynth;
 import com.vandorlabs.neoforge.builders.NativeDriveBindings;
 import com.vandorlabs.neoforge.builders.NativeDriveMenu;
 import com.vandorlabs.neoforge.builders.NativeDriveSettings;
 import com.vandorlabs.neoforge.client.NativeDialogButton;
 import com.vandorlabs.neoforge.client.NativeDialogTabButton;
 import com.vandorlabs.neoforge.client.NativeDialogVisuals;
+import com.vandorlabs.neoforge.client.NativeIntegerSlider;
 import com.vandorlabs.neoforge.client.NativeMaterialPicker;
 import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.ui.DialogStyle;
@@ -14,6 +16,7 @@ import com.vandorlabs.ui.RedstoneActivation;
 import java.util.function.IntConsumer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -28,6 +31,7 @@ public final class NativeDriveScreen extends AbstractContainerScreen<NativeDrive
     private NativeMaterialPicker picker;
     private EditBox channelField;
     private String channels;
+    private boolean preview;
 
     public NativeDriveScreen(NativeDriveMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -56,6 +60,7 @@ public final class NativeDriveScreen extends AbstractContainerScreen<NativeDrive
             var tab = new NativeDialogTabButton(leftPos + 12 + i * tabWidth, topPos + 30, tabWidth, 20,
                     Component.literal(TABS[next]), button -> {
                         if (send()) {
+                            preview = false;
                             page = next;
                             rebuild();
                         }
@@ -73,9 +78,35 @@ public final class NativeDriveScreen extends AbstractContainerScreen<NativeDrive
             option(180, settings.animated() ? "Animated" : "Static", direction -> animation(!settings.animated(), settings.speed()));
             option(201, "Speed " + SPEED[settings.speed()], direction -> animation(settings.animated(), cycle(settings.speed(), direction, 3)));
         } else if (page == 2 && menu.maxwell()) {
+            var engine = settings.engine();
+            option(82, "Model: " + MaxwellModels.label(engine.model()), direction -> {
+                setEngine(new NativeDriveSettings.Engine(cycle(engine.model(), direction, MaxwellModels.COUNT),
+                        engine.sound(), engine.tone(), engine.rumble(), engine.volume()));
+                rebuild();
+            });
+            var sound = addRenderableWidget(NativeDialogButton.builder(Component.literal("Sound: " + MaxwellSoundSynth.label(engine.sound())),
+                    ignored -> selectSound(1)).bounds(leftPos + 12, topPos + 103, 142, 18).build());
+            previous.put(sound, this::selectSound);
+            var listen = addRenderableWidget(NativeDialogButton.builder(previewLabel(), button -> {
+                preview = !preview;
+                button.setMessage(previewLabel());
+            }).bounds(leftPos + 158, topPos + 103, 142, 18).build());
+            listen.active = engine.sound() != MaxwellSoundSynth.OFF;
+            slider(124, "Tone", engine.tone(), value -> {
+                var current = settings.engine();
+                setEngine(new NativeDriveSettings.Engine(current.model(), current.sound(), value, current.rumble(), current.volume()));
+            });
+            slider(145, "Rumble", engine.rumble(), value -> {
+                var current = settings.engine();
+                setEngine(new NativeDriveSettings.Engine(current.model(), current.sound(), current.tone(), value, current.volume()));
+            });
+            slider(166, "Volume", engine.volume(), value -> {
+                var current = settings.engine();
+                setEngine(new NativeDriveSettings.Engine(current.model(), current.sound(), current.tone(), current.rumble(), value));
+            });
             addRenderableWidget(NativeDialogButton.builder(Component.literal("Purge Tank"), ignored -> {
                 if (minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, NativeDriveMenu.PURGE_TANK);
-            }).bounds(leftPos + 12, topPos + 107, imageWidth - 24, 18).build());
+            }).bounds(leftPos + 12, topPos + 187, imageWidth - 24, 18).build());
         } else if (page == 2 && menu.design().exhaust) {
             option(66, "Particles " + EXHAUST[settings.particles()], direction -> controls(settings.redstone(), settings.inverted(),
                     settings.levels(), cycle(settings.particles(), direction, 4), settings.threshold()));
@@ -108,7 +139,30 @@ public final class NativeDriveScreen extends AbstractContainerScreen<NativeDrive
         }
     }
 
-    private final java.util.Map<net.minecraft.client.gui.components.Button, IntConsumer> previous = new java.util.HashMap<>();
+    private final java.util.Map<Button, IntConsumer> previous = new java.util.HashMap<>();
+
+    private Component previewLabel() { return Component.literal(preview ? "Preview: On" : "Preview: Off"); }
+
+    NativeDriveSettings.Engine previewSettings() { return preview && page == 2 ? settings.engine() : null; }
+
+    private void selectSound(int direction) {
+        var engine = settings.engine();
+        int sound = cycle(engine.sound(), direction, MaxwellSoundSynth.VARIANTS);
+        if (sound == MaxwellSoundSynth.OFF) preview = false;
+        setEngine(new NativeDriveSettings.Engine(engine.model(), sound, engine.tone(), engine.rumble(), engine.volume()));
+        rebuild();
+    }
+
+    private void slider(int y, String label, int value, IntConsumer changed) {
+        addRenderableWidget(new NativeIntegerSlider(leftPos + 12, topPos + y, imageWidth - 24, 18, 0, 15,
+                value, level -> Component.literal(label + ": " + level), changed));
+    }
+
+    private void setEngine(NativeDriveSettings.Engine engine) {
+        if (settings.engine().equals(engine)) return;
+        settings = settings.withEngine(engine);
+        send();
+    }
 
     private void option(int y, String text, IntConsumer action) {
         var button = addRenderableWidget(NativeDialogButton.builder(Component.literal(text), ignored -> action.accept(1))
@@ -131,7 +185,7 @@ public final class NativeDriveScreen extends AbstractContainerScreen<NativeDrive
 
     private void controls(boolean redstone, boolean inverted, boolean levels, int particles, int threshold) {
         settings = new NativeDriveSettings(redstone, inverted, levels, particles, threshold,
-                settings.display(), settings.keyboard(), settings.animated(), settings.speed());
+                settings.display(), settings.keyboard(), settings.animated(), settings.speed(), settings.engine());
         updateOptions();
     }
 
@@ -154,15 +208,16 @@ public final class NativeDriveScreen extends AbstractContainerScreen<NativeDrive
         NativeDialogVisuals.panel(graphics, font, title, leftPos, topPos, imageWidth, imageHeight, DialogStyle.SYNTHESIS);
         if (picker != null) picker.render(graphics, x, y);
         if (page == 2 && menu.maxwell()) {
-            graphics.drawString(font, "Fuel " + menu.fuel() + " / " + MaxwellEngine.CAPACITY + " mB",
-                    leftPos + 12, topPos + 66, 0xabcfe8, false);
+            graphics.drawString(font, "Fuel " + menu.fuel() + " / " + menu.capacity() + " mB",
+                    leftPos + 12, topPos + 60, 0xabcfe8, false);
             graphics.drawString(font, "Throttle " + menu.throttle() + " / 15",
-                    leftPos + 12, topPos + 84, 0xabcfe8, false);
-            graphics.drawWordWrap(font, Component.literal("With Redstone activation disabled, the drive supplies thrust during powered Flight."),
-                    leftPos + 12, topPos + 139, imageWidth - 24, 0xabcfe8);
+                    leftPos + 158, topPos + 60, 0xabcfe8, false);
         } else if (page == 2) graphics.drawString(font, menu.design().exhaust ? "Redstone controls the lights and exhaust."
                 : "Redstone controls the lights.", leftPos + 12, topPos + 96, 0xabcfe8, false);
         if (page == 3) graphics.drawString(font, "Receive channels", leftPos + 12, topPos + 60, 0xb7cadb, false);
+        if (page == 3 && menu.maxwell()) graphics.drawWordWrap(font,
+                Component.literal("With Redstone activation disabled, the drive supplies thrust during powered Flight."),
+                leftPos + 12, topPos + 149, imageWidth - 24, 0xabcfe8);
     }
 
     @Override protected void renderLabels(GuiGraphics graphics, int x, int y) {}
@@ -181,11 +236,13 @@ public final class NativeDriveScreen extends AbstractContainerScreen<NativeDrive
     }
 
     @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
-        return picker != null && picker.drag(x, y) || super.mouseDragged(x, y, button, dx, dy);
+        return picker != null && picker.drag(x, y) || NativeIntegerSlider.dragFocused(getFocused(), x, y, button, dx, dy)
+                || super.mouseDragged(x, y, button, dx, dy);
     }
 
     @Override public boolean mouseReleased(double x, double y, int button) {
         if (picker != null) picker.release();
+        NativeIntegerSlider.releaseFocused(getFocused(), x, y, button);
         return super.mouseReleased(x, y, button);
     }
 

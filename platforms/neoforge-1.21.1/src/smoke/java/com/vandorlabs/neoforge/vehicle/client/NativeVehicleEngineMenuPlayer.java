@@ -1,6 +1,7 @@
 package com.vandorlabs.neoforge.vehicle.client;
 
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
+import com.vandorlabs.neoforge.builders.NativeMaxwellSoundProbe;
 import com.vandorlabs.neoforge.builders.client.NativeDriveScreen;
 import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
 import com.vandorlabs.neoforge.vehicle.NativeVehicleEngineMenuFixture;
@@ -20,6 +21,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 public final class NativeVehicleEngineMenuPlayer {
     private static int stage, ticks, lastUse = -20;
     private static boolean done;
+    private static boolean preview;
 
     @SubscribeEvent public static void message(ClientChatReceivedEvent.System event) {
         if (NativeVehicleEngineMenuFixture.enabled() && event.getMessage().getString().equals("Carried Maxwell settings verified")) done = true;
@@ -33,7 +35,7 @@ public final class NativeVehicleEngineMenuPlayer {
         if (++ticks > 900) throw new AssertionError("Engine menu stage " + stage + ", mode=" + mc.gameMode.getPlayerMode()
             + ", held=" + actor.getMainHandItem() + ", slot=" + actor.getInventory().selected + ", position=" + actor.position() + ", screen=" + mc.screen);
         if (done && stage == 4) {
-            System.out.println("[vandorlabs][vehicle-engine-player] client PASS empty-hand and Configurizer use on carried intake, throttle, channels and purge");
+            System.out.println("[vandorlabs][vehicle-engine-player] client PASS both carried menu paths, bell sync, positional stream, preview, throttle, channels and purge");
             mc.stop();
             return;
         }
@@ -53,15 +55,28 @@ public final class NativeVehicleEngineMenuPlayer {
             } else if (mc.screen instanceof NativeDriveScreen screen) {
                 if (!screen.getMenu().root().equals(NativeVehicleEngineMenuFixture.CORE) || screen.getMenu().fuel() != 1) return;
                 if (stage == 0) {
+                    if (!preview) {
+                        if (!NativeMaxwellSoundProbe.enginePlaying()) return;
+                        click(screen, "Model: Classic", 1);
+                        click(screen, "Sound: Rocket");
+                        click(screen, "Preview: Off");
+                        preview = true;
+                        return;
+                    }
+                    if (!NativeMaxwellSoundProbe.previewPlaying()) return;
                     click(screen, "Redstone");
-                    click(screen, "Activation Automatic");
-                    click(screen, "Throttle Digital");
+                    click(screen, "Activation: Disabled");
+                    click(screen, "Signal: Digital");
                     var field = screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).findFirst().orElseThrow();
                     field.setValue("931");
                     screen.onClose();
                     stage = 2;
                 } else {
-                    if (!screen.getMenu().settings().levels() || !screen.getMenu().channels().contains(931)) throw new AssertionError("Reopened carried engine settings");
+                    var menu = screen.getMenu();
+                    var current = menu.craft().maxwellSettings(menu.root());
+                    if (!current.engine().equals(NativeVehicleEngineMenuFixture.ENGINE) || !current.redstone()) return;
+                    if (!menu.settings().levels() || !menu.channels().contains(931)
+                            || !menu.settings().engine().equals(NativeVehicleEngineMenuFixture.ENGINE)) throw new AssertionError("Reopened carried engine settings");
                     click(screen, "Purge Tank");
                     stage = 3;
                 }
@@ -73,9 +88,13 @@ public final class NativeVehicleEngineMenuPlayer {
     }
 
     private static void click(NativeDriveScreen screen, String label) {
+        click(screen, label, 0);
+    }
+
+    private static void click(NativeDriveScreen screen, String label, int mouseButton) {
         var button = screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
             .filter(b -> b.getMessage().getString().equals(label)).findFirst().orElseThrow(() -> new AssertionError("Missing " + label));
-        if (!screen.mouseClicked(button.getX()+button.getWidth()*.5, button.getY()+8, 0)) throw new AssertionError("Click " + label);
+        if (!screen.mouseClicked(button.getX()+button.getWidth()*.5, button.getY()+8, mouseButton)) throw new AssertionError("Click " + label);
     }
 
     private NativeVehicleEngineMenuPlayer() {}

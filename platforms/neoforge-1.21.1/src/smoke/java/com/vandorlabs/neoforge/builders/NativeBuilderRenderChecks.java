@@ -1,6 +1,8 @@
 package com.vandorlabs.neoforge.builders;
 
 import com.mojang.math.Axis;
+import com.vandorlabs.drives.MaxwellEngine;
+import com.vandorlabs.drives.MaxwellModels;
 import com.vandorlabs.neoforge.builders.client.*;
 import com.vandorlabs.neoforge.rack.*;
 import net.minecraft.client.*;
@@ -132,6 +134,7 @@ public final class NativeBuilderRenderChecks {
                     }
                 }
             }
+            verifyMaxwellBells(method, registries);
             var shutters=new com.vandorlabs.drives.DriveShutterPose();
             need(shutters.sample(false,0)==0&&shutters.sample(true,0)==0,"closed shutters initialize and target does not jump");
             need(shutters.sample(true,10)==.5&&shutters.sample(true,10)==.5,"half travel survives pause and duplicate target");
@@ -140,6 +143,37 @@ public final class NativeBuilderRenderChecks {
             need(com.vandorlabs.drives.DriveShutterPose.easedTravel(1)==.5125,"authored shutter travel bound");
             System.out.println("[vandorlabs][builder-render] drives PASS actualMeshes/idleActive/signalBrightness/OculusPausedReverse");
         }catch(ReflectiveOperationException failure){throw new IllegalStateException(failure);}
+    }
+    private static void verifyMaxwellBells(java.lang.reflect.Method renderer, net.minecraft.core.HolderLookup.Provider registries)
+            throws ReflectiveOperationException {
+        var core = NativeBuilderBindings.CORES.get(MaxwellEngine.DESIGN);
+        var defaults = NativeDriveSettings.Engine.DEFAULT;
+        for (int width : MaxwellEngine.widths()) {
+            long exposed = 0;
+            for (int model = MaxwellModels.EXPOSED_BELL; model < MaxwellModels.COUNT; model++) {
+                var state = core.defaultBlockState().setValue(NativeBuilderCoreBlock.FORMED, true)
+                        .setValue(NativeBuilderCoreBlock.FACING, Direction.EAST);
+                var tile = new NativeBuilderEntity(BlockPos.ZERO, state);
+                var appearance = tile.getUpdateTag(registries);
+                NativeBuilderFormation.writeWidth(appearance, width);
+                appearance.putInt("MaxwellFuelAmount", 250);
+                var cosmetics = new NativeDriveSettings.Engine(model, defaults.sound(), defaults.tone(), defaults.rumble(), defaults.volume());
+                appearance.put("Drive", NativeDriveSettings.maxwell(true, false, true, cosmetics).save());
+                var off = drawDrive(renderer, tile, appearance, 0, registries);
+                var low = drawDrive(renderer, tile, appearance, 3, registries);
+                var medium = drawDrive(renderer, tile, appearance, 7, registries);
+                var high = drawDrive(renderer, tile, appearance, 15, registries);
+                need(tile.layout().width == width && tile.driveSettings().engine().model() == model,
+                        "actual public data selects bell and original size " + model + "/" + width);
+                need(off[0] > 0 && off[0] == high[0] && low[1] > off[1] && low[1] == medium[1] && medium[1] == high[1],
+                        "unchanged bell geometry with full-bright nozzle only while firing " + model + "/" + width);
+                need(low[2] < medium[2] && medium[2] < high[2] && off[3] != high[3] && low[3] == high[3],
+                        "authored liner UV and analog heat color " + model + "/" + width);
+                if (model == MaxwellModels.EXPOSED_BELL) exposed = off[3];
+                else need(off[3] != exposed, "Armored Bell selects its own mesh and materials at " + width);
+            }
+        }
+        System.out.println("[vandorlabs][builder-render] maxwell-bells PASS two authored meshes at five sizes and four levels");
     }
     private static long[] drawDrive(java.lang.reflect.Method method,NativeBuilderEntity tile,net.minecraft.nbt.CompoundTag publicData,
                                     int strength,net.minecraft.core.HolderLookup.Provider registries)throws ReflectiveOperationException{

@@ -182,6 +182,7 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
                     }
                     var tile = palette.tile();
                     if (tile instanceof NativeBuilderEntity builder && builder.maxwell()) {
+                        builder.updateCarriedMaxwellEngine(craft.maxwellSettings(cell.pos).engine());
                         int gauge = craft.maxwellGauge(cell.pos);
                         if (gauge >= 0) builder.updateCarriedMaxwellVisual(gauge >>> 4, gauge & 15);
                         if (emitExhaust && builder.driveLevel() == 15 && world instanceof ClientLevel level) {

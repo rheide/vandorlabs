@@ -12,7 +12,10 @@ import net.neoforged.neoforge.client.event.*;
 public final class NativeBuilderClient {
     @SubscribeEvent public static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event){event.enqueueWork(()->{
         com.vandorlabs.neoforge.builders.NativeBuilderEntity.CLIENT_UPDATES=NativeBuilderRenderer::observe;
-        com.vandorlabs.neoforge.builders.NativeBuilderEntity.CLIENT_TICKS=NativeDriveRenderer::tick;
+        com.vandorlabs.neoforge.builders.NativeBuilderEntity.CLIENT_TICKS=tile->{
+            if(tile.maxwell())NativeMaxwellSound.track(tile);
+            NativeDriveRenderer.tick(tile);
+        };
     });}
     private static boolean active(){return NativeBuilderBindings.enabled()||"true".equals(System.getenv("VANDOR_BUILDER_RENDER_CHECK"));}
     @SubscribeEvent public static void sprites(net.neoforged.neoforge.client.event.RegisterSpriteSourceTypesEvent event){event.register(net.minecraft.resources.ResourceLocation.parse("vandorlabs:builder_sprites"),NativeBuilderSpriteSource.TYPE);}

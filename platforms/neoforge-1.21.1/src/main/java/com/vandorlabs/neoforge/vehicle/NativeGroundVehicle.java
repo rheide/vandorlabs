@@ -3,6 +3,7 @@ package com.vandorlabs.neoforge.vehicle;
 import com.vandorlabs.drives.MaxwellEngine;
 import java.util.HashSet;
 import com.vandorlabs.neoforge.builders.NativeDriveBindings;
+import com.vandorlabs.neoforge.builders.NativeDriveSettings;
 import com.vandorlabs.neoforge.builders.NativeDriveDesign;
 import com.vandorlabs.neoforge.builders.NativeBuilderCoreBlock;
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
@@ -84,6 +85,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private int armRevision;
     private NativeVehicleMeters meters;
     private static final EntityDataAccessor<CompoundTag> METER_LEVELS = SynchedEntityData.defineId(NativeGroundVehicle.class,EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> MAXWELL_SETTINGS = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.COMPOUND_TAG);
     public int meterSurface(BlockPos pos,int slot){return meters==null?0:meters.surface(pos,slot);}
     private NativeVehicleVisual visual;
     private List<NativeVehicleStatus.Panel> status = List.of();
@@ -92,6 +94,10 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private CompoundTag visualTag;
     private NativeVehiclePropulsion.Readout clientReadout = NativeVehiclePropulsion.Readout.EMPTY;
     private final Map<Integer, Integer> clientGauges = new HashMap<>();
+    public record MaxwellSettings(NativeDriveSettings.Engine engine, boolean redstone) {
+        private static final MaxwellSettings DEFAULT = new MaxwellSettings(NativeDriveSettings.Engine.DEFAULT, false);
+    }
+    private final Map<Integer, MaxwellSettings> clientMaxwellSettings = new HashMap<>();
     private CompoundTag retained = new CompoundTag();
     private BlockPos pilot;
     private Direction heading;
@@ -132,6 +138,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         data.define(SPEED, 0F);
         data.define(METER_LEVELS,new CompoundTag());
         data.define(ARM_POSES, new CompoundTag());
+        data.define(MAXWELL_SETTINGS, new CompoundTag());
         data.define(FLIGHT_READOUT, new CompoundTag());
         data.define(CLEARANCE, -1F);
         data.define(CRUISE_ROUTE, BlockPos.ZERO);
@@ -185,6 +192,10 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         return clientGauges.getOrDefault(NativeVehiclePropulsion.gaugePosition(core), -1);
     }
 
+    public MaxwellSettings maxwellSettings(BlockPos core) {
+        return clientMaxwellSettings.getOrDefault(NativeVehiclePropulsion.gaugePosition(core), MaxwellSettings.DEFAULT);
+    }
+
     public int maxwellCapacity(BlockPos core) {
         if (level().isClientSide) return clientEngineCapacities.getOrDefault(core, 0);
         var tank = propulsion == null ? null : propulsion.tank(core);
@@ -194,6 +205,16 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if(level().isClientSide && key.equals(METER_LEVELS) && meters!=null) meters.receive(entityData.get(METER_LEVELS));
+        if (level().isClientSide && key.equals(MAXWELL_SETTINGS)) {
+            clientMaxwellSettings.clear();
+            int[] engines = entityData.get(MAXWELL_SETTINGS).getIntArray("Engines");
+            if (!NativeVehiclePropulsion.engineArrayValid(engines)) return;
+            for (int i = 0; i < engines.length; i += 2) {
+                int settings = engines[i + 1];
+                clientMaxwellSettings.put(engines[i], new MaxwellSettings(NativeDriveSettings.Engine.unpack(settings & 0xffff),
+                        (settings & 1 << 16) != 0));
+            }
+        }
         if (!level().isClientSide || !key.equals(FLIGHT_READOUT)) return;
         var data = entityData.get(FLIGHT_READOUT);
         clientReadout = new NativeVehiclePropulsion.Readout(data.getDouble("Mass"), data.getDouble("EffectiveMass"),
@@ -254,6 +275,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         entityData.set(FACING, heading);
         entityData.set(CUSHION, (float) ChairSettings.pilotCushion(height));
         entityData.set(READY, true);
+        entityData.set(MAXWELL_SETTINGS, drive.engineSettings());
         if (!level().isClientSide) publishFlightReadout();
         setBoundingBox(makeBoundingBox());
     }
@@ -417,7 +439,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     public boolean configureEngine(ServerPlayer actor, BlockPos target, NativeDriveBindings.Edit edit) {
-        return canUseEngine(actor, edit.root(), target) && propulsion.configure(edit.root(), edit.config(), edit.channels());
+        if (!canUseEngine(actor, edit.root(), target) || !propulsion.configure(edit.root(), edit.config(), edit.channels())) return false;
+        entityData.set(MAXWELL_SETTINGS, propulsion.engineSettings());
+        return true;
     }
 
     public boolean purgeEngine(ServerPlayer actor, BlockPos core, BlockPos target) {

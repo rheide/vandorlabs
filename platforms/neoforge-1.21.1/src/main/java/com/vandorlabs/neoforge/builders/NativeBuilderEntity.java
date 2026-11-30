@@ -78,6 +78,10 @@ public final class NativeBuilderEntity extends BlockEntity implements Container,
   return activity;
  }
  public NativeDriveSettings driveSettings(){return driveSettings;}
+ public void updateCarriedMaxwellEngine(NativeDriveSettings.Engine engine){
+  if(publicOnly&&publicOriginal!=null&&publicOriginal.getBoolean(MAXWELL_VISUAL)&&!driveSettings.engine().equals(engine))
+   driveSettings=driveSettings.withEngine(engine);
+ }
  public int driveLevel(){
   if(drive()==null||!formed())return 0;
   if(publicOnly)return publicDriveLevel;
@@ -89,7 +93,7 @@ public final class NativeBuilderEntity extends BlockEntity implements Container,
  public boolean configureDrive(NativeDriveSettings settings,ChannelList bank){
   var drive=drive();
   if(!available()||!formed()||drive==null||settings==null||bank==null||!drive.accepts(settings))return false;
-  driveSettings=maxwell()?NativeDriveSettings.maxwell(settings.redstone(),settings.inverted(),settings.levels()):settings;channels=bank;NativeRedstoneChannels.channelsChanged(this);samplePower();changed();publishVisual();
+  driveSettings=maxwell()?NativeDriveSettings.maxwell(settings.redstone(),settings.inverted(),settings.levels(),settings.engine()):settings;channels=bank;NativeRedstoneChannels.channelsChanged(this);samplePower();changed();publishVisual();
   return true;
  }
  public static CompoundTag maxwellAppearance(NativeBuilderDesigns.Design design,Direction facing,CompoundTag raw,HolderLookup.Provider registries){
@@ -206,7 +210,7 @@ public final class NativeBuilderEntity extends BlockEntity implements Container,
   if(tag.contains("Drive")&&(drive==null||!tag.contains("Drive",Tag.TAG_COMPOUND)))throw new IllegalArgumentException("Unexpected drive state");
   int parsedActivity=drive!=null&&drive.manualActivity()?activity(tag,drive):2;
   NativeDriveSettings parsedDrive=drive==null?null:tag.contains("Drive")
-          ?NativeDriveSettings.read(tag.getCompound("Drive"),drive.exhaust):NativeDriveSettings.defaults(drive.exhaust&&!maxwell());
+          ?NativeDriveSettings.read(tag.getCompound("Drive"),drive.exhaust,maxwell()):NativeDriveSettings.defaults(drive.exhaust&&!maxwell());
   if(drive!=null&&!drive.accepts(parsedDrive))throw new IllegalArgumentException("Unsupported drive control");
   long[] sequences=tag.contains("BatterySequences")?tag.getLongArray("BatterySequences"):new long[4];if(sequences.length!=4||tag.contains("BatterySequences")&&!tag.contains("BatterySequences",Tag.TAG_LONG_ARRAY))throw new IllegalArgumentException("Builder battery sequences");for(long sequence:sequences)if(sequence<0)throw new IllegalArgumentException("Builder battery sequence");var stagedWork=new NativeSynthesisRuntime(this);stagedWork.read(tag.getCompound("Synthesis"),r);var next=NativeBuilderData.read(tag.getCompound("Inventory"),r,design().id(),stagedWork.digitizing());if(stagedWork.digitizing()&&!next[1].isEmpty())throw new IllegalArgumentException("Digitize output ownership");if(synthesis()&&tag.getCompound("Synthesis").getInt("Building")==NativeSynthesisRuntime.DYNAMIC&&!next[1].isEmpty()&&(next[1].getCount()!=1||!NativeBlockRecipeData.eligible(next[1])))throw new IllegalArgumentException("Dynamic output ownership");int x=tag.getInt("ConstructorCoreX"),z=tag.getInt("ConstructorCoreZ"),mode=tag.getInt("Activation");
   int width=NativeBuilderFormation.savedLayout(design(),facing(),tag).width;
@@ -228,7 +232,7 @@ public final class NativeBuilderEntity extends BlockEntity implements Container,
    throw new IllegalArgumentException("Maxwell public fuel amount");
  }
  if(drive()!=null){
-  driveSettings=NativeDriveSettings.read(tag.getCompound("Drive"),drive().exhaust);
+  driveSettings=NativeDriveSettings.read(tag.getCompound("Drive"),drive().exhaust,maxwell());
   if(!drive().accepts(driveSettings))throw new IllegalArgumentException("Unsupported public drive control");
   publicDriveLevel=tag.getInt("DriveLevel");driveActivity=drive().manualActivity()?activity(tag,drive()):2;
   if(!tag.contains("DriveLevel",Tag.TAG_INT)||publicDriveLevel<0||publicDriveLevel>15)throw new IllegalArgumentException("Drive visual level");

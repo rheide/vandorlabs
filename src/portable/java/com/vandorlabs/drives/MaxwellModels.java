@@ -19,4 +19,13 @@ public final class MaxwellModels {
     /** Body and light OBJ paths below the Maxwell model folder, for an exact-size model. */
     public static String body(int model,int width){return "maxwell_v2/"+folder(model)+"/"+size(width)+"/body_minecraft.obj";}
     public static String lights(int model,int width){return "maxwell_v2/"+folder(model)+"/"+size(width)+"/lights_minecraft.obj";}
+
+    /** Project the heat texture across the nozzle in unrotated model space. */
+    public static double heatCoordinate(double position, double width) {
+        return Math.max(.01, Math.min(15.99, 8 + (position - width * .5) * (7.95 / (width * 5 / 12)))) / 16;
+    }
+
+    public static float heatRed(float level) { return .39F + .61F * level; }
+    public static float heatGreen(float level) { return .12F + .88F * level; }
+    public static float heatBlue(float level) { return .10F + .90F * level * level; }
 }

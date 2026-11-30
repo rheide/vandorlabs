@@ -39,7 +39,8 @@ public enum NativeDriveDesign {
     }
     boolean accepts(NativeDriveSettings settings){
         return (exhaust||settings.particles()==0)&&(engine()||!settings.inverted()&&!settings.levels()&&settings.threshold()==8)
-                &&(!computer()||settings.keyboard()==-2);
+                &&(!computer()||settings.keyboard()==-2)
+                &&(this==LONGBURN||settings.engine().equals(NativeDriveSettings.Engine.DEFAULT));
     }
 
     public static NativeDriveDesign of(String id) {
