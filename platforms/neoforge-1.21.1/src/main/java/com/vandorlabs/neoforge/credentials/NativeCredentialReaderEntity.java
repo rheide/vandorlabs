@@ -91,6 +91,14 @@ public class NativeCredentialReaderEntity extends BlockEntity implements NativeC
         boolean changed=reader.configureLocal(any,allowed,behavior)||mount.height!=next.height||mount.tilt!=next.tilt||mount.direction!=next.direction||!channels.equals(transmission);
         mount=next;channels=transmission;if(changed){publish();NativeRedstoneChannels.channelsChanged(this);}return true;
     }
+    public boolean configureMount(ServerPlayer player,ControlMountSettings next){
+        if(publishing||!usable(player)||next==null)return false;
+        mount=next;
+        project();
+        setChanged();
+        level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
+        return true;
+    }
     public CompoundTag configuration(){var out=new CompoundTag();out.putInt("Channel",channels.first());out.putIntArray("RedstoneChannels",channels.toArray());ControlMountSettings.write(new ModernHousingTags(out),mount.height,mount.tilt,mount.direction);return out;}
     /** Vanilla Ctrl-pick must retain the same inventory-free choices as ordinary configured pick. */
     @Override public void saveToItem(ItemStack stack,HolderLookup.Provider registries){var out=new CompoundTag();out.put("RedstoneChannelSettings",configuration());stack.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,net.minecraft.world.item.component.CustomData.of(out));stack.remove(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA);}
