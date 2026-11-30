@@ -1,8 +1,7 @@
 package com.vandorlabs.neoforge.copier.client;
 
 import com.vandorlabs.copier.core.CopySettings;
-import com.vandorlabs.neoforge.client.NativeActivationButton;
-import com.vandorlabs.neoforge.client.NativeDialogButton;
+import com.vandorlabs.neoforge.client.NativeDialogWidgets;
 import com.vandorlabs.neoforge.client.NativeDialogVisuals;
 import com.vandorlabs.neoforge.client.NativeIntegerSlider;
 import com.vandorlabs.neoforge.copier.NativeCopyMenu;
@@ -56,33 +55,28 @@ public final class NativeCopyScreen extends AbstractContainerScreen<NativeCopyMe
         var settings = menu.tile.settings();
         String increment = incrementField == null ? Integer.toString(settings.increment) : incrementField.getValue();
         String channels = channelsField == null ? settings.channels.toString() : channelsField.getValue();
-        incrementField = field(INCREMENT_LABEL, INCREMENT_Y, ChannelRange.INCREMENT_TEXT_LENGTH, increment);
-        channelsField = field(CHANNEL_LABEL, CHANNEL_Y, ChannelList.MAX_TEXT_LENGTH, channels);
+        incrementField = field(true, ChannelRange.INCREMENT_TEXT_LENGTH, increment);
+        channelsField = field(false, ChannelList.MAX_TEXT_LENGTH, channels);
 
         for (var control : panel.controls(activation, heightChoice, chip, menu.tile.hasChipMount(), menu.tile.busy())) {
             if (control.id == HEIGHT) {
-                heightSlider = addRenderableWidget(new NativeIntegerSlider(control.x, control.y, control.width, control.height,
-                        MIN_HEIGHT, MAX_HEIGHT, heightChoice, value -> Component.literal(heightLabel(value)), value -> {
+                heightSlider = addRenderableWidget(NativeDialogWidgets.slider(control, MIN_HEIGHT, MAX_HEIGHT, heightChoice, HEIGHT_PREFIX, value -> {
                             if (heightChoice != value) {
                                 heightChoice = value;
                                 send(0);
                             }
-                        }).sourceForge());
+                        }));
                 continue;
             }
-            var label = Component.literal(control.label);
-            var button = control.id == ACTIVATION
-                    ? new NativeActivationButton(control.x, control.y, control.width, control.height, label, ignored -> action(control.id, 1))
-                    : new NativeDialogButton(control.x, control.y, control.width, control.height, label, ignored -> action(control.id, 1));
+            var button = NativeDialogWidgets.button(control, ignored -> action(control.id, 1));
             buttons.put(control.id, addRenderableWidget(button));
         }
         updateEnabled();
     }
 
-    private EditBox field(String label, int y, int maxLength, String value) {
-        var field = new EditBox(font, leftPos + FIELD_X, topPos + y, panel.fieldWidth, FIELD_HEIGHT, Component.literal(label));
-        field.setMaxLength(maxLength);
-        field.setValue(value);
+    private EditBox field(boolean increment, int maxLength, String value) {
+        var field = NativeDialogWidgets.field(panel.field(increment,value),font,maxLength);
+        field.setMessage(Component.literal(increment ? INCREMENT_LABEL : CHANNEL_LABEL));
         field.setResponder(ignored -> send(0));
         return addRenderableWidget(field);
     }

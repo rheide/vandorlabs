@@ -30,6 +30,11 @@ public final class CopyControllerDialog {
             top = (viewHeight - height) / 2;
         }
 
+        public DialogControl field(boolean increment,String value) {
+            return new DialogControl(increment?1:2,DialogControl.Kind.FIELD,left+FIELD_X,
+                    top+(increment?INCREMENT_Y:CHANNEL_Y),fieldWidth,FIELD_HEIGHT,value,true);
+        }
+
         public List<Control> controls(int activation, int scanHeight, boolean chip, boolean mount, boolean busy) {
             int buttonWidth = (width - 28) / 3;
             return Collections.unmodifiableList(Arrays.asList(
@@ -49,7 +54,7 @@ public final class CopyControllerDialog {
     public static final class Control extends DialogControl {
         public final boolean visible;
         private Control(int id, int x, int y, int width, int height, String label, boolean enabled, boolean visible) {
-            super(id, x, y, width, height, label, false, enabled);
+            super(id, id==ACTIVATION?Kind.ACTIVATION:id==HEIGHT?Kind.SLIDER:Kind.BUTTON, x, y, width, height, label, enabled);
             this.visible = visible;
         }
     }

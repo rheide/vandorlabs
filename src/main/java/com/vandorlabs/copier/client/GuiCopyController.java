@@ -2,6 +2,7 @@ package com.vandorlabs.copier.client;
 
 import com.vandorlabs.copier.*;
 import com.vandorlabs.client.GuiOptionCycle;
+import com.vandorlabs.client.ForgeDialogWidgets;
 import com.vandorlabs.client.RedstoneActivationButton;
 import com.vandorlabs.network.PacketHandler;
 import com.vandorlabs.redstone.ChannelList;
@@ -22,23 +23,18 @@ public final class GuiCopyController extends GuiContainer {
     @Override public void initGui(){
         layout = new CopyControllerDialog.Layout(width,height);
         xSize=layout.width;ySize=layout.height;super.initGui();buttonList.clear();
-        increment=new GuiTextField(1,fontRenderer,guiLeft+CopyControllerDialog.FIELD_X,guiTop+CopyControllerDialog.INCREMENT_Y,layout.fieldWidth,CopyControllerDialog.FIELD_HEIGHT);
-        increment.setMaxStringLength(com.vandorlabs.redstone.ChannelRange.INCREMENT_TEXT_LENGTH);increment.setText(Integer.toString(tile.channelIncrement));
-        channels=new GuiTextField(2,fontRenderer,guiLeft+CopyControllerDialog.FIELD_X,guiTop+CopyControllerDialog.CHANNEL_Y,layout.fieldWidth,CopyControllerDialog.FIELD_HEIGHT);
-        channels.setMaxStringLength(ChannelList.MAX_TEXT_LENGTH);channels.setText(tile.channels.toString());
+        increment=ForgeDialogWidgets.field(layout.field(true,Integer.toString(tile.channelIncrement)),fontRenderer,
+                com.vandorlabs.redstone.ChannelRange.INCREMENT_TEXT_LENGTH);
+        channels=ForgeDialogWidgets.field(layout.field(false,tile.channels.toString()),fontRenderer,ChannelList.MAX_TEXT_LENGTH);
         for (CopyControllerDialog.Control control : layout.controls(mode,scanHeight,tile.useChip,hasChipMount(),tile.busy())) {
             GuiButton button;
-            if (control.id == CopyControllerDialog.ACTIVATION) {
-                button = new RedstoneActivationButton(control.id,control.x,control.y,control.width,mode);
-            } else if (control.id == CopyControllerDialog.HEIGHT) {
-                heightSlider = new net.minecraftforge.fml.client.config.GuiSlider(control.id,control.x,control.y,
-                        control.width,control.height,CopyControllerDialog.HEIGHT_PREFIX,"",CopyControllerDialog.MIN_HEIGHT,
-                        CopyControllerDialog.MAX_HEIGHT,scanHeight,false,true,slider->{
-                            int next=slider.getValueInt();slider.setValue(next);
+            if (control.kind==com.vandorlabs.ui.DialogControl.Kind.SLIDER) {
+                heightSlider=ForgeDialogWidgets.slider(control,CopyControllerDialog.MIN_HEIGHT,CopyControllerDialog.MAX_HEIGHT,
+                        scanHeight,CopyControllerDialog.HEIGHT_PREFIX,next->{
                             if(next!=scanHeight){scanHeight=next;submit(0);}
                         });
-                button = heightSlider;
-            } else button = new GuiButton(control.id,control.x,control.y,control.width,control.height,control.label);
+                button=heightSlider;
+            } else button=ForgeDialogWidgets.button(control);
             button.enabled = control.enabled;
             button.visible = control.visible;
             buttonList.add(button);
