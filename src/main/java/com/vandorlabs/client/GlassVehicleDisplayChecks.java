@@ -32,7 +32,8 @@ final class GlassVehicleDisplayChecks {
     private static final double EYE=1.62;
     private static LiveGallery before,after,carried;
     private static Future<?> pending;
-    private static int stage;
+    private static int stage,tintIndex;
+    private static LiveGallery tintGallery;
 
     private GlassVehicleDisplayChecks(){}
 
@@ -61,7 +62,44 @@ final class GlassVehicleDisplayChecks {
             double changed=difference(ImageIO.read(new File(output,"glass_status_none-flat-front.png")),ImageIO.read(new File(output,"glass_status-flat-front.png")));
             System.out.println(String.format(Locale.ROOT,"[vandorlabs] glass-status measured flat-front difference=%.2f",changed));
             require(changed>8,"the Status panel appears on the glass: mean difference "+changed);
-            pending=mc.getIntegratedServer().addScheduledTask(()->{clicks(mc);assemble(mc);});
+            stage=20;return false;
+        }
+        if(stage==20){
+            if(tintIndex<=4){
+                if(tintGallery==null){
+                    final boolean blank=tintIndex==4;
+                    final int tint=blank?2:tintIndex;
+                    pending=mc.getIntegratedServer().addScheduledTask(()->{
+                        WorldServer world=player(mc).getServerWorld();
+                        TileEntityProgrammableGlass flat=(TileEntityProgrammableGlass)world.getTileEntity(FLAT);
+                        TileEntityAnimatedScreenSelector slope=(TileEntityAnimatedScreenSelector)world.getTileEntity(DIAGONAL);
+                        flat.setAppearance(tint,flat.isFramed());slope.setGlassAppearance(tint,slope.isGlassFramed());
+                        if(blank){flat.setVehicleDisplay(0);slope.setGlassVehicleDisplay(0);}
+                    });
+                    tintGallery=gallery(blank?"glass_status_blank":"glass_status_tint").shot("flat-"+tint,.5,1.5-EYE,-1.6,0,0)
+                            .shot("diagonal-"+tint,1.5,1.9-EYE,-1.1,0,40);
+                    return false;
+                }
+                if(!tintGallery.tick(mc,output))return false;
+                tintGallery=null;tintIndex++;return false;
+            }
+            for(String shape:new String[]{"flat","diagonal"}){
+                double readout=difference(ImageIO.read(new File(output,"glass_status_blank-"+shape+"-2.png")),
+                        ImageIO.read(new File(output,"glass_status_tint-"+shape+"-2.png")));
+                require(readout>2,"Status remains visible through Strong tint on "+shape+" difference="+readout);
+                for(int i=1;i<=3;i++){
+                    BufferedImage before=ImageIO.read(new File(output,"glass_status_tint-"+shape+"-"+(i-1)+".png"));
+                    BufferedImage after=ImageIO.read(new File(output,"glass_status_tint-"+shape+"-"+i+".png"));
+                    require(difference(before,after)>.2,"tint changes rendered "+shape+" at "+i);
+                }
+            }
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                WorldServer world=player(mc).getServerWorld();
+                TileEntityProgrammableGlass flat=(TileEntityProgrammableGlass)world.getTileEntity(FLAT);
+                TileEntityAnimatedScreenSelector slope=(TileEntityAnimatedScreenSelector)world.getTileEntity(DIAGONAL);
+                flat.setAppearance(3,flat.isFramed());slope.setGlassAppearance(3,slope.isGlassFramed());
+                show(mc);clicks(mc);assemble(mc);
+            });
             carried=gallery("glass_status_carried").shot("flat-front",.5,1.5-EYE,-1.6,0,0).shot("diagonal-front",1.5,1.9-EYE,-1.1,0,40);
             stage=3;return false;
         }

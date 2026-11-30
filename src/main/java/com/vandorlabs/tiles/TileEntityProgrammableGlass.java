@@ -250,7 +250,7 @@ public final class TileEntityProgrammableGlass extends TileEntity implements com
     @Override public boolean shouldRenderInPass(int pass) {
         if(world!=null&&world.getBlockState(pos).getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableCornerGlass)
             return pass==0||pass==1&&(fluids.any()||!GlassMaterials.opaque(material,tint));
-        if(pass==0&&showsVehicleDisplay())return true; // The Vehicle Status panel draws in the opaque pass.
+        if(showsVehicleDisplay()&&pass==(com.vandorlabs.render.GlassRenderPolicy.opaque(tint)?0:1))return true;
         int nativePass=com.vandorlabs.VandorLabs.proxy==null?-1:com.vandorlabs.VandorLabs.proxy.glassPanePass(this,pass);
         if(nativePass>=0)return nativePass!=0;
         if(pass==0)return true;

@@ -119,6 +119,8 @@ public class TileEntityAnimatedScreenSelector extends TileEntity implements Reds
         if (block != null && (block.getClass() == com.vandorlabs.blocks.BlockProgrammableBlock.class
                 || block instanceof com.vandorlabs.blocks.BlockProgrammableStairs
                 || block instanceof com.vandorlabs.blocks.BlockProgrammableSlab)) return false;
+        if(block instanceof com.vandorlabs.blocks.BlockProgrammableDiagonalGlass&&showsGlassVehicleDisplay()
+                &&pass==(com.vandorlabs.render.GlassRenderPolicy.opaque(getGlassTint())?0:1))return true;
         int retained=com.vandorlabs.VandorLabs.proxy==null?-1:com.vandorlabs.VandorLabs.proxy.portholeRenderPass(this,pass);
         if(retained>=0)return retained!=0;
         if(block instanceof com.vandorlabs.blocks.BlockProgrammableWall){

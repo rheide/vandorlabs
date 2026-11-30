@@ -418,7 +418,6 @@ public class TEAnimatedScreenSelector
             return;
         }
         ScreenChipRenderer.reader(te,state,x,y,z,partialTicks);
-        if(te.showsGlassVehicleDisplay())GlassVehicleDisplayRenderer.diagonal(te,state,x,y,z);
         if(state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableDiagonalGlass || state.getBlock() instanceof BlockProgrammableWall&&((BlockProgrammableWall)state.getBlock()).isPortholeShape())if(GlazingRenderOrder.handle(te,x,y,z,partialTicks,destroyStage,alpha))return;
         if(te.initializeDisplayArtwork(state.getBlock()))com.vandorlabs.tiles.GlassMaterials.changed();
         boolean fluidPass=te.isWaterlogged()&&com.vandorlabs.blocks.WaterloggedParts.supports(state)&&net.minecraftforge.client.MinecraftForgeClient.getRenderPass()==1;
@@ -436,6 +435,7 @@ public class TEAnimatedScreenSelector
         if (state.getBlock() instanceof BlockProgrammableWall) {
             renderProgrammableWall(te, state, x, y, z);
             if(fluidPass)WaterloggedRenderer.render(te,x,y,z);
+            if(te.showsGlassVehicleDisplay())GlassVehicleDisplayRenderer.diagonal(te,state,x,y,z);
             return;
         }
         if (state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableLight) {

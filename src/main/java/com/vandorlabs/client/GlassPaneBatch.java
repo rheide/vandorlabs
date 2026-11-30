@@ -32,7 +32,7 @@ final class GlassPaneBatch implements AutoCloseable {
         boolean shaderFormat=net.minecraft.client.renderer.vertex.DefaultVertexFormats.BLOCK.getNextOffset()>32;
         if(shaderFormat&&SHADER_TILE==null)return false;
         TileEntityProgrammableGlass tile=(TileEntityProgrammableGlass)raw;
-        if(!GlazingDisplay.atlasStatic(tile)||GlassMaterials.opaque(tile.getMaterial(),tile.getTint())||tile.fluids.any())return false;
+        if(tile.showsVehicleDisplay()||!GlazingDisplay.atlasStatic(tile)||GlassMaterials.opaque(tile.getMaterial(),tile.getTint())||tile.fluids.any())return false;
         IBlockState state=GlassPanePreparation.flatState(tile,prepared);
         if(state==null)return false;
         // Different metadata may resolve to the same shader material. G5 exposes

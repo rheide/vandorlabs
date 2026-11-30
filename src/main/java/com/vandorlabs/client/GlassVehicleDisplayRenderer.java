@@ -14,7 +14,7 @@ import net.minecraftforge.client.MinecraftForgeClient;
 
 /**
  * Vehicle Status panels on Programmable Glass and straight, full-height Programmable Diagonal Glass. The panel
- * is drawn just in front of each face of the pane in the opaque pass, so the glass itself still renders around
+ * is drawn just in front of the pane in the pass selected by its tint, so the glass itself still renders around
  * and behind it. Each face reads correctly from its own side.
  */
 final class GlassVehicleDisplayRenderer {
@@ -22,10 +22,13 @@ final class GlassVehicleDisplayRenderer {
 
     private GlassVehicleDisplayRenderer(){}
 
-    private static boolean pass(){return MinecraftForgeClient.getRenderPass()<=0&&!VehicleRenderPass.shadow();}
+    private static boolean pass(int tint){
+        int pass=MinecraftForgeClient.getRenderPass();
+        return (pass<0||pass==(com.vandorlabs.render.GlassRenderPolicy.opaque(tint)?0:1))&&!VehicleRenderPass.shadow();
+    }
 
     static void flat(TileEntityProgrammableGlass tile,IBlockState state,double x,double y,double z){
-        if(!tile.showsVehicleDisplay()||!pass()||!(state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableGlass)
+        if(!tile.showsVehicleDisplay()||!pass(tile.getTint())||!(state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableGlass)
                 ||state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableCornerGlass)return;
         VehicleInstrument instrument=VehicleInstrument.forChoice(tile.getVehicleDisplay());
         double[][] faces=GlassVehicleDisplay.flatFaces(tile.isFramed());
@@ -42,7 +45,7 @@ final class GlassVehicleDisplayRenderer {
 
 
     static void diagonal(TileEntityAnimatedScreenSelector tile,IBlockState state,double x,double y,double z){
-        if(!tile.showsGlassVehicleDisplay()||!pass()||!com.vandorlabs.blocks.GlassVehicleDisplayHit.diagonalSupported(tile,state))return;
+        if(!tile.showsGlassVehicleDisplay()||!pass(tile.getGlassTint())||!com.vandorlabs.blocks.GlassVehicleDisplayHit.diagonalSupported(tile,state))return;
         VehicleInstrument instrument=VehicleInstrument.forChoice(tile.getGlassVehicleDisplay());
         boolean inverted=state.getValue(BlockProgrammableWall.INVERTED);
         double span=BlockProgrammableWall.diagonalSpan(tile.getWorld(),tile.getPos());
@@ -60,8 +63,9 @@ final class GlassVehicleDisplayRenderer {
     private static void both(net.minecraft.world.World world,net.minecraft.util.math.BlockPos pos,ScreenSurface.Quad front,ScreenSurface.Quad back,VehicleInstrument instrument,int tint){
         float block=net.minecraft.client.renderer.OpenGlHelper.lastBrightnessX,sky=net.minecraft.client.renderer.OpenGlHelper.lastBrightnessY;
         GlStateManager.disableLighting();GlStateManager.disableCull();GlStateManager.color(1,1,1,1);
-        GlStateManager.enableDepth();GlStateManager.depthMask(true);
+        GlStateManager.enableDepth();
         float alpha=com.vandorlabs.render.GlassRenderPolicy.opacity(0,tint);
+        GlStateManager.depthMask(alpha==1);
         if(alpha==1||visibleFace(front))RedstoneScreenRenderer.drawVehicle(world,pos,front,GlassVehicleDisplay.HEIGHT,instrument,alpha);
         GlStateManager.translate(8,0,8);GlStateManager.rotate(180,0,1,0);GlStateManager.translate(-8,0,-8);
         if(alpha==1||visibleFace(back))RedstoneScreenRenderer.drawVehicle(world,pos,back,GlassVehicleDisplay.HEIGHT,instrument,alpha);
