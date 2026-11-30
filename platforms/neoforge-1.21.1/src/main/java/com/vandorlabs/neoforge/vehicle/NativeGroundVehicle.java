@@ -9,6 +9,8 @@ import com.vandorlabs.neoforge.VandorLabsBootstrap;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
 import com.vandorlabs.persistence.ChairSettings;
 import com.vandorlabs.physics.FlightEnvelope;
+import com.vandorlabs.physics.AircraftAttitude;
+import com.vandorlabs.physics.FlightTuning;
 import com.vandorlabs.screen.VehicleStatusLayout;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -51,14 +53,15 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private static final String SAVE_KEY = "Vehicle";
     private static final int SCHEMA = 1;
     private static final Set<String> VEHICLE_FIELDS = Set.of("Schema", "Blocks", "Pilot", "Facing", "Owner", "Mode",
-            "Speed", "HoverTarget", "Pitch", "FlightPhase", "LaunchTicks", "PilotAssignment", "Cruise");
+            "Speed", "HoverTarget", "Pitch", "Bank", "FlightPhase", "LaunchTicks", "PilotAssignment", "Cruise");
     private static final Set<String> ENTITY_FIELDS = Set.of("id", "UUID", "Pos", "Motion", "Rotation", "FallDistance",
             "Fire", "Air", "OnGround", "Invulnerable", "PortalCooldown", "CustomName", "CustomNameVisible",
             "Silent", "NoGravity", "Glowing", "TicksFrozen", "HasVisualFire", "Tags", "Passengers",
             "NeoForgeData", "neoforge:attachments");
     public static final int TAXI = 0, HOVER = 1, FLIGHT = 2;
     private static final int NO_FLIGHT = 0, RUNWAY = 1, CRUISE = 2, LANDING = 3, RETURN_HOVER = 4, CRUISE_RETURN_HOVER = 5;
-    private static final double TAXI_SPEED = .30, POWERED_TAXI_SPEED = .40, HOVER_SPEED = .80, BOOST_SPEED = 1.2;
+    private static final int ATTITUDE_INPUTS = NativeVehicleInput.FORWARD | NativeVehicleInput.BACK
+            | NativeVehicleInput.LEFT | NativeVehicleInput.RIGHT;
     private static final EntityDataAccessor<Boolean> READY = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<CompoundTag> ARM_POSES = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<BlockPos> PILOT = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.BLOCK_POS);
@@ -66,12 +69,14 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private static final EntityDataAccessor<Direction> FACING = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.DIRECTION);
     private static final EntityDataAccessor<Byte> MODE = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Float> PITCH = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> BANK = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> CLEARANCE = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<CompoundTag> FLIGHT_READOUT = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<Float> SPEED = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.FLOAT);
     static final EntityDataAccessor<BlockPos> CRUISE_ROUTE = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.BLOCK_POS);
 
     private final NativeVehicleCruise cruise = new NativeVehicleCruise(this);
+    private final NativeFlightTerrain flightTerrain = new NativeFlightTerrain(this);
     private NativeTransferSnapshot snapshot;
     private NativeVehicleHull hull;
     private NativeVehiclePropulsion propulsion;
@@ -83,21 +88,22 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private NativeVehicleVisual visual;
     private List<NativeVehicleStatus.Panel> status = List.of();
     private Set<BlockPos> clientEngineCells = Set.of();
+    private Map<BlockPos, Integer> clientEngineCapacities = Map.of();
     private CompoundTag visualTag;
     private NativeVehiclePropulsion.Readout clientReadout = NativeVehiclePropulsion.Readout.EMPTY;
-    private Map<BlockPos, Integer> clientEngineCapacities = Map.of();
     private final Map<Integer, Integer> clientGauges = new HashMap<>();
     private CompoundTag retained = new CompoundTag();
     private BlockPos pilot;
     private Direction heading;
     private UUID owner, savedPilot, emergencyOwner;
-    private double speed, hoverTarget;
+    private double speed, hoverTarget, approachClearance = Double.NaN;
+    private float elevatorRate, rollRate;
     private int flightPhase, launchTicks;
     private long inputAt = Long.MIN_VALUE, usedAt = Long.MIN_VALUE, awaitingPilotUntil = Long.MIN_VALUE;
     private long emergencyDeadline;
-    private int keys;
+    private int keys, appliedKeys, deferredKeys = -1;
     private Vec3 target;
-    private float targetYaw, clientPitch, previousClientPitch;
+    private float targetYaw, clientPitch, previousClientPitch, clientBank, previousClientBank;
     private int interpolation;
 
     public NativeGroundVehicle(EntityType<? extends NativeGroundVehicle> type, Level level) {
@@ -110,6 +116,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     @Override public void onRemovedFromLevel() {
+        flightTerrain.close();
         NativeVehicleObservers.removeCruise(this);
         super.onRemovedFromLevel();
     }
@@ -121,6 +128,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         data.define(FACING, Direction.NORTH);
         data.define(MODE, (byte) 0);
         data.define(PITCH, 0F);
+        data.define(BANK, 0F);
         data.define(SPEED, 0F);
         data.define(METER_LEVELS,new CompoundTag());
         data.define(ARM_POSES, new CompoundTag());
@@ -145,9 +153,15 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     public void setOwner(UUID owner) { this.owner = owner; }
     public int mode() { return entityData.get(MODE); }
     public float hullPitch() { return entityData.get(PITCH); }
+    public float hullBank() { return entityData.get(BANK); }
     public float renderPitch(float partial) { return Mth.lerp(partial, previousClientPitch, clientPitch); }
+    public float renderBank(float partial) { return Mth.rotLerp(partial, previousClientBank, clientBank); }
     public Vec3 rotateLocalDirection(Vec3 direction, float yaw, float pitch) {
-        return NativeVehicleHull.rotate(direction, yaw, pitch, facing());
+        return rotateLocalDirection(direction, yaw, pitch, hullBank());
+    }
+
+    public Vec3 rotateLocalDirection(Vec3 direction, float yaw, float pitch, float bank) {
+        return NativeVehicleHull.rotate(direction, yaw, pitch, bank, facing());
     }
     public float driveSpeed() { return entityData.get(SPEED); }
     public float groundClearance() { return highFlight() || flightAltitude() >= FlightEnvelope.WORLD_CEILING ? -1 : entityData.get(CLEARANCE); }
@@ -273,7 +287,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     @Override protected AABB makeBoundingBox() {
-        return hull == null ? super.makeBoundingBox() : hull.bounds(position(), getYRot(), hullPitch(), facing());
+        return hull == null ? super.makeBoundingBox() : hull.bounds(position(), getYRot(), hullPitch(), hullBank(), facing());
     }
 
     @Override public boolean isPickable() { return admitted() && isAlive(); }
@@ -291,7 +305,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     @Override protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
         BlockPos at = pilotSeat();
-        return NativeVehicleHull.rotate(new Vec3(at.getX(), at.getY() + entityData.get(CUSHION), at.getZ()), getYRot(), hullPitch(), facing());
+        return rotateLocalDirection(new Vec3(at.getX(), at.getY() + entityData.get(CUSHION), at.getZ()), getYRot(), hullPitch());
     }
 
     @Override public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
@@ -329,7 +343,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         } else {
             savedPilot = null;
         }
-        keys = 0;
+        keys = appliedKeys = 0;
+        deferredKeys = -1;
         inputAt = Long.MIN_VALUE;
     }
 
@@ -384,8 +399,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     Vec3 toWorld(BlockPos local) {
-        return position().add(NativeVehicleHull.rotate(new Vec3(local.getX(), local.getY() + .5, local.getZ()),
-                getYRot(), hullPitch(), facing()));
+        return position().add(rotateLocalDirection(new Vec3(local.getX(), local.getY() + .5, local.getZ()), getYRot(), hullPitch()));
     }
 
     private boolean isEngineCell(BlockPos target) {
@@ -441,8 +455,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             var terrain = level().clip(new ClipContext(start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, actor));
             if (terrain.getType() != HitResult.Type.MISS) end = terrain.getLocation();
         }
-        return new Ray(NativeVehicleHull.inverse(start, position(), getYRot(), hullPitch(), facing()),
-                NativeVehicleHull.inverse(end, position(), getYRot(), hullPitch(), facing()));
+        return new Ray(NativeVehicleHull.inverse(start, position(), getYRot(), hullPitch(), hullBank(), facing()),
+                NativeVehicleHull.inverse(end, position(), getYRot(), hullPitch(), hullBank(), facing()));
     }
 
     private BlockPos hit(Ray ray, Player actor) {
@@ -462,6 +476,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             int selected = panel.action(ray.start, ray.end);
             if (selected == VehicleStatusLayout.EMERGENCY) return emergency ? selected : -1;
             if (selected < 0 || selected >= VehicleStatusLayout.MODE_COUNT) continue;
+            if (mounted && selected == VehicleStatusLayout.FLIGHT && !level().isClientSide) return selected;
             if ((selected == VehicleStatusLayout.PARK || mounted) && (statusModes(actor) & (1 << selected)) != 0) return selected;
         }
         return -1;
@@ -477,7 +492,14 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             return;
         }
         if (emergencyOwner == null) {
-            keys = mask;
+            int pendingAttitude = keys & ATTITUDE_INPUTS;
+            if (flightPhase == CRUISE && pendingAttitude != 0 && pendingAttitude != (appliedKeys & ATTITUDE_INPUTS)
+                    && pendingAttitude != (mask & ATTITUDE_INPUTS)) {
+                deferredKeys = mask;
+            } else {
+                keys = mask;
+                deferredKeys = -1;
+            }
             inputAt = now;
         }
     }
@@ -488,6 +510,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if (level().isClientSide) {
             previousClientPitch = clientPitch;
             clientPitch = hullPitch();
+            previousClientBank = clientBank;
+            clientBank = hullBank();
             tickInterpolation();
             return;
         }
@@ -502,6 +526,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         }
         if (meters.sample(this, resources, tickCount % 5 == 0)) entityData.set(METER_LEVELS, meters.publicData());
         drive();
+        if (flightPhase == CRUISE && !highFlight() && pilot() != null) flightTerrain.update();
+        else flightTerrain.close();
         if (emergencyOwner != null) finishEmergencyPark();
         if (tickCount % 10 == 0) {
             publishFlightReadout();
@@ -512,6 +538,11 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private void drive() {
         boolean active = pilot() != null && inputAt >= 0 && level().getGameTime() - inputAt <= 10;
         int motion = active ? keys : 0;
+        appliedKeys = motion;
+        if (deferredKeys >= 0) {
+            keys = deferredKeys;
+            deferredKeys = -1;
+        }
         int forward = ((motion & NativeVehicleInput.FORWARD) != 0 ? 1 : 0) - ((motion & NativeVehicleInput.BACK) != 0 ? 1 : 0);
         int strafe = ((motion & NativeVehicleInput.RIGHT) != 0 ? 1 : 0) - ((motion & NativeVehicleInput.LEFT) != 0 ? 1 : 0);
         boolean braking = (motion & NativeVehicleInput.BRAKE) != 0;
@@ -533,25 +564,28 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         }
         boolean hover = mode() == HOVER;
         boolean boost = hover && (motion & NativeVehicleInput.SPRINT) != 0;
-        double normalSpeed = hover ? (boost ? BOOST_SPEED : HOVER_SPEED) : propulsion.hasThruster() ? POWERED_TAXI_SPEED : TAXI_SPEED;
-        double targetSpeed = runway ? Math.max(normalSpeed, FlightEnvelope.TAKEOFF_SPEED)
+        double push = propulsion.thrusterSpeedShare(this);
+        double normalSpeed = hover ? FlightTuning.HOVER_SPEED * Math.max(FlightTuning.MIN_THRUSTER_SPEED_SHARE, Math.sqrt(push))
+                * (boost ? FlightTuning.HOVER_SPRINT_MULTIPLIER : 1)
+                : Mth.lerp(push, FlightTuning.UNPOWERED_TAXI_SPEED, FlightTuning.TAXI_SPEED);
+        double targetSpeed = runway ? FlightTuning.RUNWAY_TAKEOFF_SPEED
                 : !hover && braking ? 0 : forward * normalSpeed;
-        speed = approach(speed, targetSpeed, runway ? FlightEnvelope.acceleration(mass, thrust)
-                : !active || !hover && braking ? .045 : forward == 0 ? .008 : boost ? .028 : .018);
+        speed = approach(speed, targetSpeed, runway ? FlightEnvelope.takeoffAcceleration(mass, thrust)
+                : !active || !hover && braking ? FlightTuning.BRAKE_DECELERATION : forward == 0 ? FlightTuning.COAST_DECELERATION
+                : boost ? FlightTuning.BOOST_ACCELERATION : FlightTuning.DRIVE_ACCELERATION);
         float turn = hover ? 2.4F * strafe : (float)(strafe * speed * 11 * (1 - .45 * Math.abs(speed) / .28));
         float yaw = hull.turn(this, getYRot(), turn);
         setYRot(Mth.wrapDegrees(yaw));
-        if (hover) hoverTarget = Mth.clamp(hoverTarget + (riseInput - descentInput) * .18,
-                level().getMinBuildHeight() + 1, hull.ceiling(this, yaw, 0));
+        int verticalInput = riseInput - descentInput;
         Vec3 at = position();
         Vec3 heading = NativeVehicleHull.rotate(new Vec3(facing().getStepX(), 0, facing().getStepZ()), yaw, 0, facing());
         double dx = heading.x * speed, dz = heading.z * speed;
-        double dy = hover ? Mth.clamp((hoverTarget - getY()) * .3, -.18, .18) : Math.max(-.5, getDeltaMovement().y - .04);
+        double dy = hover ? hoverRise(yaw, verticalInput) : Math.max(-.5, getDeltaMovement().y - .04);
         double movedY = hull.clip(this, at, yaw, dy, Direction.Axis.Y);
         double movedX = hull.clip(this, at.add(0, movedY, 0), yaw, dx, Direction.Axis.X);
         double movedZ = hull.clip(this, at.add(movedX, movedY, 0), yaw, dz, Direction.Axis.Z);
         boolean supported = dy < 0 && movedY != dy
-                && NativeVehicleHull.loadedColumns(level(), hull.bounds(at, yaw, hullPitch(), facing()).move(0, dy, 0));
+                && NativeVehicleHull.loadedColumns(level(), hull.bounds(at, yaw, 0, 0, facing()).move(0, dy, 0));
         if (supported && (movedX != dx || movedZ != dz)) {
             double up = hull.clip(this, at, yaw, .5, Direction.Axis.Y);
             if (up > .001) {
@@ -574,7 +608,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if (runway) {
             if (!supported || speed == 0) {
                 setMode(TAXI, NO_FLIGHT);
-            } else if (speed >= FlightEnvelope.TAKEOFF_SPEED && forward < 0) {
+            } else if (speed >= FlightTuning.RUNWAY_TAKEOFF_SPEED && forward < 0) {
                 setMode(FLIGHT, CRUISE);
                 launchTicks = hull.launchTicks();
             }
@@ -583,8 +617,31 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         fallDistance = 0;
     }
 
+    private double hoverRise(float yaw, int verticalInput) {
+        double floor = level().getMinBuildHeight() + 1, ceiling = hull.ceiling(this, yaw, 0, 0);
+        double capacity = propulsion.hoverCapacity();
+        double load = capacity > 0 ? Math.min(1, propulsion.grossMass(this) / capacity) : 1;
+        double acceleration = FlightTuning.HOVER_VERTICAL_ACCELERATION_MIN
+                + FlightTuning.HOVER_VERTICAL_ACCELERATION_RANGE * (1 - load);
+        if (verticalInput != 0) hoverTarget = verticalInput > 0 ? ceiling : floor;
+        hoverTarget = Mth.clamp(hoverTarget, floor, ceiling);
+        double delta = hoverTarget - getY(), distance = Math.abs(delta);
+        int ticks = Math.max(1, (int)Math.ceil((Math.sqrt(1 + 8 * distance / acceleration) - 1) * .5));
+        double targetSpeed = Math.min(FlightTuning.HOVER_VERTICAL_SPEED, distance / ticks + acceleration * (ticks - 1) * .5);
+        double rise = Mth.clamp(approach(getDeltaMovement().y, Math.copySign(targetSpeed, delta), acceleration),
+                Math.min(0, floor - getY()), Math.max(0, ceiling - getY()));
+        if (verticalInput != 0) {
+            int stopTicks = (int)Math.ceil(Math.abs(rise) / acceleration);
+            double stoppingDistance = stopTicks * (Math.abs(rise) - acceleration * (stopTicks - 1) * .5);
+            hoverTarget = Mth.clamp(getY() + Math.copySign(stoppingDistance, rise), floor, ceiling);
+        }
+        return rise;
+    }
+
     private void setMode(int mode, int phase) {
         flightPhase = phase;
+        appliedKeys = 0;
+        deferredKeys = -1;
         entityData.set(MODE, (byte)mode);
     }
 
@@ -638,7 +695,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         }
         emergencyOwner = actor.getUUID();
         emergencyDeadline = level().getGameTime() + 1200;
-        keys = 0;
+        keys = appliedKeys = 0;
+        deferredKeys = -1;
         inputAt = Long.MIN_VALUE;
         speed = 0;
         if (mode() != TAXI) setMode(FLIGHT, LANDING);
@@ -679,45 +737,77 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             flightPhase = propulsion.canHover(this) ? hoverRecoveryPhase() : LANDING;
         double altitude = flightAltitude();
         double ceiling = propulsion.ceiling(mass, thrust);
-        if (!cruise.allowsTransit()) ceiling = Math.min(ceiling, hull.ceiling(this, getYRot(), hullPitch()));
+        boolean thrusterOnly = thrust <= propulsion.thrusterThrust();
+        boolean geographicallyPowered = cruise.allowsTransit() && !thrusterOnly;
+        if (!geographicallyPowered) ceiling = Math.min(ceiling, highFlight() ? FlightEnvelope.REENTRY_ALTITUDE
+                : hull.ceiling(this, getYRot(), hullPitch(), hullBank()));
         if (flightPhase >= LANDING || altitude > ceiling + .02) {
             flightDescent(ceiling);
             return;
         }
         double response = FlightEnvelope.response(mass, thrust);
         setOnGround(false);
-        double maximumSpeed = FlightEnvelope.cruiseSpeed(altitude, mass, thrust);
-        speed = approach(speed, maximumSpeed, FlightEnvelope.acceleration(mass, thrust) * (1 + maximumSpeed / 10));
-        float yaw = getYRot() + (active ? strafe * (float)(.9 + .55 * response) : 0);
-        float pitch = Mth.clamp(hullPitch() - (active ? forward * (float)(.6 + .38 * response) : 0),
-                -FlightEnvelope.MAX_PITCH, FlightEnvelope.MAX_PITCH);
         boolean launching = launchTicks > 0;
+        rollRate = AircraftAttitude.rollRate(rollRate, active && !launching ? strafe : 0, response);
+        float bank = AircraftAttitude.bank(hullBank(), rollRate);
+        double roll = Math.toRadians(bank);
+        elevatorRate = AircraftAttitude.elevatorRate(elevatorRate, active && !launching
+                ? -forward * (float)(FlightTuning.PITCH_RATE + FlightTuning.PITCH_RATE_PER_RESPONSE * response) : 0);
+        float pitch = AircraftAttitude.pitch(hullPitch(), (float)(elevatorRate * Math.cos(roll)));
+        float yaw = getYRot() + AircraftAttitude.coordinatedTurn(roll, response) + (float)(elevatorRate * Math.sin(roll));
         if (launching) {
             pitch = launchTicks <= 2 ? 3 : 0;
+            bank = 0;
+            yaw = getYRot();
             launchTicks--;
+        }
+        double targetSpeed = FlightEnvelope.reserveCruiseSpeed(altitude, mass, thrust);
+        if (thrusterOnly) targetSpeed = Math.min(targetSpeed, FlightTuning.THRUSTER_ONLY_MAX_SPEED);
+        boolean approaching = false;
+        if (!highFlight() && cruise.allowsTransit() && altitude < FlightEnvelope.WORLD_CEILING) {
+            float clearance = hull.clearance(this, 2 * FlightTuning.APPROACH_CEILING);
+            approachClearance = FlightEnvelope.smoothClearance(approachClearance,
+                    clearance >= 0 ? clearance : Double.POSITIVE_INFINITY);
+            double approachSpeed = FlightEnvelope.approachSpeed(targetSpeed, approachClearance, launching
+                    || getDeltaMovement().y > .05 && pitch > 2);
+            approaching = approachSpeed < targetSpeed;
+            targetSpeed = approachSpeed;
+        } else {
+            approachClearance = Double.NaN;
+        }
+        double acceleration = FlightEnvelope.acceleration(mass, thrust) * AircraftAttitude.propulsion(pitch) * (1 + targetSpeed / 10);
+        double deceleration = Math.min(FlightTuning.MAX_FLIGHT_DECELERATION,
+                FlightTuning.FLIGHT_DECELERATION + Math.max(0, speed - targetSpeed) * FlightTuning.FLIGHT_DECELERATION_PER_EXCESS);
+        if (approaching) deceleration = Math.max(deceleration, FlightTuning.APPROACH_DECELERATION);
+        speed = approach(speed, targetSpeed, speed <= targetSpeed ? acceleration : deceleration);
+        if (!launching && highFlight()) {
+            double drop = AircraftAttitude.bankSink(roll, speed) - Math.sin(Math.toRadians(pitch)) * speed;
+            speed = FlightEnvelope.descentSpeed(speed, altitude, drop);
         }
         var movement = NativeVehicleHull.rotate(new Vec3(facing().getStepX() * speed, 0, facing().getStepZ() * speed),
                 yaw, pitch, facing());
-        if (!cruise.allowsTransit()) ceiling = Math.min(ceiling, hull.ceiling(this, yaw, pitch));
-        double rise = Math.min(launching ? .17 : movement.y, Math.max(0, ceiling - altitude));
-        if (!flightMove(new Vec3(movement.x, rise, movement.z), yaw, pitch)) {
+        if (!geographicallyPowered) ceiling = Math.min(ceiling, hull.ceiling(this, yaw, pitch, bank));
+        double vertical = launching ? FlightTuning.LAUNCH_CLIMB_SPEED : movement.y - AircraftAttitude.bankSink(roll, speed);
+        double rise = FlightEnvelope.sustainableClimb(vertical, ceiling - altitude);
+        if (!flightMove(new Vec3(movement.x, rise, movement.z), yaw, pitch, bank, geographicallyPowered)) {
             flightPhase = propulsion.canHover(this) ? hoverRecoveryPhase() : LANDING;
             speed = 0;
             setDeltaMovement(Vec3.ZERO);
         }
     }
 
-    private boolean flightMove(Vec3 travel, float yaw, float pitch) {
+    private boolean flightMove(Vec3 travel, float yaw, float pitch, float bank, boolean enterCruise) {
         boolean highFlight = cruise.active();
         if (!highFlight) {
-            var contact = hull.flightContact(this, yaw, pitch, travel);
+            var contact = hull.flightContact(this, yaw, pitch, bank, travel);
             if (contact == NativeVehicleHull.FlightContact.OBSTRUCTION) return false;
             if (contact == NativeVehicleHull.FlightContact.WHEEL) {
                 // Let the wheels skim the runway without penetrating the surface or dropping Flight.
                 // A wheel that meets a vertical obstacle must wait for a clear heading.
                 var tangent = new Vec3(travel.x, Math.max(0, travel.y), travel.z);
                 pitch = hullPitch();
-                if (hull.flightContact(this, yaw, pitch, tangent) != NativeVehicleHull.FlightContact.CLEAR) {
+                bank = hullBank();
+                if (hull.flightContact(this, yaw, pitch, bank, tangent) != NativeVehicleHull.FlightContact.CLEAR) {
                     setDeltaMovement(Vec3.ZERO);
                     return true;
                 }
@@ -726,13 +816,14 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         }
         setYRot(Mth.wrapDegrees(yaw));
         entityData.set(PITCH, pitch);
+        entityData.set(BANK, bank);
         if (highFlight) {
             setBoundingBox(makeBoundingBox());
             cruise.move(travel);
         } else {
             setPos(getX() + travel.x, getY() + travel.y, getZ() + travel.z);
             setBoundingBox(makeBoundingBox());
-            if (travel.y > 0 && getY() > FlightEnvelope.WORLD_CEILING) cruise.enter();
+            if (enterCruise && travel.y > 0 && getY() > FlightEnvelope.WORLD_CEILING) cruise.enter();
         }
         setDeltaMovement(travel);
         return true;
@@ -744,23 +835,27 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     private void flightDescent(double ceiling) {
         speed = approach(speed, 0, Math.max(.09, speed / 15));
+        elevatorRate = rollRate = 0;
+        approachClearance = Double.NaN;
         boolean landing = flightPhase == LANDING;
         boolean cruiseRecovery = flightPhase == CRUISE_RETURN_HOVER;
         boolean resumeHover = cruiseRecovery || flightPhase == RETURN_HOVER;
+        float bank = AircraftAttitude.levelBank(hullBank());
+        float pitch = (float)approach(hullPitch(), 0, 1.5);
         if (cruise.active()) {
             double target = landing || resumeHover ? FlightEnvelope.REENTRY_ALTITUDE : ceiling;
             double descent = Math.max(-Math.min(3, .26 + flightAltitude() / 3500), target - flightAltitude());
-            float pitch = (float)approach(hullPitch(), 0, 1.5);
-            flightMove(new Vec3(0, Math.min(0, descent), 0), getYRot(), pitch);
+            flightMove(new Vec3(0, Math.min(0, descent), 0), getYRot(), pitch, bank, false);
             return;
         }
-        if (hullPitch() != 0) {
-            float level = (float)approach(hullPitch(), 0, 1.5);
-            if (flightMove(Vec3.ZERO, getYRot(), level) || flightMove(new Vec3(0, .12, 0), getYRot(), level)) return;
+        boolean level = hullPitch() == 0 && hullBank() == 0;
+        if (!level) {
+            if (flightMove(Vec3.ZERO, getYRot(), pitch, bank, false)
+                    || flightMove(new Vec3(0, .12, 0), getYRot(), pitch, bank, false)) return;
         }
         double target = cruiseRecovery ? FlightEnvelope.REENTRY_ALTITUDE : resumeHover ? getY() : ceiling;
-        if (resumeHover && hullPitch() == 0 && getY() <= target + .01) { finishFlight(HOVER); return; }
-        double descent = landing || resumeHover && hullPitch() != 0 ? -.24 : Mth.clamp(target - getY(), -.24, 0);
+        if (resumeHover && level && getY() <= target + .01) { finishFlight(HOVER); return; }
+        double descent = landing || resumeHover && !level ? -.24 : Mth.clamp(target - getY(), -.24, 0);
         double accepted = hull.clip(this, position(), getYRot(), descent, Direction.Axis.Y);
         if (accepted != 0) {
             setPos(getX(), getY() + accepted, getZ());
@@ -776,6 +871,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private void finishFlight(int nextMode) {
         setMode(nextMode, NO_FLIGHT);
         entityData.set(PITCH, 0F);
+        entityData.set(BANK, 0F);
         hoverTarget = getY();
         speed = 0;
         launchTicks = 0;
@@ -792,6 +888,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             super.lerpTo(x, y, z, yaw, pitch, ticks);
             setOldPosAndRot();
             previousClientPitch = clientPitch = hullPitch();
+            previousClientBank = clientBank = hullBank();
             interpolation = 0;
             return;
         }
@@ -852,7 +949,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     public record SavedVehicle(NativeTransferSnapshot snapshot, BlockPos pilot, Direction facing, UUID owner,
-                               int mode, double speed, double hoverTarget, float pitch, int flightPhase, int launchTicks,
+                               int mode, double speed, double hoverTarget, float pitch, float bank, int flightPhase, int launchTicks,
                                NativeVehicleCruise.Route route, UUID pilotAssignment) {}
 
     public static SavedVehicle readSavedVehicle(CompoundTag entityTag, HolderLookup.Provider registries) {
@@ -869,12 +966,14 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         int mode = data.getByte("Mode");
         double speed = data.getDouble("Speed"), hoverTarget = data.getDouble("HoverTarget");
         float pitch = data.getFloat("Pitch");
+        float bank = data.getFloat("Bank");
         int phase = data.getByte("FlightPhase"), launch = data.getByte("LaunchTicks");
         var route = NativeVehicleCruise.Route.read(data);
         if (face < 2 || face > 5 || mode < TAXI || mode > FLIGHT || !Double.isFinite(speed)
                 || Math.abs(speed) > 75 // Maximum encodable airspeed in previously released snapshots.
-                || !Double.isFinite(hoverTarget) || !Float.isFinite(pitch) || Math.abs(pitch) > FlightEnvelope.MAX_PITCH
-                || mode != FLIGHT && (phase != NO_FLIGHT || pitch != 0 || launch != 0 || route != null)
+                || !Double.isFinite(hoverTarget) || !AircraftAttitude.validPitch(pitch) || !AircraftAttitude.validBank(bank)
+                || data.contains("Bank") && !data.contains("Bank", Tag.TAG_FLOAT)
+                || mode != FLIGHT && (phase != NO_FLIGHT || pitch != 0 || bank != 0 || launch != 0 || route != null)
                 || data.contains("PilotAssignment") && !data.hasUUID("PilotAssignment")
                 || mode == FLIGHT && (phase < RUNWAY || phase > CRUISE_RETURN_HOVER || speed < 0 || launch < 0 || launch > 64)
                 || route != null && phase == RUNWAY
@@ -887,7 +986,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var pilot = BlockPos.of(data.getLong("Pilot"));
         var facing = Direction.from3DDataValue(face);
         NativeVehicleStructure.validate(blocks, pilot, facing, registries);
-        return new SavedVehicle(blocks, pilot, facing, data.hasUUID("Owner") ? data.getUUID("Owner") : null, mode, speed, hoverTarget, pitch, phase, launch, route,
+        return new SavedVehicle(blocks, pilot, facing, data.hasUUID("Owner") ? data.getUUID("Owner") : null, mode, speed, hoverTarget, pitch, bank, phase, launch, route,
                 data.hasUUID("PilotAssignment") ? data.getUUID("PilotAssignment") : null);
     }
 
@@ -917,6 +1016,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             cruise.restore(saved.route);
             if (savedPilot != null && saved.route != null) awaitingPilotUntil = level().getGameTime() + 100;
             entityData.set(PITCH, saved.pitch);
+            entityData.set(BANK, saved.bank);
             entityData.set(SPEED, (float)speed);
             setBoundingBox(makeBoundingBox());
             retained.remove(SAVE_KEY);
@@ -945,6 +1045,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         data.putDouble("Speed", speed);
         data.putDouble("HoverTarget", hoverTarget);
         data.putFloat("Pitch", hullPitch());
+        if (hullBank() != 0) data.putFloat("Bank", hullBank());
         if (flightPhase != NO_FLIGHT) data.putByte("FlightPhase", (byte)flightPhase);
         if (launchTicks != 0) data.putByte("LaunchTicks", (byte)launchTicks);
         if (savedPilot != null) data.putUUID("PilotAssignment", savedPilot);

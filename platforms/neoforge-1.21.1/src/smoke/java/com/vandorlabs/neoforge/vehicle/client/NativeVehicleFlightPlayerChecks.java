@@ -5,6 +5,7 @@ import com.vandorlabs.neoforge.vehicle.NativeVehicleFlightFixture;
 import com.vandorlabs.screen.VehicleStatusLayout;
 import com.vandorlabs.neoforge.vehicle.NativeVehicleScreenRowsFixture;
 import com.vandorlabs.physics.FlightEnvelope;
+import com.vandorlabs.physics.FlightTuning;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
@@ -122,7 +123,7 @@ public final class NativeVehicleFlightPlayerChecks {
                 stage++;
             }
             case 2 -> {
-                if (craft.mode() != NativeGroundVehicle.FLIGHT || craft.driveSpeed() < FlightEnvelope.TAKEOFF_SPEED - .002) return;
+                if (craft.mode() != NativeGroundVehicle.FLIGHT || craft.driveSpeed() < FlightTuning.RUNWAY_TAKEOFF_SPEED - .002) return;
                 NativeVehicleFlightFixture.require(craft.hullPitch() == 0 && craft.flightAltitude() <= runwayAltitude + .51,
                         "runway reaches takeoff speed without lifting until pilot pitch-up, initial="
                                 + runwayAltitude + " current=" + craft.flightAltitude());
@@ -137,7 +138,7 @@ public final class NativeVehicleFlightPlayerChecks {
                     // Release pitch-up before asking the recovered Taxi or Hover mode to settle.
                     mc.options.keyDown.setDown(false);
                     if (Math.abs(craft.driveSpeed()) > .005) return;
-                    NativeVehicleFlightFixture.require(player.getVehicle() == craft && craft.flightReadout().fuel() == 1
+                    NativeVehicleFlightFixture.require(player.getVehicle() == craft && craft.flightReadout().fuel() > 0
                             && !craft.highFlight(), "connected pilot observes powered terrain-impact recovery");
                     System.out.println("[vandorlabs][vehicle-flight-impact-" + impact + "-player] client PASS seated with matching recovery mode");
                     mc.stop();

@@ -91,8 +91,8 @@ final class NativeVehicleHull {
         return Math.sqrt(rx * rx + rz * rz + ry * ry);
     }
 
-    AABB bounds(Vec3 at, float yaw, float pitch, Direction facing) {
-        return broad(shape(activeBounds(), transform(at, yaw, pitch, facing)));
+    AABB bounds(Vec3 at, float yaw, float pitch, float bank, Direction facing) {
+        return broad(shape(activeBounds(), transform(at, yaw, pitch, bank, facing)));
     }
 
     private List<Group> mechanismGroups() {
@@ -126,18 +126,23 @@ final class NativeVehicleHull {
         return mechanicalBounds == null ? radius : Math.max(radius, radius(mechanicalBounds));
     }
 
-    private static RigidTransform transform(Vec3 at, float yaw, float pitch, Direction facing) {
-        return RigidTransform.translation(at.x, at.y, at.z)
+    private static RigidTransform transform(Vec3 at, float yaw, float pitch, float bank, Direction facing) {
+        var attitude = RigidTransform.translation(at.x, at.y, at.z)
                 .then(RigidTransform.joint(0, 0, 0, facing.getStepX(), facing.getStepZ(), yaw, pitch));
+        return bank == 0 ? attitude : attitude.then(RigidTransform.rotation(facing.getStepX(), 0, facing.getStepZ(), bank));
     }
 
     static Vec3 rotate(Vec3 point, float yaw, float pitch, Direction facing) {
-        double[] result = transform(Vec3.ZERO, yaw, pitch, facing).point(point.x, point.y, point.z);
+        return rotate(point, yaw, pitch, 0, facing);
+    }
+
+    static Vec3 rotate(Vec3 point, float yaw, float pitch, float bank, Direction facing) {
+        double[] result = transform(Vec3.ZERO, yaw, pitch, bank, facing).point(point.x, point.y, point.z);
         return new Vec3(result[0], result[1], result[2]);
     }
 
-    static Vec3 inverse(Vec3 point, Vec3 at, float yaw, float pitch, Direction facing) {
-        double[] result = transform(at, yaw, pitch, facing).inverse(point.x, point.y, point.z);
+    static Vec3 inverse(Vec3 point, Vec3 at, float yaw, float pitch, float bank, Direction facing) {
+        double[] result = transform(at, yaw, pitch, bank, facing).inverse(point.x, point.y, point.z);
         return new Vec3(result[0], result[1], result[2]);
     }
 
@@ -150,7 +155,7 @@ final class NativeVehicleHull {
     }
 
     static AABB worldBox(NativeGroundVehicle craft, AABB local) {
-        return broad(shape(local, transform(craft.position(), craft.getYRot(), craft.hullPitch(), craft.facing())));
+        return broad(shape(local, transform(craft.position(), craft.getYRot(), craft.hullPitch(), craft.hullBank(), craft.facing())));
     }
 
     static boolean loadedColumns(Level world, AABB bounds) {
@@ -162,8 +167,8 @@ final class NativeVehicleHull {
         return true;
     }
 
-    private List<Contact> contacts(NativeGroundVehicle craft, Vec3 at, float yaw, float pitch, Vec3 travel) {
-        var pose = transform(at, yaw, pitch, craft.facing());
+    private List<Contact> contacts(NativeGroundVehicle craft, Vec3 at, float yaw, float pitch, float bank, Vec3 travel) {
+        var pose = transform(at, yaw, pitch, bank, craft.facing());
         var envelope = broad(shape(activeBounds(), pose)).expandTowards(travel).inflate(EPSILON);
         if (!craft.level().getWorldBorder().isWithinBounds(envelope) || !loadedColumns(craft.level(), envelope)
                 || envelope.minY < craft.level().getMinBuildHeight() - EPSILON
@@ -191,11 +196,15 @@ final class NativeVehicleHull {
 
     int launchTicks() { return Math.max(5, (int)Math.ceil(activeRadius() * .31) + 2); }
 
-    double ceiling(NativeGroundVehicle craft, float yaw, float pitch) {
-        return craft.level().getMaxBuildHeight() - bounds(Vec3.ZERO, yaw, pitch, craft.facing()).maxY;
+    double ceiling(NativeGroundVehicle craft, float yaw, float pitch, float bank) {
+        return craft.level().getMaxBuildHeight() - bounds(Vec3.ZERO, yaw, pitch, bank, craft.facing()).maxY;
     }
 
     float clearance(NativeGroundVehicle craft) {
+        return clearance(craft, Double.POSITIVE_INFINITY);
+    }
+
+    float clearance(NativeGroundVehicle craft, double maxDepth) {
         if (craft.getY() >= com.vandorlabs.physics.FlightEnvelope.WORLD_CEILING) return -1;
         var world = craft.level();
         var box = craft.getBoundingBox();
@@ -203,11 +212,12 @@ final class NativeVehicleHull {
         var pos = new BlockPos.MutableBlockPos();
         double highest = Double.NEGATIVE_INFINITY;
         int top = Math.min(world.getMaxBuildHeight() - 1, Mth.floor(box.minY));
+        int floor = Math.max(world.getMinBuildHeight(), Mth.floor(box.minY - maxDepth));
         for (int x = Mth.floor(box.minX + .001); x <= Mth.floor(box.maxX - .001); x++) {
             for (int z = Mth.floor(box.minZ + .001); z <= Mth.floor(box.maxZ - .001); z++) {
                 var chunk = world.getChunkSource().getChunkNow(x >> 4, z >> 4);
                 int start = Math.min(top, chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15));
-                for (int y = start; y >= world.getMinBuildHeight() && y + 1 > highest; y--) {
+                for (int y = start; y >= floor && y + 1 > highest; y--) {
                     pos.set(x, y, z);
                     var state = chunk.getBlockState(pos);
                     if (state.isAir() || state.liquid()) continue;
@@ -223,19 +233,21 @@ final class NativeVehicleHull {
     }
 
     boolean groundWithin(NativeGroundVehicle craft, double distance) {
-        var contacts = contacts(craft, craft.position(), craft.getYRot(), craft.hullPitch(), new Vec3(0, -distance, 0));
+        var contacts = contacts(craft, craft.position(), craft.getYRot(), craft.hullPitch(), craft.hullBank(), new Vec3(0, -distance, 0));
         return contacts != null && blocked(contacts, new Vec3(0, -distance, 0), 1);
     }
 
-    FlightContact flightContact(NativeGroundVehicle craft, float yaw, float pitch, Vec3 travel) {
+    FlightContact flightContact(NativeGroundVehicle craft, float yaw, float pitch, float bank, Vec3 travel) {
         float yawChange = Mth.wrapDegrees(yaw - craft.getYRot());
         float pitchChange = pitch - craft.hullPitch();
-        int steps = Math.max(1, (int)Math.ceil(activeRadius() * Math.toRadians(Math.abs(yawChange) + Math.abs(pitchChange)) / .15));
+        float bankChange = Mth.wrapDegrees(bank - craft.hullBank());
+        int steps = Math.max(1, (int)Math.ceil(activeRadius() * Math.toRadians(
+                Math.abs(yawChange) + Math.abs(pitchChange) + Math.abs(bankChange)) / .15));
         FlightContact result = FlightContact.CLEAR;
         for (int step = 1; step <= steps; step++) {
             float fraction = (float)step / steps;
             var contacts = contacts(craft, craft.position(), craft.getYRot() + yawChange * fraction,
-                    craft.hullPitch() + pitchChange * fraction, travel);
+                    craft.hullPitch() + pitchChange * fraction, craft.hullBank() + bankChange * fraction, travel);
             if (contacts == null) return FlightContact.OBSTRUCTION;
             for (var contact : contacts) {
                 if (!contact.hull.sweepsInto(contact.terrain, travel.x, travel.y, travel.z)) continue;
@@ -252,7 +264,7 @@ final class NativeVehicleHull {
         float accepted = yaw;
         for (int step = 1; step <= steps; step++) {
             float angle = yaw + amount * step / steps;
-            var contacts = contacts(craft, craft.position(), angle, craft.hullPitch(), Vec3.ZERO);
+            var contacts = contacts(craft, craft.position(), angle, craft.hullPitch(), craft.hullBank(), Vec3.ZERO);
             if (contacts == null || blocked(contacts, Vec3.ZERO, 0)) break;
             accepted = angle;
         }
@@ -266,7 +278,7 @@ final class NativeVehicleHull {
             case Y -> new Vec3(0, amount, 0);
             case Z -> new Vec3(0, 0, amount);
         };
-        var contacts = contacts(craft, at, yaw, craft.hullPitch(), travel);
+        var contacts = contacts(craft, at, yaw, craft.hullPitch(), craft.hullBank(), travel);
         if (contacts == null) return 0;
         if (!blocked(contacts, travel, 1)) return amount;
         double left = 0, right = 1;

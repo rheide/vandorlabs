@@ -12,6 +12,7 @@ import com.vandorlabs.neoforge.seating.NativeSeatBindings;
 import com.vandorlabs.neoforge.seating.NativeSeatBlock;
 import com.vandorlabs.neoforge.seating.NativeSeatKind;
 import com.vandorlabs.physics.FlightEnvelope;
+import com.vandorlabs.physics.FlightTuning;
 import com.vandorlabs.screen.ScreenFamily;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -52,6 +53,7 @@ public final class NativeVehicleFlightFixture {
     private static Vec3 departed;
     private static int ticks, unexpectedLoads, airborneTicks;
     private static double descendingFrom;
+    private static double expectedRoll, rollStart, rollEnd;
     private static double lastRouteX, lastRouteZ, peakSpeed;
     private static boolean reachedTarget;
 
@@ -67,7 +69,7 @@ public final class NativeVehicleFlightFixture {
     public static boolean normalTerrain() { return Boolean.getBoolean("vandorlabs.vehicleFlightNormalTerrain"); }
 
     private static int initialFuel() {
-        return impact().isEmpty() && restartPhase().isEmpty() && !NativeVehicleEngineMenuFixture.enabled() ? 2 : 1;
+        return impact().isEmpty() && restartPhase().isEmpty() && !NativeVehicleEngineMenuFixture.enabled() ? 32 : 20;
     }
 
     @EventBusSubscriber(modid = "vandorlabs", bus = EventBusSubscriber.Bus.MOD)
@@ -91,7 +93,7 @@ public final class NativeVehicleFlightFixture {
         var world = player.serverLevel();
         if (normalTerrain()) {
             int height = root.getY();
-            for (int x = -5; x <= 12; x++) for (int z = -14; z <= 48; z++) {
+            for (int x = -5; x <= 12; x++) for (int z = -14; z <= 80; z++) {
                 height = Math.max(height, world.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
                         root.getX() + x, root.getZ() + z) + 2);
             }
@@ -101,7 +103,7 @@ public final class NativeVehicleFlightFixture {
         var panelPos = pilot.south(3).above();
         var core = root.east(3);
         var top = Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
-        for (int x = -5; x <= 12; x++) for (int z = -14; z <= 48; z++) {
+        for (int x = -5; x <= 12; x++) for (int z = -14; z <= 80; z++) {
             world.setBlockAndUpdate(root.offset(x, -2, z), Blocks.STONE.defaultBlockState());
             for (int y = -1; y <= 6; y++) {
                 var at = root.offset(x, y, z);
@@ -196,6 +198,7 @@ public final class NativeVehicleFlightFixture {
                 var telemetry = craft.flightReadout();
                 require(telemetry.drives() == 1 && telemetry.fuel() == initialFuel() && telemetry.ceiling() > 1000
                         && craft.statusPanels().size() == 1, "formed Maxwell and Vehicle Status carried");
+                expectedRoll = FlightEnvelope.runwayLength(telemetry.effectiveMass(), telemetry.thrust());
                 if (NativeVehicleEngineMenuFixture.enabled()) NativeVehicleEngineMenuFixture.prepare(actor, craft);
                 stage = Stage.BOARD;
             }
@@ -206,10 +209,15 @@ public final class NativeVehicleFlightFixture {
                 }
                 if (actor.getVehicle() != craft || craft.mode() != NativeGroundVehicle.FLIGHT) return;
                 if (craft.onGround()) {
+                    if (!sawRunway) rollStart = craft.getZ();
                     sawRunway = true;
+                    if (rollEnd == 0 && craft.driveSpeed() >= FlightTuning.RUNWAY_TAKEOFF_SPEED - 1e-6) rollEnd = craft.getZ();
                     return;
                 }
-                require(sawRunway, "a supported Flight roll precedes the first airborne tick");
+                require(sawRunway && Math.abs(rollEnd - rollStart - expectedRoll) < 1,
+                        "a supported Flight roll matches the loaded runway calculation, measured=" + (rollEnd - rollStart)
+                                + " expected=" + expectedRoll);
+                System.out.println("[vandorlabs][vehicle-flight-player] measured runway=" + (rollEnd - rollStart));
                 stage = Stage.LOW;
             }
             case LOW -> {
@@ -259,7 +267,7 @@ public final class NativeVehicleFlightFixture {
                 require(unexpectedLoads == 0 && craft.chunkPosition().equals(departure), "geographic route retains departure tracking chunk");
                 if (restartPhase().equals("write")) {
                     if (Math.hypot(craft.routeX() - departed.x, craft.routeZ() - departed.z) <= 200) return;
-                    require(craft.flightReadout().fuel() == 1 && actor.getVehicle() == craft, "checkpoint powered and still mounted");
+                    require(craft.flightReadout().fuel() > 0 && actor.getVehicle() == craft, "checkpoint powered and still mounted");
                     event.getServer().saveEverything(true, true, true);
                     landed = true;
                     System.out.println("[vandorlabs][vehicle-flight-write-player] server PASS saved powered geographic craft and mounted pilot");
@@ -271,7 +279,7 @@ public final class NativeVehicleFlightFixture {
                     lastRouteX = craft.routeX();
                     lastRouteZ = craft.routeZ();
                     peakSpeed = Math.max(peakSpeed, measured);
-                    double expected = FlightEnvelope.cruiseSpeed(craft.flightAltitude(), readout.effectiveMass(), readout.thrust());
+                    double expected = FlightEnvelope.reserveCruiseSpeed(craft.flightAltitude(), readout.effectiveMass(), readout.thrust());
                     double horizontalTarget = expected * Math.cos(Math.toRadians(craft.hullPitch()));
                     reachedTarget |= Math.abs(measured - horizontalTarget) < .02 && measured > FlightEnvelope.LOW_SPEED;
                     require(measured <= FlightEnvelope.MAX_CRUISE_SPEED + 1e-6,
@@ -323,14 +331,14 @@ public final class NativeVehicleFlightFixture {
             case IMPACT -> {
                 int expected = impact().equals("hover") ? NativeGroundVehicle.HOVER : NativeGroundVehicle.TAXI;
                 if (craft.mode() != expected || Math.abs(craft.driveSpeed()) > .005) return;
-                require(!craft.highFlight() && actor.getVehicle() == craft && craft.flightReadout().fuel() == 1
+                require(!craft.highFlight() && actor.getVehicle() == craft && craft.flightReadout().fuel() > 0
                         && craft.flightReadout().canHover() == impact().equals("hover"), "powered hull impact applies its available recovery mode");
                 landed = true;
                 System.out.println("[vandorlabs][vehicle-flight-impact-" + impact() + "-player] server PASS powered terrain sweep and capability-specific recovery");
             }
             case COLD -> {
                 if (!(actor.getVehicle() instanceof NativeGroundVehicle restored) || !restored.admitted()) return;
-                require(restored.highFlight() && restored.flightAltitude() > 1000 && restored.flightReadout().fuel() == 1
+                require(restored.highFlight() && restored.flightAltitude() > 1000 && restored.flightReadout().fuel() > 0
                         && Math.hypot(restored.routeX() - restored.getX(), restored.routeZ() - restored.getZ()) > 200,
                         "cold JVM restores physical pilot attachment, virtual route and retained fuel");
                 landed = true;

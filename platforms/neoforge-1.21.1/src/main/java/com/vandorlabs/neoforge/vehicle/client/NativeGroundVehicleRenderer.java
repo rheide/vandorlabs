@@ -136,17 +136,20 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
         var mesh = mesh(craft, visual);
         float yaw = Mth.rotLerp(partial, craft.yRotO, craft.getYRot());
         float pitch = craft.renderPitch(partial);
+        float bank = craft.renderBank(partial);
         double originX=Mth.lerp(partial,craft.xo,craft.getX());
         double originY=Mth.lerp(partial,craft.yo,craft.getY());
         double originZ=Mth.lerp(partial,craft.zo,craft.getZ());
         hullRotation.rotationY(-yaw*Mth.DEG_TO_RAD);
         if(pitch!=0)hullRotation.rotate(pitch*Mth.DEG_TO_RAD,-craft.facing().getStepZ(),0,craft.facing().getStepX());
+        if(bank!=0)hullRotation.rotate(bank*Mth.DEG_TO_RAD,craft.facing().getStepX(),0,craft.facing().getStepZ());
         boolean emitExhaust = mesh.lastExhaustTick != craft.tickCount;
         mesh.lastExhaustTick = craft.tickCount;
         poses.pushPose();
         try {
             poses.mulPose(Axis.YP.rotationDegrees(-yaw));
             if (pitch != 0) poses.mulPose(Axis.of(new org.joml.Vector3f(-craft.facing().getStepZ(), 0, craft.facing().getStepX())).rotationDegrees(pitch));
+            if (bank != 0) poses.mulPose(Axis.of(new org.joml.Vector3f(craft.facing().getStepX(), 0, craft.facing().getStepZ())).rotationDegrees(bank));
             poses.translate(-.5, 0, -.5);
             for (var cell : mesh.cells) {
                 var palette = cell.palette;
@@ -182,7 +185,7 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
                         int gauge = craft.maxwellGauge(cell.pos);
                         if (gauge >= 0) builder.updateCarriedMaxwellVisual(gauge >>> 4, gauge & 15);
                         if (emitExhaust && builder.driveLevel() == 15 && world instanceof ClientLevel level) {
-                            exhaust(level, craft, builder, cell.pos, partial, yaw, pitch);
+                            exhaust(level, craft, builder, cell.pos, partial, yaw, pitch, bank);
                         }
                         // The entity already passed culling. Render the detached engine at
                         // the hull pose with current light, independent of its cached block position.
@@ -204,7 +207,7 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
     }
 
     private static void exhaust(ClientLevel world, NativeGroundVehicle craft, NativeBuilderEntity builder,
-                                BlockPos local, float partial, float yaw, float pitch) {
+                                BlockPos local, float partial, float yaw, float pitch, float bank) {
         var camera = Minecraft.getInstance().getCameraEntity();
         if (camera == null) return;
         var layout = builder.layout();
@@ -212,10 +215,10 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
         var outlet = NativeBuilderBindings.world(builder, layout.width * .5, layout.height * .55, layout.depth - .05)
                 .add(local.getX() - original.getX() - .5, local.getY() - original.getY(),
                         local.getZ() - original.getZ() - .5);
-        var nozzle = craft.getPosition(partial).add(craft.rotateLocalDirection(outlet, yaw, pitch));
+        var nozzle = craft.getPosition(partial).add(craft.rotateLocalDirection(outlet, yaw, pitch, bank));
         if (camera.distanceToSqr(nozzle) > 64 * 64) return;
-        var up = craft.rotateLocalDirection(new Vec3(0, 1, 0), yaw, pitch);
-        var rear = craft.rotateLocalDirection(Vec3.atLowerCornerOf(builder.facing().getOpposite().getNormal()), yaw, pitch);
+        var up = craft.rotateLocalDirection(new Vec3(0, 1, 0), yaw, pitch, bank);
+        var rear = craft.rotateLocalDirection(Vec3.atLowerCornerOf(builder.facing().getOpposite().getNormal()), yaw, pitch, bank);
         NativePropulsionParticles.carriedMaxwell(world, nozzle, up, rear, .95F * layout.width / MaxwellEngine.BASE_WIDTH);
     }
 }
