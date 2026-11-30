@@ -494,7 +494,7 @@ public final class NativeVehicleTransfer {
                 var section = new HashSet<>(receipt.occupied.cells().stream().map(cell -> cell.pos).toList());
                 NativeVehicleScan.requireBoundary(world, receipt.occupied, section);
             }
-            if (receipt.parking) NativeVehicleCanopies.requireClearParking(world, receipt.occupied);
+            if (receipt.placesTerrain) NativeVehicleCanopies.requireClearParking(world, receipt.occupied);
             var volume = NativeVehicleScan.bounds(receipt.occupied).inflate(.125, 0, .125);
             if (!world.getEntities(craft, volume).isEmpty()) {
                 throw new IllegalArgumentException("Clear players and other entities from the vehicle hull");
