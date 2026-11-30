@@ -1,6 +1,8 @@
 /* Find tagged copies of this page, including releases published after this file was written. */
 (async function () {
     const picker = document.querySelector('select[data-version-page]');
+    const handbook = document.querySelector('[data-handbook]');
+    if (handbook && location.hostname !== 'htmlpreview.github.io') handbook.href = 'index.html';
     const filename = picker.dataset.versionPage;
     const project = 'rheide/vandorlabs';
     const api = 'https://api.github.com/repos/' + project;
