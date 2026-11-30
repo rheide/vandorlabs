@@ -160,6 +160,19 @@ final class NativeTower31Checks {
         check("carpentersblocks:carpenters_hatch", true);
         check("carpentersblocks:carpenters_safe", false);
         check("scpfr:closing_hcz_button", false);
+        check("mcwdoors:oak_barn_door", false);
+        check("mcwtrpdoors:oak_glass_trapdoor", true);
+        check("material_decorations:amethyst_door", false);
+        check("material_decorations:amethyst_trapdoor", true);
+        check("material_decorations:amethyst_stairs", true);
+        check("material_decorations:amethyst_fence", true);
+        check("framedblocks:framed_cube", true);
+        check("framedblocks:framed_trapdoor", true);
+        check("framedblocks:framed_door", false);
+        check("framedblocks:framed_chest", false);
+        var frame = item("framedblocks:framed_cube");
+        frame.set(DataComponents.BLOCK_ENTITY_DATA, CustomData.of(privateData));
+        need(!NativeBlockRecipeData.eligible(frame), "configured FramedBlocks item refused");
     }
 
     private void check(String id, boolean eligible) {

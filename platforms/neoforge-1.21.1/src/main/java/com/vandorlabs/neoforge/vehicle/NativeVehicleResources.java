@@ -74,6 +74,7 @@ final class NativeVehicleResources {
         this.controls = controls;
         couplers = new NativeVehicleCouplerControls(snapshot, driven);
         var mounted = new LinkedHashMap<BlockPos, List<Endpoint>>();
+        var pipes = new ArrayList<NativeRawCell>();
         availableBytes = NativeVehicleStructure.LIMITS.bytes() - snapshot.decodedBytes - controls.reservedBytes();
         boolean speedInstalled = false;
         NativeVehicleAutonavigation.Module navigation = null;
@@ -86,6 +87,7 @@ final class NativeVehicleResources {
                 if (cargo != null && cargo.kind == NativePortKind.FLUID) fluidMassMb += cargo.fluid.getAmount();
                 continue;
             }
+            if (NativeVehiclePipez.supports(cell.state)) pipes.add(cell);
             if (cell.state.getBlock() instanceof NativeApuBlock) {
                 int originalBytes = cell.tile().sizeInBytes();
                 if (originalBytes > NativeVehicleStructure.LIMITS.tileBytes() - APU_DYNAMIC_BYTES)
@@ -144,9 +146,9 @@ final class NativeVehicleResources {
         availableBytes -= arms.reservedBytes();
         if (availableBytes < 0) throw new IllegalArgumentException("Vehicle snapshot has no space for dynamic machine data");
         for (var arm : arms.arms()) {
+            if (!driven.contains(arm.cell.pos)) continue;
             var mode = arm.gear.settings().resourceTransfer();
             if (mode == ArmResource.DISABLED) continue;
-            if (!driven.contains(arm.cell.pos)) continue;
             for (var column : arm.gear.columns()) {
                 var mounting = arm.cell.pos.offset(column);
                 var base = mounted.get(mounting.relative(arm.gear.mount().getOpposite()));
@@ -168,11 +170,29 @@ final class NativeVehicleResources {
                 for (var target : neighbors) {
                     if (source.cell.pos.equals(target.cell.pos) || source.kind != target.kind || !target.accepts(side.getOpposite())) continue;
                     if (mayRoute(source, target)) {
-                        routes.add(new Route(source, target));
+                        routes.add(new Route(source, target, Integer.MAX_VALUE, false));
                     }
                 }
             }
         }
+        for (var cell : pipes) {
+            var connection = NativeVehiclePipez.connection(cell.state, cell.tile());
+            var from = cell.pos.relative(connection.extracting());
+            var to = cell.pos.relative(connection.delivering());
+            var source = fluidEndpoint(from, connection.extracting().getOpposite(), true);
+            var target = fluidEndpoint(to, connection.delivering().getOpposite(), false);
+            if (source == null || target == null || source.cell.pos.equals(target.cell.pos))
+                throw NativeVehiclePipez.invalid();
+            routes.add(new Route(source, target, NativeVehiclePipez.rate(), true));
+        }
+    }
+
+    private Endpoint fluidEndpoint(BlockPos pos, Direction face, boolean extract) {
+        for (var endpoint : mounted.getOrDefault(pos, List.of())) {
+            if (endpoint.kind == NativePortKind.FLUID && (extract ? endpoint.emits(face) : endpoint.accepts(face)))
+                return endpoint;
+        }
+        return null;
     }
 
     boolean speedModule() { return speedModule; }
@@ -270,7 +290,12 @@ final class NativeVehicleResources {
         int size = routes.size(), work = Math.min(ROUTES_PER_TICK, size);
         for (int i = 0; i < work; i++) {
             var route = routes.get((next + i) % size);
-            transfer(craft, route.source, route.target, level.registryAccess());
+            // Preserve the exact terrain before image until the carried owner starts ticking.
+            if (route.pipe && route.target.apu != null && !route.target.apu.inlet()) {
+                route.target.apu.setInlet(true);
+                changed = true;
+            }
+            transfer(craft, route.source, route.target, level.registryAccess(), route.limit);
         }
         if (size != 0) next = (next + (work == size ? 1 : work)) % size;
 
@@ -361,13 +386,17 @@ final class NativeVehicleResources {
     }
 
     private void transfer(NativeGroundVehicle craft, Endpoint source, Endpoint target, HolderLookup.Provider registries) {
+        transfer(craft, source, target, registries, Integer.MAX_VALUE);
+    }
+
+    private void transfer(NativeGroundVehicle craft, Endpoint source, Endpoint target, HolderLookup.Provider registries, int limit) {
         prepare(craft, source);
         prepare(craft, target);
         if (!source.active || !target.active || source.remaining == 0) return;
         if (source.cube != null && !pulls(target) && !source.cube.automatic(localLevel(source.cell.pos))) return;
         switch (source.kind) {
             case POWER -> power(source, target);
-            case FLUID -> source.remaining -= fluid(source, target, registries);
+            case FLUID -> source.remaining -= fluid(source, target, registries, limit);
             case MATTER -> source.remaining -= items(source, target, registries);
         }
     }
@@ -502,10 +531,10 @@ final class NativeVehicleResources {
         return tag;
     }
 
-    private int fluid(Endpoint from, Endpoint to, HolderLookup.Provider registries) {
+    private int fluid(Endpoint from, Endpoint to, HolderLookup.Provider registries, int limit) {
         var current = from.fluid;
         if (current.isEmpty()) return 0;
-        int offered = Math.min(from.remaining, current.getAmount());
+        int offered = Math.min(limit, Math.min(from.remaining, current.getAmount()));
         int amount;
         if (to.apu != null) {
             amount = to.apu.state.fill(current.copyWithAmount(offered), true);
@@ -649,7 +678,7 @@ final class NativeVehicleResources {
         return tag;
     }
 
-    private record Route(Endpoint source, Endpoint target) {}
+    private record Route(Endpoint source, Endpoint target, int limit, boolean pipe) {}
     private record ArmLink(NativeVehicleArms.Arm arm, BlockPos mounting, List<Endpoint> base) {}
 
     private record BufferSignal(Endpoint source, ChannelList channels, int range, boolean local) {

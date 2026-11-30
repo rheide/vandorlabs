@@ -22,6 +22,10 @@ OPTIONAL_MOD_FIXTURES = {
     'mekanismgenerators': ('MekanismGenerators-1.21.1-10.7.19.85.jar', '0e5783b111e756f27b48c62b2f0e02fff750c77f7985ff809bfadc5f444ba4ac'),
     'scpfr': ('SCP Foundation Requisites 4.0.jar', '7e7f58ac323fd557f82009dee02161d51fa348f5b1d71034b5162a09f6633f0e'),
     'securitycraft': ('[1.21.1] SecurityCraft v1.10.2.1.jar', '75ac9e73c60caf58df7069f167dbacc00a640e1418207dff654f56a5fdb5f229'),
+    'mcwdoors': ('mcw-doors-1.1.5-mc1.21.1neoforge.jar', '87261e309f5e10c9910169d5acbba613cab3a2d2270698b0bd47e657a45b0518'),
+    'mcwtrpdoors': ('mcw-trapdoors-1.1.5-mc1.21.1neoforge.jar', '1408d46bc2e7515b25b4da8393f8dbb3d79bcd9fb6d51fcf26fe84734c2597af'),
+    'material_decorations': ('material_decorations-neoforge-1.21-1.21.1-2.0.9.jar', 'ca16cfc07b9be57c2d3497945eedd8efa6f3cac9da30bf11859136d9712261d8'),
+    'framedblocks': ('FramedBlocks-10.6.3.jar', '4c2d7de3bee56eb2d0e4e336734c7fc15fcbeb4f20cfc320e747722386f61b66'),
 }
 
 def optional_properties(out, directory, fixtures=OPTIONAL_MOD_FIXTURES):

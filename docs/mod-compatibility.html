@@ -16,15 +16,20 @@ tbody tr:nth-child(even){background:#edf2ef}
 @media(prefers-color-scheme:dark){tbody tr:nth-child(even){background:#24322e}}
 .families{display:block;font-size:.89rem;font-weight:400;color:var(--muted)}
 dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1rem;max-width:95ch}dt{font-weight:650}dd{margin:0}
+.platform-name{font-size:.88rem;white-space:nowrap;font-weight:500;color:var(--muted)}
+.platform-filter{display:flex;align-items:center;gap:.5rem;margin-top:1rem;font-weight:650}
+.platform-filter[hidden]{display:none}
+.platform-filter select{font:inherit;padding:.2rem}
+#tool-compatibility td{text-align:left;font-size:inherit;font-weight:400}
 </style></head><body><main><h1>Mod compatibility</h1>
 <label class="page-versions">Version <select data-version-page="mod-compatibility.html"><option value="master">Latest (master)</option></select></label>
-<p><a data-handbook href="https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/index.html">Player handbook</a> · Forge 1.12.2 · Vandor Labs 3.1 · <a href="https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.md#more-neoforge-building-materials">NeoForge 1.21.1 compatibility</a></p>
+<p><a data-handbook href="https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/index.html">Player handbook</a> · Vandor Labs 3.1 · <a href="#forge-content">Forge 1.12.2</a> · <a href="#neoforge-content">NeoForge 1.21.1</a> · <a href="#tool-compatibility">Tools and maps</a></p>
 <h2>Chest cargo and installed blocks</h2>
 <p>You can pack any registered mod item that an onboard chest normally accepts, including a machine or door as an item. Its item count, damage and saved item data travel in the chest. The chest itself must qualify for vehicle movement, and the craft must fit the normal snapshot size limit. This cargo rule applies to every row.</p>
 <details><summary>How installed blocks are checked</summary><p>When you place a block in the hull, the craft must be able to capture its block state, rotate its facing and restore its saved tile data. Some assemblies require both halves or every linked part.</p></details>
 <h2>Content mods</h2>
 <p><strong>✓</strong> indicates support for the listed families. <strong>×</strong> indicates no dedicated support or, in the restriction column, that the restriction does not apply. A blank in Doors / hatches or Transfer means that feature is inapplicable to the mod’s blocks.</p>
-<details open><summary>Column definitions</summary><dl>
+<details><summary>Column definitions</summary><dl>
 <dt>Installed on vehicle</dt><dd>The listed blocks retain their state and orientation through capture, rotation and parking. Linked assemblies must be complete. Machinery and multiblocks require explicit support.</dd>
 <dt>Turntable</dt><dd>A tick covers the listed building blocks or supported machines on a floor or ceiling Turntable. Restore snaps to the nearest quarter turn. It uses the vehicle rotation adapters. Captured machines pause, linked assemblies must fit inside the scan, and onboard transfer networks require a vehicle. On a wall mount, blocks with tile data must return to their original heading before Restore. Other blocks need a valid sideways orientation.</dd>
 <dt>Doors / hatches</dt><dd>The vehicle can carry at least one door, trapdoor or hatch family. Include both halves of two-block doors. Fence gates are listed separately among the materials. This cell is blank for mods without door or hatch blocks.</dd>
@@ -34,9 +39,13 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <dt>Transfer</dt><dd>RF, fluid or item routing works aboard the craft or through a settled Arm endpoint. This cell is blank for mods without an applicable resource or transfer system. Decorative pipes and cables do not count.</dd>
 <dt>Runs aboard</dt><dd>At least one supported machine or network operates while carried. Other supported machines travel idle and resume when parked.</dd>
 </dl></details>
+<label class="platform-filter" id="platform-filter" hidden>Platform
+  <select id="content-platform"><option value="all">Both platforms</option><option value="forge">Forge 1.12.2</option><option value="neoforge">NeoForge 1.21.1</option></select>
+</label>
 <div class="matrix" role="region" aria-label="Content mod compatibility, scroll horizontally on small screens" tabindex="0"><table>
-<caption>Forge 1.12.2 content mods by feature</caption><thead><tr><th scope="col">Mod</th><th scope="col">Installed on vehicle</th><th scope="col">Turntable</th><th scope="col">Doors / hatches</th><th scope="col">Copy handling</th><th scope="col">Chip</th><th scope="col">Full cubes only</th><th scope="col">Transfer</th><th scope="col">Runs aboard</th></tr></thead><tbody>
+<caption>Content mods by platform and feature</caption><thead><tr><th scope="col">Mod</th><th scope="col">Platform</th><th scope="col">Installed on vehicle</th><th scope="col">Turntable</th><th scope="col">Doors / hatches</th><th scope="col">Copy handling</th><th scope="col">Chip</th><th scope="col">Full cubes only</th><th scope="col">Transfer</th><th scope="col">Runs aboard</th></tr></thead><tbody id="forge-content">
 <tr id="mod-12"><th scope="row">Aliens vs Predator<span class="families" id="note-12">Industrial bricks, walls, glass, ceiling panels, grilles, slabs, stairs, fences and gates</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
@@ -47,6 +56,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-14"><th scope="row">Architect Mod<span class="families" id="note-14">Blueprints and tools (chest cargo)</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -57,6 +67,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-15"><th scope="row">ArchitectureCraft Renovated<span class="families" id="note-15">Shaped blocks with their mounting side, rotation, mirror, inset and secondary material</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -67,6 +78,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-13"><th scope="row">Carpenter’s Blocks Port <sup><a href="#note-13" aria-label="Footnote 1">1</a></sup><span class="families">Skinned blocks, slabs (including vertical) and hatches</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
@@ -77,6 +89,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-16"><th scope="row">Chisel<span class="families" id="note-16">Carved blocks, falling variants, ice, carpets and panes</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -87,6 +100,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-31"><th scope="row">Fantom’s Mad Science <sup><a href="#note-31" aria-label="Footnote 2">2</a></sup><span class="families">Single-cell lab walls, floors, glass, conduits, lights and empty lab props</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
@@ -97,6 +111,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-32"><th scope="row">Futurepack Mod <sup><a href="#note-32" aria-label="Footnote 3">3</a></sup><span class="families">Panels, grating, metal, stairs, gates, fences, slabs, panes, neon bricks, ores and the composite door</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
@@ -107,6 +122,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-6"><th scope="row">Galacticraft Core and Planets <sup><a href="#note-6" aria-label="Footnote 4">4</a></sup><span class="families">Building blocks, Aluminum Wire, Fluid Pipes, Energy Storage Modules, Fluid Tanks and joined screens</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
@@ -117,6 +133,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 </tr>
 <tr id="mod-20"><th scope="row">HBM’s Nuclear Tech Mod <sup><a href="#note-20" aria-label="Footnote 5">5</a></sup><span class="families">Concrete, stairs, slabs, pillars, glass, railings and two-half doors</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
@@ -127,6 +144,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-8"><th scope="row">Immersive Engineering <sup><a href="#note-8" aria-label="Footnote 6">6</a></sup><span class="families">Stone decoration, treated wood, sheet metal, storage blocks, stairs, toolboxes, posts and watermills</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -137,6 +155,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-11"><th scope="row">Industrial Renewal <sup><a href="#note-11" aria-label="Footnote 7">7</a></sup><span class="families">Catwalks, gates, hatches, stairs, handrails, braces, scaffolds, lights and industrial building materials</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
@@ -147,6 +166,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-17"><th scope="row">Jurassic Reborn <sup><a href="#note-17" aria-label="Footnote 8">8</a></sup><span class="families">Ancient wood, reinforced and security doors, glass, gypsum, plinths, panels and tiles</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
@@ -157,6 +177,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-18"><th scope="row">Just Stargate Mod <sup><a href="#note-18" aria-label="Footnote 9">9</a></sup><span class="families">Abydos pots and lamps, naquadah, titanium and trinium materials and ores</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
@@ -167,6 +188,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-10"><th scope="row">MalisisDoors<span class="families" id="note-10">Two-half doors and native trapdoors</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
@@ -177,6 +199,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-22"><th scope="row">Matter Overdrive<span class="families" id="note-22">Decorative plates, beams, coils, vents, industrial glass, tritanium and ores</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -187,6 +210,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-4"><th scope="row">Mekanism <sup><a href="#note-4" aria-label="Footnote 10">10</a></sup><span class="families">Cables, pipes, tubes, transporters, processing machines, factories, storage and complete Dynamic Tanks</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -197,6 +221,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 </tr>
 <tr id="mod-5"><th scope="row">Mekanism Generators <sup><a href="#note-5" aria-label="Footnote 11">11</a></sup><span class="families">Standalone Reactor Glass</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -207,6 +232,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-19"><th scope="row">MineJurassic<span class="families" id="note-19">Concrete, stairs, fossils, amber, paddock signs, logos, benches and single-cell doors</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
@@ -217,6 +243,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-21"><th scope="row">Modern Warfare Cubed<span class="families" id="note-21">Copper, graphite, lead, sulfur and tin ores</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -227,6 +254,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-23"><th scope="row">Modular Powersuits<span class="families" id="note-23">Power Armor Tinker Table</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -237,6 +265,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-9"><th scope="row">MrCrayfish’s Furniture Mod <sup><a href="#note-9" aria-label="Footnote 12">12</a></sup><span class="families">Furniture, including beds, baths, refrigerators and sliding doors</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
@@ -247,6 +276,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-24"><th scope="row">Nef’s Medieval Pub Decoration<span class="families" id="note-24">Tables, desks, shelves, mugs, books, fruit boxes and small props</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -257,6 +287,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-25"><th scope="row">NTM Doors<span class="families" id="note-25">Concrete slabs, stairs and pillars in releases with the concrete building set</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
@@ -267,6 +298,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-7"><th scope="row">RFTools <sup><a href="#note-7" aria-label="Footnote 13">13</a></sup><span class="families">Power Cells, generators, crafters, logic blocks, screens, wireless redstone and storage terminals</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -277,6 +309,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 </tr>
 <tr id="mod-30"><th scope="row">Robotic Parts<span class="families" id="note-30">Empty, unnamed component box</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -287,6 +320,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-27"><th scope="row">SCP Foundation Requisites<span class="families" id="note-27">Tile-free stairs and slabs, selected walls, floors, panels and signs</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
@@ -297,6 +331,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-28"><th scope="row">SecurityCraft<span class="families" id="note-28">Unowned crystal quartz blocks and slabs</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
@@ -307,6 +342,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-29"><th scope="row">Star Wars in MC<span class="families" id="note-29">Scribed and activated quartz, ore crystals, base buttons, power cells and clear glass</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -317,6 +353,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-26"><th scope="row">Techguns CE<span class="families" id="note-26">Concrete, metal panels, slabs, stairs, fences, ladders, windows, lamps, sandbags and the two-half bunker door</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
@@ -327,6 +364,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-1"><th scope="row">Thermal Dynamics <sup><a href="#note-1" aria-label="Footnote 14">14</a></sup><span class="families">Fluiducts, Fluxducts, item ducts and their attachments</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -337,6 +375,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 </tr>
 <tr id="mod-2"><th scope="row">Thermal Expansion <sup><a href="#note-2" aria-label="Footnote 15">15</a></sup><span class="families">Standalone machines, dynamos, Energy Cells, Fluid Tanks and Caches</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -347,6 +386,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
 <tr id="mod-3"><th scope="row">Thermal Foundation <sup><a href="#note-3" aria-label="Footnote 16">16</a></sup><span class="families">Glass, ores, rockwool and storage blocks</span></th>
+<td class="platform-name">Forge 1.12.2</td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td><span class="sr">Not applicable</span></td>
@@ -356,7 +396,164 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 </tr>
-</tbody></table></div><h2>Mod-specific conditions</h2><ol class="notes">
+</tbody><tbody id="neoforge-content">
+<!-- NeoForge compatibility rows: begin -->
+<tr><th scope="row">Carpenter’s Blocks Revived<span class="families">The Tower learns pristine Carpenter’s Block and Hatch items. Configured designs remain native world blocks.</span></th>
+<td class="platform-name">NeoForge 1.21.1</td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+</tr>
+<tr><th scope="row">Chisel Reborn<span class="families">Static stone, concrete, planks, wool, metal, glass and other stock finishes. The finish travels with the block.</span></th>
+<td class="platform-name">NeoForge 1.21.1</td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+</tr>
+<tr><th scope="row">FramedBlocks 10.6.3<span class="families">The Tower learns pristine Framed Cube, Slab, Stairs, Panel, Slope, Trapdoor and Iron Trapdoor items. Configured blocks remain native world blocks.</span></th>
+<td class="platform-name">NeoForge 1.21.1</td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+</tr>
+<tr><th scope="row">Immersive Engineering<span class="families">Dry tile-free treated wood, concrete, hempcrete, sheet metal, steel and aluminium scaffolding, fences, and steel and treated trapdoors.</span></th>
+<td class="platform-name">NeoForge 1.21.1</td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+</tr>
+<tr><th scope="row">Industrial Renewal Neoforged 0.23.0B02<span class="families">Tile-free catwalks, stairs, columns, handrails, braces, Catwalk Gate and Hatch. Turns preserve rail sides and gate and hatch positions.</span></th>
+<td class="platform-name">NeoForge 1.21.1</td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+</tr>
+<tr><th scope="row">Macaw’s Doors 1.1.5<span class="families">Standard hinged two-block doors. Keep both matching halves and a sturdy floor. Japanese, Stable and Garage Doors require separate adapters.</span></th>
+<td class="platform-name">NeoForge 1.21.1</td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+</tr>
+<tr><th scope="row">Macaw’s Trapdoors 1.1.5<span class="families">Dry, tile-free trapdoors. Turns preserve the open state and mounting half.</span></th>
+<td class="platform-name">NeoForge 1.21.1</td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+</tr>
+<tr><th scope="row">Material Decorations 2.0.9<span class="families">Dry tile-free doors, trapdoors, stairs, slabs, walls, fences and fence gates. Tower chips cover single-block items. Moving doors need both halves and a sturdy floor.</span></th>
+<td class="platform-name">NeoForge 1.21.1</td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+</tr>
+<tr><th scope="row">Mekanism and Mekanism Additions<span class="families">Stock storage blocks, ores, Steel Casing, Salt, coloured plastics and plastic fences. Vehicles also carry supported standalone Energy Cubes and Fluid Tanks, using configured resource faces.</span></th>
+<td class="platform-name">NeoForge 1.21.1</td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+</tr>
+<tr><th scope="row">Mekanism Generators<span class="families">The Tower learns pristine Reactor Glass. Glass with block-entity data stays in the world.</span></th>
+<td class="platform-name">NeoForge 1.21.1</td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+</tr>
+<tr><th scope="row">Pipez 1.21.1-1.2.31<span class="families">One dry, unupgraded Fluid Pipe between two onboard fluid endpoints. Set the extracting face with the Pipez wrench. Parking preserves extracting and disconnected sides.</span></th>
+<td class="platform-name">NeoForge 1.21.1</td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+</tr>
+<tr><th scope="row">RFTools Power<span class="families">Standalone, unlinked Dimensional Cells travel on vehicles and transfer power using their configured sides.</span></th>
+<td class="platform-name">NeoForge 1.21.1</td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+</tr>
+<tr><th scope="row">SCP Foundation Requisites<span class="families">Tile-free stairs, slabs, selected coloured floors, wall panels and signs.</span></th>
+<td class="platform-name">NeoForge 1.21.1</td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+</tr>
+<tr><th scope="row">SecurityCraft<span class="families">Ordinary Crystal Quartz building blocks and variants. Reinforced blocks with ownership stay in the world.</span></th>
+<td class="platform-name">NeoForge 1.21.1</td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+<td><span class="sr">Not applicable</span></td>
+<td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
+</tr>
+<!-- NeoForge compatibility rows: end -->
+</tbody></table></div><h2>Forge 1.12.2 mod-specific conditions</h2><ol class="notes">
 <li id="note-13"><strong>Carpenter’s Blocks Port.</strong> Covers, dyes, overlays and chisel patterns travel with the block. The Tower accepts pristine Carpenter’s Block and Hatch items. <a href="#mod-13" aria-label="Return to Carpenter’s Blocks Port row">↩</a></li>
 <li id="note-31"><strong>Fantom’s Mad Science.</strong> Chips accept pristine reinforced, light-strip and ventilation walls, observation glass and laboratory, grated and hazard floors. <a href="#mod-31" aria-label="Return to Fantom’s Mad Science row">↩</a></li>
 <li id="note-32"><strong>Futurepack Mod.</strong> Chips accept the single-cell building materials. <a href="#mod-32" aria-label="Return to Futurepack Mod row">↩</a></li>
@@ -373,5 +570,46 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <li id="note-1"><strong>Thermal Dynamics.</strong> Empty in-transit items and disconnect long-range crossovers before departure. Survival copies consume the duct and each attachment, including Servos, Retrievers and Covers. Chips reproduce stock ducts, including dense and vacuum itemducts. Remove attachments before scanning. <a href="#mod-1" aria-label="Return to Thermal Dynamics row">↩</a></li>
 <li id="note-2"><strong>Thermal Expansion.</strong> Facing and side settings rotate. Energy Cells and Fluid Tanks can supply or receive resources. Chips accept empty factory variants of machines, devices, dynamos, lights, apparatus, strongboxes, caches, cells and tanks. Custom settings, contents, stored RF and augments prevent scanning. <a href="#mod-2" aria-label="Return to Thermal Expansion row">↩</a></li>
 <li id="note-3"><strong>Thermal Foundation.</strong> Maxwell Drives can burn Refined Fuel. Chips accept the stock glass, ore, rockwool and storage-block variants. <a href="#mod-3" aria-label="Return to Thermal Foundation row">↩</a></li>
-</ol><h2>Tools, maps and rendering</h2><p>For WorldEdit, Better Builder’s Wands, JEI, Waila, JourneyMap, Dynmap, OptiFine and the integration guides, see the <a href="https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.md">compatibility index</a>.</p></main><script src="page-versions.js"></script>
+</ol>
+<h2>NeoForge 1.21.1 mod-specific conditions</h2>
+<ul class="notes">
+<li>Wall-mounted Turntables require a valid sideways state. Include the full structure and a sturdy floor when moving supported doors.</li>
+<li>A Hexagonal Fuel Tank can feed an APU through a Pipez Fluid Pipe using Immersive Engineering ethanol. Set one extracting face and connect the other face to the inlet. The onboard route uses the installed unupgraded fluid rate.</li>
+<li>Thermal Dynamics releases end at Minecraft 1.20.1. Upgraded Pipez pipes, shared networks, and item, energy, gas and universal pipes require separate adapters. <a href="https://www.curseforge.com/minecraft/mc-mods/thermal-dynamics">Thermal Dynamics releases</a> · <a href="https://modrinth.com/mod/pipez/version/BPGKb8pi">Pipez 1.21.1 release</a></li>
+<li>Decocraft has a 1.21.1 build. Its configured props, the MalisisDoors port’s animated doors and hatches, and older packs with different registered block families require dedicated movement adapters. <a href="https://modrinth.com/mod/decocraft/version/Z8xm2POI">Decocraft 1.21.1 release</a></li>
+</ul>
+<h2 id="tool-compatibility">Tools, maps and rendering</h2>
+<div class="matrix" role="region" aria-label="Tools, maps and rendering compatibility" tabindex="0"><table>
+<caption>Tool integrations by platform</caption>
+<thead><tr><th scope="col">Mod</th><th scope="col">Forge 1.12.2</th><th scope="col">NeoForge 1.21.1</th></tr></thead><tbody>
+<tr><th scope="row">Better Builder’s Wands</th><td>Wand placement preserves settings, including both cells of doors and chairs.</td><td>No dedicated integration.</td></tr>
+<tr><th scope="row">Dynmap</th><td>Renders Vandor blocks with their selected artwork.</td><td>Experimental renderer work.</td></tr>
+<tr><th scope="row">JEI</th><td>Vandor machine recipes and creative-catalog filtering.</td><td>Vandor machine recipes.</td></tr>
+<tr><th scope="row">JourneyMap</th><td>Cruise coordinates, waypoints and cockpit-relative beacon labels. Teleporting releases the rider.</td><td>See the current release notes for the native waypoint integration.</td></tr>
+<tr><th scope="row">OptiFine</th><td>HD U G5 and Complementary Unbound 5.6.1.</td><td>Use the platform’s supported rendering stack.</td></tr>
+<tr><th scope="row">Waila / Hwyla / Wawla</th><td>Selected finish and door motion tooltips.</td><td>No dedicated integration.</td></tr>
+<tr><th scope="row">WorldEdit</th><td>6.1.10 rotation for oriented Vandor blocks.</td><td>7.3.8 rotation for ordinary programmable doors, diagonal walls and propulsion wedges.</td></tr>
+</tbody></table></div>
+<p><a href="https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.md">Compatibility guides</a></p>
+</main><script src="page-versions.js"></script>
+<script>
+const platform = document.getElementById('content-platform');
+const applyPlatform = () => {
+  for (const name of ['forge', 'neoforge']) {
+    document.getElementById(name + '-content').hidden = platform.value !== 'all' && platform.value !== name;
+  }
+};
+const revealLink = () => {
+  const row = document.getElementById(location.hash.slice(1));
+  const content = row?.closest('tbody');
+  if (content?.hidden) {
+    platform.value = content.id === 'neoforge-content' ? 'neoforge' : 'forge';
+    applyPlatform();
+    row.scrollIntoView();
+  }
+};
+document.getElementById('platform-filter').hidden = false;
+platform.addEventListener('change', applyPlatform);
+window.addEventListener('hashchange', revealLink);
+</script>
 </body></html>

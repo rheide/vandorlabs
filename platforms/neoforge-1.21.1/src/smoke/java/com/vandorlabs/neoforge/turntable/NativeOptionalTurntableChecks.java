@@ -45,7 +45,7 @@ public final class NativeOptionalTurntableChecks {
             world.setBlock(ROOT, NativeTurntableBindings.block.defaultBlockState()
                     .setValue(NativeTurntableBlock.FACING, Direction.EAST), Block.UPDATE_KNOWN_SHAPE);
             var surface = NativeSurfaceBindings.BLOCK.defaultBlockState().setValue(NativeSurfaceBlock.FACING, Direction.UP);
-            for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z++) {
+            for (int x = 0; x < 4; x++) for (int z = 0; z < 4; z++) {
                 world.setBlock(SEED.offset(x, 0, z), surface, Block.UPDATE_ALL);
             }
             player = new FakePlayer(world, new GameProfile(new UUID(0, 3141), "OptionalTurntable"));
@@ -53,10 +53,15 @@ public final class NativeOptionalTurntableChecks {
             player.setPos(ROOT.getX() - 1, ROOT.getY() + 1, ROOT.getZ());
             var inputs = NativeOptionalTransferSamples.states();
             for (int index = 0; index < inputs.size(); index++) {
-                var pos = SEED.offset(index % 3, 1, index / 3);
-                samples.put(pos, inputs.get(index));
-                world.setBlock(pos, inputs.get(index).original(), Block.UPDATE_KNOWN_SHAPE);
+                place(SEED.offset(index % 4, 1, index / 4), inputs.get(index));
             }
+            int column = 0;
+            for (var door : NativeOptionalTransferSamples.doors()) {
+                var pos = SEED.offset(column++, 1, 3);
+                place(pos, door);
+                place(pos.above(), NativeOptionalTransferSamples.upper(door));
+            }
+            need(owner().setHeight(2), "scan includes both door halves");
             boolean refused = false;
             try {
                 NativeTurntableCapture.requireSupported(inputs.getFirst().original(), Direction.NORTH);
@@ -75,6 +80,18 @@ public final class NativeOptionalTurntableChecks {
             need(++ticks < 500, "bounded mounted scan, turn and restoration");
             if (ticks < 10) return;
             if (stage == 0 && request == null) {
+                var top = SEED.offset(0, 2, 3);
+                var original = world.getBlockState(top);
+                world.setBlock(top, Blocks.AIR.defaultBlockState(), Block.UPDATE_KNOWN_SHAPE);
+                boolean incompleteRefused = false;
+                try {
+                    NativeTurntableTransfers.prepare(owner(), player, false, 0);
+                } catch (IllegalArgumentException expected) {
+                    incompleteRefused = expected.getMessage().contains("both matching halves");
+                }
+                need(incompleteRefused && owner().capture() == null && world.isEmptyBlock(top),
+                        "Turntable refuses an incomplete Macaw door without mutation");
+                world.setBlock(top, original, Block.UPDATE_KNOWN_SHAPE);
                 var at = SEED.offset(2, 1, 2);
                 var previous = world.getBlockState(at);
                 for (String id : new String[]{"securitycraft:reinforced_crystal_quartz_block",
@@ -129,6 +146,11 @@ public final class NativeOptionalTurntableChecks {
             world = null;
             event.getServer().halt(false);
         } catch (Throwable bad) { fail(event.getServer(), bad); }
+    }
+
+    private static void place(BlockPos pos, NativeOptionalTransferSamples.Sample sample) {
+        samples.put(pos, sample);
+        world.setBlock(pos, sample.original(), Block.UPDATE_KNOWN_SHAPE);
     }
 
     private static NativeTurntableEntity owner() { return (NativeTurntableEntity) world.getBlockEntity(ROOT); }

@@ -15,6 +15,7 @@ import com.vandorlabs.neoforge.transfer.NativeVanillaGlass;
 import com.vandorlabs.turntable.TurntableGeometry;
 import com.vandorlabs.turntable.TurntableSettings;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Set;
@@ -28,6 +29,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SlabBlock;
@@ -36,6 +38,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.HangingSignBlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
@@ -89,6 +92,7 @@ public record NativeTurntableCapture(NativeSurfaceLayout surface, NativeSurfaceP
                 requireSupported(cell.state, surface.normal);
             }
         }
+        requireCompleteDoors(snapshot, surface);
         return new NativeTurntableCapture(surface, prism, snapshot);
     }
 
@@ -161,10 +165,29 @@ public record NativeTurntableCapture(NativeSurfaceLayout surface, NativeSurfaceP
             cells.add(cell);
         }
         var snapshot = new NativeTransferSnapshot(cells, LIMITS);
+        requireCompleteDoors(snapshot, surface);
         if (!snapshot.matches(world, Objects::equals)) {
             throw new IllegalArgumentException("World contents changed while scanning");
         }
         return new NativeTurntableCapture(surface, prism, snapshot);
+    }
+
+    private static void requireCompleteDoors(NativeTransferSnapshot snapshot, NativeSurfaceLayout surface) {
+        if (snapshot.cells().stream().noneMatch(cell -> NativeOptionalBuildingMaterials.isDoor(cell.state))) return;
+        var lookup = new HashMap<BlockPos, BlockState>();
+        for (var cell : snapshot.cells()) lookup.put(cell.pos, cell.state);
+        for (var cell : snapshot.cells()) {
+            if (!NativeOptionalBuildingMaterials.isDoor(cell.state)) continue;
+            var mate = lookup.get(NativeOptionalBuildingMaterials.doorMate(cell.pos, cell.state));
+            if (!NativeOptionalBuildingMaterials.matchingDoorHalf(cell.state, mate))
+                throw new IllegalArgumentException("Include both matching halves of each supported door in the Turntable scan");
+            if (cell.state.getValue(DoorBlock.HALF) != DoubleBlockHalf.LOWER) continue;
+            var floorPos = cell.pos.below();
+            var floor = lookup.get(floorPos);
+            if (floor == null && surface.normal == Direction.UP && surface.cells.contains(floorPos)) continue;
+            if (floor == null || !NativeOptionalBuildingMaterials.sturdyDoorFloor(floorPos, floor))
+                throw new IllegalArgumentException("Include a sturdy floor beneath each supported door in the Turntable scan");
+        }
     }
 
     /** Prepare an unpublished endpoint. The transfer still needs clearance and durable ownership checks. */

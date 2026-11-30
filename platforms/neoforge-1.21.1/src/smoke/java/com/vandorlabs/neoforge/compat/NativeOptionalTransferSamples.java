@@ -5,7 +5,9 @@ import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Property;
 
 public final class NativeOptionalTransferSamples {
@@ -16,17 +18,24 @@ public final class NativeOptionalTransferSamples {
         for (var entry : BuiltInRegistries.BLOCK.entrySet()) {
             var id = entry.getKey().location();
             var block = entry.getValue();
-            if (!NativeIndustrialRenewal.carries(block.defaultBlockState(), id)) continue;
+            if (!carries(block.defaultBlockState(), id)) continue;
             for (var original : block.getStateDefinition().getPossibleStates()) {
-                if (!NativeIndustrialRenewal.carries(original, id)) continue;
+                if (!carries(original, id)) continue;
                 var rotated = original;
-                for (int turn = 0; turn < 4; turn++) rotated = NativeIndustrialRenewal.rotate(rotated, Rotation.CLOCKWISE_90);
+                for (int turn = 0; turn < 4; turn++) {
+                    var previous = rotated;
+                    rotated = NativeIndustrialRenewal.rotate(rotated, Rotation.CLOCKWISE_90);
+                    if (NativeOptionalBuildingMaterials.isDoor(previous)) {
+                        if (rotated != previous.setValue(DoorBlock.FACING, previous.getValue(DoorBlock.FACING).getClockWise()))
+                            throw new AssertionError("Quarter turn changed more than the door heading: " + previous);
+                    }
+                }
                 if (rotated != original) throw new AssertionError("Four quarter-turns changed " + original);
                 states++;
             }
         }
-        if (states < 100) throw new AssertionError("Industrial Renewal state coverage is incomplete: " + states);
-        System.out.println("[vandorlabs][optional-movement] Industrial Renewal state matrix PASS " + states);
+        if (states < 100) throw new AssertionError("Optional building state coverage is incomplete: " + states);
+        System.out.println("[vandorlabs][optional-movement] installed state matrix PASS " + states);
         return List.of(
                 sample("industrialrenewal:catwalk", Map.of("north", "true", "east", "false", "south", "false", "west", "false"),
                         Map.of("north", "false", "east", "true", "south", "false", "west", "false")),
@@ -40,14 +49,40 @@ public final class NativeOptionalTransferSamples {
                 sample("scpfr:airlock_sign", Map.of("facing", "west"), Map.of("facing", "north")),
                 sample("securitycraft:crystal_quartz_pillar", Map.of("axis", "x"), Map.of("axis", "z")),
                 sample("mekanismadditions:red_plastic_fence", Map.of("north", "true", "east", "false", "south", "false", "west", "false"),
-                        Map.of("north", "false", "east", "true", "south", "false", "west", "false")));
+                        Map.of("north", "false", "east", "true", "south", "false", "west", "false")),
+                sample("material_decorations:amethyst_stairs", Map.of("facing", "east", "half", "top", "shape", "inner_left"),
+                        Map.of("facing", "south", "half", "top", "shape", "inner_left")),
+                macawTrapdoor());
+    }
+
+    private static boolean carries(BlockState state, ResourceLocation id) {
+        return NativeIndustrialRenewal.carries(state, id) || NativeOptionalBuildingMaterials.canCarry(state, id);
+    }
+
+    public static List<Sample> doors() {
+        return List.of(
+                sample("mcwdoors:oak_barn_door", Map.of("facing", "west", "open", "true", "hinge", "right"),
+                        Map.of("facing", "north", "open", "true", "hinge", "right")),
+                sample("material_decorations:amethyst_door", Map.of("facing", "east", "hinge", "left"),
+                        Map.of("facing", "south", "hinge", "left")));
+    }
+
+    public static Sample upper(Sample lower) {
+        return new Sample(lower.original().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER),
+                lower.clockwise().setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
     }
 
     public static Sample playerHatch() {
+        if (Boolean.getBoolean("vandorlabs.macawHatch")) return macawTrapdoor();
         if (Boolean.getBoolean("vandorlabs.engineeringHatch"))
             return sample("immersiveengineering:steel_trapdoor", Map.of("facing", "west", "open", "true"),
                     Map.of("facing", "north", "open", "true"));
         return hatch();
+    }
+
+    private static Sample macawTrapdoor() {
+        return sample("mcwtrpdoors:oak_glass_trapdoor", Map.of("facing", "west", "open", "true", "half", "top"),
+                Map.of("facing", "north", "open", "true", "half", "top"));
     }
 
     static Sample hatch() {

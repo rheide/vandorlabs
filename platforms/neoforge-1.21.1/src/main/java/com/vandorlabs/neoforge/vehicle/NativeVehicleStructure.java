@@ -39,6 +39,7 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import com.vandorlabs.neoforge.transfer.NativeVanillaStorage;
 import com.vandorlabs.vehicle.VehicleHullLimits;
 import net.minecraft.world.level.block.state.properties.SlabType;
@@ -100,13 +101,20 @@ public final class NativeVehicleStructure {
             for (var position : requiredParts(cell.pos, cell.state, cell.tile())) {
                 var member = cells.get(position);
                 if (member == null || !sameAssembly(cell, member)) {
-                    throw new IllegalArgumentException("Include every part of each seat and Wheel");
+                    throw new IllegalArgumentException("Include every part of each seat, Wheel and supported door");
                 }
+            }
+            if (NativeOptionalBuildingMaterials.isDoor(cell.state)
+                    && cell.state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER) {
+                var floor = cells.get(cell.pos.below());
+                if (floor == null || !NativeOptionalBuildingMaterials.sturdyDoorFloor(floor.pos, floor.state))
+                    throw new IllegalArgumentException("Include a sturdy hull floor beneath each supported door");
             }
             if (cell.state.getBlock() instanceof NativeCredentialReaderBlock reader
                 && !cells.containsKey(cell.pos.relative(reader.supportDirection(cell.state)))) {
                 throw new IllegalArgumentException("The Access Card Slot must retain its hull mount");
             }
+            if (NativeVehiclePipez.supports(cell.state)) NativeVehiclePipez.requireComplete(cell, cells);
         }
         NativeVanillaStorage.requireCompleteChests(snapshot.cells());
         NativeVehicleCanopies.validate(cells);
@@ -129,6 +137,8 @@ public final class NativeVehicleStructure {
     }
 
     static List<BlockPos> requiredParts(BlockPos at, BlockState state, CompoundTag tile) {
+        if (NativeOptionalBuildingMaterials.isDoor(state))
+            return List.of(NativeOptionalBuildingMaterials.doorMate(at, state));
         if (NativeCarriedSeat.supports(state))
             return NativeCarriedSeat.cells(at,state,tile).stream().filter(pos -> !pos.equals(at)).toList();
         if (state.getBlock() instanceof NativeSideWheel wheel && wheel.size() == 2) {
@@ -144,6 +154,8 @@ public final class NativeVehicleStructure {
     private static boolean sameAssembly(NativeRawCell a, NativeRawCell b) {
         if (b.pos.equals(a.pos.above()) && NativeVehicleCanopies.sharesPilotUpper(a.state,b.state)) return true;
         if (!b.state.is(a.state.getBlock())) return false;
+        if (NativeOptionalBuildingMaterials.isDoor(a.state))
+            return NativeOptionalBuildingMaterials.matchingDoorHalf(a.state, b.state);
         if (NativeCarriedSeat.supports(a.state))
             return NativeCarriedSeat.sameAssembly(a.pos,a.state,b.pos,b.state);
         var wheel = (NativeSideWheel) a.state.getBlock();
@@ -225,7 +237,7 @@ public final class NativeVehicleStructure {
             || identity.getNamespace().equals("vandorlabs") && Set.of("battery_block", "hexagonal_fuel_tank", "module_rack", "programmable_storage").contains(identity.getPath())
             || programmable(state) || NativeGlassDisplay.block(state);
         boolean optionalBuilding = NativeOptionalBuildingMaterials.canCarry(state, identity)
-            || NativeIndustrialRenewal.carries(state, identity);
+            || NativeIndustrialRenewal.carries(state, identity) || NativeVehiclePipez.supports(state);
         if ((!plainVanilla && !nativeBlock && !optionalBuilding && !NativeVehicleMekanismTank.supports(state) && !NativeVehicleMekanismCube.supports(state)) || state.isAir() || !state.getFluidState().isEmpty()) {
             throw new IllegalArgumentException("Vehicle cannot move " + identity);
         }
@@ -252,7 +264,8 @@ public final class NativeVehicleStructure {
         if (NativeVehicleMechanisms.factory(tile)) return NativeVehicleMechanisms.supports(tile);
         if (tile instanceof com.vandorlabs.neoforge.apu.NativeApuEntity apu) return !apu.inert();
         if (NativeGlassDisplay.block(tile.getBlockState())) return NativeGlassDisplay.carries(tile);
-        if (tile instanceof NativeVehicleControllerEntity || NativeVehicleMekanismTank.supports(tile) || NativeVehicleMekanismCube.supports(tile)) return true;
+        if (tile instanceof NativeVehicleControllerEntity || NativeVehicleMekanismTank.supports(tile)
+                || NativeVehicleMekanismCube.supports(tile) || NativeVehiclePipez.supports(tile)) return true;
         if (NativeVehicleRftoolsCell.supports(tile)) return true;
         if (tile instanceof NativeGearEntity gear) {
             return NativeVehicleArms.block(gear.getBlockState()) && !gear.inert() && gear.owner() != null
@@ -345,6 +358,7 @@ public final class NativeVehicleStructure {
                 tile.putInt("GlassPanelFacing",rotation.rotate(facing).get2DDataValue());
             }
             if (NativeVehicleCanopies.block(cell.state)) NativeVehicleCanopies.translate(cell, tile, target, rotation);
+            if (NativeVehiclePipez.supports(cell.state) && rotation != Rotation.NONE) NativeVehiclePipez.rotate(tile, rotation);
             if (NativeVehicleMechanisms.block(cell.state)) NativeVehicleMechanisms.translate(cell, tile, target, rotation);
             if (rotation != Rotation.NONE && tile.contains("PortFaces", Tag.TAG_INT_ARRAY)) {
                 var old = tile.getIntArray("PortFaces");
@@ -358,6 +372,7 @@ public final class NativeVehicleStructure {
     }
 
     private static BlockState rotateState(BlockState state, Rotation rotation) {
+        if (NativeVehiclePipez.supports(state)) return NativeVehiclePipez.rotate(state, rotation);
         if (NativeGlassDisplay.isFlat(state)) return NativeGlassDisplay.rotate(state, rotation);
         if (NativeVehicleMechanisms.block(state)) return NativeVehicleMechanisms.rotate(state, rotation);
         if (NativeVehicleCanopies.block(state)) {

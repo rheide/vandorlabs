@@ -3,13 +3,22 @@ package com.vandorlabs.neoforge.compat;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
 /** Reviewed stock building items. Optional mods require no runtime linkage. */
 public final class NativeOptionalBuildingMaterials {
@@ -42,15 +51,19 @@ public final class NativeOptionalBuildingMaterials {
     private static final Set<String> SCP_SIGNS = Set.of(
             "airlock_sign", "bio_hazard_sign", "big_scp_logo", "big_scp_logo_2", "biological_containment_sign",
             "auxiliary_containment_sign", "alpha_warhead_control_sign", "alert_supervisor_poster", "ask_yourself_poster");
+    private static final Set<String> FRAMED_TEMPLATES = Set.of(
+            "framed_cube", "framed_slab", "framed_stairs", "framed_panel", "framed_slope", "framed_trapdoor",
+            "framed_iron_trapdoor");
 
     public static boolean canDigitize(BlockState state, BlockItem item, ItemStack stack) {
         var block = item.getBlock();
-        if (block.asItem() != item || !stack.getComponentsPatch().isEmpty()) return false;
+        if (block.asItem() != item || block instanceof DoorBlock || !stack.getComponentsPatch().isEmpty()) return false;
         var id = BuiltInRegistries.BLOCK.getKey(block);
         // The native glass has a separate item from the Laser Focus Matrix. Only its pristine item is admitted.
         if (id.getNamespace().equals("mekanismgenerators")) return id.getPath().equals("reactor_glass");
         if (id.getNamespace().equals("carpentersblocks"))
             return id.getPath().equals("carpenters_block") || id.getPath().equals("carpenters_hatch");
+        if (id.getNamespace().equals("framedblocks")) return FRAMED_TEMPLATES.contains(id.getPath());
         return NativeIndustrialRenewal.carries(state, id) || canCarry(state, id);
     }
 
@@ -61,6 +74,11 @@ public final class NativeOptionalBuildingMaterials {
         return switch (id.getNamespace()) {
             case "immersiveengineering" -> ENGINEERING.matcher(path).matches();
             case "chisel" -> state.getProperties().isEmpty() && CHISEL.matcher(path).matches();
+            case "mcwdoors" -> isDoor(state, id);
+            case "mcwtrpdoors" -> block instanceof TrapDoorBlock;
+            case "material_decorations" -> isDoor(state, id) || block instanceof TrapDoorBlock
+                    || block instanceof SlabBlock || block instanceof StairBlock || block instanceof WallBlock
+                    || block instanceof FenceBlock || block instanceof FenceGateBlock;
             case "mekanism" -> MEKANISM_MATERIALS.contains(path);
             case "mekanismadditions" -> PLASTICS.contains(path);
             case "securitycraft" -> CRYSTAL_QUARTZ.contains(path);
@@ -69,6 +87,34 @@ public final class NativeOptionalBuildingMaterials {
                     || block instanceof StairBlock && path.endsWith("_stairs");
             default -> false;
         };
+    }
+
+    public static boolean isDoor(BlockState state) {
+        return isDoor(state, BuiltInRegistries.BLOCK.getKey(state.getBlock()));
+    }
+
+    private static boolean isDoor(BlockState state, ResourceLocation id) {
+        if (!(state.getBlock() instanceof DoorBlock) || state.hasBlockEntity() || !state.getFluidState().isEmpty())
+            return false;
+        return switch (id.getNamespace()) {
+            case "mcwdoors" -> state.getBlock().getClass() == DoorBlock.class;
+            case "material_decorations" -> true;
+            default -> false;
+        };
+    }
+
+    public static BlockPos doorMate(BlockPos pos, BlockState state) {
+        return state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? pos.above() : pos.below();
+    }
+
+    public static boolean matchingDoorHalf(BlockState state, BlockState mate) {
+        var half = state.getValue(DoorBlock.HALF);
+        return state.setValue(DoorBlock.HALF, half == DoubleBlockHalf.LOWER ? DoubleBlockHalf.UPPER : DoubleBlockHalf.LOWER)
+                == mate;
+    }
+
+    public static boolean sturdyDoorFloor(BlockPos pos, BlockState floor) {
+        return floor.isFaceSturdy(EmptyBlockGetter.INSTANCE, pos, Direction.UP);
     }
 
     private static Set<String> plasticDesigns() {
