@@ -80,7 +80,6 @@ public final class NativeApuPlayerChecks {
                 NativeApuPlayerFixture.require(settings.size() == 3, "Redstone has three independent channel fields");
                 settings.get(1).setValue(Integer.toString(NativeApuPlayerFixture.POWER_SIGNAL));
                 settings.get(2).setValue(Integer.toString(NativeApuPlayerFixture.FUEL_SIGNAL));
-                press(screen, button(screen, "Apply"), 0);
                 player.closeContainer();
                 player.getInventory().selected = 1;
                 reopenTicks = ticks + 6;

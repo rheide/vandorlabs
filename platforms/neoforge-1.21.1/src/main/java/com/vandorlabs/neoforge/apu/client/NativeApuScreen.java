@@ -8,7 +8,11 @@ import com.vandorlabs.neoforge.client.NativeDialogButton;
 import com.vandorlabs.neoforge.client.NativeDialogTabButton;
 import com.vandorlabs.neoforge.client.NativeDialogVisuals;
 import com.vandorlabs.redstone.ChannelList;
-import com.vandorlabs.ui.DialogStyle;
+import com.vandorlabs.ui.ApuDialog;
+import com.vandorlabs.ui.DialogPage;
+import com.vandorlabs.ui.DialogControl;
+import com.vandorlabs.ui.ProgrammableDialogLayout;
+import com.vandorlabs.neoforge.client.NativeDialogWidgets;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -25,7 +29,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class NativeApuScreen extends AbstractContainerScreen<NativeApuMenu> {
     private NativeApuState.Settings settings;
     private boolean redstone;
-    private Button runButton, apply;
+    private Button runButton;
+    private DialogPage layout;
+    private ProgrammableDialogLayout panel;
     private EditBox activation, power, fuel;
 
     public NativeApuScreen(NativeApuMenu menu, Inventory inventory, Component title) {
@@ -36,50 +42,40 @@ public final class NativeApuScreen extends AbstractContainerScreen<NativeApuMenu
     @SubscribeEvent public static void register(RegisterMenuScreensEvent event) { event.register(NativeApuBindings.MENU, NativeApuScreen::new); }
 
     @Override protected void init() {
-        imageWidth = 290;
-        imageHeight = 202;
+        panel = new ProgrammableDialogLayout(width,height);
+        imageWidth = panel.width;
+        imageHeight = panel.height;
         super.init();
         tabs();
     }
 
     private void tabs() {
         clearWidgets();
-        var generator = addRenderableWidget(new NativeDialogTabButton(leftPos + 12, topPos + 23, 131, 18,
-                Component.literal("Generator"), button -> page(false)));
-        var signals = addRenderableWidget(new NativeDialogTabButton(leftPos + 147, topPos + 23, 131, 18,
-                Component.literal("Redstone"), button -> page(true)));
-        generator.active = redstone;
-        signals.active = !redstone;
-        if (redstone) {
-            activation = field(58, "Activation channels", settings.activation());
-            power = field(94, "Transmit RF level on", settings.power());
-            fuel = field(130, "Transmit fuel level on", settings.fuel());
-            apply = addRenderableWidget(NativeDialogButton.builder(Component.literal("Apply"), button -> apply())
-                    .bounds(leftPos + 12, topPos + 170, 130, 20).build());
-            apply.active = false;
-        } else {
-            runButton = addRenderableWidget(NativeDialogButton.builder(runLabel(), button -> cycle(1))
-                    .bounds(leftPos + 12, topPos + 129, imageWidth - 24, 20).build());
+        layout=ApuDialog.page(panel,redstone,settings.mode(),settings.activation().toString(),settings.power().toString(),settings.fuel().toString());
+        for(var c:layout.controls()){
+            if(c.kind==DialogControl.Kind.LABEL)continue;
+            if(c.kind==DialogControl.Kind.FIELD){
+                var field=addRenderableWidget(NativeDialogWidgets.field(c,font,ChannelList.MAX_TEXT_LENGTH));
+                if(c.id==ApuDialog.RECEIVE)activation=field;
+                else if(c.id==ApuDialog.POWER)power=field;
+                else fuel=field;
+            } else {
+                var button=addRenderableWidget(NativeDialogWidgets.button(c,ignored -> {
+                    switch(c.id){
+                        case ApuDialog.GENERATOR,ApuDialog.REDSTONE -> {redstone=c.id==ApuDialog.REDSTONE;tabs();}
+                        case ApuDialog.RUN -> cycle(1);
+                        case ApuDialog.DONE -> onClose();
+                    }
+                }));
+                if(c.id==ApuDialog.RUN)runButton=button;
+            }
         }
-        addRenderableWidget(NativeDialogButton.builder(Component.translatable("gui.done"), button -> onClose())
-                .bounds(leftPos + (redstone ? 148 : 12), topPos + 170, redstone ? 130 : imageWidth - 24, 20).build());
-    }
-
-    private void page(boolean signals) {
-        redstone = signals;
-        tabs();
-    }
-
-    private EditBox field(int y, String title, ChannelList value) {
-        var field = addRenderableWidget(new EditBox(font, leftPos + 12, topPos + y, imageWidth - 24, 18, Component.literal(title)));
-        field.setMaxLength(ChannelList.MAX_TEXT_LENGTH);
-        field.setValue(value.toString());
-        field.setResponder(ignored -> validate());
-        return field;
-    }
-
-    private void validate() {
-        if (apply != null) apply.active = parse() != null;
+        if(redstone) for(var field:java.util.List.of(activation,power,fuel))
+            field.setResponder(value -> {
+                field.setTextColor(ChannelList.parse(value)==null?0xff7777:0xffffff);
+                var next=parse();
+                if(next!=null)send(next);
+            });
     }
 
     private NativeApuState.Settings parse() {
@@ -87,14 +83,6 @@ public final class NativeApuScreen extends AbstractContainerScreen<NativeApuMenu
         var output = ChannelList.parse(power.getValue());
         var tank = ChannelList.parse(fuel.getValue());
         return input == null || output == null || tank == null ? null : new NativeApuState.Settings(settings.mode(), input, output, tank);
-    }
-
-    private void apply() {
-        var next = parse();
-        if (next != null) {
-            send(next);
-            apply.active = false;
-        }
     }
 
     private void cycle(int direction) {
@@ -108,7 +96,7 @@ public final class NativeApuScreen extends AbstractContainerScreen<NativeApuMenu
         PacketDistributor.sendToServer(new NativeApuBindings.Edit(menu.containerId, menu.position(), next));
     }
 
-    private Component runLabel() { return Component.literal("Run: " + ApuRules.modeLabel(settings.mode())); }
+    private Component runLabel() { return Component.literal(ApuDialog.run(settings.mode())); }
 
     @Override public boolean mouseClicked(double x, double y, int button) {
         if (!redstone && button == 1 && runButton.isMouseOver(x, y)) {
@@ -124,19 +112,13 @@ public final class NativeApuScreen extends AbstractContainerScreen<NativeApuMenu
     }
 
     @Override protected void renderBg(GuiGraphics graphics, float partial, int x, int y) {
-        NativeDialogVisuals.panel(graphics, font, title, leftPos, topPos, imageWidth, imageHeight, DialogStyle.BUFFER);
-        if (redstone) {
-            label(graphics, 47, "Activation channels");
-            label(graphics, 83, "Transmit RF level on");
-            label(graphics, 119, "Transmit fuel level on");
-        } else {
-            label(graphics, 52, "Fluid Port In: " + (menu.inlet() ? "Connected" : "Disconnected"));
-            label(graphics, 70, "Fuel   " + menu.fuel() + " / " + ApuRules.TANK_MB + " mB");
-            label(graphics, 87, "Power   " + menu.energy() + " / " + ApuRules.ENERGY_CAPACITY + " RF");
-            label(graphics, 104, menu.running() ? "Running" : "Stopped");
+        NativeDialogVisuals.panel(graphics,font,Component.literal("APU"),leftPos,topPos,imageWidth,imageHeight,ApuDialog.SHELL);
+        for(var c:layout.controls())if(c.kind==DialogControl.Kind.LABEL){
+            String text=ApuDialog.text(c,menu.inlet(),menu.running(),menu.fuel(),menu.energy(),"");
+            int color=ApuDialog.color(c,menu.inlet(),menu.running());
+            if(c.height>9)graphics.drawWordWrap(font,Component.literal(text),c.x,c.y,c.width,color);
+            else graphics.drawString(font,text,c.x,c.y,color,false);
         }
     }
-
-    private void label(GuiGraphics graphics, int y, String text) { graphics.drawString(font, text, leftPos + 12, topPos + y, 0xcdd7e4, false); }
     @Override protected void renderLabels(GuiGraphics graphics, int x, int y) {}
 }
