@@ -85,6 +85,7 @@ public final class NativeOptionalBuildingMaterials {
             case "scpfr" -> SCP_MATERIAL.matcher(path).matches() || SCP_SIGNS.contains(path)
                     || block instanceof SlabBlock && path.endsWith("_slab")
                     || block instanceof StairBlock && path.endsWith("_stairs");
+            case "yuushya" -> NativeYuushyaBuildings.carries(state, id);
             default -> false;
         };
     }
@@ -99,6 +100,7 @@ public final class NativeOptionalBuildingMaterials {
         return switch (id.getNamespace()) {
             case "mcwdoors" -> state.getBlock().getClass() == DoorBlock.class;
             case "material_decorations" -> true;
+            case "yuushya" -> NativeYuushyaBuildings.isDoor(state);
             default -> false;
         };
     }

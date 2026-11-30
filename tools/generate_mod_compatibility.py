@@ -43,6 +43,9 @@ ROWS = (
      'yes yes no no yes no na no'),
     ('SecurityCraft', 'Ordinary Crystal Quartz building blocks and variants. Reinforced blocks with ownership stay in the world.',
      'yes yes na no yes no na no'),
+    ('Yuushya Townscape 2.3.0', 'Dry standalone blocks, selected furniture and decorations, and native hinged doors. '
+     'Keep both door halves and a sturdy floor. Tower chips learn pristine eligible single-block items.',
+     'yes yes yes no yes no na no'),
 )
 
 CELL = {

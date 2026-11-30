@@ -14,6 +14,8 @@ In Forge vehicle mode one Thermal Fluiduct can feed an APU's Fluid Port In from 
 
 **NeoForge vehicle fluid routing.** Use the Pipez wrench to set the face by the tank to extract and connect the other face to the receiving inlet. A Hexagonal Fuel Tank can feed an APU with Immersive Engineering ethanol this way. Use one dry, unupgraded Fluid Pipe per route. The route uses Pipez’s configured rate and preserves disconnected faces when parking. [Resource Ports](resource-ports.md)
 
+**Yuushya Townscape on NeoForge.** Vehicles and floor-mounted Turntables can move dry standalone blocks like asphalt, stone tables, curtains, old televisions, hollow iron stairs, and native hinged window doors. Turns preserve facing and decorative variants, including the selected picture on the old television. Include both halves of a door and its sturdy floor. Connected roof pieces, cables, and usable seats stay in the world. The Synthesis Tower learns eligible pristine single-block items. [Yuushya Townscape 2.3.0](https://modrinth.com/mod/yuushya-townscape/version/L2HpYsbq) · [Architectury API](https://modrinth.com/mod/architectury-api/version/xGfBrBzj)
+
 The [moving machines guide](moving-optional-machines.md) lists supported machines and their constraints.
 
 ## Tools, maps and rendering

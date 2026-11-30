@@ -27,6 +27,10 @@ OPTIONAL_MOD_FIXTURES = {
     'material_decorations': ('material_decorations-neoforge-1.21-1.21.1-2.0.9.jar', 'ca16cfc07b9be57c2d3497945eedd8efa6f3cac9da30bf11859136d9712261d8'),
     'framedblocks': ('FramedBlocks-10.6.3.jar', '4c2d7de3bee56eb2d0e4e336734c7fc15fcbeb4f20cfc320e747722386f61b66'),
 }
+YUUSHYA_FIXTURES = {
+    'architectury': OPTIONAL_MOD_FIXTURES['architectury'],
+    'yuushya': ('yuushya-1.21.0-neoforge-2.3.0.jar', 'c410c51e1ecdd9d3ff55eb34b84d71da761a8990ec0993a766c9ba40e8c360e8'),
+}
 
 def optional_properties(out, directory, fixtures=OPTIONAL_MOD_FIXTURES):
     build = ROOT / 'platforms/neoforge-1.21.1/build'
@@ -47,15 +51,17 @@ def optional_properties(out, directory, fixtures=OPTIONAL_MOD_FIXTURES):
 
 @retain_artifacts
 def main():
- parser=argparse.ArgumentParser();parser.add_argument('--tower-31',action='store_true');parser.add_argument('--optional-mods-dir',type=Path);options=parser.parse_args()
+ parser=argparse.ArgumentParser();parser.add_argument('--tower-31',action='store_true');parser.add_argument('--optional-mods-dir',type=Path);parser.add_argument('--yuushya',action='store_true',help='Use only Yuushya Townscape and Architectury for the installed Tower focus');options=parser.parse_args()
  if options.optional_mods_dir and not options.tower_31:parser.error('--optional-mods-dir requires --tower-31')
+ if options.yuushya and not options.optional_mods_dir:parser.error('--yuushya requires --optional-mods-dir and --tower-31')
  base=ROOT/'build/test-artifacts';base.mkdir(parents=True,exist_ok=True)
  out=Path(artifact_directory(prefix='digitize-',dir=base));saved=out/'saved-world';fixture_world(saved,0);frozen=snapshot(out,'before')
  env=dict(os.environ,JAVA_HOME=str(jdk_home(21)),JAVA_TOOL_OPTIONS=os.environ.get('JAVA_TOOL_OPTIONS','')+' -Dvandorlabs.digitizeChecks=true')
  if options.tower_31:env['JAVA_TOOL_OPTIONS']+=' -Dvandorlabs.tower31Checks=true'
  if options.optional_mods_dir:
-  properties=optional_properties(out,options.optional_mods_dir)
+  properties=optional_properties(out,options.optional_mods_dir,YUUSHYA_FIXTURES if options.yuushya else OPTIONAL_MOD_FIXTURES)
   env['JAVA_TOOL_OPTIONS']+=f' -Dvandorlabs.tower31Optional=true -Dfml.modFoldersFile="{properties}"'
+  if options.yuushya:env['JAVA_TOOL_OPTIONS']+=' -Dvandorlabs.optionalYuushya=true'
  for phase in ('tower31',) if options.tower_31 else ('save','read'):
   phase_env=dict(env,JAVA_TOOL_OPTIONS=env['JAVA_TOOL_OPTIONS']+' -Dvandorlabs.digitizePhase='+phase)
   run(command('runServer','-PmodernServerRunDirectory='+str(saved),'-x','compileJava','-x','compileSmokeJava','-x','processResources'),out/(phase+'.log'),'[vandorlabs][digitize] '+phase+' PASS',phase_env)

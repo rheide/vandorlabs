@@ -31,6 +31,7 @@ final class NativeTower31Checks {
     private final NativeBuilderEntity owner;
     private final NativeBuilderMenu menu;
     private final boolean optional = Boolean.getBoolean("vandorlabs.tower31Optional");
+    private final boolean yuushya = Boolean.getBoolean("vandorlabs.optionalYuushya");
     private final ItemStack sample;
     private int rf, phase, checks;
 
@@ -38,7 +39,7 @@ final class NativeTower31Checks {
         this.actor = actor;
         this.owner = owner;
         menu = new NativeBuilderMenu(NativeBuilderBindings.MENU, 7, actor.getInventory(), owner);
-        sample = optional ? item("mekanismadditions:lime_reinforced_plastic")
+        sample = optional ? item(yuushya ? "yuushya:old_tv" : "mekanismadditions:lime_reinforced_plastic")
                 : NativeBuilderProducts.result(1);
         if (optional) optionalTemplates();
         owner.configureRedstone(0, ChannelList.EMPTY);
@@ -117,6 +118,10 @@ final class NativeTower31Checks {
     }
 
     private void optionalTemplates() {
+        if (yuushya) {
+            yuushyaTemplates();
+            return;
+        }
         for (String path : List.of("block_osmium", "block_bronze", "block_refined_obsidian", "block_charcoal",
                 "block_refined_glowstone", "block_steel", "steel_casing", "block_tin", "block_salt", "osmium_ore",
                 "tin_ore", "deepslate_osmium_ore", "deepslate_tin_ore")) check("mekanism:" + path, true);
@@ -173,6 +178,22 @@ final class NativeTower31Checks {
         var frame = item("framedblocks:framed_cube");
         frame.set(DataComponents.BLOCK_ENTITY_DATA, CustomData.of(privateData));
         need(!NativeBlockRecipeData.eligible(frame), "configured FramedBlocks item refused");
+    }
+
+    private void yuushyaTemplates() {
+        for (String item : List.of("asphalt","old_tv","stone_table","white_curtain","iron_hollow_stairs_0"))
+            check("yuushya:"+item,true);
+        for (String item : List.of("wire","roof_0","classroom_chair","white_windows_door"))
+            check("yuushya:"+item,false);
+        var configured=item("yuushya:old_tv");
+        configured.set(DataComponents.BLOCK_STATE,new BlockItemStateProperties(Map.of("form","2")));
+        need(!NativeBlockRecipeData.eligible(configured),"configured Yuushya state component refused");
+        var foreignData=new CompoundTag();
+        foreignData.putBoolean("Private",true);
+        configured.remove(DataComponents.BLOCK_STATE);
+        configured.set(DataComponents.CUSTOM_DATA,CustomData.of(foreignData));
+        need(!NativeBlockRecipeData.eligible(configured),"configured Yuushya custom data refused");
+        System.out.println("[vandorlabs][tower-31] installed Yuushya templates PASS pristine chips and configured exclusions");
     }
 
     private void check(String id, boolean eligible) {

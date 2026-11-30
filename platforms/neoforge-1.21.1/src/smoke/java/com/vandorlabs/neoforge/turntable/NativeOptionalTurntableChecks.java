@@ -64,12 +64,14 @@ public final class NativeOptionalTurntableChecks {
             need(owner().setHeight(2), "scan includes both door halves");
             boolean refused = false;
             try {
-                NativeTurntableCapture.requireSupported(inputs.getFirst().original(), Direction.NORTH);
+                var directional = inputs.get(NativeOptionalTransferSamples.yuushya() ? 1 : 0);
+                NativeTurntableCapture.requireSupported(directional.original(), Direction.NORTH);
             } catch (IllegalArgumentException expected) {
                 refused = expected.getMessage().contains("sideways");
             }
-            need(refused, "wall-mounted capture refuses unsupported sideways catwalk");
-            NativeTurntableCapture.requireSupported(NativeOptionalTransferSamples.state("scpfr:white_tile_floor"),
+            need(refused, "wall-mounted capture refuses unsupported sideways decoration");
+            NativeTurntableCapture.requireSupported(NativeOptionalTransferSamples.state(NativeOptionalTransferSamples.yuushya()
+                            ? "yuushya:asphalt" : "scpfr:white_tile_floor"),
                     Direction.NORTH);
         } catch (Throwable bad) { fail(event.getServer(), bad); }
     }
@@ -90,12 +92,11 @@ public final class NativeOptionalTurntableChecks {
                     incompleteRefused = expected.getMessage().contains("both matching halves");
                 }
                 need(incompleteRefused && owner().capture() == null && world.isEmptyBlock(top),
-                        "Turntable refuses an incomplete Macaw door without mutation");
+                        "Turntable refuses an incomplete door without mutation");
                 world.setBlock(top, original, Block.UPDATE_KNOWN_SHAPE);
                 var at = SEED.offset(2, 1, 2);
                 var previous = world.getBlockState(at);
-                for (String id : new String[]{"securitycraft:reinforced_crystal_quartz_block",
-                        "industrialrenewal:energy_cable_lv", "carpentersblocks:carpenters_door"}) {
+                for (String id : NativeOptionalTransferSamples.refusedBlocks()) {
                     var state = NativeOptionalTransferSamples.state(id);
                     world.setBlock(at, state, Block.UPDATE_KNOWN_SHAPE);
                     boolean refused = false;

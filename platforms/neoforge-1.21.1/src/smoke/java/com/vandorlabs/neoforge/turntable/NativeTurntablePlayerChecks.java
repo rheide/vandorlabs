@@ -151,7 +151,9 @@ public final class NativeTurntablePlayerChecks {
                 if (NativeTurntablePlayerFixture.optional()) {
                     if (mc.level.getBlockState(NativeTurntablePlayerFixture.CUBE)
                             != NativeOptionalTransferSamples.playerHatch().clockwise()) return;
-                    System.out.println("[vandorlabs][turntable-player] optional hatch PASS native rotated open state");
+                    if (NativeOptionalTransferSamples.yuushya())
+                        System.out.println("[vandorlabs][turntable-player] Yuushya artwork PASS native rotated television facing and form");
+                    else System.out.println("[vandorlabs][turntable-player] optional hatch PASS native rotated open state");
                 }
                 click(screen, "Done", .5);
                 mc.player.getInventory().selected = 1;
@@ -243,7 +245,7 @@ public final class NativeTurntablePlayerChecks {
         int[] vertices = {0};
         boolean[] cube = {false};
         boolean[] foreign = {false};
-        String hatchNamespace = NativeTurntablePlayerFixture.optional()
+        String optionalNamespace = NativeTurntablePlayerFixture.optional()
                 ? net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
                         NativeOptionalTransferSamples.playerHatch().original().getBlock()).getNamespace() : "";
         VertexConsumer sink = (VertexConsumer) Proxy.newProxyInstance(VertexConsumer.class.getClassLoader(),
@@ -251,7 +253,7 @@ public final class NativeTurntablePlayerChecks {
                     if (method.getName().equals("putBulkData") && args != null && args.length > 1 && args[1] instanceof BakedQuad quad) {
                         var sprite = quad.getSprite().contents().name();
                         if (sprite.toString().equals("vandorlabs:housing/industrial_block")) cube[0] = true;
-                        if (NativeTurntablePlayerFixture.optional() && sprite.getNamespace().equals(hatchNamespace)) foreign[0] = true;
+                        if (NativeTurntablePlayerFixture.optional() && sprite.getNamespace().equals(optionalNamespace)) foreign[0] = true;
                     }
                     if (method.isDefault()) return InvocationHandler.invokeDefault(proxy, method, args);
                     if (method.getName().equals("addVertex")) vertices[0]++;
@@ -262,7 +264,7 @@ public final class NativeTurntablePlayerChecks {
             throw new AssertionError("Expected captured Sign geometry and configured block artwork: " + vertices[0] + "/" + cube[0]);
         }
         if (NativeTurntablePlayerFixture.optional() && !foreign[0]) {
-            throw new AssertionError("Expected captured hatch artwork from " + hatchNamespace);
+            throw new AssertionError("Expected captured artwork from " + optionalNamespace);
         }
         if (NativeTurntablePlayerFixture.vanillaGlass()) {
             com.vandorlabs.neoforge.transfer.client.NativeVanillaGlassMaterialProof.verify(buffers ->

@@ -102,7 +102,7 @@ public final class NativeOptionalVehicleChecks {
             };
             player.setGameMode(GameType.SURVIVAL);
             movePlayer(ROOT);
-            placePipe();
+            if (!NativeOptionalTransferSamples.yuushya()) placePipe();
         } catch (Throwable bad) { fail(event.getServer(), bad); }
     }
 
@@ -116,23 +116,24 @@ public final class NativeOptionalVehicleChecks {
                 var original = world.getBlockState(top);
                 world.setBlock(top, Blocks.AIR.defaultBlockState(), Block.UPDATE_KNOWN_SHAPE);
                 NativeVehicleTransfer.assemble(player, ROOT);
-                need(!busy(ROOT) && world.isEmptyBlock(top), "refused incomplete Macaw door without mutation");
+                need(!busy(ROOT) && world.isEmptyBlock(top), "refused incomplete door without mutation");
                 world.setBlock(top, original, Block.UPDATE_KNOWN_SHAPE);
                 var refused = ROOT.west();
-                for (String id : new String[]{"securitycraft:reinforced_crystal_quartz_block", "industrialrenewal:energy_cable_lv",
-                        "carpentersblocks:carpenters_door"}) {
+                for (String id : NativeOptionalTransferSamples.refusedBlocks()) {
                     var state = NativeOptionalTransferSamples.state(id);
                     world.setBlock(refused, state, Block.UPDATE_KNOWN_SHAPE);
                     NativeVehicleTransfer.assemble(player, ROOT);
                     need(!busy(ROOT) && world.getBlockState(refused) == state, "untouched unsupported attached block " + id);
                     world.setBlock(refused, Blocks.AIR.defaultBlockState(), Block.UPDATE_KNOWN_SHAPE);
                 }
-                refuseUpgradedPipe();
-                var id = ResourceLocation.parse("immersiveengineering:ethanol");
-                need(BuiltInRegistries.FLUID.containsKey(id), "installed ethanol fuel");
-                var tank = (NativeHexTankEntity) world.getBlockEntity(FUEL);
-                need(tank.fill(new FluidStack(BuiltInRegistries.FLUID.get(id), FUEL_MB), FluidAction.EXECUTE) == FUEL_MB,
-                        "fill the native source tank");
+                if (!NativeOptionalTransferSamples.yuushya()) {
+                    refuseUpgradedPipe();
+                    var id = ResourceLocation.parse("immersiveengineering:ethanol");
+                    need(BuiltInRegistries.FLUID.containsKey(id), "installed ethanol fuel");
+                    var tank = (NativeHexTankEntity) world.getBlockEntity(FUEL);
+                    need(tank.fill(new FluidStack(BuiltInRegistries.FLUID.get(id), FUEL_MB), FluidAction.EXECUTE) == FUEL_MB,
+                            "fill the native source tank");
+                }
                 NativeVehicleTransfer.assemble(player, ROOT);
                 need(busy(ROOT), "native assembly admitted reviewed decorations");
                 stage++;
@@ -144,13 +145,17 @@ public final class NativeOptionalVehicleChecks {
                 samples.forEach((pos, sample) -> need(world.isEmptyBlock(pos) && contents.stream().anyMatch(
                         cell -> cell.pos.equals(pos.subtract(ROOT)) && cell.state == sample.original() && !cell.hasTile()),
                         "carried state matches original " + pos));
-                priorFuel = carriedFuel();
-                need(priorFuel < FUEL_MB, "onboard route has fluid to transfer");
+                if (!NativeOptionalTransferSamples.yuushya()) {
+                    priorFuel = carriedFuel();
+                    need(priorFuel < FUEL_MB, "onboard route has fluid to transfer");
+                }
                 stage++;
             } else if (stage == 2) {
-                int amount = carriedFuel();
-                if (amount <= priorFuel) return;
-                need(amount - priorFuel <= NativeVehiclePipez.rate(), "onboard extraction obeys the installed pipe rate");
+                if (!NativeOptionalTransferSamples.yuushya()) {
+                    int amount = carriedFuel();
+                    if (amount <= priorFuel) return;
+                    need(amount - priorFuel <= NativeVehiclePipez.rate(), "onboard extraction obeys the installed pipe rate");
+                }
                 craft.setYRot(90);
                 craft.setPos(PARK.getX() + .5, PARK.getY(), PARK.getZ() + .5);
                 movePlayer(PARK);
@@ -165,6 +170,10 @@ public final class NativeOptionalVehicleChecks {
                     var target = PARK.offset(pos.subtract(ROOT).rotate(Rotation.CLOCKWISE_90));
                     need(world.getBlockState(target) == sample.clockwise(), "rotated state at " + target + ": " + world.getBlockState(target));
                 });
+                if (NativeOptionalTransferSamples.yuushya()) {
+                    finish(event.getServer());
+                    return;
+                }
                 var pipePos = parked(PIPE);
                 var state = world.getBlockState(pipePos);
                 var raw = world.getBlockEntity(pipePos).saveWithFullMetadata(world.registryAccess());
@@ -184,12 +193,16 @@ public final class NativeOptionalVehicleChecks {
                 if (apu.fuelAmount() <= parkedFuel) return;
                 need(tank.amount() + apu.fuelAmount() == FUEL_MB, "native pipe resumes and conserves fluid after parking");
                 System.out.println("[vandorlabs][optional-movement] Pipez fluid route and parked rotation PASS");
-                System.out.println("[vandorlabs][optional-movement] vehicle PASS " + samples.size()
-                        + " exact states, secure and unsupported families refused");
-                world = null;
-                event.getServer().halt(false);
+                finish(event.getServer());
             }
         } catch (Throwable bad) { fail(event.getServer(), bad); }
+    }
+
+    private static void finish(net.minecraft.server.MinecraftServer server) {
+        System.out.println("[vandorlabs][optional-movement] vehicle PASS " + samples.size()
+                + " exact states, unsupported families refused");
+        world = null;
+        server.halt(false);
     }
 
     private static void refuseUpgradedPipe() throws Throwable {
