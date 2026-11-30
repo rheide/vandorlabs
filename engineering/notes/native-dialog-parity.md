@@ -10,9 +10,9 @@ The logo uses the original `textures/gui/vandor_logo.png`, a maximum height of 2
 
 Shared appearance does not mean applying one color to every dialog. The Source families use dark programmable panels, teal machine panels and translucent inventory panels. The Infuser now follows the standard mod header and slot/progress presentation in both versions; its former Furnace background and flames are removed. The Light's manually drawn level track and the Ramp's Forge slider are also distinct widget presentations.
 
-## Complete native screen inventory
+## Dialog definitions
 
-The inventory below covers the 30 main native screen classes. All consume the Source family shell and applicable logo, notebook-tab and ordinary-button presentation. Light retains its separate manual track. The table records the remaining layout and option-sharing boundary; shared domain settings are not counted as shared visual geometry.
+The table tracks which definitions the two Minecraft clients consume. A shared shell covers the panel, title and logo. A shared page also owns the control positions and state.
 
 | Native screen | Forge reference | Existing sharing and concrete remaining presentation boundary |
 |---|---|---|
@@ -22,12 +22,12 @@ The inventory below covers the 30 main native screen classes. All consume the So
 | `NativeBinaryControlScreen` | `GuiRedstoneChannel` | Shared mounted-control/dialog input policy; Source dark body and teal 24-pixel header, logo and notebook/button presentation are bound. Dedicated transmission widget geometry remains an adapter boundary. |
 | `NativeDoorScreen` | `GuiSpaceDoor` | Shared `SpaceDoorDialog` controls with the Source opaque teal shell, 24-pixel header, logo and notebook/button skin. |
 | `NativeGlassScreen` | `GuiProgrammableGlass` | Shared glass options with the Source dark shell, 24-pixel header, logo and notebook/button presentation. |
-| `NativeLightScreen` | `GuiProgrammableLight` | Shared panel dimensions and value policy; Source 24-pixel header/title at 12,8, logo and exact 138-pixel manual brightness track are bound. Dedicated control definitions remain local. |
-| `NativeScreenScreen` | `GuiAnimatedScreenSelector` and related screen dialogs | Shared screen settings and rendered control-surface policies; Source opaque teal shell, 24-pixel header, logo and notebook/button skin are bound. Editor widget geometry remains local. |
-| `NativePropulsionScreen` | Propulsion branch of `GuiRedstoneChannel` | Shared engine settings/admission and generic panel dimensions; Source dark body, teal 24-pixel header, logo and notebook/button skin are bound. Particle, shape, join, analog and threshold widget definitions remain local. |
-| `NativeTrapdoorScreen` | `GuiProgrammableTrapdoor` | Shared `TrapdoorOptions` value policy and Source opaque teal shell, 24-pixel header, logo and notebook/button skin; dedicated editor widget geometry remains local. |
-| `NativeSegmentedScreen` | `GuiSegmentedDoor` | Shared segmented settings/glass policies and Source translucent shell, 26-pixel header/logo positioning and notebook/button skin. Dedicated editor bounds/labels remain local. |
-| `NativeCanopyScreen` | `GuiLargeCanopy` | Shared programmable panel geometry with Source translucent dark shell, title/logo and notebook/button presentation. Preview/list positioning and dedicated options still need a complete contract. |
+| `NativeLightScreen` | `GuiProgrammableLight` | Both use `LightDialog` for Light, Frame, Slab and Redstone controls and the manual brightness track. |
+| `NativeScreenScreen` | `GuiAnimatedScreenSelector` and related screen dialogs | `ScreenEditorDialog` defines playback, speed, fit, split, split selection and Done. `DisplayArmDialog` defines the pose controls. Frame and activation subpages still include platform-local layout. |
+| `NativePropulsionScreen` | Propulsion branch of `GuiRedstoneChannel` | Both use `PropulsionDialog` for thruster particle, shape, join, activation and channel controls. |
+| `NativeTrapdoorScreen` | `GuiProgrammableTrapdoor` | Both use `TrapdoorDialog` for the housing and redstone pages. |
+| `NativeSegmentedScreen` | `GuiSegmentedDoor` | Both use `SegmentedDoorDialog` for the door, glazing, tread and redstone controls. |
+| `NativeCanopyScreen` | `GuiLargeCanopy` | Both use `CanopyDialog` for Canopy, appearance and instrument options. |
 | `NativeRampScreen` | `GuiRampController` | Both adapters consume `RampDialog`, including seven modes, scan/travel choices, offsets, compact branches and control state. Source header/logo, notebook/buttons and the scoped activation control are bound; focused widget checks cover all six faces and both housing variants. |
 | `NativeCopifierScreen` | `GuiDuplifier` | Shared `CopifierDialog` controls, Source 22-pixel shell/logo and notebook/button presentation. |
 | `NativeCredentialReaderScreen` | `GuiTokenSlot` | Both consume `CredentialReaderDialog` for the Security and Redstone pages, credential picker position, mount and behavior options, inline transmitter, and the fixed vehicle-access behavior. |
@@ -46,6 +46,11 @@ The inventory below covers the 30 main native screen classes. All consume the So
 | `NativeCopyScreen` | `copier.client.GuiCopyController` | Both consume `CopyControllerDialog` for the 400×228 maximum panel, height slider, chip mount visibility, increment and channel fields, activation selector, two-line status panel and footer. |
 | `NativeBuilderScreen` | `GuiSynthesisTower` | Both adapters consume `SynthesisDialog`: 348×306 normal or 312×240 compact, matching translucent shell, flat design rows, notebook tabs and all 43 inventory slots. Native resize preserves slot identities and the open window; full and compact views have focused actual-client coverage. |
 | `NativeInfuserScreen` | `GuiMatterInfuser` | Both adapters consume `InfuserDialog` for the standard mod header, three physical slots, slot frames, progress and sunlight status. Neither uses a vanilla Furnace background or flame gauge. |
+| `NativeApuScreen` | `GuiAPU` | `ApuDialog` defines the generator, connection and energy readouts, and the three redstone fields. |
+| `NativeDriveScreen` | Maxwell in `GuiNavigationTable` | `DriveDialog` defines the Maxwell Engine and Redstone pages. Other drive roles have distinct controls. |
+| `NativeCockpitScreen` | `GuiCockpit` | `CockpitDialogLayout` and `RedstoneRowsLayout` describe monitor, casing, pilot and control-row pages. |
+| `NativeArmorScreen` | `GuiProgrammableArmor` | `ArmorDialog` defines the adaptive panel, item preview, material picker and Done button. |
+| `NativeApplianceScreen` | `GuiChipAppliance` | `ApplianceDialog` defines the inventory, chip slot and redstone pages. |
 
 ## Widget artwork boundary
 
@@ -57,41 +62,14 @@ adapter. No new options or packet operation indices are introduced.
 
 Authored notebook tabs are not vanilla buttons. Their idle/hover/selected fills, two-pixel underline, text colors and text placement are shared explicitly in `DialogStyle` and `NativeDialogTabButton`.
 
-## Current shared control coverage
+## Verifying placement
 
-| Contract level | Families | What the shared code currently proves |
-|---|---|---|
-| Control IDs, bounds, labels and state-dependent control definitions | Programmable Block/shape variants, Trigger, Glass/porthole variants, ordinary Doors, mounted binary controls, Duplifier, Gear | Portable `DialogControl` families or equivalent typed controls are consumed by adapters. Their Source family shell, logo, notebook and ordinary-button presentation are now bound. |
-| Generic panel dimensions plus domain options or input policy | Light, Screen editor, Propulsion, Trapdoor, Segmented Door, Canopy | `ProgrammableDialogLayout`, option/domain policies and input cycling are shared in part. The dedicated adapters still construct their own widgets; this is not a shared family editor layout. |
-| Predominantly adapter-local widget geometry | Seat roles | Existing domain/runtime sharing does not make their visible coordinates, tabs, labels or option lists common. Extract those Source definitions independently. |
-| Shared dedicated inventory/editor geometry in both adapters | Infuser, Synthesis Tower, Ramp, Resource Port/Battery, Surface, Plate, Buffer, Rack, Copy Controller, Wireless/Transmitter, Credential Reader, Programmer, Track, legacy Landing Gear | The portable contracts define the Source/native layouts and corresponding options. Synthesis resize retains the same 43 slot identities. Port retains legacy native widget identifiers through its adapter map. |
+`DialogPage` carries resolved control IDs, logical bounds, widget kinds, labels and enabled states. Dialog adapters bind these controls to Minecraft widgets and actions. For example, both Maxwell editors consume `DriveDialog` and both Display Arm pose editors consume `DisplayArmDialog`.
 
-## Remaining concrete scope
+`DialogWidgetPlacement` runs the same fixture through the production Forge and NeoForge widgets at 320×240, 427×240 and 641×361 logical pixels. It checks positions, dimensions, labels, enabled states and a grid of clicks spanning each widget's four edges. The framebuffer fixture covers selected and idle tabs, normal and extra-wide buttons, a field, a slider and the header logo. To reproduce the focused adapter check:
 
-The family shells, applicable logos, notebook tabs, ordinary-button artwork and
-Light manual track are complete. Focused presentation checks render the actual
-27 remaining production screen classes, covering idle, notebook hover and
-ordinary-button hover, Source ARGB/header bounds, unoccluded authored-logo
-pixels and viewport fit. Existing Infuser, Synthesis and Ramp checks cover the
-other three classes. These are presentation checks, not substitutes for
-server authorization or durable ownership tests. Source Port/Battery captures
-cover all three pages, the shared descriptor bounds and previous-value face,
-activation and shape choices. Source Surface captures cover compact/normal
-viewports, wheel/drag scrolling, reverse layout cycling and independent
-Active/Inactive selection.
+1. Run `VANDOR_DIALOG_GALLERY=true VANDOR_DIALOG_WIDGETS_ONLY=true tools/focus.sh utility26` for Forge.
+2. Run `python3 platforms/neoforge-1.21.1/test_dialog_parity.py --widgets-only --xvfb` for NeoForge.
+3. Pass the two captured `adapter.png` files, Forge first, to `python3 tools/check_dialog_adapter_pixels.py`. The comparison normalizes the framebuffer scale and checks every visible pixel's position in each widget region. It also compares the colors of the tabs, Done and logo.
 
-Continue extracting dedicated geometry and option definitions for the
-adapter-local families in the table. Compare role-specific Seat layouts and
-transmission subpages.
-`InlineTransmissionDialog` shares the anchored range, local-output and
-channel-field geometry. The Source Light track keeps its manual appearance.
-
-## Extraction and verification order
-
-1. Bind shared logo, family shell and notebook-tab presentation. This fixes a common visible omission without changing feature options or control indices.
-2. Extract each remaining family's Source geometry and option definitions into portable contracts. The contracts contain control IDs, widget kinds, labels, bounds, option order, visibility, enabled conditions and compact-layout decisions. The adapters retain their own transport and inventory integration.
-3. Match the Source widget family. A native toolkit's default button or slider is not evidence that the 1.12 visual style was preserved. Reuse the exact authored flat tabs and manual Light track; retain the distinct Forge slider behavior where Source uses it.
-4. Compare identical family state, viewport and selected page in Source and native captures. Assert panel/logo/tab/track positions and unoccluded artwork pixels; compare control definitions and previous-value right-click behavior independently of font rasterization.
-5. Keep menu authorization, pending asynchronous work and source/client inventory synchronization checks alongside visual acceptance. A pending durable operation must not be rendered as a rejected user action.
-
-Focused captures establish affected-family presentation parity; they do not establish a full release gate.
+Use the gallery to review family-specific content and identify missing captures. `tools/compare_dialog_galleries.py` pairs the two manifests and accepts supplemental Maxwell and cockpit focus screenshots. An unmatched screenshot identifies a coverage gap. For inventory editing, permission checks or network changes, exercise the relevant player interaction separately.
