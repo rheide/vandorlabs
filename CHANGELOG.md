@@ -2,6 +2,8 @@
 
 ## 3.1.0
 
+- NeoForge packages screen animations in their compact format, reducing the download by 57 MB while preserving the original frames.
+
 - Forge Iris doors seal at the center when viewed from an angle. Opening a shutter computes collision only for its current position.
 - Choose Hazard Shutter, Pressure Seal, Sensor Interlock or Observation Window under **Doors → Iris**. Each finish has its own artwork for four through eight blades. Saved Plain doors use Pressure Seal and saved Industrial doors use Hazard Shutter.
 

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import shutil
 from PIL import Image
-from material_playback_resources import _source,decode_animation
+from material_playback_resources import _source,package_animation
 
 ROOT=Path(__file__).resolve().parents[2]
 PLATFORM=Path(__file__).resolve().parent
@@ -42,12 +42,10 @@ def main():
    else:
     static.save(ASSETS/(key+'_static.png'),optimize=True);stationary='vandorlabs:'+key+'_static.png'
     if frames>1:
-     decoded=decode_animation(ROOT,source,static)
-     if decoded is None:raise ValueError('Missing source input animation '+canonical)
-     strip,count=decoded;actual_frames=count
-     decoded_pixels+=strip.width*strip.height
+     animation,actual_frames=package_animation(ROOT,source,static,ASSETS,key)
+     if animation is None:raise ValueError('Missing source input animation '+canonical)
+     decoded_pixels+=static.width*static.height*actual_frames
      if decoded_pixels>64*1024*1024:raise ValueError('Screen media decoded pixel budget exceeded')
-     strip.save(ASSETS/(key+'_animated.png'),optimize=True);animation='vandorlabs:'+key+'_animated.png'
    off.save(ASSETS/(key+'_off.png'),optimize=True)
    built[canonical]=dict(canonical=canonical,frames=actual_frames,declaredFrames=frames,aspect=static.width/static.height,crop=1/32 if canonical in UNPAIRED else 0,staticTexture=stationary,offTexture='vandorlabs:'+key+'_off.png',animationTexture=animation,sourceStationary='vandorlabs:textures/blocks/'+source+'_static.png',sourceOff='vandorlabs:textures/blocks/'+source+'_off.png')
   rows.append(dict(id=name,**built[canonical]))
