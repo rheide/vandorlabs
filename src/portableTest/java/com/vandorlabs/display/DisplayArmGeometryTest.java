@@ -214,7 +214,30 @@ public final class DisplayArmGeometryTest {
         }
     }
 
+    private static void fixtureDrag() {
+        Vec eye=new Vec(8,64,-5);
+        AlignifierMotion.FixtureDrag drag=new AlignifierMotion.FixtureDrag(eye,2,175,10);
+        for(AlignifierMotion.Fixture fixture:AlignifierMotion.Fixture.values()){
+            int max=fixture==AlignifierMotion.Fixture.MOUNT||fixture==AlignifierMotion.Fixture.PILOT?3:2;
+            need(fixture.supports(AlignifierMotion.POSITION)&&!fixture.supports(AlignifierMotion.DEPTH_ROLL),
+                    "fixture mode whitelist "+fixture);
+            need(drag.height(1,fixture,eye,10)==1,"stationary drag retains height");
+            need(drag.height(0,fixture,new Vec(8,64.125,-5),10)==1,"two pixels advance one height step");
+            need(drag.height(0,fixture,eye,-80)==max&&drag.height(max,fixture,eye,80)==0,
+                    "height remains within the fixture editor range");
+        }
+        need(AlignifierMotion.Fixture.CHAIR.supports(AlignifierMotion.AIM)
+                &&AlignifierMotion.Fixture.MOUNT.supports(AlignifierMotion.AIM)
+                &&!AlignifierMotion.Fixture.SEAT.supports(AlignifierMotion.AIM)
+                &&!AlignifierMotion.Fixture.PILOT.supports(AlignifierMotion.AIM),"only adjustable angles accept Aim");
+        need(drag.direction(7,AlignifierMotion.Fixture.CHAIR,-162.5f)==0,"chair crosses 360 degrees by one indexed angle");
+        need(drag.direction(0,AlignifierMotion.Fixture.MOUNT,130)==3,"mount turns one quarter turn left");
+        need(drag.direction(0,AlignifierMotion.Fixture.CHAIR,-179)==0,"crossing the view seam leaves the chair steady");
+        need(drag.tilt(1,2.5f)==2&&drag.tilt(2,90)==0&&drag.tilt(2,-90)==3,"mount tilt steps and limits");
+    }
+
     public static void main(String[] args) {
+        fixtureDrag();
         splitControlProjection();
         settings(); cardinalOffsets(); allMounts(); extremeAndDegenerate();
         System.out.println("Display arm geometry PASS " + checks

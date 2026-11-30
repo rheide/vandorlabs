@@ -14,6 +14,40 @@ public final class AlignifierMotion {
     public static int mode(int value) { return Math.max(0, Math.min(MODES - 1, value)); }
     public static String label(int mode) { return LABELS[mode(mode)]; }
 
+    /** Each fixture uses the discrete settings already exposed by its own editor. */
+    public enum Fixture {
+        CHAIR(3,8), SEAT(3,0), PILOT(4,0), MOUNT(4,4);
+
+        private final int heights, directions;
+        Fixture(int heights,int directions){this.heights=heights;this.directions=directions;}
+        public boolean supports(int mode){return mode==POSITION || mode==AIM && directions>0;}
+    }
+
+    public static final class FixtureDrag {
+        private final double startEyeY, distance;
+        private final float yaw, pitch;
+
+        public FixtureDrag(Vec eye,double distance,float yaw,float pitch){
+            this.startEyeY=eye.y;this.distance=distance;this.yaw=yaw;this.pitch=pitch;
+        }
+
+        public int height(int startIndex,Fixture kind,Vec eye,float pitch){
+            double blocks=eye.y-startEyeY+distance*Math.toRadians(this.pitch-pitch);
+            // Every fixture height step is two Minecraft pixels.
+            return Math.max(0,Math.min(kind.heights-1,startIndex+(int)Math.round(blocks*8)));
+        }
+
+        public int direction(int startIndex,Fixture kind,float yaw){
+            if(kind.directions==0)return startIndex;
+            int steps=Math.round(wrap(yaw-this.yaw)*2*kind.directions/360);
+            return Math.floorMod(startIndex+steps,kind.directions);
+        }
+
+        public int tilt(int startIndex,float pitch){
+            return Math.max(0,Math.min(3,startIndex+Math.round((this.pitch-pitch)*2/15)));
+        }
+    }
+
     public static final class Drag {
         private final Vec startEye;
         private final double distance;
