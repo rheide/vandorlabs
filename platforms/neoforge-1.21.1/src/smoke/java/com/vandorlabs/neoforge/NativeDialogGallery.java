@@ -19,7 +19,7 @@ final class NativeDialogGallery {
         Files.writeString(file,family+"\t"+exception+"\n",StandardOpenOption.CREATE,StandardOpenOption.APPEND);
     }
     record Tab(String label,int x,int y,boolean enabled) {}
-    static boolean page(Minecraft mc,AbstractContainerScreen<?> screen,List<Tab> tabs)throws Exception {
+    static boolean page(Minecraft mc,AbstractContainerScreen<?> screen,String family,List<Tab> tabs)throws Exception {
         var dir=mc.gameDirectory.toPath().resolve("screenshots/gallery");
         Files.createDirectories(dir);
         var active=tabs.stream().filter(b->!b.enabled()).map(Tab::label).toList();
@@ -27,9 +27,9 @@ final class NativeDialogGallery {
         if(selected.isEmpty())selected=path;
         String name=selected.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+","-");
         if(visited.add(name)){
-            var png=screen.getClass().getSimpleName()+"-"+name+".png";
+            var png=family+"-"+name+".png";
             try(var image=net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget())){image.writeToFile(dir.resolve(png));}
-            Files.writeString(dir.resolve("pages.tsv"),screen.getClass().getSimpleName()+"\t"+selected+"\t"+png+"\n",
+            Files.writeString(dir.resolve("pages.tsv"),family+"\t"+selected+"\t"+png+"\n",
                     StandardOpenOption.CREATE,StandardOpenOption.APPEND);
         }
         var options=new LinkedHashMap<String,Tab>();

@@ -28,7 +28,10 @@ import net.neoforged.neoforge.client.event.*;
 /** Actual production screen carousel. Client-only presentation setup makes no gameplay/authorization claim. */
 @EventBusSubscriber(modid="vandorlabs",value=Dist.CLIENT)
 public final class NativeDialogParityChecks {
-    private record Case(String type,DialogStyle.Shell style){}
+    private record Case(String type,DialogStyle.Shell style,String owner){
+        Case(String type,DialogStyle.Shell style){this(type,style,"");}
+        String key(){String name=type.substring(type.lastIndexOf('.')+1);return owner.isEmpty()?name:name+"-"+owner;}
+    }
     private record Rect(int left,int top,int right,int bottom,int color){int area(){return (right-left)*(bottom-top);}}
     private static final Case[] CASES={
         new Case("com.vandorlabs.neoforge.client.NativeCubeScreen",DialogStyle.DARK),
@@ -75,6 +78,14 @@ public final class NativeDialogParityChecks {
             inventory.add(new Case("com.vandorlabs.neoforge.turntable.NativeTurntableScreen",null));
             inventory.add(new Case("com.vandorlabs.neoforge.vehicle.client.NativeVehicleControllerScreen",null));
             inventory.add(new Case("com.vandorlabs.neoforge.waypoint.NativeWaypointScreen",null));
+            for(String owner:List.of("programmable_wall","programmable_diagonal_wall","programmable_slab",
+                    "programmable_stairs","programmable_corner_wall","programmable_diagonal_corner_wall",
+                    "programmable_porthole_wall","programmable_porthole_block","programmable_diagonal_porthole"))
+                inventory.add(new Case("com.vandorlabs.neoforge.client.NativeCubeScreen",null,owner));
+            for(String owner:List.of("programmable_display_arm","programmable_half_console","programmable_half_input"))
+                inventory.add(new Case("com.vandorlabs.neoforge.client.NativeScreenScreen",null,owner));
+            inventory.add(new Case("com.vandorlabs.neoforge.client.NativeCubeScreen",null,"programmable_diagonal_glass"));
+            inventory.add(new Case("com.vandorlabs.neoforge.ports.client.NativePortScreen",null,"battery_block"));
         }
     }
     private static final BlockPos POSITION=new BlockPos(0,102,0);
@@ -134,6 +145,8 @@ public final class NativeDialogParityChecks {
         if(expected==null)return null;
         var blocks=new ArrayList<net.minecraft.world.level.block.Block>();for(var block:BuiltInRegistries.BLOCK)if(BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals("vandorlabs")&&block instanceof EntityBlock)blocks.add(block);
         String preferred=family.equals("NativeDriveScreen")?"longburn_drive_core":family.equals("NativeBuilderScreen")?"synthesis_tower_core":family.equals("NativeObserverScreen")?"standalone_dish_core":family.equals("NativeScreenScreen")?"programmable_viewscreen":family.contains("Cube")?"programmable_block":family.contains("Seat")?"programmable_chair":family.contains("Buffer")?"hexagonal_fuel_tank":family.contains("Port")?"matter_port":family.contains("Door")?"programmable_door":family.contains("Gear")?"gear_extender":"";
+        String exact=inventory.get(index).owner();
+        if(!exact.isEmpty())blocks.removeIf(block->!BuiltInRegistries.BLOCK.getKey(block).getPath().equals(exact));
         blocks.sort(Comparator.comparingInt(block->BuiltInRegistries.BLOCK.getKey(block).getPath().equals(preferred)?0:1));
         for(var block:blocks){var state=block.defaultBlockState();BlockEntity tile;try{tile=((EntityBlock)block).newBlockEntity(POSITION,state);}catch(RuntimeException ignored){continue;}if(tile==null||!expected.isInstance(tile))continue;
             mc.level.setBlock(POSITION,state,2);tile.setLevel(mc.level);mc.level.setBlockEntity(tile);
@@ -188,13 +201,13 @@ public final class NativeDialogParityChecks {
             if(variant==3){press(port,21,0);int before=(Integer)member(port,"mode");press(port,8,1);need((Integer)member(port,"mode")==Math.floorMod(before-1,3),"Source previous Port activation");variant=4;return true;}
         }return false;
     }
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event){if(done||!NativeDialogParityServer.enabled())return;var mc=Minecraft.getInstance();try{if(mc.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen intro){intro.onClose();return;}if(mc.level==null||mc.player==null||mc.getOverlay()!=null)return;mc.getToasts().clear();need(++ticks<2400,"bounded carousel");if(!mc.level.hasChunkAt(POSITION))return;if(screen==null){
+    @SubscribeEvent public static void tick(ClientTickEvent.Post event){if(done||!NativeDialogParityServer.enabled())return;var mc=Minecraft.getInstance();try{if(mc.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen intro){intro.onClose();return;}if(mc.level==null||mc.player==null||mc.getOverlay()!=null)return;mc.getToasts().clear();need(++ticks<(GALLERY?inventory.size()*130:2400),"bounded carousel");if(!mc.level.hasChunkAt(POSITION))return;if(screen==null){
             if(GALLERY){
                 if(mc.getWindow().getGuiScaledWidth()!=427 || mc.getWindow().getGuiScaledHeight()!=240){
                     mc.getWindow().setWindowed(854,480);mc.options.guiScale().set(2);mc.resizeDisplay();
                 }
                 try { create(mc); }
-                catch (Exception | AssertionError unavailable) { NativeDialogGallery.missing(mc,inventory.get(index).type,unavailable); nextGallery(mc); }
+                catch (Exception | AssertionError unavailable) { NativeDialogGallery.missing(mc,inventory.get(index).key(),unavailable); nextGallery(mc); }
             } else create(mc);
             return;
         }if(++settle>=4)capture=true;}catch(Throwable failure){done=true;failure.printStackTrace();System.out.println("[vandorlabs][dialog-parity] FAIL "+failure);mc.stop();}}
@@ -237,7 +250,7 @@ public final class NativeDialogParityChecks {
                     System.out.println("[vandorlabs][dialog-parity] client PASS adapter placement");client.stop();
                 }
                 return; }
-            try { if(!NativeDialogGallery.page(client,screen,observed.tabs()))nextGallery(client); }
+            try { if(!NativeDialogGallery.page(client,screen,inventory.get(index).key(),observed.tabs()))nextGallery(client); }
             catch(Exception problem){ NativeDialogGallery.missing(client,screen.getClass().getName(),problem); nextGallery(client); }
             return;
         }

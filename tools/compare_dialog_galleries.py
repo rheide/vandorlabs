@@ -22,7 +22,7 @@ FAMILIES = {
     'Plate': 'PressurePlate', 'Port': 'ResourcePort', 'Programmer': 'Programmer',
     'Propulsion': 'Propulsion', 'Rack': 'ModuleRack', 'Ramp': 'RampController',
     'Screen': 'AnimatedScreenSelector', 'Seat': 'ProgrammableChair', 'Segmented': 'SegmentedDoor',
-    'Storage': 'ProgrammableStorage', 'Surface': 'ProgrammableSurface', 'Track': 'Track',
+    'Storage': 'ProgrammableWall-programmable_storage', 'Surface': 'ProgrammableSurface', 'Track': 'Track',
     'Trapdoor': 'ProgrammableTrapdoor', 'Turntable': 'Turntable', 'VehicleController': 'VehicleController',
     'Waypoint': 'Autopilot', 'Wireless': 'WirelessRedstone', 'Transmitter': 'TransmitterItem',
 }
@@ -93,6 +93,23 @@ def main():
     for family, forge in FAMILIES.items():
         targets = native.pop(('' if family == 'Transmitter' else 'Native') + family + 'Screen', [])
         grouped.append((forge, list(pair(source.pop('Gui' + forge, []), targets))))
+    for name in list(native):
+        family, separator, owner = name.partition('-')
+        if not separator:
+            continue
+        if family == 'NativeCubeScreen' or owner == 'programmable_diagonal_glass':
+            counterpart = 'GuiProgrammableWall-' + owner
+        elif owner == 'programmable_half_input':
+            counterpart = 'GuiProgrammableInput'
+        elif owner == 'programmable_half_console':
+            counterpart = 'GuiProgrammableHalfConsole-' + owner
+        elif owner == 'programmable_display_arm':
+            counterpart = 'GuiAnimatedScreenSelector-' + owner
+        elif owner == 'battery_block':
+            counterpart = 'GuiResourcePort-' + owner
+        else:
+            continue
+        grouped.append((owner, list(pair(source.pop(counterpart, []), native.pop(name)))))
     for name, rows in source.items():
         grouped.append((name, list(pair(rows, []))))
     for name, rows in native.items():
