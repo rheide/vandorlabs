@@ -1,8 +1,12 @@
 package com.vandorlabs.neoforge.builders.client;
 
 import com.vandorlabs.neoforge.builders.*;
+import com.vandorlabs.neoforge.client.NativeDialogWidgets;
 import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.ui.DialogInput;
+import com.vandorlabs.ui.DialogControl;
+import com.vandorlabs.ui.DialogPage;
+import com.vandorlabs.ui.SynthesisDialog;
 import com.vandorlabs.animation.VisualClock;
 import com.mojang.math.Axis;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -25,6 +29,7 @@ public final class NativeBuilderScreen extends AbstractContainerScreen<NativeBui
  private com.vandorlabs.ui.SynthesisDialog.Layout layout=new com.vandorlabs.ui.SynthesisDialog.Layout(true);
  private static final String[] IDS=NativeBuilderProducts.IDS,NAMES=NativeBuilderProducts.NAMES;
  private final Map<Integer,Button> buttons=new LinkedHashMap<>();private final VisualClock clock=new VisualClock();private int page,activation,displayedMode=-1,displayedChoices=-1;private EditBox channels;private String error="";
+ private DialogPage controls;
  private int recipeScroll,recipeCount,dragOffset;
  private boolean dragging;
  private int maximum(){return DialogInput.maxScroll(recipeCount,layout.visibleRows());}
@@ -42,35 +47,49 @@ public final class NativeBuilderScreen extends AbstractContainerScreen<NativeBui
  @Override protected void init(){layout=com.vandorlabs.ui.SynthesisDialog.layout(width,height);imageWidth=layout.width;imageHeight=layout.height;super.init();rebuild();}
  private void positionSlots(){menu.page(page);for(int i=0;i<menu.slots.size();i++){var slot=(com.vandorlabs.neoforge.mixin.NativeSlotPositionAccess)(Object)menu.slots.get(i);boolean hidden=page!=0||menu.digitizing()&&i==1;slot.vandorlabs$slotX(hidden?-10000:layout.slotX(i,menu.digitizing()));slot.vandorlabs$slotY(hidden?-10000:layout.slotY(i));}}
  @Override protected void containerTick(){super.containerTick();if(displayedMode!=menu.value(9)||displayedChoices!=menu.value(10))rebuild();}
- private void button(int id,int x,int y,int w,String text){
-  boolean recipe=page==0&&id>=0&&id<designs();
-  Button button;if(id==100||id==101)button=new com.vandorlabs.neoforge.client.NativeDialogTabButton(leftPos+x,topPos+y,w,20,Component.literal(text),b->action(id,1));
-  else button=new Button(leftPos+x,topPos+y,w,recipe?layout.rowHeight:20,Component.literal(text),b->action(id,1),java.util.function.Supplier::get){@Override protected void renderWidget(GuiGraphics g,int mx,int my,float partial){if(recipe){if(menu.value(0)==id)g.fill(getX()+2,getY(),getX()+getWidth()-2,getY()+layout.rowHeight-2,0xff345166);g.drawString(font,font.plainSubstrByWidth(getMessage().getString(),getWidth()-20),getX()+6,getY()+(layout.rowHeight-8)/2,menu.value(0)==id?0xffffff:0xb6c2cd,false);}else{int edge=isHovered()?0xffa4d4e8:0xff607c8c;g.fill(getX(),getY(),getX()+getWidth(),getY()+getHeight(),isHovered()?0xff354958:0xff24323e);g.fill(getX(),getY(),getX()+getWidth(),getY()+1,edge);g.fill(getX(),getY()+getHeight()-1,getX()+getWidth(),getY()+getHeight(),edge);g.fill(getX(),getY(),getX()+1,getY()+getHeight(),edge);g.fill(getX()+getWidth()-1,getY(),getX()+getWidth(),getY()+getHeight(),edge);g.drawCenteredString(font,getMessage(),getX()+getWidth()/2,getY()+6,0xffe0e8ec);}}};buttons.put(id,button);addRenderableWidget(button);
+ private void recipe(int id,int row,int width,String label){
+  var button=new Button(leftPos+layout.listLeft,topPos+layout.listTop+row*layout.rowHeight,width,layout.rowHeight,
+          Component.literal(label),widget->action(id,1),java.util.function.Supplier::get){
+   @Override protected void renderWidget(GuiGraphics graphics,int mouseX,int mouseY,float partial){
+    boolean selected=menu.value(0)==id;
+    if(selected)graphics.fill(getX()+2,getY(),getX()+getWidth()-2,getY()+layout.rowHeight-2,0xff345166);
+    graphics.drawString(font,font.plainSubstrByWidth(getMessage().getString(),getWidth()-20),getX()+6,
+            getY()+(layout.rowHeight-8)/2,selected?0xffffff:0xb6c2cd,false);
+   }
+  };
+  buttons.put(id,addRenderableWidget(button));
  }
 
  private boolean press(){return menu.tile.press();}private boolean tower(){return menu.tile.synthesis();}private String machine(){return menu.tile.design().id();}
  private int designs(){return tower()?NativeBuilderProducts.MAX_TOWER_PRODUCT+1:NativeBuilderProducts.parts(machine()).size();}private ItemStack blockPreview(){return menu.digitizing()?(menu.tile.visual().processing()?menu.tile.visual().input():menu.contents().getItem(0)):menu.tile.recipeTemplate();}private String name(int i){return !tower()?NativeBuilderProducts.partResult(machine(),i).getHoverName().getString():i< NAMES.length?NAMES[i]:i==NativeSynthesisRuntime.DYNAMIC?"Block → Output":NativeBuilderProducts.result(i).getHoverName().getString();}
  private String receiving(){return channels==null?menu.tile.channels().toString():channels.getValue();}
- private void rebuild(){positionSlots();displayedMode=menu.value(9);displayedChoices=menu.value(10);String draft=receiving();clearWidgets();buttons.clear();channels=null;button(100,12,32,layout.tabWidth(),"Production");button(101,layout.secondTabX(),32,layout.tabWidth(),"Redstone");buttons.get(100+page).active=false;
-  if(page==0){
-   var entries=new ArrayList<Integer>();
-   for(int order=0;order<designs();order++){
-    int index=press()?(order+1)%designs():order;
-    if(!press()&&!tower()||(displayedChoices&(1<<index))!=0)entries.add(index);
+ private void rebuild(){
+  positionSlots();displayedMode=menu.value(9);displayedChoices=menu.value(10);String draft=receiving();
+  clearWidgets();buttons.clear();channels=null;
+  controls=SynthesisDialog.controls(layout,leftPos,topPos,page==1,tower(),menu.digitizing(),activation,draft);
+  for(var control:controls.controls()){
+   if(control.kind==DialogControl.Kind.FIELD){
+    channels=addRenderableWidget(NativeDialogWidgets.field(control,font,ChannelList.MAX_TEXT_LENGTH));
+    channels.setResponder(value->sendRedstone());
+   }else if(control.kind==DialogControl.Kind.TAB||control.kind==DialogControl.Kind.BUTTON){
+    buttons.put(control.id,addRenderableWidget(NativeDialogWidgets.button(control,widget->action(control.id,1))));
    }
-   recipeCount=entries.size();recipeScroll=Math.clamp(recipeScroll,0,maximum());
-   int rowWidth=layout.listRight-layout.listLeft-(maximum()>0?8:0);
-   for(int row=0;row<layout.visibleRows()&&recipeScroll+row<recipeCount;row++){
-    int index=entries.get(recipeScroll+row);button(index,layout.listLeft,layout.listTop+row*layout.rowHeight,rowWidth,name(index));
-   }
-   if(tower())button(102,120,3,112,"Mode: "+(menu.digitizing()?"Digitize":"Synthesize"));
   }
-  else{button(10,layout.listLeft,layout.receiverY()+42,layout.receiverWidth(),"Activation: "+activationName());channels=new EditBox(font,leftPos+layout.listLeft,topPos+layout.receiverY()+12,layout.receiverWidth(),18,Component.literal("Receive channels (blank = local)"));channels.setMaxLength(ChannelList.MAX_TEXT_LENGTH);channels.setValue(draft);addRenderableWidget(channels);}
+  if(page!=0)return;
+  var entries=new ArrayList<Integer>();
+  for(int order=0;order<designs();order++){
+   int index=press()?(order+1)%designs():order;
+   if(!press()&&!tower()||(displayedChoices&(1<<index))!=0)entries.add(index);
+  }
+  recipeCount=entries.size();recipeScroll=Math.clamp(recipeScroll,0,maximum());
+  int rowWidth=layout.listRight-layout.listLeft-(maximum()>0?8:0);
+  for(int row=0;row<layout.visibleRows()&&recipeScroll+row<recipeCount;row++){
+   int index=entries.get(recipeScroll+row);recipe(index,row,rowWidth,name(index));
+  }
  }
- private String activationName(){return com.vandorlabs.ui.RedstoneActivation.label(activation); }
  private boolean sendRedstone(){if(channels==null)return true;var parsed=ChannelList.parse(channels.getValue());channels.setTextColor(parsed==null?0xff7777:0xe0e0e0);if(parsed==null){error="Invalid receiving channels";return false;}error="";PacketDistributor.sendToServer(new NativeBuilderPayload(new NativeBuilderEdit(menu.containerId,menu.tile.getBlockPos(),1,activation,parsed)));return true;}
- public void action(int id,int direction){if(id==99){onClose();return;}if(id==102){minecraft.gameMode.handleInventoryButtonClick(menu.containerId,menu.digitizing()?0:1);return;}if(id==100||id==101){if(!sendRedstone())return;page=id-100;rebuild();return;}if(page==0&&id>=0&&id<designs()){PacketDistributor.sendToServer(new NativeBuilderPayload(new NativeBuilderEdit(menu.containerId,menu.tile.getBlockPos(),0,id,ChannelList.EMPTY)));return;}if(id==10){activation=Math.floorMod(activation+(direction<0?-1:1),3);sendRedstone();rebuild();}}
- @Override public boolean mouseClicked(double x,double y,int button){if(button==0&&page==0&&maximum()>0&&insideList(x,y)&&x>=trackX()){dragOffset=y>=thumbTop()&&y<thumbTop()+thumbHeight()?(int)y-thumbTop():thumbHeight()/2;dragging=true;return mouseDragged(x,y,button,0,0);}if(button==1&&page==0){for(int i=0;i<designs();i++)if(buttons.containsKey(i)&&buttons.get(i).isMouseOver(x,y)){action(i,1);return true;}}if(button==1&&buttons.containsKey(102)&&buttons.get(102).isMouseOver(x,y)){action(102,-1);return true;}if(button==1&&page==1&&buttons.containsKey(10)&&buttons.get(10).isMouseOver(x,y)){action(10,-1);return true;}return super.mouseClicked(x,y,button);}
+ public void action(int id,int direction){if(id==99){onClose();return;}if(id==SynthesisDialog.MODE){minecraft.gameMode.handleInventoryButtonClick(menu.containerId,menu.digitizing()?0:1);return;}if(id==SynthesisDialog.PRODUCTION||id==SynthesisDialog.REDSTONE){if(!sendRedstone())return;page=id==SynthesisDialog.PRODUCTION?0:1;rebuild();return;}if(page==0&&id>=0&&id<designs()){PacketDistributor.sendToServer(new NativeBuilderPayload(new NativeBuilderEdit(menu.containerId,menu.tile.getBlockPos(),0,id,ChannelList.EMPTY)));return;}if(id==SynthesisDialog.ACTIVATION){activation=Math.floorMod(activation+(direction<0?-1:1),3);buttons.get(id).setMessage(Component.literal(SynthesisDialog.activationLabel(activation)));sendRedstone();}}
+ @Override public boolean mouseClicked(double x,double y,int button){if(button==0&&page==0&&maximum()>0&&insideList(x,y)&&x>=trackX()){dragOffset=y>=thumbTop()&&y<thumbTop()+thumbHeight()?(int)y-thumbTop():thumbHeight()/2;dragging=true;return mouseDragged(x,y,button,0,0);}if(button==1&&page==0){for(int i=0;i<designs();i++)if(buttons.containsKey(i)&&buttons.get(i).isMouseOver(x,y)){action(i,1);return true;}}if(button==1&&buttons.containsKey(SynthesisDialog.MODE)&&buttons.get(SynthesisDialog.MODE).isMouseOver(x,y)){action(SynthesisDialog.MODE,-1);return true;}if(button==1&&page==1&&buttons.containsKey(SynthesisDialog.ACTIVATION)&&buttons.get(SynthesisDialog.ACTIVATION).isMouseOver(x,y)){action(SynthesisDialog.ACTIVATION,-1);return true;}return super.mouseClicked(x,y,button);}
  @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){
   if(dragging){moveRecipes(DialogInput.scrollForDrag((int)y,trackTop(),trackHeight(),thumbHeight(),maximum(),dragOffset));return true;}
   return super.mouseDragged(x,y,button,dx,dy);
@@ -97,8 +116,12 @@ public final class NativeBuilderScreen extends AbstractContainerScreen<NativeBui
    int cost=menu.selectedRfCost();
    if(cost>0)g.drawString(font,String.format(Locale.ROOT,menu.digitizing()?"Scan: %,d RF":"Cost: %,d RF",cost),leftPos+layout.previewLeft+4,topPos+layout.previewTop+3,0xa9e6d4,false);
   }else{
-   g.drawString(font,"Receive channels (blank = local)",leftPos+layout.listLeft,topPos+layout.receiverY(),0xdae8f0,false);
-   if(!layout.compact){g.drawString(font,error.isEmpty()?"Physical Redstone or any receiving channel.":error,leftPos+layout.listLeft,topPos+176,error.isEmpty()?0x9baab3:0xff7777,false);g.drawString(font,"A disabled builder keeps its current build.",leftPos+layout.listLeft,topPos+189,0xa7b3c0,false);}
+   for(var control:controls.controls()){
+    if(control.kind!=DialogControl.Kind.LABEL)continue;
+    boolean invalid=control.id==SynthesisDialog.REDSTONE_HELP&&!error.isEmpty();
+    g.drawString(font,invalid?error:control.label,control.x,control.y,
+            invalid?0xff7777:control.id==SynthesisDialog.RECEIVE_LABEL?0xdae8f0:0xa7b3c0,false);
+   }
   }
   if(page==0){String[] labels={menu.digitizing()?"Input":com.vandorlabs.ui.SynthesisDialog.inputLabel(menu.tile.design().id()),"Output","Chip"};int[] labelSlots={0,1,3};for(int i=0;i<labels.length;i++)if(!(menu.digitizing()&&labelSlots[i]==1))g.drawString(font,labels[i],leftPos+layout.slotX(labelSlots[i],menu.digitizing())-3,topPos+layout.machineY-12,0xdae8f0,false);
   for(int i=0;i<menu.slots.size();i++){if(!menu.slots.get(i).isActive())continue;int x=leftPos+layout.slotX(i,menu.digitizing()),y=topPos+layout.slotY(i);g.fill(x-1,y-1,x+17,y+17,0xff67727e);g.fill(x,y,x+16,y+16,0xff0b1017);}

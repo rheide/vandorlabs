@@ -1,6 +1,11 @@
 package com.vandorlabs.ui;
+
+import static com.vandorlabs.ui.DialogControl.Kind.*;
+
 /** Authoritative Source layout, with a compact form for minimum GUI sizes. */
 public final class SynthesisDialog {
+ public static final int PRODUCTION=100, REDSTONE=101, MODE=102, ACTIVATION=10, RECEIVE=40;
+ public static final int RECEIVE_LABEL=103, REDSTONE_HELP=104, PAUSE_HELP=105;
  public static final String CATALOG_CHIP_TOOLTIP="Insert Catalog Chip to load designs";
  public static String inputLabel(String machine){return "assembly_press".equals(machine)?"Ingot":"Block";}
  public static String inputTooltip(String machine){return "assembly_press".equals(machine)?"Programmable Matter Ingots":"Programmable Matter Blocks";}
@@ -10,6 +15,25 @@ public final class SynthesisDialog {
  public static final int MACHINE_SLOTS=7,PLAYER_START=7,SLOT_COUNT=43;
  public static Layout layout(int screenWidth,int screenHeight){return new Layout(screenHeight<314,screenWidth<420);}
  public static String rfTooltip(int energy,int capacity){return String.format(java.util.Locale.ROOT,"%,d / %,d RF",Math.max(0,energy),Math.max(0,capacity));}
+ public static DialogPage controls(Layout layout,int left,int top,boolean redstone,boolean tower,boolean digitize,
+                                   int activation,String channels){
+  DialogPage.Builder page=new DialogPage.Builder();
+  page.add(PRODUCTION,TAB,left+12,top+32,layout.tabWidth(),20,"Production",redstone);
+  page.add(REDSTONE,TAB,left+layout.secondTabX(),top+32,layout.tabWidth(),20,"Redstone",!redstone);
+  if(redstone){
+   int x=left+layout.listLeft,y=top+layout.receiverY(),width=layout.receiverWidth();
+   page.add(RECEIVE_LABEL,LABEL,x,y,width,9,"Receive channels (blank = local)",true);
+   page.add(RECEIVE,FIELD,x,y+12,width,18,channels,true);
+   page.add(ACTIVATION,BUTTON,x,y+42,width,20,activationLabel(activation),true);
+   if(!layout.compact){
+    page.add(REDSTONE_HELP,LABEL,x,top+180,width,9,"Physical Redstone or any receiving channel.",true);
+    page.add(PAUSE_HELP,LABEL,x,top+193,width,9,"A disabled machine keeps its current build.",true);
+   }
+  }else if(tower)page.add(MODE,BUTTON,left+120,top+3,112,20,modeLabel(digitize),true);
+  return page.build();
+ }
+ public static String activationLabel(int activation){return "Activation: "+RedstoneActivation.label(activation);}
+ public static String modeLabel(boolean digitize){return "Mode: "+(digitize?"Digitize":"Synthesize");}
  public static final class Layout {
   public final boolean compact,narrow;
   public final int width,height,machineY,topSlotY,moduleTop,inventoryY,hotbarY,inventoryX,previewLeft,previewRight,previewTop,previewBottom;
