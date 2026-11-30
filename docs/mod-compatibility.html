@@ -20,7 +20,10 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 .platform-filter{display:flex;align-items:center;gap:.5rem;margin-top:1rem;font-weight:650}
 .platform-filter[hidden]{display:none}
 .platform-filter select{font:inherit;padding:.2rem}
-#tool-compatibility td{text-align:left;font-size:inherit;font-weight:400}
+#tool-compatibility + .matrix table{min-width:46rem}
+#tool-compatibility + .matrix thead th{width:37%}
+#tool-compatibility + .matrix thead th:first-child{width:26%}
+#tool-compatibility + .matrix td{text-align:left;font-size:inherit;font-weight:400}
 </style></head><body><main><h1>Mod compatibility</h1>
 <label class="page-versions">Version <select data-version-page="mod-compatibility.html"><option value="master">Latest (master)</option></select></label>
 <p><a data-handbook href="https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/index.html">Player handbook</a> · Vandor Labs 3.1 · <a href="#forge-content">Forge 1.12.2</a> · <a href="#neoforge-content">NeoForge 1.21.1</a> · <a href="#tool-compatibility">Tools and maps</a></p>
@@ -582,12 +585,12 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <div class="matrix" role="region" aria-label="Tools, maps and rendering compatibility" tabindex="0"><table>
 <caption>Tool integrations by platform</caption>
 <thead><tr><th scope="col">Mod</th><th scope="col">Forge 1.12.2</th><th scope="col">NeoForge 1.21.1</th></tr></thead><tbody>
-<tr><th scope="row">Better Builder’s Wands</th><td>Wand placement preserves settings, including both cells of doors and chairs.</td><td>No dedicated integration.</td></tr>
+<tr><th scope="row">Better Builder’s Wands</th><td>Wand placement preserves settings, including both cells of doors and chairs.</td><td><a href="https://modrinth.com/project/u2NJ7rzu/version/wYnj2tM3">Construction Wands Revived</a> is available. Vandor settings cloning requires a dedicated adapter.</td></tr>
 <tr><th scope="row">Dynmap</th><td>Renders Vandor blocks with their selected artwork.</td><td>Experimental renderer work.</td></tr>
 <tr><th scope="row">JEI</th><td>Vandor machine recipes and creative-catalog filtering.</td><td>Vandor machine recipes.</td></tr>
 <tr><th scope="row">JourneyMap</th><td>Cruise coordinates, waypoints and cockpit-relative beacon labels. Teleporting releases the rider.</td><td>See the current release notes for the native waypoint integration.</td></tr>
 <tr><th scope="row">OptiFine</th><td>HD U G5 and Complementary Unbound 5.6.1.</td><td>Use the platform’s supported rendering stack.</td></tr>
-<tr><th scope="row">Waila / Hwyla / Wawla</th><td>Selected finish and door motion tooltips.</td><td>No dedicated integration.</td></tr>
+<tr><th scope="row">Waila / Hwyla / Wawla</th><td>Selected finish and door motion tooltips.</td><td><a href="https://modrinth.com/mod/jade/version/eYz2YBGT">Jade</a> is available. Vandor-specific tooltips require a dedicated adapter.</td></tr>
 <tr><th scope="row">WorldEdit</th><td>6.1.10 rotation for oriented Vandor blocks.</td><td>7.3.8 rotation for ordinary programmable doors, diagonal walls and propulsion wedges.</td></tr>
 </tbody></table></div>
 <p><a href="https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.md">Compatibility guides</a></p>

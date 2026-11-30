@@ -13,6 +13,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -72,9 +73,12 @@ public final class NativeVehiclePipez {
     }
 
     public static boolean tickHeld(BlockEntity tile) {
-        return supports(tile) && tile.getLevel() instanceof ServerLevel world
-                && (NativeVehicleTransfer.holdsTerrain(world, tile.getBlockPos())
-                || NativeVehicleTransfer.preparingTerrain(world, tile.getBlockPos()));
+        return terrainHeld(tile.getLevel(), tile.getBlockPos(), tile.getBlockState());
+    }
+
+    public static boolean terrainHeld(Level level, BlockPos pos, BlockState state) {
+        return supports(state) && level instanceof ServerLevel world
+                && (NativeVehicleTransfer.holdsTerrain(world, pos) || NativeVehicleTransfer.preparingTerrain(world, pos));
     }
 
     static void requireComplete(NativeRawCell cell, Map<BlockPos, NativeRawCell> cells) {

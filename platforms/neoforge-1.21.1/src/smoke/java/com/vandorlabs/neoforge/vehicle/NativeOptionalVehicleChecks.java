@@ -1,6 +1,7 @@
 package com.vandorlabs.neoforge.vehicle;
 
 import com.mojang.authlib.GameProfile;
+import com.vandorlabs.appliance.ApuRules;
 import com.vandorlabs.neoforge.apu.NativeApuBindings;
 import com.vandorlabs.neoforge.apu.NativeApuState;
 import com.vandorlabs.neoforge.compat.NativeOptionalTransferSamples;
@@ -13,6 +14,7 @@ import com.vandorlabs.neoforge.seating.NativeSeatBlock;
 import com.vandorlabs.neoforge.seating.NativeSeatKind;
 import com.vandorlabs.neoforge.transfer.NativeCellTransactions;
 import com.vandorlabs.neoforge.transfer.NativeTransferHolds;
+import com.vandorlabs.redstone.ChannelList;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.LinkedHashMap;
@@ -186,6 +188,14 @@ public final class NativeOptionalVehicleChecks {
                 Direction.EAST), Block.UPDATE_KNOWN_SHAPE);
         world.setBlock(APU, NativeApuBindings.BLOCK.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING,
                 Direction.NORTH), Block.UPDATE_KNOWN_SHAPE);
+        // Measure transfer independently of fuel burned by the generator.
+        var registries = world.registryAccess();
+        var generator = world.getBlockEntity(APU);
+        var saved = generator.saveWithoutMetadata(registries);
+        var configuration = NativeApuState.read(saved, registries);
+        configuration.configure(new NativeApuState.Settings(ApuRules.OFF, ChannelList.EMPTY, ChannelList.EMPTY, ChannelList.EMPTY));
+        configuration.write(saved, registries);
+        generator.loadWithComponents(saved, registries);
         var initial = NativeOptionalTransferSamples.state("pipez:fluid_pipe");
         var block = initial.getBlock();
         world.setBlock(PIPE, initial, Block.UPDATE_ALL);

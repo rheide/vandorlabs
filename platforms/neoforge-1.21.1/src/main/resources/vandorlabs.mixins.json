@@ -33,6 +33,7 @@
     "NativeMekanismTankTransferGuard",
     "NativeGearTickGuard",
     "optional.NativeMekanismVehicleEscrow",
+    "optional.NativePipezVehicleConnections",
     "optional.NativePipezVehicleEscrow",
     "optional.NativeRftoolsCellEscrow",
     "optional.NativeRftoolsCellInventoryEscrow",

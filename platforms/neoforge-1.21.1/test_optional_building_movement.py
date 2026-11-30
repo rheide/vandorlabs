@@ -28,7 +28,11 @@ def main():
     out = Path(artifact_directory(prefix='optional-building-movement-', dir=base))
     frozen = snapshot(out, 'before')
     fixtures = dict(OPTIONAL_MOD_FIXTURES)
-    if args.focus in (None, 'vehicle'):
+    if args.focus == 'client':
+        hatch_mod = ('mcwtrpdoors' if args.macaw_hatch else
+                     'immersiveengineering' if args.engineering_hatch else 'industrialrenewal')
+        fixtures = {hatch_mod: fixtures[hatch_mod]}
+    elif args.focus in (None, 'vehicle'):
         fixtures['pipez'] = ('pipez-neoforge-1.21.1-1.2.31.jar',
                              '9b37e922443ea3452daeacbfba4bcf69de07692183c4ee09f1d1e82c9fc5cc5f')
     properties = optional_properties(out, args.optional_mods_dir, fixtures)
