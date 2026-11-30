@@ -17,7 +17,7 @@ public final class NativeVehicleClient {
     @SubscribeEvent public static void sendControls(ClientTickEvent.Post event) {
         var mc = Minecraft.getInstance();
         if (mc.player == null || !(mc.player.getVehicle() instanceof NativeGroundVehicle craft) || !craft.admitted()
-                || !craft.isPilot(mc.player) && craft.mode() != NativeGroundVehicle.FLIGHT) return;
+                || (!craft.isPilot(mc.player) && craft.mode() != NativeGroundVehicle.FLIGHT)) return;
         var bindings = mc.options;
         int keys = 0;
         if (mc.screen == null) {
@@ -36,7 +36,7 @@ public final class NativeVehicleClient {
         if (!event.isUseItem() || event.getHand() != InteractionHand.MAIN_HAND) return;
         var player = Minecraft.getInstance().player;
         if (player == null || !(player.getVehicle() instanceof NativeGroundVehicle craft) || !craft.admitted()
-                || !craft.isPilot(player) && !craft.walkingInCabin(player) || !craft.pointsAtMountedControl(player)) return;
+                || (!craft.isPilot(player) && !craft.walkingInCabin(player)) || !craft.pointsAtMountedControl(player)) return;
         event.setCanceled(true);
         event.setSwingHand(true);
         PacketDistributor.sendToServer(new NativeVehicleInput(craft.getId(), NativeVehicleInput.USE));

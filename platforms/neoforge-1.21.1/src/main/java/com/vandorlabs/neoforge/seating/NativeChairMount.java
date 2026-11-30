@@ -63,6 +63,8 @@ public final class NativeChairMount extends Entity {
     @Override protected boolean canAddPassenger(Entity passenger){return !inert&&getPassengers().isEmpty();}
     @Override public boolean canBeCollidedWith(){return false;}@Override public boolean isPushable(){return false;}
     @Override public void tick(){super.tick();if(level().isClientSide)return;if(inert){ejectPassengers();return;}var at=chairPos();if(at==null||!level().hasChunkAt(at)){ejectPassengers();discard();return;}
+        if(level() instanceof net.minecraft.server.level.ServerLevel world
+            && com.vandorlabs.neoforge.vehicle.NativeVehicleTransfer.holdsTerrain(world, at)) return;
         if(!(level().getBlockEntity(at) instanceof NativeChairEntity owner)||owner.inert()||NativeSeatBlock.proxy(owner.getBlockState())){ejectPassengers();discard();return;}if(!((NativeSeatBlock)owner.getBlockState().getBlock()).complete(level(),at)){if(owner.kind()==NativeSeatKind.PILOT&&NativeSeatBlock.loaded(level(),at.above())&&level().getBlockState(at.above()).isAir()){NativeSeatUpdates.queue(owner);}else {ejectPassengers();discard();return;}}
         if(tickCount>5&&getPassengers().isEmpty()){discard();return;}var offset=owner.cushionOffset();
         if(Math.abs(entityData.get(HEIGHT)-offset.y)>1e-6||getYRot()!=owner.yaw()

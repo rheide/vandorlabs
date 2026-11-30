@@ -458,6 +458,7 @@ public final class NativeVehicleTransfer {
         Future<Void> retirement;
         boolean retirementRollback;
         Map<UUID, BlockPos> riders = Map.of();
+        CompoundTag riderAssignments = new CompoundTag();
         Rotation riderRotation = Rotation.NONE;
         Future<Void> riderCheckpoint;
         boolean riderCheckpointRollback;
@@ -660,8 +661,8 @@ public final class NativeVehicleTransfer {
         var receipt = new Receipt(parking, new ActorReceipt(original, position), null, null, null, occupied, held)
             .withArmPayloads(registries);
         if (occupiedSeats) {
-            receipt.riders = NativeVehicleRiderTransfer.read(encoded.getCompound(NativeVehicleRiderTransfer.RIDERS),
-                saved, occupied, header.root(), rotation, parking);
+            receipt.riderAssignments = encoded.getCompound(NativeVehicleRiderTransfer.RIDERS).copy();
+            receipt.riders = NativeVehicleRiderTransfer.read(receipt.riderAssignments, saved, occupied, header.root(), rotation, parking);
             receipt.riderRotation = rotation;
         }
         return receipt;
@@ -901,7 +902,7 @@ public final class NativeVehicleTransfer {
                     throw new IllegalArgumentException("The vehicle or its owner changed before parking");
                 }
                 craft = current;
-                if (receipt.coupled == null && !receipt.riders.keySet().equals(riderIdentities(current.liveSeatAssignments())))
+                if (receipt.coupled == null && !receipt.riderAssignments.equals(current.liveSeatAssignments()))
                     throw new IllegalArgumentException("The occupied vehicle seats changed before parking");
                 if (receipt.coupled != null) {
                     requirePermission(world, header, actor, receipt.coupler);
@@ -958,8 +959,7 @@ public final class NativeVehicleTransfer {
                 return;
             }
             if (!receipt.placesTerrain) {
-                if (receipt.coupled == null && (!receipt.riders.keySet().equals(riderIdentities(
-                        NativeVehicleRiderTransfer.stationary(world, receipt.occupied, root)))
+                if (receipt.coupled == null && (!receipt.riderAssignments.equals(NativeVehicleRiderTransfer.stationary(world, receipt.occupied, root))
                         || !receipt.riders.isEmpty() && !NativeVehicleRiderTransfer.permitsAssembly(world,
                             loadActor(world, receipt.original.tag()), receipt.riders)))
                     throw new IllegalArgumentException("The occupied stationary chairs or Pilot Seat permission changed");
@@ -1179,6 +1179,13 @@ public final class NativeVehicleTransfer {
         var result = new HashSet<UUID>();
         for (var id : seats.getAllKeys()) result.add(UUID.fromString(id));
         return result;
+    }
+
+    private static boolean sameActor(ActorReceipt actor, NativeGroundVehicle craft, CompoundTag marker, Receipt transfer) {
+        if (transfer.riders.isEmpty()) return sameActor(actor, craft, marker);
+        if (!craft.getPassengers().stream().allMatch(rider -> rider instanceof ServerPlayer
+                && transfer.riders.containsKey(rider.getUUID()))) return false;
+        return craft.snapshot() != null && craft.getUUID().equals(actor.identity()) && actorDataMatches(actor, save(craft), marker);
     }
 
     private static boolean sameActor(ActorReceipt receipt, NativeGroundVehicle craft, CompoundTag marker) {

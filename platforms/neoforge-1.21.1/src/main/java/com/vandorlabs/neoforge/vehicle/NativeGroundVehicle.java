@@ -673,6 +673,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     private ServerPlayer pilot() { return helm() instanceof ServerPlayer rider ? rider : null; }
 
+    NativeVehicleSeats.Seat seatAt(BlockPos root) { return seats.at(root); }
+
     public boolean walkingInCabin(Entity rider) { return cabin.walking(rider); }
 
     public Vec3 cabinFeet(Entity rider) { return cabin.feet(rider); }
@@ -751,6 +753,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     void releaseVacantFlightSeats() {
+        cabin.retainOccupied();
         var occupied = new CompoundTag();
         var assignments = entityData.get(SEAT_ASSIGNMENTS);
         for (var rider : getPassengers()) {
@@ -770,11 +773,13 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             cabin.remove(rider);
             assignSeat(rider, null);
         }
-        if (wasPilot) {
-            keys = appliedKeys = 0;
-            deferredKeys = -1;
-            inputAt = Long.MIN_VALUE;
-        }
+        if (wasPilot) resetHelmInput();
+    }
+
+    private void resetHelmInput() {
+        keys = appliedKeys = 0;
+        deferredKeys = -1;
+        inputAt = Long.MIN_VALUE;
     }
 
     @Override public InteractionResult interact(Player actor, InteractionHand hand) {
@@ -1044,7 +1049,11 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             }
             return;
         }
-        if (mode() == FLIGHT && cabin.input(actor, mask) || actor != pilot()) return;
+        if (mode() == FLIGHT && cabin.input(actor, mask)) {
+            if (actor == pilot()) resetHelmInput();
+            return;
+        }
+        if (actor != pilot()) return;
         if (emergencyOwner == null) {
             int pendingAttitude = keys & ATTITUDE_INPUTS;
             if (flightPhase == CRUISE && pendingAttitude != 0 && pendingAttitude != (appliedKeys & ATTITUDE_INPUTS)
@@ -1868,7 +1877,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             publishAutonavigation();
             cruise.restore(saved.route);
             entityData.set(SEAT_ASSIGNMENTS, saved.seatAssignments);
-            cabin.restore(saved.cabin);
+            cabin.restore(saved.cabin, saved.seatAssignments);
             if (saved.route != null && saved.seatAssignments.getAllKeys().stream()
                     .anyMatch(key -> seats.at(BlockPos.of(saved.seatAssignments.getLong(key))).pilot())) {
                 awaitingPilotUntil = level().getGameTime() + 100;

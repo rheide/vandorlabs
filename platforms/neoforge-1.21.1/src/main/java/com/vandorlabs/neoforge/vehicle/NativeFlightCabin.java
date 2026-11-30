@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -49,6 +50,11 @@ final class NativeFlightCabin {
         if (walkers.isEmpty()) return;
         walkers.clear();
         publish();
+    }
+
+    void retainOccupied() {
+        if (walkers.keySet().removeIf(id -> craft.getPassengers().stream().noneMatch(rider -> rider.getUUID().equals(id))))
+            publish();
     }
 
     void remove(Entity rider) {
@@ -119,7 +125,9 @@ final class NativeFlightCabin {
             var seat = craft.assignedSeat(other);
             if (seat == null || craft.bodyAt(seat.root()) != section) continue;
             var standing = walkers.get(other.getUUID());
-            if (feet.distanceToSqr(standing == null ? seat.cushion() : standing.feet) < .36) return true;
+            var point = standing == null ? seat.cushion() : standing.feet;
+            var offset = feet.subtract(point);
+            if (Math.abs(offset.y) < 1.8 && offset.horizontalDistanceSqr() < .36) return true;
         }
         return false;
     }
@@ -149,6 +157,7 @@ final class NativeFlightCabin {
         double dx = (forward * look[0] - right * look[2]) * speed;
         double dz = (forward * look[2] + right * look[0]) * speed;
         var box = body(rider, walker.feet);
+        if (!hull.cabinClear(section, box.deflate(SLOP))) return walkers.remove(rider.getUUID()) != null;
         boolean grounded = hull.clipCabin(section, box, -.002, Y) > -.002;
         double dy = grounded && (keys & NativeVehicleInput.BRAKE) != 0 ? .42 : walker.vertical;
         double y = hull.clipCabin(section, box, dy, Y);
@@ -247,9 +256,16 @@ final class NativeFlightCabin {
 
     private void publish() { craft.publishCabin(save(false)); }
 
-    void restore(CompoundTag data) {
+    void restore(CompoundTag data, CompoundTag assignments) {
         walkers.clear();
         receive(data);
+        walkers.entrySet().removeIf(entry -> {
+            var seat = craft.seatAt(BlockPos.of(assignments.getLong(entry.getKey().toString())));
+            var p = entry.getValue().feet;
+            var body = new AABB(p.x - .3, p.y, p.z - .3, p.x + .3, p.y + 1.8, p.z + .3).deflate(SLOP);
+            int section = craft.bodyAt(seat.root());
+            return !craft.hull().cabinInside(section, body) || !craft.hull().cabinClear(section, body);
+        });
         publish();
     }
 }
