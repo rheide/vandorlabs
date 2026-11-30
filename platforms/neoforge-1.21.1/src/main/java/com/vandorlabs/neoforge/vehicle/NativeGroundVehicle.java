@@ -351,7 +351,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         }
         var pilotState = states.get(localPilot);
         var pilotPosition = NativeCarriedSeat.cushion(pilotState, seat);
-        var station = Set.copyOf(NativeCarriedSeat.cells(localPilot, pilotState));
+        var station = Set.copyOf(NativeCarriedSeat.cells(localPilot, pilotState, seat));
         addPilotCollision(states, station, seat, customCollision);
         var appearance = NativeVehicleVisual.project(blocks, level().registryAccess());
         var drive = new NativeVehiclePropulsion(blocks, level().registryAccess());
@@ -1195,7 +1195,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             clientApuCells = Set.copyOf(apus);
             clientEngineCells = Set.copyOf(engines);
             clientEngineCapacities = Map.copyOf(capacities);
-            pilotCells=Set.copyOf(NativeCarriedSeat.cells(seatAt,states.get(seatAt)));
+            pilotCells=Set.copyOf(NativeCarriedSeat.cells(seatAt,states.get(seatAt),seatData));
             addPilotCollision(states,pilotCells,seatData,customCollision);
             hull = new NativeVehicleHull(states, null, customCollision, NativeVehicleCanopies.collision(appearance.canopies()));
             var panels = new java.util.ArrayList<NativeVehicleStatus.Panel>();

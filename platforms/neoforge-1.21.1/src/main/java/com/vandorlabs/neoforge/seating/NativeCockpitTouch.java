@@ -128,6 +128,35 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
 
     private String configKey(int slot){return "NativeSeatSurface_"+surfaces[slot].id;}
 
+    static void project(NativeSeatKind kind,CompoundTag raw,CompoundTag output){
+        var faces=kind==NativeSeatKind.COCKPIT?COCKPIT:new Surface[]{CHAIR};
+        for(int slot=0;slot<faces.length;slot++){
+            String key="NativeSeatSurface_"+faces[slot].id;
+            if(raw.contains(key,Tag.TAG_COMPOUND)){
+                var source=raw.getCompound(key);
+                var visible=new CompoundTag();
+                visible.putInt("Artwork",source.getInt("Artwork"));
+                visible.putInt("Playback",source.getInt("Playback"));
+                visible.putInt("Speed",source.getInt("Speed"));
+                visible.putInt("Activation",0);
+                visible.putIntArray("Channels",new int[0]);
+                visible.putBoolean("Active",source.getBoolean("Active"));
+                output.put(key,visible);
+            }
+            key=kind==NativeSeatKind.COCKPIT&&slot<=CENTER
+                    ?slot==TOUCH?"NativeCockpitTouchRows":"NativeCockpitCenterRows"
+                    :"NativeSeatRows_"+faces[slot].id;
+            if(!raw.contains(key,Tag.TAG_COMPOUND))continue;
+            var controls=NativeScreenControls.read(raw.getCompound(key),faces[slot].monitor?6:3);
+            var rows=controls.rows().stream().map(row->new NativeScreenControls.Row(row.label(),ChannelList.EMPTY,
+                    row.slider(),row.pulse(),row.min(),row.max(),row.level(),java.util.Map.of(),ChannelList.EMPTY,
+                    row.active(),row.pulseUntil(),row.status())).toList();
+            var visible=new CompoundTag();
+            new NativeScreenControls(controls.enabled(),controls.title(),rows).write(visible);
+            output.put(key,visible);
+        }
+    }
+
     private boolean validArtwork(int slot,int artwork){
         return artwork<0||NativeScreenPickerPolicy.selectable(artwork,!monitor(slot));
     }

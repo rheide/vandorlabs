@@ -28,6 +28,8 @@ public final class NativeSnapshotPalette {
             tile.setLevel(level);
             // Older public Port projections were empty; their authored placement defaults still render.
             if(!projection.isEmpty()||!(tile instanceof NativeResourcePortEntity))tile.loadWithComponents(projection.copy(),level.registryAccess());
+            if(tile instanceof com.vandorlabs.neoforge.seating.NativeChairEntity seat
+                    &&com.vandorlabs.neoforge.seating.NativeCarriedSeat.supports(state))seat.prepareDetachedVisual(projection);
             if(tile instanceof com.vandorlabs.neoforge.shape.NativeWallEntity wall
                     && com.vandorlabs.neoforge.glass.NativeGlassDisplay.isDiagonal(state))
                 wall.publishGeometry(com.vandorlabs.neoforge.glass.NativeGlassDisplay.diagonalGeometry(state,projection),0);

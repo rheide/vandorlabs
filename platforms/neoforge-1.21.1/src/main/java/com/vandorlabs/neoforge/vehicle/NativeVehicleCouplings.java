@@ -112,8 +112,9 @@ final class NativeVehicleCouplings {
         queue.add(start);
         while (!queue.isEmpty()) {
             var at = queue.removeFirst();
-            var state = cells.get(at).state;
-            for (var part : NativeVehicleStructure.requiredParts(at, state))
+            var cell = cells.get(at);
+            var state = cell.state;
+            for (var part : NativeVehicleStructure.requiredParts(at, state, cell.tile()))
                 if (cells.containsKey(part) && seen.add(part)) queue.add(part);
             for (var side : Direction.values()) {
                 var next = at.relative(side);

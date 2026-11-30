@@ -151,11 +151,19 @@ public final class NativeChairEntity extends BlockEntity {
 
     private static final String SLIDE_ELAPSED="NativeSeatSlideElapsed";
     private NativeCockpitLift slide=NativeCockpitLift.DEPLOYED;
-    private boolean receivedSlide;
+    private boolean receivedSlide,detachedVisual;
     private double slideFrom,slideStarted,slidePressedAt=Double.NEGATIVE_INFINITY;
+
+    NativeCockpitLift slideTimeline(){return slide;}
+
+    public void prepareDetachedVisual(CompoundTag projection){
+        detachedVisual=true;
+        if(!readTouch(projection,true))inert=true;
+    }
 
     public double seatPosition(){
         if(level==null)return 0;
+        if(detachedVisual)return slide.retracted()?1:0;
         if(!level.isClientSide)return slide.at(level.getGameTime());
         return NativeCockpitLift.interpolate(slideFrom,slide.retracted(),(liftClock.getAsDouble()-slideStarted)/NativeCockpitLift.DURATION);
     }

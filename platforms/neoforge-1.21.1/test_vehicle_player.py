@@ -14,6 +14,7 @@ def main():
     parser.add_argument('--xvfb', action='store_true')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--taxi-axles', action='store_true', help='Measure a tricycle turn around its main axle')
+    mode.add_argument('--cockpit-seat', choices=['forward', 'withdrawn'], help='Drive and park from a settled Cockpit')
     mode.add_argument('--advanced-seat', action='store_true', help='Drive and park from the four-cell Advanced Pilot Chair')
     mode.add_argument('--emergency', action='store_true', help='Park from the carried Controller as its Creative owner')
     mode.add_argument('--vanilla-glass', action='store_true', help='carry and park clear, stained and tinted vanilla glass')
@@ -34,8 +35,9 @@ def main():
         properties.append('vandorlabs.vehicleVanillaGlass=true')
     if args.canopies:
         properties.append('vandorlabs.vehicleCanopies=' + args.canopies)
-    if args.advanced_seat:
-        properties.append('vandorlabs.vehicleAdvancedSeat=true')
+    if args.advanced_seat or args.cockpit_seat:
+        properties.append('vandorlabs.vehicleAdvancedSeat=true' if args.advanced_seat
+                          else 'vandorlabs.vehicleCockpitSeat=' + args.cockpit_seat)
         with TemporaryDirectory(prefix='advanced-pilot-candidate-') as temporary:
             directory = Path(temporary)
             candidate = snapshot(directory, 'before')

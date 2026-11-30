@@ -84,7 +84,7 @@ final class NativeVehicleScan {
                     + " at " + pos.toShortString() + ". " + invalid.getMessage(), invalid);
             }
             cells.add(cell);
-            for (var part : NativeVehicleStructure.requiredParts(pos, state)) {
+            for (var part : NativeVehicleStructure.requiredParts(pos, state, raw)) {
                 if (visited.add(part)) pending.add(part);
             }
             for (var part : NativeVehicleCanopies.links(cell, true)) {

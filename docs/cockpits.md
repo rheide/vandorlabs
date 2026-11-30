@@ -43,6 +43,12 @@ while it is retracted. Click a physical throttle to move it through its four
 positions. Aim the Configurizer at the throttle to edit its channel bank and
 limits or switch between one centered throttle and two independent throttles. The [seat-slide button](#moving-screens-and-exit-clearance) is directly behind the throttle slots.
 
+To use the Cockpit as a pilot station, place its complete footprint on a hull
+with a Vehicle Controller. Let the monitor bank and seat finish moving before
+assembling the vehicle. The seat can be forward or withdrawn for Taxi.
+Right-click the carried Cockpit to board. Parking restores the screen settings
+and the seat position, including the four reserved rear cells when withdrawn.
+
 The **Advanced Pilot Chair** offers height, numeric armrest sliders and an
 independent right touch panel. It can serve as the pilot station on a NeoForge vehicle. Its four cells and cushion height move with the hull. The **Yoke and Screen** can operate Redstone
 from its main display and touch panel. Open its editor with the Configurizer or
@@ -109,7 +115,7 @@ Press the small button between the right keyboard and right armrest to retract t
 
 ![Retracting cockpit screens](images/gallery/version-2.3/cockpit-screens.gif)
 
-On Forge and NeoForge, the button behind the throttle controls slides an installed Cockpit’s seat and both armrests one block backwards, leaving the console fixed. It checks the full rear sweep before moving and reserves the occupied rear cells until the seat has returned. The seated player and camera follow the same animation timeline as the cushion. A blocked path leaves the mechanism in its current state. Forge vehicle snapshots preserve the mechanism settings and rear reservations.
+On Forge and NeoForge, the button behind the throttle controls slides an installed Cockpit’s seat and both armrests one block backwards, leaving the console fixed. It checks the full rear sweep before moving and reserves the occupied rear cells until the seat has returned. The seated player and camera follow the same animation timeline as the cushion. A blocked path leaves the mechanism in its current state. Vehicle snapshots preserve the settled seat position and rear reservations.
 
 ![Cockpit seat clearance](images/gallery/version-2.3/cockpit-seat.gif)
 

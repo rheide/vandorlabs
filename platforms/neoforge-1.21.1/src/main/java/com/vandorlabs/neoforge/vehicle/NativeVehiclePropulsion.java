@@ -89,7 +89,8 @@ public final class NativeVehiclePropulsion {
                 dryMass += MaxwellEngine.sizedDryMass(layout.width);
                 continue;
             }
-            if (cell.state.getBlock() instanceof NativeBuilderPartBlock || NativeVehicleCanopies.helper(cell)) continue;
+            if (cell.state.getBlock() instanceof NativeBuilderPartBlock || NativeVehicleCanopies.helper(cell)
+                    || com.vandorlabs.neoforge.seating.NativeCarriedSeat.rearReservation(cell.state)) continue;
             dryMass += blockMass(cell.state);
             var tile = cell.tile();
             if (tile != null) dryMass += cargoMass(tile, registries);

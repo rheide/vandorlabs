@@ -50,6 +50,10 @@ public final class NativeCockpitSlideChecks {
     private static boolean enabled() { return Boolean.getBoolean("vandorlabs.cockpitSlideCheck"); }
     private static boolean cold() { return Boolean.getBoolean("vandorlabs.cockpitSlideCold"); }
 
+    public static void withdrawForVehicle(NativeChairEntity chair,ServerPlayer player){
+        need(chair.pressSeat(player),"withdraw through the actual native cockpit mechanism");
+    }
+
     private static void need(boolean ok, String reason) {
         if (!ok) throw new AssertionError("Cockpit seat slide " + reason);
     }

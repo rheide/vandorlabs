@@ -15,20 +15,23 @@ import net.minecraft.world.phys.Vec3;
 public final class NativeCarriedSeat {
     public static boolean supports(BlockState state) {
         return state != null && state.getBlock() instanceof NativeSeatBlock block
-                && (block.kind == NativeSeatKind.PILOT || block.kind == NativeSeatKind.ADVANCED);
+                && (block.kind == NativeSeatKind.PILOT || block.kind == NativeSeatKind.ADVANCED || block.kind == NativeSeatKind.COCKPIT);
     }
 
     public static boolean pilot(BlockState state) {
         return supports(state) && !NativeSeatBlock.proxy(state);
     }
 
-    public static List<BlockPos> cells(BlockPos pos, BlockState state) {
+    public static List<BlockPos> cells(BlockPos pos, BlockState state) {return cells(pos,state,null);}
+
+    public static List<BlockPos> cells(BlockPos pos, BlockState state, CompoundTag owner) {
         if (!supports(state)) return List.of();
         var root = NativeSeatBlock.lower(state, pos);
         if (!(state.getBlock() instanceof NativeAdvancedChairBlock assembly)) return List.of(root, root.above());
         var facing = state.getValue(NativeSeatBlock.FACING);
-        var result = new ArrayList<BlockPos>(assembly.cells());
-        for (int part = 0; part < assembly.cells(); part++) result.add(root.offset(assembly.offset(part, facing)));
+        int count=assembly.kind==NativeSeatKind.COCKPIT&&withdrawn(owner)?assembly.ownedCells():assembly.cells();
+        var result = new ArrayList<BlockPos>(count);
+        for (int part = 0; part < count; part++) result.add(root.offset(assembly.offset(part, facing)));
         return List.copyOf(result);
     }
 
@@ -42,22 +45,38 @@ public final class NativeCarriedSeat {
     }
 
     public static boolean carries(NativeChairEntity tile) {
-        return supports(tile.getBlockState()) && !tile.inert()
-                && (tile.kind() == NativeSeatKind.PILOT || !NativeSeatBlock.proxy(tile.getBlockState()) || tile.proxyShareable());
+        if (!supports(tile.getBlockState()) || tile.inert()) return false;
+        if (NativeSeatBlock.proxy(tile.getBlockState())) return tile.kind()==NativeSeatKind.PILOT||tile.proxyShareable();
+        return tile.kind()!=NativeSeatKind.COCKPIT||tile.getLevel()==null
+                ||!tile.lift().moving(tile.getLevel().getGameTime())&&!tile.slideTimeline().moving(tile.getLevel().getGameTime());
+    }
+
+    public static boolean rearReservation(BlockState state) {
+        return state.getBlock() instanceof NativeCockpitBlock cockpit&&cockpit.partIndex(state)>=cockpit.cells();
+    }
+
+    public static boolean withdrawn(CompoundTag owner) {
+        return owner!=null&&NativeCockpitLift.read(owner,NativeCockpitLift.SEAT_KEY).retracted();
     }
 
     public static Vec3 cushion(BlockState state, CompoundTag data) {
         int height = pilotHeight(data);
         var block = (NativeSeatBlock) state.getBlock();
-        return block.kind == NativeSeatKind.ADVANCED
-                ? NativeAdvancedChairGeometry.cushion(state.getValue(NativeSeatBlock.FACING), height)
-                : new Vec3(.5, ChairSettings.pilotCushion(height), .5);
+        var facing=state.getValue(NativeSeatBlock.FACING);
+        return switch(block.kind){
+            case ADVANCED -> NativeAdvancedChairGeometry.cushion(facing,height);
+            case COCKPIT -> NativeCockpitGeometry.cushion(facing,withdrawn(data)?1:0);
+            default -> new Vec3(.5,ChairSettings.pilotCushion(height),.5);
+        };
     }
 
     public static List<AABB> collision(BlockState state, CompoundTag owner) {
         if (state.getBlock() instanceof NativeAdvancedChairBlock assembly && assembly.kind == NativeSeatKind.ADVANCED)
             return NativeAdvancedChairGeometry.shape(state.getValue(NativeSeatBlock.FACING),
                     pilotHeight(owner), assembly.partIndex(state)).toAabbs();
+        if(state.getBlock() instanceof NativeCockpitBlock cockpit)
+            return NativeCockpitGeometry.shape(cockpit.partIndex(state),state.getValue(NativeSeatBlock.FACING),
+                    NativeCockpitLift.read(owner).retracted()?1:0,withdrawn(owner)?1:0).toAabbs();
         return null;
     }
 
@@ -69,15 +88,28 @@ public final class NativeCarriedSeat {
         var out = new CompoundTag();
         if (NativeSeatBlock.proxy(state)) return out;
         if (raw.contains(ChairSettings.PILOT_HEIGHT, Tag.TAG_INT)) out.putInt(ChairSettings.PILOT_HEIGHT, pilotHeight(raw));
-        if (((NativeSeatBlock) state.getBlock()).kind != NativeSeatKind.ADVANCED) return out;
+        var kind=((NativeSeatBlock)state.getBlock()).kind;
+        if(kind==NativeSeatKind.PILOT)return out;
+        if(kind==NativeSeatKind.COCKPIT){
+            out.putInt("CockpitThrottles",raw.getInt("CockpitThrottles")==1?1:2);
+            for(String key:List.of(NativeCockpitLift.KEY,NativeCockpitLift.SEAT_KEY)){
+                boolean target=NativeCockpitLift.read(raw,key).retracted();
+                new NativeCockpitLift(target,target?1:0,0,0).write(out,key);
+            }
+        }
+        NativeCockpitTouch.project(kind,raw,out);
         var controls = new ListTag();
         for (var entry : raw.getList("CockpitControls", Tag.TAG_COMPOUND)) {
             var row = (CompoundTag) entry;
             String id = row.getString("Id");
-            if (!id.equals("slider_left") && !id.equals("slider_right")) continue;
+            if (kind==NativeSeatKind.COCKPIT ? !id.equals("throttle_left")&&!id.equals("throttle_right")
+                    : !id.equals("slider_left")&&!id.equals("slider_right")) continue;
             var visible = new CompoundTag();
             visible.putString("Id", id);
-            visible.putInt("Level", Math.clamp(row.getInt("Level"), 0, 15));
+            visible.putInt("Level",Math.clamp(row.getInt("Level"),0,15));
+            int low=Math.clamp(row.contains("Min",Tag.TAG_INT)?row.getInt("Min"):5,0,13);
+            visible.putInt("Min",low);
+            visible.putInt("Max",Math.clamp(row.contains("Max",Tag.TAG_INT)?row.getInt("Max"):15,low+2,15));
             controls.add(visible);
         }
         if (!controls.isEmpty()) out.put("CockpitControls", controls);

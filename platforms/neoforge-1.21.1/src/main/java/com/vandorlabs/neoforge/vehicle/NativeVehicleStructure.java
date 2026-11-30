@@ -80,7 +80,12 @@ public final class NativeVehicleStructure {
             throw new IllegalArgumentException("Connect one Vehicle Controller and one complete pilot station to a hull");
         }
         for (var cell : cells.values()) {
-            for (var position : requiredParts(cell.pos, cell.state)) {
+            if(NativeCarriedSeat.rearReservation(cell.state)){
+                var root=cells.get(NativeSeatBlock.lower(cell.state,cell.pos));
+                if(root==null||!NativeCarriedSeat.withdrawn(root.tile()))
+                    throw new IllegalArgumentException("Finish returning the Cockpit seat before assembly");
+            }
+            for (var position : requiredParts(cell.pos, cell.state, cell.tile())) {
                 var member = cells.get(position);
                 if (member == null || !sameAssembly(cell, member)) {
                     throw new IllegalArgumentException("Include every part of the pilot station and each Wheel");
@@ -100,7 +105,7 @@ public final class NativeVehicleStructure {
             var at = pending.removeFirst();
             var cell = cells.get(at);
             var state = cell.state;
-            for (var p : requiredParts(at, state)) if (connected.add(p)) pending.add(p);
+            for (var p : requiredParts(at, state, cell.tile())) if (connected.add(p)) pending.add(p);
             for (var p : NativeVehicleCanopies.links(cell, false)) if (connected.add(p)) pending.add(p);
             if (NativeVehicleCanopies.helper(cell)) continue;
             for (var side : Direction.values()) {
@@ -117,9 +122,9 @@ public final class NativeVehicleStructure {
 
     static boolean pilot(BlockState state) { return NativeCarriedSeat.pilot(state); }
 
-    static List<BlockPos> requiredParts(BlockPos at, BlockState state) {
+    static List<BlockPos> requiredParts(BlockPos at, BlockState state, CompoundTag tile) {
         if (NativeCarriedSeat.supports(state))
-            return NativeCarriedSeat.cells(at,state).stream().filter(pos -> !pos.equals(at)).toList();
+            return NativeCarriedSeat.cells(at,state,tile).stream().filter(pos -> !pos.equals(at)).toList();
         if (state.getBlock() instanceof NativeSideWheel wheel && wheel.size() == 2) {
             var root = wheel.root(at, state);
             var facing = state.getValue(NativeSideWheel.FACING);
@@ -156,6 +161,7 @@ public final class NativeVehicleStructure {
     }
 
     static boolean connectingFace(BlockState state, Direction face) {
+        if (NativeCarriedSeat.rearReservation(state)) return false;
         if (state.getBlock() instanceof NativeCouplerBlock) {
             var head = NativeCouplerBlock.facing(state);
             return face == head.getOpposite() || face == head && state.getValue(NativeCouplerBlock.LOCKED);
