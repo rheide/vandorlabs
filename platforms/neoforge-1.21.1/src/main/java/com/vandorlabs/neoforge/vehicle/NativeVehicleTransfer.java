@@ -78,8 +78,11 @@ public final class NativeVehicleTransfer {
     }
 
     public static boolean holdsScreenChannels(ServerLevel world, BlockPos pos) {
-        return NativeCellTransactions.reservedByFamily(world, FAMILY_ID, pos)
-            || NativeCellTransactions.preparingByFamily(world, FAMILY_ID, pos);
+        return holdsTerrain(world, pos) || preparingTerrain(world, pos);
+    }
+
+    static boolean preparingTerrain(ServerLevel world, BlockPos pos) {
+        return NativeCellTransactions.preparingByFamily(world, FAMILY_ID, pos);
     }
 
     public static void assemble(ServerPlayer player, BlockPos controller) {
@@ -122,7 +125,6 @@ public final class NativeVehicleTransfer {
             if (!mayPark(world, player, craft) || escrowed(craft)) {
                 throw new IllegalArgumentException("Only the owner can park a settled vehicle");
             }
-            if (!craft.resources().armsReadyToPark()) throw new IllegalArgumentException("Settle all carried Arms before parking");
             var pos = anchor(craft);
             int turn = quarter(craft.getYRot());
             var placed = NativeVehicleArms.parking(
@@ -156,7 +158,7 @@ public final class NativeVehicleTransfer {
                 || escrowed(craft)) return false;
         if (attach) {
             // Automatic attachment requires the opposing physical head to be requesting a lock.
-            if (!craft.onGround() || !stationary(craft) || !craft.couplersAligned()) return false;
+            if (!stationary(craft) || !craft.couplersAligned()) return false;
             var local = craft.toWorld(head);
             var headPos = BlockPos.containing(local);
             var cell = craft.snapshot().cells().stream().filter(candidate -> candidate.pos.equals(head)).findFirst().orElseThrow();
@@ -182,13 +184,13 @@ public final class NativeVehicleTransfer {
         var world = player.serverLevel();
         requireEntry(world, player);
         if (!mayCouple(world, player, craft, head) || !craft.resources().armsReadyToPark() || escrowed(craft)) {
-            throw new IllegalArgumentException("The vehicle owner must be present in Taxi mode with all Arms settled");
+            throw new IllegalArgumentException("The vehicle owner must be present in grounded Taxi or stopped Hover with all Arms settled");
         }
         var root = anchor(craft);
         var entity = canonicalActor(save(craft));
         var hull = craft.snapshot();
         boolean attach = !NativeVehicleCouplings.attached(hull, head);
-        boolean continuous = signal || !craft.getPassengers().isEmpty() || !stationary(craft);
+        boolean continuous = signal || craft.mode() == NativeGroundVehicle.HOVER || !craft.getPassengers().isEmpty() || !stationary(craft);
         var sections = attach ? null : NativeVehicleCouplings.separate(hull, head, !signal);
         var detachedController = attach ? null : NativeVehicleCouplings.detachedController(sections);
         if (detachedController != null && (continuous || craft.articulation().isJoint(head))) {
@@ -233,7 +235,9 @@ public final class NativeVehicleTransfer {
 
     private static boolean mayCouple(ServerLevel world, ServerPlayer player, NativeGroundVehicle craft, BlockPos head) {
         return craft.level() == world && craft.admitted() && craft.isAlive() && world.getEntity(craft.getUUID()) == craft
-            && player.getUUID().equals(craft.owner()) && craft.mode() == NativeGroundVehicle.TAXI && craft.onGround()
+            && player.getUUID().equals(craft.owner()) && craft.drivesCell(head)
+            && (craft.mode() == NativeGroundVehicle.TAXI && craft.onGround()
+                || craft.mode() == NativeGroundVehicle.HOVER && stationary(craft))
             && !craft.autonavigationRunning()
             && (player.getVehicle() == craft || !player.isPassenger() && player.getEyePosition().distanceToSqr(craft.toWorld(head)) <= 64);
     }
@@ -279,7 +283,7 @@ public final class NativeVehicleTransfer {
             var retained = loadActor(world, plan.retainedActor);
             var detached = loadActor(world, plan.detachedActor);
             if (!retained.admitted() || !detached.admitted()
-                    || detached.turntableBounds(detached.position(), detached.getYRot()) == null
+                    || !detached.validCouplingPose()
                     || retained.hull().intersects(retained, detached)
                     || !craft.hull().articulate(craft, 0).releaseSweep(plan.before, plan.after)) continue;
             var data = new CompoundTag();
@@ -310,7 +314,7 @@ public final class NativeVehicleTransfer {
         var point = actor.getList("Pos", Tag.TAG_DOUBLE);
         var angle = actor.getList("Rotation", Tag.TAG_FLOAT);
         var motion = actor.getList("Motion", Tag.TAG_DOUBLE);
-        if (point.size() != 3 || angle.size() != 2 || motion.size() != 3 || !actor.getBoolean("OnGround")
+        if (point.size() != 3 || angle.size() != 2 || motion.size() != 3
                 || !near(point.getDouble(0), root.getX() + .5, .075) || !near(point.getDouble(1), root.getY(), .075)
                 || !near(point.getDouble(2), root.getZ() + .5, .075) || !near(angle.getFloat(1), 0, .001)
                 || !near(motion.getDouble(0), 0, .001) || !near(motion.getDouble(1), 0, .001)
@@ -685,7 +689,7 @@ public final class NativeVehicleTransfer {
         var root = header.root();
         var rotation = couplingRotation(root, old);
         var saved = NativeGroundVehicle.readSavedVehicle(old, registries);
-        if (!header.owner().equals(saved.owner()) || saved.mode() != NativeGroundVehicle.TAXI || Math.abs(saved.speed()) >= .001) {
+        if (!header.owner().equals(saved.owner()) || !couplingMode(old, saved, continuous) || Math.abs(saved.speed()) >= .001) {
             throw new IllegalArgumentException("Coupler transfer requires a settled vehicle owner");
         }
         var controller = saved.snapshot().cells().stream().filter(cell -> cell.pos.equals(BlockPos.ZERO)).findFirst().orElseThrow().tile();
@@ -748,7 +752,7 @@ public final class NativeVehicleTransfer {
         var root = header.root();
         var rotation = couplingRotation(root, old);
         var saved = NativeGroundVehicle.readSavedVehicle(old, registries);
-        if (!header.owner().equals(saved.owner()) || saved.mode() != NativeGroundVehicle.TAXI || Math.abs(saved.speed()) >= .001
+        if (!header.owner().equals(saved.owner()) || !couplingMode(old, saved, false) || Math.abs(saved.speed()) >= .001
                 || !saved.seatAssignments().isEmpty()) {
             throw new IllegalArgumentException("Separation requires a settled vehicle owned by the player");
         }
@@ -825,13 +829,13 @@ public final class NativeVehicleTransfer {
                 || !header.actor().equals(header.owner())) throw new IllegalArgumentException("Malformed articulated separation recipe");
         var original = recipe.getCompound("Entity");
         if (!original.hasUUID("UUID") || original.contains("Passengers") || original.contains("id")
-                || original.getCompound("NeoForgeData").contains(ESCROW) || !original.getBoolean("OnGround"))
+                || original.getCompound("NeoForgeData").contains(ESCROW))
             throw new IllegalArgumentException("Invalid articulated separation owner receipt");
         var saved = NativeGroundVehicle.readSavedVehicle(original, registries);
         var movement = NativeVehicleArticulatedSplit.position(original.getList("Motion", Tag.TAG_DOUBLE));
-        if (!header.owner().equals(saved.owner()) || saved.mode() != NativeGroundVehicle.TAXI
+        if (!header.owner().equals(saved.owner()) || !couplingMode(original, saved, continuous)
                 || !continuous && (Math.abs(saved.speed()) >= .001 || movement.lengthSqr() >= 1e-6 || !saved.seatAssignments().isEmpty()))
-            throw new IllegalArgumentException("Articulated separation requires a stopped, empty Taxi vehicle");
+            throw new IllegalArgumentException("Articulated separation requires grounded Taxi or stopped Hover");
         var head = BlockPos.of(recipe.getLong("Head"));
         if (!continuous && !saved.articulation().isJoint(head))
             throw new IllegalArgumentException("The selected Coupler does not articulate");
@@ -866,6 +870,12 @@ public final class NativeVehicleTransfer {
         return recipe.contains("Signal", Tag.TAG_BYTE) && recipe.getByte("Signal") >= 0 && recipe.getByte("Signal") <= 1;
     }
 
+    private static boolean couplingMode(CompoundTag actor, NativeGroundVehicle.SavedVehicle saved, boolean continuous) {
+        if (saved.mode() == NativeGroundVehicle.TAXI) return actor.getBoolean("OnGround");
+        return continuous && saved.mode() == NativeGroundVehicle.HOVER && Math.abs(saved.speed()) < .001
+            && NativeVehicleArticulatedSplit.position(actor.getList("Motion", Tag.TAG_DOUBLE)).lengthSqr() < 1e-6;
+    }
+
     private static NativeGroundVehicle loadActor(ServerLevel world, CompoundTag data) {
         var craft = create(world);
         craft.load(data.copy());
@@ -898,7 +908,8 @@ public final class NativeVehicleTransfer {
             if (receipt.placesTerrain || receipt.coupled != null) {
                 if (!(world.getEntity(receipt.original.identity()) instanceof NativeGroundVehicle current)
                     || !mayTransfer(world, actor, current, receipt)
-                    || !current.resources().armsReadyToPark() || !sameActor(receipt.original, current, null)) {
+                    || receipt.coupled != null && !current.resources().armsReadyToPark()
+                    || !sameActor(receipt.original, current, null)) {
                     throw new IllegalArgumentException("The vehicle or its owner changed before parking");
                 }
                 craft = current;
@@ -953,10 +964,13 @@ public final class NativeVehicleTransfer {
                         throw new IllegalArgumentException("The detached section cannot settle clear of the original hull");
                     }
                 }
-                if (retained.turntableBounds(retained.position(), retained.getYRot()) == null
-                        || detached.turntableBounds(detached.position(), detached.getYRot()) == null)
-                    throw new IllegalArgumentException("Both sections must have clear poses and ground support");
+                if (!retained.validCouplingPose() || !detached.validCouplingPose())
+                    throw new IllegalArgumentException("Both sections need clear poses and sufficient lift or ground support");
                 return;
+            }
+            if (receipt.coupled != null && craft.mode() == NativeGroundVehicle.HOVER
+                    && !stagedActor(world, receipt, receipt.coupled).hasHoverLift()) {
+                throw new IllegalArgumentException("The resulting vehicle needs sufficient Hover lift in every coupled section");
             }
             if (!receipt.placesTerrain) {
                 if (receipt.coupled == null && (!receipt.riderAssignments.equals(NativeVehicleRiderTransfer.stationary(world, receipt.occupied, root))

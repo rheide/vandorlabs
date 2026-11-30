@@ -271,11 +271,15 @@ final class NativeVehicleArms {
             var hidden = new ArrayList<>(NativeCarriedArmOwnership.hidden(arm, NativeVehicleStructure.LIMITS.tileBytes()));
             if (arm.payload() == null && hidden.isEmpty()) continue;
             var target = NativeCarriedArmOwnership.endpoint(arm, NativeVehicleStructure.LIMITS.tileBytes());
-            if (arm.payload() != null && target.isEmpty()) continue;
+            if (arm.payload() != null && target.isEmpty()) {
+                if (arm.progress() != 0 && arm.progress() != 1)
+                    throw new IllegalArgumentException("Park the carried Arm when its attachment aligns with the block grid");
+                continue;
+            }
             for (var row : target) {
                 var occupant = cells.get(row.pos);
                 if (occupant != null) {
-                    if (arm.progress() != 0 || arm.definition().kind != NativeGearDefinition.Kind.EXTENDER
+                    if (arm.definition().kind != NativeGearDefinition.Kind.EXTENDER
                         || !arm.members().contains(row.pos)
                         || arm.columns().stream().map(root.pos::offset).anyMatch(row.pos::equals)
                         || !occupant.state.is(root.state.getBlock())
@@ -313,20 +317,28 @@ final class NativeVehicleArms {
             if (!block(root.state) || !root.tile().getBoolean("GearController")) continue;
             var gear = NativeCarriedArmOwnership.detached(root, world.registryAccess());
             var payload = gear.payload();
-            if (payload == null || payload.materialized()) continue;
-            for (var shape : payload.boxes(gear, gear.progress())) {
+            var owned = new HashSet<>(gear.members());
+            List<AABB> shapes;
+            if (gear.progress() > 0 && gear.progress() < 1) {
+                shapes = NativeGearGeometry.mechanismBoxes(gear, gear.progress());
+                owned.addAll(NativeCarriedArmOwnership.nativePayloadCells(gear));
+                for (var column : gear.columns()) owned.add(root.pos.offset(column).relative(gear.mount().getOpposite()));
+            } else if (payload != null && !payload.materialized()) {
+                shapes = payload.boxes(gear, gear.progress());
+            } else continue;
+            for (var shape : shapes) {
                 var box = shape.deflate(.0001);
                 if (!NativeVehicleHull.loadedColumns(world, box) || !world.getWorldBorder().isWithinBounds(box)
                     || world.getBlockCollisions(null, box).iterator().hasNext()
                     || !world.getEntities(craft, box, entity -> !entity.isSpectator()).isEmpty()) {
-                    throw new IllegalArgumentException("Parking is obstructed at the captured Arm attachment");
+                    throw new IllegalArgumentException("Parking is obstructed at the Arm or its attachment");
                 }
                 for (var at : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ),
                     BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
                     NativeVehicleScan.requireLoaded(world, at);
                     var row = hull.get(at);
-                    if (row != null && !gear.members().contains(at) && box.intersects(new AABB(at)))
-                        throw new IllegalArgumentException("The parked captured Arm attachment overlaps the hull");
+                    if (row != null && !owned.contains(at) && box.intersects(new AABB(at)))
+                        throw new IllegalArgumentException("The parked Arm or its attachment overlaps the hull");
                     var cell = at.immutable();
                     var occupants = attachments.computeIfAbsent(cell, unused -> new ArrayList<>());
                     for (var previous : occupants) {
@@ -428,7 +440,7 @@ final class NativeVehicleArms {
     void tick(NativeGroundVehicle craft, NativeVehicleResources resources) {
         for (var arm : arms) {
             var gear = arm.gear;
-            if (gear.mode() == GearMotion.Mode.STATIC || gear.settings().trigger() == 0) continue;
+            if (!craft.drivesCell(arm.cell.pos) || gear.mode() == GearMotion.Mode.STATIC || gear.settings().trigger() == 0) continue;
             boolean power;
             var channels = arm.channels;
             if (channels.isEmpty()) power = resources.localLevel(arm.cell.pos) > 0;
@@ -442,14 +454,15 @@ final class NativeVehicleArms {
                 }
             }
             boolean target = gear.target(), blocked = gear.blocked();
-            if (!arm.known || arm.power != power) {
+            if ((!arm.known && !gear.parkingHeld()) || (arm.known && arm.power != power)) {
+                if (gear.parkingHeld()) gear.releaseCarriedParkingHold();
                 target = gear.settings().trigger() == 2 ? power : !power;
                 blocked = false;
             }
             var phase = gear.progress();
             boolean retracting = gear.definition().kind == NativeGearDefinition.Kind.EXTENDER
                 && (gear.retractionStroke() || phase == 1 && !target);
-            if (!blocked && phase != (target ? 1 : 0)) {
+            if (!gear.parkingHeld() && !blocked && phase != (target ? 1 : 0)) {
                 // The native latch changes the arm's geometry before the first retracting step.
                 gear.carriedPose(phase, target, retracting, power, false);
                 double next = GearMotion.advance(phase, target, 1, NativeGearEntity.DURATION);

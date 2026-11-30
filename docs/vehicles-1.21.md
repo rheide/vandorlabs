@@ -35,6 +35,8 @@ The Vehicle Controller’s owner can write a chip after a successful scan. The c
 Keep the vehicle and its boundary in loaded chunks. The native scanner requires a Vehicle Controller and a complete pilot station. Each separately controlled section attached by a Coupler needs its own pilot station and the same owner. Its limit is 2,048 cells and 32 blocks from the Controller on each axis. A storage block or machine must have a supported transfer adapter before it can move with the hull. Scanning reports an unsupported block before assembly.
 Full vanilla glass can move with the hull in its clear, stained or tinted form.
 
+To carry a parked child craft, give it its own Controller and pilot station. Rest at least three wheels on the carrier’s deck, with clear space between the two hulls. For a level block deck, use Medium or Large Wheels and top slabs for the child’s chassis at wheel height. Assemble from the carrier’s Controller. The child’s propulsion and pilot controls stay inactive while carried, and its blocks and inventory return to the deck when you park. You can then assemble it separately from its own Controller.
+
 Use a Pilot Seat, Advanced Pilot Chair or Cockpit for the pilot. The station nearest the Controller sets the assembled hull’s facing. A Cockpit
 must have its monitor bank and seat settled before assembly. See the [Cockpit
 guide](cockpits.md#neoforge-1211) for placement and rear clearance. Vehicle Status
@@ -96,7 +98,7 @@ fuel from an onboard tank. A settled onboard Arm can pass RF, fluids or items
 between its base and tip. Configure its resource and direction before assembly,
 then use its redstone channel to move it. Transfer resumes at a connected endpoint. Joined Arms move together. Each column needs its mounting block on the craft and connects its own base and tip.
 
-An Arm can bring an attached load aboard. For example, retract an Extender carrying a barrel, assemble the vehicle and extend it again from its channel. The barrel follows the socket. Any strut displaced by the retracted load stays with the Arm. Settle the Arm before parking. At a clear block-aligned endpoint the barrel returns to the world with its contents, and exposed struts return to their places.
+An Arm can bring an attached load aboard. For example, retract an Extender carrying a barrel, assemble the vehicle and extend it again from its channel. The barrel follows the socket. Any strut displaced by the load stays with the Arm. Park at a clear block-aligned pose to place the barrel with its contents and restore exposed struts. This can be a point midway through an Arm stroke. A parked Arm holds that pose until an explicit command or a change in its configured redstone input.
 
 Onboard screen rows can also toggle a channel, pulse it for one second or set an
 analog level. Configure the rows on the parked screen, then use the controls on
@@ -117,4 +119,4 @@ and the network-based Power Cells must stay in the world.
 
 To connect two sections, mount matching
 [Vehicle Couplers](couplers.md#neoforge-1211) with their heads facing each other
-and engage both before scanning with the Vehicle Controller. Set either head to **Joint: Articulated** for a trailer that pivots as you drive. Leave space around its turning path. Straighten the sections before parking them as blocks. To drive the sections separately later, give each its own same-owner Vehicle Controller, pilot station and ground support. Use the carried Coupler’s configured signal or right-click its locked head to split. Two independently controlled sections can separate while Taxiing, including at a bent joint, if both hulls are clear and supported. Riders follow their occupied seats. To return cargo to blocks, straighten and align the vehicle with the grid. A cargo section without its own Controller returns to blocks.
+and engage both before scanning with the Vehicle Controller. Set either head to **Joint: Articulated** for a trailer that pivots as you drive. Leave space around its turning path. Straighten the sections before parking them as blocks. To drive the sections separately later, give each its own same-owner Vehicle Controller and pilot station. Use the carried Coupler’s configured signal or right-click its locked head to split. Two independently controlled sections can separate while Taxiing or in stopped Hover, including at a bent joint. Both hulls need clear poses, plus their own ground support in Taxi or sufficient lift and thrust in Hover. Riders follow their occupied seats. To return cargo to blocks, straighten and align the vehicle with the grid. A cargo section without its own Controller returns to blocks.

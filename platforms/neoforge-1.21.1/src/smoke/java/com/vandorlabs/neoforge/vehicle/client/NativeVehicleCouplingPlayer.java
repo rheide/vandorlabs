@@ -46,7 +46,7 @@ public final class NativeVehicleCouplingPlayer {
         if (mc.gameMode.getPlayerMode() != GameType.SURVIVAL || player.getInventory().selected != 0 || !player.getMainHandItem().isEmpty()) return;
         var barrel = ROOT.offset(BARREL);
         var mate = ROOT.offset(MATE);
-        if ((phase().equals("attach") || phase().equals("split-assemble") || movingSplit()) && stage == 0) {
+        if ((phase().equals("attach") || phase().equals("split-assemble") || movingSplit() || hoverPhase() || parkedChild()) && stage == 0) {
             if (mc.level.getBlockState(ROOT).is(NativeVehicleBindings.CONTROLLER) && player.position().z < ROOT.getZ() && mc.screen == null) {
                 var hit = Vec3.atCenterOf(ROOT).add(0, 0, -.5);
                 aim(mc, hit);
@@ -65,6 +65,22 @@ public final class NativeVehicleCouplingPlayer {
         }
         if (movingSplit()) {
             moving(mc);
+            return;
+        }
+        if (hoverPhase()) {
+            if (message.equals("Coupler fixture complete")) {
+                done(mc);
+                return;
+            }
+            if (mc.screen != null || player.getZ() < ROOT.getZ() + 2) return;
+            var nearby = mc.level.getEntitiesOfClass(NativeGroundVehicle.class, new AABB(ROOT).inflate(14));
+            if (nearby.size() != 1 || !nearby.getFirst().admitted() || nearby.getFirst().visual() == null) return;
+            if (stage == 2 && message.equals("Lock the Hover Coupler") && click(mc, nearby.getFirst())) stage = 3;
+            if (stage == 3 && message.equals("Release the Hover Coupler") && click(mc, nearby.getFirst())) stage = 4;
+            return;
+        }
+        if (parkedChild()) {
+            if (message.equals("Coupler fixture complete") && mc.level.getBlockState(ROOT).is(NativeVehicleBindings.CONTROLLER)) done(mc);
             return;
         }
         if (splitPhase()) {

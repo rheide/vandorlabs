@@ -18,12 +18,32 @@ final class NativeGearPayloadService {
     private static boolean endpoint(double progress){return progress==0||progress==1;}
     private static BlockPos tip(NativeGearEntity owner){try{return nativeCell(owner,owner.getBlockPos().offset(NativeGearOrientation.vector(owner.mount(),new BlockPos(0,-owner.assembly().columnHeight(),0))));}catch(IllegalArgumentException fractional){return null;}}
 
-    static boolean beforeTick(NativeGearEntity owner){if(owner.assembly()==null||owner.assembly().kind()!=com.vandorlabs.gear.core.GearTopology.FootKind.NONE||!(owner.getLevel() instanceof ServerLevel level))return true;if(NativeGearJournal.busy(owner))return false;if(owner.progress()==0&&owner.payload()==null&&!owner.hasStoredSections()&&owner.definition().kind==NativeGearDefinition.Kind.ROTATING){try{var plan=NativeGearLandingPlan.capture(owner);if(plan!=null){var status=NativeGearJournal.adopt(owner,owner.actor(),plan);if(status==NativeGearJournal.Status.PENDING)owner.journalWaiting("Preparing landing attachment");return false;}}catch(RuntimeException refused){owner.journalFailure(java.util.Objects.toString(refused.getMessage(),"Landing attachment refused"));return false;}}var payload=owner.payload();boolean moving=owner.progress()!=(owner.target()?1:0);if(!moving){if(payload!=null&&!payload.materialized()&&endpoint(owner.progress()))return materialize(owner,level,payload);return true;}if(owner.blocked())return true;if(payload!=null&&!payload.materialized())return true;if(!endpoint(owner.progress())){if(payload==null&&owner.sections()==null)return true;owner.journalFailure("Attachment ownership is unavailable between endpoints");return false;}try{
+    static boolean beforeTick(NativeGearEntity owner){if(owner.assembly()==null||owner.assembly().kind()!=com.vandorlabs.gear.core.GearTopology.FootKind.NONE||!(owner.getLevel() instanceof ServerLevel level))return true;if(NativeGearJournal.busy(owner))return false;if(owner.progress()==0&&owner.payload()==null&&!owner.hasStoredSections()&&owner.definition().kind==NativeGearDefinition.Kind.ROTATING){try{var plan=NativeGearLandingPlan.capture(owner);if(plan!=null){var status=NativeGearJournal.adopt(owner,owner.actor(),plan);if(status==NativeGearJournal.Status.PENDING)owner.journalWaiting("Preparing landing attachment");return false;}}catch(RuntimeException refused){owner.journalFailure(java.util.Objects.toString(refused.getMessage(),"Landing attachment refused"));return false;}}var payload=owner.payload();boolean moving=owner.progress()!=(owner.target()?1:0);if(!moving){if(payload!=null&&!payload.materialized()&&endpoint(owner.progress()))return materialize(owner,level,payload);return true;}if(owner.blocked())return true;if(payload!=null&&!payload.materialized())return true;try{
+        if (!endpoint(owner.progress())) {
+            if (payload != null && payload.capturePhase() == owner.progress()) return resumeParked(owner, level, payload);
+            if (payload == null && owner.sections() == null) return true;
+            throw new IllegalArgumentException("Attachment ownership is unavailable between endpoints");
+        }
         BlockPos source=tip(owner);if(source==null)return true;if(!NativeGearFormation.loaded(level,source)){owner.journalWaiting("Load the complete attachment first");return false;}var state=level.getBlockState(source);
         var selected=owner.columns().size()>1?NativeGearJoined.selected(owner,cell->nativeCell(owner,cell)):state.isAir()||NativeLargeDoorLifecycle.isOpenPassage(level,source,state)||ownSection(owner,level,source)?Set.<BlockPos>of():Set.of(source);
         if(selected.isEmpty()){if(owner.sections()!=null)return restoreEmpty(owner,level);if(payload!=null)owner.journalPayload(null);owner.journalWaiting("");return true;}
         NativeGearPushing.preflight(owner);return capture(owner,level,surfaceLayers(level, selected));
         }catch(RuntimeException failure){var reason=Objects.toString(failure.getMessage(),"Attachment preparation failed");if(owner.canPushBlocks()&&owner.settings().pushBlocks())owner.pushFailure(reason);else owner.journalFailure(reason);return false;}}
+
+    private static boolean resumeParked(NativeGearEntity owner, ServerLevel level, NativeGearPayload payload) {
+        var selected = new LinkedHashSet<BlockPos>();
+        for (var row : payload.cells()) {
+            if (!NativeGearFormation.loaded(level, row.pos)) {
+                owner.journalWaiting("Load the complete attachment first");
+                return false;
+            }
+            if (!level.getBlockState(row.pos).isAir()) selected.add(row.pos);
+        }
+        if (!selected.isEmpty()) return capture(owner, level, surfaceLayers(level, selected));
+        if (owner.sections() != null) return restoreEmpty(owner, level);
+        owner.journalPayload(null);
+        return true;
+    }
     private static Set<BlockPos> surfaceLayers(ServerLevel world, Set<BlockPos> selected) {
         var expanded = new LinkedHashSet<>(selected);
         var surfaces = new HashSet<BlockPos>();

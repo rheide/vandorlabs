@@ -3,6 +3,7 @@ package com.vandorlabs.neoforge.vehicle;
 import com.mojang.authlib.GameProfile;
 import com.vandorlabs.neoforge.coupler.NativeCouplerBindings;
 import com.vandorlabs.neoforge.coupler.NativeCouplerBlock;
+import com.vandorlabs.neoforge.landing.NativeLandingBindings;
 import com.vandorlabs.neoforge.screen.NativeScreenEntity;
 import com.vandorlabs.neoforge.screen.NativeScreenRegistrations;
 import com.vandorlabs.neoforge.seating.NativeSeatBindings;
@@ -14,9 +15,11 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -26,7 +29,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -49,6 +54,8 @@ public final class NativeVehicleCouplingFixture {
     private static final BlockPos TAIL_HEAD = SECOND.east(2);
     private static final int COUPLER_CONTROL = 823;
     private static final BlockPos PRIMARY_BARREL = ROOT.south();
+    private static final BlockPos CHILD = ROOT.east(3).above(2);
+    private static final BlockPos CHILD_CARGO = CHILD.east();
     public static final UUID RECEIPT = new UUID(0, 4930);
     private static ServerPlayer player;
     private static NativeGroundVehicle initial, stale;
@@ -101,6 +108,8 @@ public final class NativeVehicleCouplingFixture {
 
     public static boolean splitPhase() { return phase().startsWith("split-"); }
     public static boolean movingSplit() { return phase().equals("split-moving"); }
+    public static boolean hoverPhase() { return phase().equals("hover"); }
+    public static boolean parkedChild() { return phase().equals("parked-child"); }
     public static boolean bentSplit() { return Boolean.getBoolean("vandorlabs.vehicleCouplerBentSplit"); }
 
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {
@@ -109,8 +118,10 @@ public final class NativeVehicleCouplingFixture {
         player.setGameMode(GameType.SURVIVAL);
         player.getInventory().clearContent();
         var world = player.serverLevel();
-        if (phase().equals("attach") || phase().equals("split-assemble") || movingSplit()) {
-            for (int x = -3; x <= (movingSplit() ? 16 : splitPhase() ? 11 : 6); x++) for (int z = -3; z <= 4; z++) {
+        if (parkedChild()) {
+            placeParkedChild(world);
+        } else if (phase().equals("attach") || phase().equals("split-assemble") || movingSplit() || hoverPhase()) {
+            for (int x = -3; x <= (movingSplit() ? 16 : splitPhase() || hoverPhase() ? 11 : 6); x++) for (int z = -3; z <= 4; z++) {
                 world.setBlockAndUpdate(ROOT.offset(x, -2, z), Blocks.STONE.defaultBlockState());
                 for (int y = -1; y <= 2; y++) world.setBlockAndUpdate(ROOT.offset(x, y, z), Blocks.AIR.defaultBlockState());
             }
@@ -127,7 +138,7 @@ public final class NativeVehicleCouplingFixture {
             var box = (BarrelBlockEntity) world.getBlockEntity(ROOT.offset(BARREL));
             box.setItem(6, cargo());
             box.setChanged();
-            if (splitPhase()) {
+            if (splitPhase() || hoverPhase()) {
                 for (int x = 5; x < 8; x++) world.setBlockAndUpdate(ROOT.east(x), Blocks.STONE.defaultBlockState());
                 place(new ItemStack(NativeVehicleBindings.CONTROLLER), SECOND);
                 place(new ItemStack(NativeSeatBindings.ITEMS.get(NativeSeatKind.PILOT)), SECOND.east());
@@ -135,7 +146,7 @@ public final class NativeVehicleCouplingFixture {
                 var firstCargo = (BarrelBlockEntity) world.getBlockEntity(PRIMARY_BARREL);
                 firstCargo.setItem(6, new ItemStack(Items.DIAMOND));
                 firstCargo.setChanged();
-                for (var at : movingSplit() ? new BlockPos[]{ROOT.offset(MATE)} : new BlockPos[]{ROOT.offset(HEAD), ROOT.offset(MATE)}) {
+                for (var at : movingSplit() || hoverPhase() ? new BlockPos[]{ROOT.offset(MATE)} : new BlockPos[]{ROOT.offset(HEAD), ROOT.offset(MATE)}) {
                     var tile = world.getBlockEntity(at);
                     var data = com.vandorlabs.neoforge.coupler.NativeCouplerEntity.manualState(
                             tile.saveWithFullMetadata(world.registryAccess()), true);
@@ -145,6 +156,12 @@ public final class NativeVehicleCouplingFixture {
                 }
             }
             if (movingSplit()) prepareMovingSplit(world);
+            if (hoverPhase()) {
+                for (var at : new BlockPos[]{ROOT.above(), ROOT.east().above(), ROOT.east().above(2), ROOT.east(4).above(), ROOT.east(5).above()})
+                    world.setBlockAndUpdate(at, hoverDevice("repulsor_array"));
+                world.setBlockAndUpdate(ROOT.above(2), hoverDevice("ion_drive"));
+                world.setBlockAndUpdate(ROOT.east(6).above(), hoverDevice("ion_drive"));
+            }
         } else {
             moveToCoupler();
         }
@@ -199,6 +216,49 @@ public final class NativeVehicleCouplingFixture {
         tile.loadWithComponents(data, world.registryAccess());
     }
 
+    private static void placeParkedChild(ServerLevel world) {
+        for (int x = -3; x <= 7; x++) for (int z = -4; z <= 4; z++) {
+            world.setBlockAndUpdate(ROOT.offset(x, -2, z), Blocks.STONE.defaultBlockState());
+            for (int y = -1; y <= 5; y++) world.removeBlock(ROOT.offset(x, y, z), false);
+        }
+        player.teleportTo(ROOT.getX() + .5, ROOT.getY() - 1, ROOT.getZ() - 1.7);
+        player.setYRot(0);
+        place(new ItemStack(NativeVehicleBindings.CONTROLLER), ROOT);
+        place(new ItemStack(NativeSeatBindings.ITEMS.get(NativeSeatKind.PILOT)), ROOT.west());
+        for (int x = 1; x <= 5; x++) for (int z = -1; z <= 1; z++)
+            world.setBlockAndUpdate(ROOT.offset(x, 0, z), Blocks.STONE.defaultBlockState());
+        place(new ItemStack(NativeVehicleBindings.CONTROLLER), CHILD);
+        place(new ItemStack(NativeSeatBindings.ITEMS.get(NativeSeatKind.PILOT)), CHILD.west());
+        for (int x = 2; x <= 5; x++)
+            world.setBlockAndUpdate(ROOT.offset(x, 1, 0), Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP));
+        world.setBlockAndUpdate(CHILD_CARGO, Blocks.BARREL.defaultBlockState());
+        var barrel = (BarrelBlockEntity)world.getBlockEntity(CHILD_CARGO);
+        barrel.setItem(6, cargo());
+        barrel.setChanged();
+        for (var at : new BlockPos[]{CHILD.above(), CHILD_CARGO.above(), CHILD.east(2)})
+            world.setBlockAndUpdate(at, hoverDevice("repulsor_array"));
+        world.setBlockAndUpdate(CHILD.above(2), hoverDevice("ion_drive"));
+        placeChildWheel(ROOT.offset(2, 1, 0), Direction.NORTH);
+        placeChildWheel(ROOT.offset(4, 1, 0), Direction.NORTH);
+        require(NativeVehicleScan.scan(world, CHILD, player.getUUID()).physical().cells().stream()
+            .noneMatch(cell -> cell.pos.equals(ROOT)), "selecting the child leaves its supporting deck parked");
+        try {
+            NativeVehicleScan.scan(world, ROOT, player.getUUID());
+            throw new IllegalStateException("An incomplete child with two wheels was admitted");
+        } catch (IllegalArgumentException refused) {
+            require(refused.getMessage().contains("three wheels"), "two-wheel child refused before capture: " + refused.getMessage());
+        }
+        placeChildWheel(ROOT.offset(4, 1, 0), Direction.SOUTH);
+    }
+
+    private static void placeChildWheel(BlockPos slab, Direction face) {
+        var wheel = new ItemStack(NativeLandingBindings.ITEMS.get("wheel_medium"));
+        player.setItemInHand(InteractionHand.MAIN_HAND, wheel);
+        var hit = new BlockHitResult(slab.getCenter().add(Vec3.atLowerCornerOf(face.getNormal()).scale(.5)), face, slab, false);
+        require(wheel.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit)).consumesAction(),
+                "ordinary child vehicle wheel placement at " + slab.relative(face));
+    }
+
     private static void place(ItemStack item, BlockPos at) {
         var world = player.serverLevel();
         world.setBlockAndUpdate(at.below(), Blocks.STONE.defaultBlockState());
@@ -210,7 +270,11 @@ public final class NativeVehicleCouplingFixture {
 
     private static void moveToCoupler() {
         player.teleportTo(ROOT.getX() + 2.45, splitPhase() ? ROOT.getY() : ROOT.getY() - 1,
-                ROOT.getZ() + (splitPhase() ? 2.8 : 2.4));
+                ROOT.getZ() + (splitPhase() || hoverPhase() || parkedChild() ? 2.8 : 2.4));
+    }
+
+    private static net.minecraft.world.level.block.state.BlockState hoverDevice(String id) {
+        return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("vandorlabs", id)).defaultBlockState();
     }
 
     private static ItemStack cargo() {
@@ -237,6 +301,14 @@ public final class NativeVehicleCouplingFixture {
         var world = player.serverLevel();
         if (movingSplit()) {
             movingSplitTick(world);
+            return;
+        }
+        if (hoverPhase()) {
+            hoverTick(world);
+            return;
+        }
+        if (parkedChild()) {
+            parkedChildTick(world);
             return;
         }
         if (splitPhase()) {
@@ -315,6 +387,75 @@ public final class NativeVehicleCouplingFixture {
         actor.setPos(ROOT.getX() + 2.45, splitPhase() ? ROOT.getY() : ROOT.getY() - 1,
                 ROOT.getZ() + (splitPhase() ? 2.8 : 2.4));
         NativeVehicleTransfer.toggleCoupler(actor, initial, HEAD);
+    }
+
+    private static void hoverTick(ServerLevel world) {
+        var owned = splitVehicles(world);
+        if (owned.isEmpty() || owned.stream().anyMatch(craft -> !craft.admitted() || NativeVehicleTransfer.escrowed(craft))) return;
+        if (splitStage == 0) {
+            initial = owned.getFirst();
+            require(owned.size() == 1 && controllers(initial) == 1, "Hover assembles only the lead hull");
+            initial.setPos(Vec3.atBottomCenterOf(ROOT));
+            require(initial.waypointMode(true, ROOT.getY()) == NativeGroundVehicle.WaypointMode.READY
+                    && !initial.onGround(), "stopped fixture enters Hover without ground contact");
+            initial.getPersistentData().putUUID("CouplerFixture", RECEIPT);
+            initial.getPersistentData().putUUID("CouplerOriginal", initial.getUUID());
+            moveToCoupler();
+            // The opposing hull has only two lift blocks. Rejection must leave its physical cargo untouched.
+            NativeVehicleTransfer.toggleCoupler(player, initial, HEAD);
+            require(!NativeVehicleTransfer.escrowed(initial) && world.getBlockEntity(ROOT.offset(BARREL)) instanceof BarrelBlockEntity,
+                    "Hover refused a section with insufficient lift");
+            world.setBlockAndUpdate(ROOT.east(7).above(), hoverDevice("repulsor_array"));
+            player.displayClientMessage(Component.literal("Lock the Hover Coupler"), true);
+            splitStage++;
+            return;
+        }
+        if (splitStage == 1 && owned.size() == 1 && owned.getFirst() != initial) {
+            primary = owned.getFirst();
+            require(primary.mode() == NativeGroundVehicle.HOVER && !primary.onGround() && controllers(primary) == 2,
+                    "attachment retained Hover with two independently controlled sections");
+            checkLoadedCargo(primary);
+            require(world.isEmptyBlock(ROOT.offset(BARREL)), "attached cargo has one owner");
+            player.displayClientMessage(Component.literal("Release the Hover Coupler"), true);
+            splitStage++;
+            return;
+        }
+        if (splitStage != 2 || owned.size() != 2) return;
+        require(owned.stream().allMatch(craft -> craft.mode() == NativeGroundVehicle.HOVER && !craft.onGround()
+                && craft.hasHoverLift()), "both split craft maintain Hover under their own lift");
+        secondary = atAnchor(owned, SECOND);
+        checkCargo(secondary, BARREL.subtract(SECOND.subtract(ROOT)), cargo());
+        require(world.isEmptyBlock(ROOT.offset(BARREL)), "split retained exact airborne cargo without terrain copies");
+        pass();
+    }
+
+    private static void parkedChildTick(ServerLevel world) {
+        var owned = splitVehicles(world);
+        if (splitStage == 0 && owned.size() == 1 && owned.getFirst().admitted() && !NativeVehicleTransfer.escrowed(owned.getFirst())) {
+            initial = owned.getFirst();
+            checkCargo(initial, CHILD_CARGO.subtract(ROOT), cargo());
+            require(controllers(initial) == 2 && initial.pilotSeat().equals(ROOT.west().subtract(ROOT))
+                && !initial.drivesCell(CHILD.subtract(ROOT)) && !initial.hasHoverLift(),
+                "child retained its own controller, with its lift inactive as cargo");
+            require(world.isEmptyBlock(CHILD) && world.isEmptyBlock(CHILD_CARGO), "only the vehicle owns the child cargo");
+            world.setBlockAndUpdate(ROOT.below(), Blocks.STONE.defaultBlockState());
+            initial.setPos(Vec3.atBottomCenterOf(ROOT));
+            initial.setOnGround(true);
+            moveToCoupler();
+            NativeVehicleTransfer.park(player, initial);
+            require(NativeVehicleTransfer.escrowed(initial), "whole deck and child enter durable parking");
+            splitStage++;
+        }
+        if (splitStage != 1 || !owned.isEmpty()) return;
+        if (NativeVehicleTransfer.holdsTerrain(world, ROOT)) return;
+        require(world.getBlockEntity(CHILD) instanceof NativeVehicleControllerEntity child && player.getUUID().equals(child.ownerId()),
+            "parking restores the child's original controller owner");
+        require(world.getBlockEntity(CHILD_CARGO) instanceof BarrelBlockEntity barrel && ItemStack.matches(barrel.getItem(6), cargo()),
+            "parking restored one exact child cargo stack");
+        var rescanned = NativeVehicleScan.scan(world, CHILD, player.getUUID());
+        require(rescanned.physical().cells().stream().noneMatch(cell -> cell.pos.equals(ROOT)),
+            "the parked child can be assembled independently again");
+        pass();
     }
 
     private static java.util.List<NativeGroundVehicle> splitVehicles(ServerLevel world) {

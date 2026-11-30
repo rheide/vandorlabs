@@ -17,6 +17,7 @@ import net.minecraft.world.phys.AABB;
 /** One authoritative controller advances the complete immutable assembly; members remain native source cells. */
 public class NativeGearEntity extends BlockEntity implements NativeChannelMember {
     public static final int DURATION=24;
+    static final String PARKING_HOLD = "NativeGearParkingHold";
     public record Visual(NativeGearSettings settings,Direction mount,BlockPos owner,GearTopology.Assembly assembly,
             List<BlockPos> columns,double progress,boolean target,boolean blocked,boolean inert,int revision){}
     private com.vandorlabs.neoforge.gear.track.NativeTrackDescriptor trackDescriptor;
@@ -96,6 +97,7 @@ public class NativeGearEntity extends BlockEntity implements NativeChannelMember
     public UUID identity(){return identity;}
     private boolean clientIdentityKnown,loadedIdentity;
     private boolean inert,initialized,rebuild=true,inputDirty=true,target=true,blocked,signalKnown,lastSignal;
+    private boolean parkingHeld;
     private double progress=1,lastEndpoint=1;
     private int received,revision;
     private String error="Complete the mounting struts first";
@@ -158,8 +160,8 @@ public class NativeGearEntity extends BlockEntity implements NativeChannelMember
             || !root.initialized || root.rebuild || root.angleAdjustment != null || !root.doorPassages.isEmpty()
             || !root.completeMembers() || !root.columns.contains(BlockPos.ZERO)
             || root.settings.pushBlocks() || root.settings.carryLoad() && root.payload == null) return false;
-        return root.progress == (root.target ? 1 : 0) && !root.blocked
-            && (root.settings.trigger() == 0 || root.signalKnown)
+        return (root.parkingHeld || root.progress == (root.target ? 1 : 0) && !root.blocked
+            && (root.settings.trigger() == 0 || root.signalKnown))
             && NativeGearJournal.readyToPrepare(root) == NativeGearJournal.Status.READY
             && !NativeGearJournal.busy(root);
     }
@@ -317,17 +319,30 @@ if(shape)clearInteractionHistory();if(next.footFacing()!=prior.footFacing())foot
     private void invalidateResourceInputs(){
         for(BlockPos column:columns)level.invalidateCapabilities(worldPosition.offset(column));
     }
-    public boolean command(boolean deployed){if(!authority()||!controller()||definition().kind==NativeGearDefinition.Kind.MOUNT)return false;if(target!=deployed||blocked){target=deployed;blocked=false;error="";sync();}return true;}
+    public boolean parkingHeld() { return parkingHeld; }
+
+    public void releaseCarriedParkingHold() {
+        if (level != null) throw new IllegalStateException("Expected detached Vehicle arm");
+        parkingHeld = false;
+    }
+
+    public boolean command(boolean deployed){if(!authority()||!controller()||definition().kind==NativeGearDefinition.Kind.MOUNT)return false;if(target!=deployed||blocked||parkingHeld){parkingHeld=false;target=deployed;blocked=false;error="";sync();}return true;}
     private void input(){if(!authority()||!controller()||settings.trigger()==0||angleAdjustment!=null)return;boolean power;
         if(settings.channels().isEmpty()){power=false;for(BlockPos column:columns)power|=NativeLoadedRedstonePower.level(level,worldPosition.offset(column))>0;}
         else {power=!settings.legacyAnyChannels();for(int i=0;i<settings.channels().size();i++){boolean on=NativeRedstoneChannels.level((ServerLevel)level,worldPosition,settings.channels().get(i))>0;power=settings.legacyAnyChannels()?power||on:power&&on;}}
+        if (parkingHeld && !signalKnown) {
+            signalKnown = true;
+            lastSignal = power;
+            setChanged();
+            return;
+        }
         if(!signalKnown||lastSignal!=power){signalKnown=true;lastSignal=power;boolean on=settings.trigger()==1?power:!power;command(assembly.kind()==GearTopology.FootKind.NONE?!on:on);setChanged();}}
     private void upgradeHingeAtRest(){
         if(settings.hingeMode()!=com.vandorlabs.gear.core.ArmHinge.Mode.LEGACY_CENTER||definition().kind!=NativeGearDefinition.Kind.ROTATING||progress!=1||!target||settings.startAngle()!=0||storedSections!=null||payload!=null&&!payload.materialized()||NativeGearJournal.busy(this)||!completeMembers())return;
         settings=settings.withHingeMode(com.vandorlabs.gear.core.ArmHinge.Mode.DOUBLE);clearInteractionHistory();
         for(var at:members){var member=NativeGearFormation.at(level,at);if(member!=null&&member!=this){member.settings=settings;member.clearInteractionHistory();member.sync();}}sync();
     }
-    public static void tick(net.minecraft.world.level.Level world,BlockPos pos,BlockState state,NativeGearEntity tile){if(!(world instanceof ServerLevel)||!tile.authority()||!tile.initialized||com.vandorlabs.neoforge.transfer.NativeTransferHolds.blocked(world,pos))return;if(tile.rebuild){tile.rebuild();return;}if(!tile.controller())return;tile.finishStartAdjustment();tile.upgradeHingeAtRest();if(tile.inputDirty||tile.settings.trigger()!=0){tile.inputDirty=false;tile.input();}tile.latchRetraction();if(!NativeGearPayloadService.beforeTick(tile))return;if(tile.blocked||tile.definition().kind==NativeGearDefinition.Kind.MOUNT||tile.progress==(tile.target?1:0))return;
+    public static void tick(net.minecraft.world.level.Level world,BlockPos pos,BlockState state,NativeGearEntity tile){if(!(world instanceof ServerLevel)||!tile.authority()||!tile.initialized||com.vandorlabs.neoforge.transfer.NativeTransferHolds.blocked(world,pos))return;if(tile.rebuild){tile.rebuild();return;}if(!tile.controller())return;tile.finishStartAdjustment();tile.upgradeHingeAtRest();if(tile.inputDirty||tile.settings.trigger()!=0){tile.inputDirty=false;tile.input();}if(tile.parkingHeld)return;tile.latchRetraction();if(!NativeGearPayloadService.beforeTick(tile))return;if(tile.blocked||tile.definition().kind==NativeGearDefinition.Kind.MOUNT||tile.progress==(tile.target?1:0))return;
         double next=GearMotion.advance(tile.progress,tile.target,1,DURATION);var before=tile.collisionBoxes();var after=NativeGearGeometry.boxes(tile,next);try{if(!NativeGearPushing.prepare(tile,next,before,after))return;}catch(RuntimeException refused){tile.pushFailure(Objects.toString(refused.getMessage(),"Native block contact refused"));return;}var riders=NativeGearTargets.clear(tile,tile.progress,next,before,after)?NativeGearRiderPlan.prepare(tile,before,after):null;if(riders==null||!riders.commit()){tile.blocked=true;tile.error="Motion blocked; clear the arm stroke";if(tile.progress!=tile.lastEndpoint&&NativeGearTargets.clearPath(tile,tile.progress,tile.lastEndpoint)){var returned=NativeGearRiderPlan.prepare(tile,before,NativeGearGeometry.boxes(tile,tile.lastEndpoint));if(returned!=null&&returned.commit()){tile.progress=tile.lastEndpoint;tile.target=tile.lastEndpoint==1;}}tile.sync();return;}
         tile.progress=next;if(next==0||next==1)tile.lastEndpoint=next;tile.finishStartAdjustment();tile.sync();}
     private static long packed(BlockPos pos){return ((long)pos.getX()&67108863L)<<38|((long)pos.getY()&4095L)<<26|((long)pos.getZ()&67108863L);}
@@ -362,10 +377,20 @@ if(shape)clearInteractionHistory();if(next.footFacing()!=prior.footFacing())foot
         var nextPassages = readDoorPassages(input, nextAssembly, nextMount, nextColumns);
         if (nextSections != null && nextPassages.stream().anyMatch(pos -> nextSections.at(pos) != null))
             throw new IllegalArgumentException("Door passage overlaps an owned arm section");
+        if (input.contains(PARKING_HOLD) && (!input.contains(PARKING_HOLD, Tag.TAG_BYTE)
+                || input.getByte(PARKING_HOLD) != 1 || nextAssembly == null
+                || nextAssembly.kind() != GearTopology.FootKind.NONE || nextAdjustment != null
+                || nextPayload == null || nextPayload.materialized() && nextPayload.capturePhase() != nextProgress)) {
+            throw new IllegalArgumentException("Invalid parked Arm motion hold");
+        }
+        parkingHeld = input.getBoolean(PARKING_HOLD);
         NativePlatformComponents.requireSupported(original,registries);try(var platform=NativePlatformComponents.guardLoad(this)){super.loadAdditional(original.copy(),registries);platform.requireSuccessful();}NativePlatformComponents.forgetLoadedFields(original);retained=original;operator=input.hasUUID("ArmOperator")?input.getUUID("ArmOperator"):input.contains("ArmOperatorMost",Tag.TAG_LONG)&&input.contains("ArmOperatorLeast",Tag.TAG_LONG)?new UUID(input.getLong("ArmOperatorMost"),input.getLong("ArmOperatorLeast")):null;authorizedActor=new java.lang.ref.WeakReference<>(null);payload=nextPayload;trackDescriptor=nextTracks;storedSections=nextSections;retractionStroke=input.getBoolean("ArmRetractingStroke");settings=nextSettings;angleAdjustment=nextAdjustment;footFacingExplicit=input.contains("ArmFootFacing",Tag.TAG_INT);mount=nextMount;componentFrame=input.contains("ArmFootComponentFrame",Tag.TAG_STRING)?Direction.valueOf(input.getString("ArmFootComponentFrame")):definition().foot()&&definition()!=NativeGearDefinition.LARGE_WHEEL?mount:Direction.DOWN;progress=nextProgress;lastEndpoint=input.contains("NativeGearLastEndpoint",Tag.TAG_DOUBLE)?input.getDouble("NativeGearLastEndpoint"):nextProgress==0?0:1;if(lastEndpoint!=0&&lastEndpoint!=1)throw new IllegalArgumentException("Invalid arm recovery endpoint");target=!input.contains("GearTargetDeployed",Tag.TAG_BYTE)||input.getBoolean("GearTargetDeployed");blocked=input.getBoolean("GearBlocked");error=input.getString("GearError");if(error.length()>256)error=error.substring(0,256);signalKnown=input.getBoolean("GearSignalKnown");lastSignal=input.getBoolean("GearLastSignal");revision=input.getInt("GearRevision");owner=input.contains("GearOwnerOffset",Tag.TAG_LONG)?worldPosition.offset(unpack(input.getLong("GearOwnerOffset"))):nextAssembly!=null?worldPosition:null;assembly=nextAssembly;var nextWheelRoots=new HashSet<GearTopology.Cell>();for(var raw:input.getList("GearWheelRoots",Tag.TAG_INT_ARRAY)){var cell=((IntArrayTag)raw).getAsIntArray();var foot=new GearTopology.Cell(cell[0],cell[1],cell[2]);if(nextAssembly==null||nextAssembly.kind()!=GearTopology.FootKind.WHEEL||definition().size!=2||!nextAssembly.feet().contains(foot))throw new IllegalArgumentException("Wheel root outside its source footprint");nextWheelRoots.add(foot);}wheelRoots=Set.copyOf(nextWheelRoots);columns=List.copyOf(nextColumns);doorPassages=nextPassages;members=nextAssembly!=null?restoredMembers(worldPosition,mount,nextAssembly,columns).stream().filter(pos -> !doorPassages.contains(pos)).toList():List.of();if(payload!=null)payload=payload.migrateLegacy(this);inert=input.getBoolean("NativeGearInert");loadedIdentity=input.hasUUID("NativeGearIdentity");if(level!=null&&level.isClientSide){clientIdentityKnown=loadedIdentity;payloadView=nextView;viewHeader=input.hasUUID("NativeGearViewHeader")?input.getUUID("NativeGearViewHeader"):UUID.randomUUID();}else refreshView(registries);for(String heavy:List.of("NativeGearPayload","NativeGearStoredSections","NativeGearPublicView","NativeGearViewHeader","NativeGearReuseView","NativeGearPayloadPresent"))retained.remove(heavy);
         }catch(RuntimeException failure){NativePlatformComponents.clearForInertSave(this);retained=original;trackDescriptor=null;payload=null;payloadView=null;storedSections=null;wheelRoots=Set.of();retractionStroke=false;settings=NativeGearSettings.defaults();angleAdjustment=null;assembly=null;trackDescriptor=null;owner=null;members=List.of();columns=List.of(BlockPos.ZERO);doorPassages=Set.of();progress=lastEndpoint=1;target=true;blocked=true;inert=true;error="Original arm snapshot retained";}
+        if (inert) parkingHeld = false;
         initialized=false;rebuild=true;inputDirty=true;changedGeometry();publish();if(level instanceof ServerLevel){if(inert)NativeRedstoneChannels.unregister(this);else NativeRedstoneChannels.queueRegistration(this);}}
     private CompoundTag stateTag(boolean full){var tag=full?retained.copy():new CompoundTag();if(trackDescriptor!=null)tag.put("NativeTrackFootView",trackDescriptor.write());else tag.remove("NativeTrackFootView");settings.writeSaved(tag);if(angleAdjustment!=null){tag.putDouble("ArmStartAngle",angleAdjustment.physicalStart);tag.putDouble("ArmActiveAngle",angleAdjustment.physicalEnd);tag.putBoolean("ArmAdjustingStart",true);tag.putDouble("ArmSavedEndAngle",angleAdjustment.savedEnd);}else{tag.remove("ArmAdjustingStart");tag.remove("ArmSavedEndAngle");}if(!footFacingExplicit)tag.remove("ArmFootFacing");if(definition().foot()&&(definition()!=NativeGearDefinition.LARGE_WHEEL||componentFrame!=Direction.DOWN))tag.putString("ArmFootComponentFrame",componentFrame.name());else tag.remove("ArmFootComponentFrame");tag.putInt("NativeGearSchema",1);tag.putUUID("NativeGearIdentity",identity);if(full&&operator!=null)tag.putUUID("ArmOperator",operator);else tag.remove("ArmOperator");if(full&&storedSections!=null)tag.put("NativeGearStoredSections",storedSections.write(identity));else tag.remove("NativeGearStoredSections");if(retractionStroke)tag.putBoolean("ArmRetractingStroke",true);else tag.remove("ArmRetractingStroke");if(full&&payload!=null)tag.put("NativeGearPayload",payload.write());else tag.remove("NativeGearPayload");tag.putString("ArmMountDirection",mount.name());tag.putDouble("GearProgress",progress);tag.putDouble("NativeGearLastEndpoint",lastEndpoint);tag.putBoolean("GearTargetDeployed",target);tag.putBoolean("GearBlocked",blocked);tag.putString("GearError",error);tag.putBoolean("GearSignalKnown",signalKnown);tag.putBoolean("GearLastSignal",lastSignal);tag.putInt("GearRevision",revision);tag.putString("GearMode",mode().name());tag.putBoolean("GearConfigured",true);tag.putInt("GearFootFacing",settings.footFacing());tag.putBoolean("GearController",controller());tag.putBoolean("GearOperational",assembly!=null&&!inert);if(owner!=null)tag.putLong("GearOwnerOffset",packed(owner.subtract(worldPosition)));else tag.remove("GearOwnerOffset");var list=new ListTag();for(BlockPos column:columns)list.add(new IntArrayTag(new int[]{column.getX(),column.getY(),column.getZ()}));tag.put("GearColumns",list);
+        if (full && parkingHeld) tag.putBoolean(PARKING_HOLD, true);
+        else tag.remove(PARKING_HOLD);
         if (doorPassages.isEmpty()) tag.remove("GearDoorPassages");
         else tag.putLongArray("GearDoorPassages", doorPassages.stream().sorted().map(pos -> pos.subtract(worldPosition)).mapToLong(BlockPos::asLong).toArray());
         tag.remove("GearWheelRoots");if(!wheelRoots.isEmpty()){var rootList=new ListTag();wheelRoots.stream().sorted(java.util.Comparator.comparingInt((GearTopology.Cell cell)->cell.x).thenComparingInt(cell->cell.y).thenComparingInt(cell->cell.z)).forEach(cell->rootList.add(new IntArrayTag(new int[]{cell.x,cell.y,cell.z})));tag.put("GearWheelRoots",rootList);}if(assembly!=null){tag.putInt("GearHeight",assembly.columnHeight());tag.putString("GearKind",assembly.kind().name());var feet=new ListTag();for(var foot:assembly.feet())feet.add(new IntArrayTag(new int[]{foot.x,foot.y,foot.z}));tag.put("GearFeet",feet);}return tag;}

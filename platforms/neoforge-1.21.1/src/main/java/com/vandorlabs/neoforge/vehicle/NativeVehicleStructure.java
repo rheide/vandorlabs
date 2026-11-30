@@ -34,6 +34,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
@@ -152,12 +153,25 @@ public final class NativeVehicleStructure {
 
     /**
      * Standalone side wheels connect only to their mounting slab and their own members.
-     * They never join a vehicle to the roadway or to a neighboring vehicle.
+     * A wheel may be collected from the deck under its tire without scanning
+     * from that tire into the roadway.
      */
     static boolean touches(BlockState a, BlockState b, Direction fromA) {
         if (a.getBlock() instanceof NativeCouplerBlock && b.getBlock() instanceof NativeCouplerBlock)
             return NativeCouplerBlock.pair(a, b, fromA);
-        return mountingFace(a, fromA) && mountingFace(b, fromA.getOpposite());
+        return landingContact(a, b, fromA) || mountingFace(a, fromA) && mountingFace(b, fromA.getOpposite());
+    }
+
+    static boolean landingContact(BlockState a, BlockState b, Direction fromA) {
+        if (fromA == Direction.DOWN) return landingContact(b, a, Direction.UP);
+        return fromA == Direction.UP && !(a.getBlock() instanceof NativeSideWheel)
+            && b.getBlock() instanceof NativeSideWheel
+            && a.isFaceSturdy(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, Direction.UP)
+            && wheelBottom(b) < 1e-6;
+    }
+
+    static double wheelBottom(BlockState state) {
+        return state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).min(Direction.Axis.Y);
     }
 
     private static boolean mountingFace(BlockState state, Direction face) {

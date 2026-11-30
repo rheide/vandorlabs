@@ -48,6 +48,8 @@ final class NativeVehicleArmFixture {
     private final BlockPos root, rf, fluid, item, cargo, cargoRest, cargoFolded;
     private int step, moving, galleryWait;
     private boolean placed, cargoCommanded, cargoRestartChecked;
+    private boolean moveForParking, refusedFractionalPark;
+    private int heldTicks;
     private java.util.UUID hiddenIdentity;
 
     NativeVehicleArmFixture(ServerLevel world, BlockPos root) {
@@ -57,7 +59,7 @@ final class NativeVehicleArmFixture {
         fluid = rf.east(2);
         item = rf.west(2);
         cargo = root.offset(0, 1, 2);
-        cargoRest = cargo.above(2);
+        cargoRest = cargo.above(NativeVehicleTransferChecks.midstrokeArm() ? 3 : 2);
         cargoFolded = cargo.above();
         world.setBlock(cargo.below(), Blocks.IRON_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
         for (int x = -2; x <= 2; x++) world.setBlock(root.north().east(x), Blocks.IRON_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
@@ -87,6 +89,8 @@ final class NativeVehicleArmFixture {
             port(item.above(2), NativePortKind.MATTER, Direction.DOWN, false, 2, ChannelList.EMPTY, nbt -> {});
             place(actor, cargo.below(), NativeGearDefinition.EXTENDER, ArmResource.DISABLED, false, CARGO);
             place(actor, cargo, NativeGearDefinition.EXTENDER, ArmResource.DISABLED, false, CARGO);
+            if (NativeVehicleTransferChecks.midstrokeArm())
+                place(actor, cargo.above(), NativeGearDefinition.EXTENDER, ArmResource.DISABLED, false, CARGO);
             world.setBlock(cargoRest, Blocks.BARREL.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.NORTH), Block.UPDATE_ALL);
             var parcel = (BarrelBlockEntity) world.getBlockEntity(cargoRest);
             parcel.setItem(0, parcel());
@@ -209,6 +213,48 @@ final class NativeVehicleArmFixture {
         need(world.getBlockEntity(at.above(2)) instanceof BarrelBlockEntity barrel
             && barrel.getBlockState().getValue(BlockStateProperties.FACING) == Direction.EAST
             && ItemStack.matches(barrel.getItem(0), parcel()), "rotated native cargo barrel retains exact item components");
+    }
+
+    boolean atMidstrokeGrid(NativeGroundVehicle craft, ServerPlayer actor) {
+        if (!moveForParking) {
+            toggle(actor, cargoSignal);
+            moveForParking = true;
+            return false;
+        }
+        var phase = carried(craft, cargo).getDouble("GearProgress");
+        if (!refusedFractionalPark && phase > .2 && phase < .4) {
+            NativeVehicleTransfer.park(actor, craft);
+            need(!NativeVehicleTransfer.escrowed(craft) && !craft.isRemoved(),
+                "non-grid midstroke pose refused without removing the actor");
+            refusedFractionalPark = true;
+        }
+        need(phase < .55, "live Extender missed the grid-aligned middle pose: " + phase);
+        return refusedFractionalPark && Math.abs(phase - .5) < 1e-8;
+    }
+
+    boolean midstrokeParked(BlockPos target, ServerPlayer actor) {
+        var at = rotate(cargo, target);
+        var arm = (NativeGearEntity)world.getBlockEntity(at);
+        need(arm != null && arm.controller() && !arm.inert(), "native parked Arm owner installed");
+        arm.authorize(actor);
+        if (heldTicks <= 12) {
+            double phase = arm.progress();
+            need(arm.parkingHeld() && Math.abs(phase - .5) < 1e-8 && arm.target()
+                    && arm.payload() != null && arm.payload().materialized(), "parked pose and motion intent retained");
+            need(world.getBlockEntity(at.above(2)) instanceof BarrelBlockEntity barrel
+                    && ItemStack.matches(barrel.getItem(0), parcel()) && barrel.getBlockState().getValue(BlockStateProperties.FACING) == Direction.EAST,
+                "rotated middle-grid barrel has the exact item stack");
+            need(world.getBlockEntity(at.above()) instanceof NativeGearEntity section && section.identity().equals(hiddenIdentity),
+                "middle-grid parking restored the original lower strut");
+            if (heldTicks++ == 0) arm.loadWithComponents(arm.saveWithFullMetadata(world.registryAccess()), world.registryAccess());
+            if (heldTicks == 13) toggle(actor, cargoSignal);
+            return false;
+        }
+        if (arm.parkingHeld() || arm.progress() != 0 || arm.payload() == null || !arm.payload().materialized()) return false;
+        need(world.getBlockEntity(at.above()) instanceof BarrelBlockEntity barrel && ItemStack.matches(barrel.getItem(0), parcel())
+                && world.getBlockEntity(at.above(2)) instanceof NativeGearEntity,
+            "real redstone edge moves the one native cargo owner and restores the old strut");
+        return true;
     }
 
     static void checkCargoRollback(ServerLevel world, NativeGroundVehicle vehicle) {

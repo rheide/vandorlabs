@@ -98,6 +98,7 @@ public final class NativeCarriedArmOwnership {
         var tag = gear.saveWithFullMetadata(registries);
         if (selected.isEmpty()) {
             tag.remove(PAYLOAD);
+            tag.remove(NativeGearEntity.PARKING_HOLD);
             return tag;
         }
         var cells = new ArrayList<NativeGearSnapshot.Cell>(selected.size());
@@ -134,7 +135,7 @@ public final class NativeCarriedArmOwnership {
 
     public static List<NativeRawCell> endpoint(NativeGearEntity gear, int tileBytes) {
         var payload = gear.payload();
-        if (payload == null || payload.materialized() || gear.progress() != 0 && gear.progress() != 1) return List.of();
+        if (payload == null || payload.materialized()) return List.of();
         try {
             return payload.endpoint(gear, gear.progress()).stream().map(cell -> raw(cell, tileBytes)).toList();
         } catch (IllegalArgumentException fractional) {
@@ -150,6 +151,10 @@ public final class NativeCarriedArmOwnership {
             var payload = gear.payload();
             var blocks = endpoint.stream().map(cell -> new NativeGearSnapshot.Cell(cell.pos, cell.state, cell.tile())).toList();
             tag.put(PAYLOAD, payload.materialized(gear, gear.progress(), blocks).write());
+            if (gear.progress() != (gear.target() ? 1 : 0)) {
+                tag.putBoolean(NativeGearEntity.PARKING_HOLD, true);
+                tag.putBoolean("GearSignalKnown", false);
+            }
         }
         if (hidden.isEmpty()) tag.remove(SECTIONS);
         else {

@@ -2,6 +2,7 @@ package com.vandorlabs.neoforge.vehicle;
 
 import com.vandorlabs.neoforge.coupler.NativeCouplerBlock;
 import com.vandorlabs.neoforge.coupler.NativeCouplerEntity;
+import com.vandorlabs.neoforge.landing.NativeSideWheel;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
 import java.util.ArrayDeque;
@@ -104,6 +105,7 @@ final class NativeVehicleCouplings {
 
     static BlockPos detachedController(Sections sections) {
         var cells = map(sections.detached());
+        var driven = connected(cells, sections.detachedHead(), null, null, false, true);
         // Prefer the nearest connected section, independent of the length of its hull.
         var seen = new HashSet<BlockPos>();
         var pending = new ArrayDeque<BlockPos>();
@@ -111,7 +113,7 @@ final class NativeVehicleCouplings {
         while (!pending.isEmpty()) {
             var head = pending.removeFirst();
             if (seen.contains(head)) continue;
-            var section = section(cells, head);
+            var section = controlledSection(cells, head);
             seen.addAll(section);
             for (var pos : section) {
                 var cell = cells.get(pos);
@@ -120,7 +122,7 @@ final class NativeVehicleCouplings {
                 var face = NativeCouplerBlock.facing(cell.state);
                 var matePosition = pos.relative(face);
                 var mate = cells.get(matePosition);
-                if (mate != null && !seen.contains(matePosition) && NativeCouplerBlock.pair(cell.state, mate.state, face))
+                if (mate != null && driven.contains(matePosition) && !seen.contains(matePosition) && NativeCouplerBlock.pair(cell.state, mate.state, face))
                     pending.add(matePosition);
             }
         }
@@ -131,7 +133,7 @@ final class NativeVehicleCouplings {
     static Pilot pilot(NativeTransferSnapshot snapshot) {
         var cells = map(snapshot);
         boolean multiple = snapshot.cells().stream().filter(cell -> cell.state.is(NativeVehicleBindings.CONTROLLER)).limit(2).count() > 1;
-        var section = multiple ? connected(cells, BlockPos.ZERO, null, null, true) : cells.keySet();
+        var section = multiple ? controlledSection(cells, BlockPos.ZERO) : activeCells(cells);
         return pilot(cells, section, BlockPos.ZERO);
     }
 
@@ -140,10 +142,11 @@ final class NativeVehicleCouplings {
         if (primary == null || !primary.hasUUID("VehicleOwner"))
             throw new IllegalArgumentException("The primary Vehicle Controller must have an owner");
         UUID owner = primary.getUUID("VehicleOwner");
+        var driven = activeCells(cells);
         var examined = new HashSet<BlockPos>();
         for (var cell : cells.values()) {
-            if (!cell.state.is(NativeVehicleBindings.CONTROLLER) || examined.contains(cell.pos)) continue;
-            var section = connected(cells, cell.pos, null, null, true);
+            if (!driven.contains(cell.pos) || !cell.state.is(NativeVehicleBindings.CONTROLLER) || examined.contains(cell.pos)) continue;
+            var section = controlledSection(cells, cell.pos);
             for (var position : section) {
                 if (!position.equals(cell.pos) && cells.get(position).state.is(NativeVehicleBindings.CONTROLLER))
                     throw new IllegalArgumentException("Separate the Vehicle Controllers with matching locked Couplers");
@@ -156,6 +159,31 @@ final class NativeVehicleCouplings {
             pilot(cells, section, cell.pos);
             examined.addAll(section);
         }
+        examined.addAll(driven);
+        double parentFloor = driven.stream().mapToInt(BlockPos::getY).min().orElseThrow();
+        for (var at : cells.keySet()) {
+            if (examined.contains(at)) continue;
+            var cargo = connected(cells, at, null, null, false, true);
+            examined.addAll(cargo);
+            var controllers = cargo.stream().filter(pos -> cells.get(pos).state.is(NativeVehicleBindings.CONTROLLER)).toList();
+            if (controllers.isEmpty() && cargo.stream().noneMatch(pos -> NativeVehicleStructure.pilot(cells.get(pos).state))) continue;
+            if (controllers.size() != 1)
+                throw new IllegalArgumentException("Carry only a complete parked child vehicle on its own wheels");
+            pilot(cells, cargo, controllers.getFirst());
+            requireChildSupports(cells, cargo, parentFloor);
+        }
+    }
+
+    private static void requireChildSupports(Map<BlockPos, NativeRawCell> cells, Set<BlockPos> cargo, double parentFloor) {
+        var bottoms = new HashMap<BlockPos, Double>();
+        for (var at : cargo) {
+            var state = cells.get(at).state;
+            if (state.getBlock() instanceof NativeSideWheel wheel)
+                bottoms.merge(wheel.root(at, state), at.getY() + NativeVehicleStructure.wheelBottom(state), Math::min);
+        }
+        double floor = bottoms.values().stream().mapToDouble(Double::doubleValue).min().orElse(Double.POSITIVE_INFINITY);
+        if (floor <= parentFloor || bottoms.values().stream().filter(bottom -> Math.abs(bottom - floor) < .001).count() < 3)
+            throw new IllegalArgumentException("A parked child vehicle needs three wheels on a higher support plane");
     }
 
     private static Pilot pilot(Map<BlockPos, NativeRawCell> cells, Set<BlockPos> section, BlockPos controller) {
@@ -203,8 +231,21 @@ final class NativeVehicleCouplings {
         return connected(cells, start, null, null, true);
     }
 
+    static Set<BlockPos> activeCells(Map<BlockPos, NativeRawCell> cells) {
+        return connected(cells, BlockPos.ZERO, null, null, false, true);
+    }
+
+    private static Set<BlockPos> controlledSection(Map<BlockPos, NativeRawCell> cells, BlockPos start) {
+        return connected(cells, start, null, null, true, true);
+    }
+
     private static Set<BlockPos> connected(Map<BlockPos, NativeRawCell> cells, BlockPos start, BlockPos first,
                                            BlockPos second, boolean cutAllCouplers) {
+        return connected(cells, start, first, second, cutAllCouplers, false);
+    }
+
+    private static Set<BlockPos> connected(Map<BlockPos, NativeRawCell> cells, BlockPos start, BlockPos first,
+                                           BlockPos second, boolean cutAllCouplers, boolean cutLanding) {
         var seen = new LinkedHashSet<BlockPos>();
         var queue = new ArrayDeque<BlockPos>();
         seen.add(start);
@@ -227,6 +268,7 @@ final class NativeVehicleCouplings {
                 if (at.equals(first) && next.equals(second) || at.equals(second) && next.equals(first)) continue;
                 var peer = cells.get(next);
                 if (peer == null || cutAllCouplers && NativeCouplerBlock.pair(state, peer.state, side)) continue;
+                if (cutLanding && NativeVehicleStructure.landingContact(state, peer.state, side)) continue;
                 if (NativeVehicleStructure.touches(state, peer.state, side) && seen.add(next)) queue.add(next);
             }
         }

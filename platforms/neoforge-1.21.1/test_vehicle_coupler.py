@@ -18,7 +18,17 @@ def main():
     mode.add_argument('--rigid-split', action='store_true')
     mode.add_argument('--articulated-split', action='store_true')
     mode.add_argument('--moving-split', action='store_true')
+    mode.add_argument('--hover', action='store_true')
+    mode.add_argument('--parked-child', action='store_true')
     args = parser.parse_args()
+    if args.hover:
+        connected = run_connected_player('vehicle-coupler', args.xvfb, ['vandorlabs.vehicleCouplerChecks=hover'])
+        print(f'Native stopped Hover Coupler attachment and split passed: {connected}', flush=True)
+        return
+    if args.parked_child:
+        connected = run_connected_player('vehicle-coupler', args.xvfb, ['vandorlabs.vehicleCouplerChecks=parked-child'])
+        print(f'Native parked child vehicle assembly and parking passed: {connected}', flush=True)
+        return
     if args.moving_split:
         connected = run_connected_player('vehicle-coupler', args.xvfb, ['vandorlabs.vehicleCouplerChecks=split-moving'])
         print(f'Native onboard Coupler attachment and moving split passed: {connected}', flush=True)

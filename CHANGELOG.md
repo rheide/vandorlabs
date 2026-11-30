@@ -2,6 +2,10 @@
 
 ## 3.1.0
 
+- On NeoForge, attach sections at a stop in Hover and separate independently powered sections without landing. A carrier can transport a parked craft on its deck, with the child’s controls and lift inactive until it returns to world blocks.
+
+- Park a NeoForge vehicle while an Arm attachment is aligned with the block grid midway through a stroke. The parked Arm preserves its pose until the next command or redstone change.
+
 - NeoForge Programmable Doors and Large Programmable Doors support Iris (Inset) and Iris (Full), four through eight moving blades, and all five Iris finishes.
 
 - NeoForge packages screen animations in their compact format, reducing the download by 57 MB while preserving the original frames.

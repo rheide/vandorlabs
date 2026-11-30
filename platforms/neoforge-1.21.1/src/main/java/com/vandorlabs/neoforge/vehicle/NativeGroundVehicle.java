@@ -275,6 +275,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     boolean couplersAligned() { return articulation == null || articulation.aligned(); }
     boolean couplersParkable() { return articulation == null || articulation.parkable(); }
     boolean sectionLift() { return articulation == null || articulation.sectionLift(); }
+    boolean drivesCell(BlockPos at) { return articulation != null && articulation.drivenCells().contains(at); }
     NativeVehicleArticulation articulation() { return articulation; }
     NativeVehicleHull hull() { return hull; }
     public NativeVehicleVisual visual() { return visual; }
@@ -468,11 +469,11 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
                     glassChannels.put(cell.pos,NativeGlassNavigation.readChannels(raw,panel.diagonal()));
             }
         }
-        var seats = NativeVehicleSeats.build(states, seatSettings, customCollision);
+        var seats = NativeVehicleSeats.build(states, seatSettings, customCollision, topology.drivenCells());
         var appearance = NativeVehicleVisual.project(blocks, level().registryAccess());
-        var drive = new NativeVehiclePropulsion(blocks, level().registryAccess());
+        var drive = new NativeVehiclePropulsion(blocks, level().registryAccess(), topology.drivenCells());
         var controls = NativeVehicleMeters.server(blocks, level().getGameTime());
-        var resources = new NativeVehicleResources(blocks, level(), drive, controls);
+        var resources = new NativeVehicleResources(blocks, level(), drive, controls, topology.drivenCells());
         var layout = topology.layout();
         if (!layout.isEmpty()) {
             appearance.put(NativeVehicleArticulation.LAYOUT, layout);
@@ -556,6 +557,18 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
                 ? hull.articulate(this, 0).stopSupported(new NativeVehicleHull.ArticulatedMove.Pose(position, yaw, 0, 0, articulation.current()))
                 : hull.supportedPose(this, position, yaw);
         return supported ? hull.bounds(position, yaw, 0, 0, facing()) : null;
+    }
+
+    boolean hasHoverLift() {
+        return admitted() && propulsion.canHover(this);
+    }
+
+    boolean validCouplingPose() {
+        if (mode() != HOVER) return turntableBounds(position(), getYRot()) != null;
+        if (!hasHoverLift()) return false;
+        return articulation.active()
+                ? hull.articulate(this, .35).clearPose()
+                : hull.clearPose(this, position(), getYRot());
     }
 
     /** Positions the existing seat occupants after an external Taxi pose change. */
@@ -1840,8 +1853,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             clientApuCells = Set.copyOf(apus);
             clientEngineCells = Set.copyOf(engines);
             clientEngineCapacities = Map.copyOf(capacities);
-            seats = NativeVehicleSeats.build(states, seatSettings, customCollision);
             var topology = NativeVehicleArticulation.fromLayout(states, tag.getCompound(NativeVehicleArticulation.LAYOUT));
+            seats = NativeVehicleSeats.build(states, seatSettings, customCollision, topology.drivenCells());
             mechanisms = NativeVehicleMechanisms.client(appearance, buffer.registryAccess(), level().getGameTime());
             mechanisms.receive(entityData.get(DOOR_POSES), level().getGameTime());
             hull = new NativeVehicleHull(states, mechanisms::collision, customCollision,

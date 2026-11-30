@@ -35,9 +35,9 @@
 
 ### Attach a section or split a consist
 
-1. Stop on level ground. Straighten the joints and align the vehicle with the block grid at a cardinal heading. Park the matching head one block space from the carried head, leaving the seam clear elsewhere.
+1. Stop on level ground in Taxi or hold position in Hover. Straighten the joints and align the vehicle with the block grid at a cardinal heading. Place the matching head in the adjacent block space, leaving the rest of the seam clear. To couple in Hover, equip every connected section with at least three lift blocks and provide enough lift and thrust for the joined vehicle.
 2. As the owner, right-click the carried head with an empty hand to attach the section. For automatic attachment, configure both heads to request a lock. An onboard programmable output or a configured wireless channel supplies the signal. Invert the setting to lock when the signal goes off.
-3. Release with the carried signal or by right-clicking the locked head. A section without a Controller returns to world blocks and needs clear, aligned terrain. Independently controlled sections can separate while Taxiing or at a bent joint if both vehicles have safe ground support. The owner must be aboard or within reach. Area protection still applies.
+3. Release with the carried signal or by right-clicking the locked head. A section without a Controller returns to world blocks and needs clear, aligned terrain. Independently controlled sections can separate at a bent joint. In Taxi, both hulls need clear poses and ground support. In stopped Hover, each resulting craft needs a clear pose, sufficient lift throughout its sections and its own thrust. The owner must be aboard or within reach. Area protection still applies.
 4. Riders stay with their seats. If the detached portion contains several linked sections, the nearest detached Controller leads and the other joints stay coupled. Either vehicle can then be driven independently. Park a detached section before writing its Vehicle Chip.
 
 The server saves ownership before either new vehicle can be used. A restart

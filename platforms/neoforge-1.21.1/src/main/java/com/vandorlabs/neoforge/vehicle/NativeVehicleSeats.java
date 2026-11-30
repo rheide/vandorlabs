@@ -36,7 +36,7 @@ final class NativeVehicleSeats {
     Seat clicked(BlockPos cell) { return clickTargets.get(cell); }
 
     static NativeVehicleSeats build(Map<BlockPos, BlockState> states, Map<BlockPos, CompoundTag> settings,
-                                    Map<BlockPos, List<AABB>> collision) {
+                                    Map<BlockPos, List<AABB>> collision, Set<BlockPos> driven) {
         var roots = new HashMap<BlockPos, Seat>();
         var clickTargets = new HashMap<BlockPos, Seat>();
         for (var entry : states.entrySet()) {
@@ -46,7 +46,8 @@ final class NativeVehicleSeats {
             var raw = settings.get(root);
             var cells = Set.copyOf(NativeCarriedSeat.cells(root, state, raw));
             var cushion = NativeCarriedSeat.cushion(state, raw).add(root.getX() - .5, root.getY(), root.getZ() - .5);
-            var seat = new Seat(root, NativeCarriedSeat.pilot(state), cells, cushion, state.getValue(NativeSeatBlock.FACING));
+            var seat = new Seat(root, driven.contains(root) && NativeCarriedSeat.pilot(state),
+                    cells, cushion, state.getValue(NativeSeatBlock.FACING));
             roots.put(root, seat);
             for (var at : cells) {
                 clickTargets.put(at, seat);

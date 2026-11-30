@@ -95,8 +95,8 @@ final class NativeVehicleHull {
                 if (++count > MAX_SHAPES) throw new IllegalArgumentException("Vehicle collision shape limit");
                 AABB box = part.move(at).move(-.5, 0, -.5);
                 var cluster = new BlockPos(at.getX() >> 2, at.getY() >> 2, at.getZ() >> 2);
-                boolean wheel = state.getBlock() instanceof NativeSideWheel;
-                if (body == 0 && state.getBlock() instanceof NativeSideWheel sideWheel) {
+                boolean wheel = state.getBlock() instanceof NativeSideWheel && articulation.drivenCells().contains(at);
+                if (body == 0 && wheel && state.getBlock() instanceof NativeSideWheel sideWheel) {
                     wheelBounds.merge(sideWheel.root(at, state), box, AABB::minmax);
                 }
                 if (body == 0) lowest = Math.min(lowest, box.minY);
@@ -439,6 +439,8 @@ final class NativeVehicleHull {
             return safe(root, pose.frame) && !safe(below, pose.frame) && work < MAX_WORK;
         }
 
+        boolean clearPose() { return safe(original, base); }
+
         private boolean sweeps(Pose before, Pose after) {
             var first = transform(before.position, before.yaw, before.pitch, before.bank, craft.facing());
             var last = transform(after.position, after.yaw, after.pitch, after.bank, craft.facing());
@@ -640,6 +642,11 @@ final class NativeVehicleHull {
         var floor = new Vec3(0, -.04, 0);
         var contacts = contacts(craft, position, yaw, 0, 0, floor);
         return contacts != null && !blocked(contacts, Vec3.ZERO, 0) && blocked(contacts, floor, 1);
+    }
+
+    boolean clearPose(NativeGroundVehicle craft, Vec3 position, float yaw) {
+        var contacts = contacts(craft, position, yaw, 0, 0, Vec3.ZERO);
+        return contacts != null && !blocked(contacts, Vec3.ZERO, 0);
     }
 
     double supportFloor() {

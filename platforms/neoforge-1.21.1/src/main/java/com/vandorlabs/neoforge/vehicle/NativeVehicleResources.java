@@ -68,11 +68,11 @@ final class NativeVehicleResources {
     private boolean changed;
 
     NativeVehicleResources(NativeTransferSnapshot snapshot, Level world,
-                           NativeVehiclePropulsion propulsion, NativeVehicleMeters controls) {
+                           NativeVehiclePropulsion propulsion, NativeVehicleMeters controls, Set<BlockPos> driven) {
         var registries = world.registryAccess();
         this.propulsion = propulsion;
         this.controls = controls;
-        couplers = new NativeVehicleCouplerControls(snapshot);
+        couplers = new NativeVehicleCouplerControls(snapshot, driven);
         var mounted = new LinkedHashMap<BlockPos, List<Endpoint>>();
         availableBytes = NativeVehicleStructure.LIMITS.bytes() - snapshot.decodedBytes - controls.reservedBytes();
         boolean speedInstalled = false;
@@ -81,6 +81,11 @@ final class NativeVehicleResources {
         for (var cell : snapshot.cells()) {
             states.put(cell.pos, cell);
             if (!cell.hasTile()) continue;
+            if (!driven.contains(cell.pos)) {
+                var cargo = Endpoint.owned(cell, world);
+                if (cargo != null && cargo.kind == NativePortKind.FLUID) fluidMassMb += cargo.fluid.getAmount();
+                continue;
+            }
             if (cell.state.getBlock() instanceof NativeApuBlock) {
                 int originalBytes = cell.tile().sizeInBytes();
                 if (originalBytes > NativeVehicleStructure.LIMITS.tileBytes() - APU_DYNAMIC_BYTES)
@@ -133,7 +138,7 @@ final class NativeVehicleResources {
         }
         speedModule = speedInstalled;
         autonavigation = navigation;
-        observers = NativeVehicleObservers.build(snapshot.cells(), states);
+        observers = NativeVehicleObservers.build(snapshot.cells().stream().filter(cell -> driven.contains(cell.pos)).toList(), states);
         for (var observer : observers) add(mounted, observer.inlet, new Endpoint(states.get(observer.core), observer));
         arms = new NativeVehicleArms(states, registries);
         availableBytes -= arms.reservedBytes();
@@ -141,6 +146,7 @@ final class NativeVehicleResources {
         for (var arm : arms.arms()) {
             var mode = arm.gear.settings().resourceTransfer();
             if (mode == ArmResource.DISABLED) continue;
+            if (!driven.contains(arm.cell.pos)) continue;
             for (var column : arm.gear.columns()) {
                 var mounting = arm.cell.pos.offset(column);
                 var base = mounted.get(mounting.relative(arm.gear.mount().getOpposite()));

@@ -43,9 +43,10 @@ public final class NativeVehiclePropulsion {
     }
 
     public static Readout preview(NativeTransferSnapshot blocks, ServerLevel level, BlockPos origin) {
-        var drive = new NativeVehiclePropulsion(blocks, level.registryAccess());
+        var topology = NativeVehicleArticulation.build(blocks);
+        var drive = new NativeVehiclePropulsion(blocks, level.registryAccess(), topology.drivenCells());
         return drive.readout(NativeVehicleResources.fluidMass(blocks, level.registryAccess()), value -> drive.previewSignal(value, level, origin),
-                NativeVehicleArticulation.build(blocks).sectionLift());
+                topology.sectionLift());
     }
 
     private record Drive(NativeRawCell core, NativeDriveSettings settings, ChannelList channels, int width,
@@ -59,11 +60,11 @@ public final class NativeVehiclePropulsion {
     private double liftUnits, liftCapacity, thrusters;
     private boolean changed;
 
-    NativeVehiclePropulsion(NativeTransferSnapshot source, HolderLookup.Provider registries) {
+    NativeVehiclePropulsion(NativeTransferSnapshot source, HolderLookup.Provider registries, java.util.Set<BlockPos> driven) {
         this.source = source;
         saved = source;
         var cells = new LinkedHashMap<BlockPos, NativeRawCell>();
-        for (var cell : source.cells()) cells.put(cell.pos, cell);
+        for (var cell : source.cells()) if (driven.contains(cell.pos)) cells.put(cell.pos, cell);
         var efficiencies = new HashMap<BlockPos, Double>();
         for (var cell : source.cells()) {
             if (cell.state.getBlock() instanceof NativeBuilderCoreBlock core
@@ -72,6 +73,12 @@ public final class NativeVehiclePropulsion {
                 var tag = cell.tile();
                 var facing = cell.state.getValue(NativeBuilderCoreBlock.FACING);
                 var layout = NativeBuilderFormation.savedLayout(core.design, facing, tag);
+                dryMass += MaxwellEngine.sizedDryMass(layout.width);
+                var tank = NativeMaxwellTank.read(tag, registries);
+                if (!driven.contains(cell.pos)) {
+                    dryMass += tank.amount() / 1000D;
+                    continue;
+                }
                 var power = cell.pos.offset(layout.x(layout.width - 1, layout.depth - 1), 0,
                         layout.z(layout.width - 1, layout.depth - 1));
                 int localPower = 0;
@@ -89,8 +96,7 @@ public final class NativeVehiclePropulsion {
                 }
                 drives.put(cell.pos, new Drive(cell, NativeDriveSettings.readMaxwell(tag),
                         ChannelList.of(tag.getIntArray("Channels")), layout.width,
-                        NativeMaxwellTank.read(tag, registries), localPower, power));
-                dryMass += MaxwellEngine.sizedDryMass(layout.width);
+                        tank, localPower, power));
                 continue;
             }
             if (cell.state.getBlock() instanceof NativeBuilderPartBlock || NativeVehicleCanopies.helper(cell)
@@ -111,7 +117,7 @@ public final class NativeVehiclePropulsion {
                     if (payload.hasTile()) dryMass += cargoMass(payload.tile(), registries);
                 }
             }
-            if (cell.state.getBlock() instanceof NativePropulsionBlock nozzle) {
+            if (driven.contains(cell.pos) && cell.state.getBlock() instanceof NativePropulsionBlock nozzle) {
                 double efficiency = efficiency(cell, cells, nozzle, efficiencies);
                 switch (nozzle.definition().id) {
                     case "antigravity_plate" -> {

@@ -31,6 +31,7 @@ import net.minecraft.world.phys.Vec3;
 final class NativeVehicleArticulation {
     static final String POSE = "CouplerJointPose";
     static final String LAYOUT = "CouplerBodies";
+    private static final String CARGO = "ParkedCargo";
     private static final double MAX_ANGLE = 75;
     private static final double MAX_RATE = 4;
     private static final int MAX_JOINTS = NativeVehicleStructure.LIMITS.cells() / 2;
@@ -53,6 +54,7 @@ final class NativeVehicleArticulation {
     private final Set<Contact> contacts;
     private final AABB[] bounds;
     private final boolean sectionLift;
+    private final Set<BlockPos> drivenCells;
     private Frame current;
     private Frame previous;
     private Frame destination;
@@ -62,10 +64,11 @@ final class NativeVehicleArticulation {
 
     private NativeVehicleArticulation(Map<BlockPos, Integer> bodyAt, List<Contact> edges,
                                      Map<BlockPos, BlockState> states, int bodies, Set<Contact> contacts,
-                                     boolean sectionLift) {
+                                     boolean sectionLift, Set<BlockPos> drivenCells) {
         this.bodyAt = Map.copyOf(bodyAt);
         this.contacts = Set.copyOf(contacts);
         this.sectionLift = sectionLift;
+        this.drivenCells = Set.copyOf(drivenCells);
         bounds = new AABB[bodies];
         bodyAt.forEach((pos, body) -> {
             var box = new AABB(pos).move(-.5, 0, -.5);
@@ -109,6 +112,7 @@ final class NativeVehicleArticulation {
             ordered.add(cell.pos);
         }
         ordered.sort(BlockPos::compareTo);
+        var driven = NativeVehicleCouplings.activeCells(cells);
         var sections = new HashMap<BlockPos, Integer>();
         int count = 0;
         for (var at : ordered) {
@@ -121,7 +125,7 @@ final class NativeVehicleArticulation {
         var supports = new int[count];
         for (var at : ordered) {
             var cell = cells.get(at);
-            if (lift(cell.state)) supports[sections.get(at)]++;
+            if (driven.contains(at) && lift(cell.state)) supports[sections.get(at)]++;
             if (!(cell.state.getBlock() instanceof NativeCouplerBlock)) continue;
             var side = NativeCouplerBlock.facing(cell.state);
             var peer = at.relative(side);
@@ -130,7 +134,8 @@ final class NativeVehicleArticulation {
             int first = sections.get(at), second = sections.get(peer);
             if (first == second) continue;
             pairs.add(new Contact(at, peer));
-            edges.add(new HingeGraph.Edge(first, second, articulated(cell) || articulated(mate)));
+            edges.add(new HingeGraph.Edge(first, second, driven.contains(at) && driven.contains(peer)
+                && (articulated(cell) || articulated(mate))));
         }
         var graph = new HingeGraph(count, sections.get(BlockPos.ZERO), edges);
         if (graph.joints.size() > MAX_JOINTS) throw new IllegalArgumentException("Too many articulated Coupler joints");
@@ -141,8 +146,9 @@ final class NativeVehicleArticulation {
             var pair = pairs.get(joint.edge);
             joints.add(bodyAt.get(pair.first) == joint.parent ? pair : new Contact(pair.second, pair.first));
         }
-        boolean sectionLift = edges.stream().allMatch(edge -> supports[edge.a] >= 3 && supports[edge.b] >= 3);
-        return new NativeVehicleArticulation(bodyAt, joints, states, graph.bodies, Set.copyOf(pairs), sectionLift);
+        boolean sectionLift = pairs.stream().filter(pair -> driven.contains(pair.first) && driven.contains(pair.second))
+            .allMatch(pair -> supports[sections.get(pair.first)] >= 3 && supports[sections.get(pair.second)] >= 3);
+        return new NativeVehicleArticulation(bodyAt, joints, states, graph.bodies, Set.copyOf(pairs), sectionLift, driven);
     }
 
     private static boolean articulated(NativeRawCell cell) {
@@ -167,6 +173,7 @@ final class NativeVehicleArticulation {
         return joints.stream().anyMatch(joint -> joint.heads.first.equals(head) || joint.heads.second.equals(head));
     }
     boolean sectionLift() { return sectionLift; }
+    Set<BlockPos> drivenCells() { return drivenCells; }
     int bodies() { return bounds.length; }
     Vec3 pivot() {
         var root = bounds[0].getCenter();
@@ -404,6 +411,10 @@ final class NativeVehicleArticulation {
 
     CompoundTag layout() {
         var result = new CompoundTag();
+        if (bodyAt.size() != drivenCells.size()) {
+            result.putLongArray(CARGO, bodyAt.keySet().stream().filter(at -> !drivenCells.contains(at))
+                .sorted().mapToLong(BlockPos::asLong).toArray());
+        }
         if (!active()) return result;
         var members = new long[bodyAt.size() * 2];
         int member = 0;
@@ -423,14 +434,24 @@ final class NativeVehicleArticulation {
 
     static NativeVehicleArticulation fromLayout(Map<BlockPos, BlockState> states, CompoundTag layout) {
         var bodyAt = new HashMap<BlockPos, Integer>();
-        if (layout.isEmpty()) {
+        var driven = new HashSet<>(states.keySet());
+        var fields = new HashSet<>(layout.getAllKeys());
+        if (fields.remove(CARGO)) {
+            if (!layout.contains(CARGO, Tag.TAG_LONG_ARRAY)) throw new IllegalArgumentException("Invalid parked cargo layout");
+            for (long encoded : layout.getLongArray(CARGO)) {
+                var at = BlockPos.of(encoded);
+                if (at.equals(BlockPos.ZERO) || !driven.remove(at))
+                    throw new IllegalArgumentException("Invalid parked cargo cell");
+            }
+        }
+        if (fields.isEmpty()) {
             states.keySet().forEach(at -> bodyAt.put(at, 0));
-            return new NativeVehicleArticulation(bodyAt, List.of(), states, 1, Set.of(), true);
+            return new NativeVehicleArticulation(bodyAt, List.of(), states, 1, Set.of(), true, driven);
         }
         var members = layout.getLongArray("Bodies");
         var links = layout.getLongArray("Links");
         int bodies = links.length / 2 + 1;
-        if (!layout.getAllKeys().equals(Set.of("Bodies", "Links")) || members.length != states.size() * 2
+        if (!fields.equals(Set.of("Bodies", "Links")) || members.length != states.size() * 2
                 || links.length % 2 != 0 || bodies < 2 || bodies > MAX_JOINTS + 1)
             throw new IllegalArgumentException("Invalid vehicle articulation layout");
         for (int i = 0; i < members.length; i += 2) {
@@ -456,6 +477,6 @@ final class NativeVehicleArticulation {
             reached[child] = true;
             joints.add(new Contact(first, second));
         }
-        return new NativeVehicleArticulation(bodyAt, joints, states, bodies, Set.of(), true);
+        return new NativeVehicleArticulation(bodyAt, joints, states, bodies, Set.of(), true, driven);
     }
 }

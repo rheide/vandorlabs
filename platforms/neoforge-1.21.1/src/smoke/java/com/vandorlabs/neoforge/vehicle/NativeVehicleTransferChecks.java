@@ -100,6 +100,7 @@ public final class NativeVehicleTransferChecks {
     public static boolean glassGallery() { return Boolean.getBoolean("vandorlabs.vehicleGlassGallery"); }
 
     public static boolean armGallery() { return Boolean.getBoolean("vandorlabs.vehicleArmGallery"); }
+    static boolean midstrokeArm() { return phase().equals("arm-midstroke"); }
 
     private static boolean registeredEthanol() { return Boolean.getBoolean("vandorlabs.vehicleRegisteredEthanol"); }
 
@@ -156,7 +157,8 @@ public final class NativeVehicleTransferChecks {
                 stageMaxwell();
                 stageSecurity();
             }
-            if (phase().equals("arms") || phase().equals("crash-arm-park")) arms = new NativeVehicleArmFixture(world, ROOT);
+            if (phase().equals("arms") || phase().equals("crash-arm-park") || midstrokeArm())
+                arms = new NativeVehicleArmFixture(world, ROOT);
             if (phase().equals("glass")) glass = new NativeVehicleGlassFixture(world, ROOT);
             if (phase().equals("mechanisms")) {
                 mechanisms = new NativeVehicleMechanismFixture(world, ROOT, player);
@@ -247,7 +249,7 @@ public final class NativeVehicleTransferChecks {
                 craft = world.getEntitiesOfClass(NativeGroundVehicle.class, VOLUME).getFirst();
                 requireCarried(craft);
                 if (mechanisms != null) mechanisms.carried(craft, player);
-                if (transit != null || arms != null) {
+                if (transit != null || arms != null && !midstrokeArm()) {
                     stage = 5;
                     return;
                 }
@@ -262,6 +264,7 @@ public final class NativeVehicleTransferChecks {
             }
             if (stage == 2) {
                 if (!craft.canPark() || NativeVehicleTransfer.escrowed(craft)) return;
+                if (midstrokeArm() && !arms.atMidstrokeGrid(craft, player)) return;
                 if (phase().equals("roundtrip")) {
                     var blocked = parked(BARREL);
                     world.setBlock(blocked, Blocks.IRON_BLOCK.defaultBlockState(), Block.UPDATE_KNOWN_SHAPE);
@@ -312,6 +315,11 @@ public final class NativeVehicleTransferChecks {
                 return;
             }
             if (arms != null) {
+                if (midstrokeArm()) {
+                    if (!arms.midstrokeParked(PARK, player)) return;
+                    pass("heldMidstrokeGridPhase/blockedFractionalParking/rotatedNativeBarrel/reload/handheldSignalReversal");
+                    return;
+                }
                 arms.parked(PARK);
                 pass("realArmPlacement/settledRF/movingAndFoldedGate/reverseFluid/componentItems/exactCapturedBarrelAndHiddenStrut/rotatedParking");
                 return;

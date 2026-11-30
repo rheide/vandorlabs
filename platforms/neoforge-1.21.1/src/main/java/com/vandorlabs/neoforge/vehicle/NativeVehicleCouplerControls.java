@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
@@ -20,9 +21,10 @@ final class NativeVehicleCouplerControls {
     private final Map<BlockPos, Head> heads = new LinkedHashMap<>();
     private long retryAt;
 
-    NativeVehicleCouplerControls(NativeTransferSnapshot snapshot) {
+    NativeVehicleCouplerControls(NativeTransferSnapshot snapshot, Set<BlockPos> driven) {
         var states = new HashMap<BlockPos, BlockState>();
-        for (var cell : snapshot.cells()) if (cell.state.getBlock() instanceof NativeCouplerBlock) states.put(cell.pos, cell.state);
+        for (var cell : snapshot.cells()) if (driven.contains(cell.pos) && cell.state.getBlock() instanceof NativeCouplerBlock)
+            states.put(cell.pos, cell.state);
         for (var cell : snapshot.cells()) {
             if (!states.containsKey(cell.pos)) continue;
             var settings = cell.tile();
