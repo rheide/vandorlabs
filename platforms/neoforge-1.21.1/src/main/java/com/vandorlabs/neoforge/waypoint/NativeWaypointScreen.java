@@ -88,10 +88,14 @@ public final class NativeWaypointScreen extends AbstractContainerScreen<NativeWa
 
     private String stopLabel() { return "Stop in " + modeLabel(stopMode); }
     private String departureLabel() { return "Depart in " + modeLabel(departureMode); }
-    private static String modeLabel(int mode) { return mode == NativeWaypointSettings.HOVER ? "Hover" : "Taxi"; }
+    private static String modeLabel(int mode) { return switch (mode) {
+        case NativeWaypointSettings.BLOCK -> "Block";
+        case NativeWaypointSettings.HOVER -> "Hover";
+        default -> "Taxi";
+    }; }
 
     private void changeStop(int direction) {
-        stopMode = 1 + Math.floorMod(stopMode - 1 + direction, 2);
+        stopMode = Math.floorMod(stopMode + direction, 3);
         stopButton.setMessage(Component.literal(stopLabel()));
         updateHeight();
         save();

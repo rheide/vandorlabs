@@ -84,7 +84,7 @@ The Long Canopy HUD keeps a horizon and aiming mark with three readings: speed o
 
 ## NeoForge Autonavigation
 
-An Autonavigation Module follows a line of ground markers while a carried craft is in Taxi or Hover. Use **Vehicle Status** to start or stop the route. Configure Waypoint Blocks to stop and depart in Taxi or Hover, on a timer or through a matching redstone channel. **Next >** leaves a stop early. The current leg carries through world saves. See [Autonavigation and waypoints](../vehicle-autopilot.md#neoforge-taxi-and-hover-routes).
+An Autonavigation Module follows a line of ground markers while a carried craft is in Taxi or Hover. Use **Vehicle Status** to start or stop the route. Configure Waypoint Blocks to stop in Taxi, Hover, or Block and depart in Taxi or Hover on a timer or through a matching redstone channel. **Next >** leaves a stop early. The current leg carries through world saves. See [Autonavigation and waypoints](../vehicle-autopilot.md#neoforge-taxi-and-hover-routes).
 
 ## Speed Autopilot
 

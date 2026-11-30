@@ -21,7 +21,7 @@ final class NativeVehicleAutonavigation {
         OFF("Autonavigation off"), FOLLOWING("Following route"), WAYPOINT("Waiting at waypoint"),
         NO_ROUTE("No route below the Module Rack"), END("End of route"), AMBIGUOUS("Ambiguous route"),
         BLOCKED("Route blocked"), COLD("Waiting for route terrain"),
-        ADJUSTING("Adjusting waypoint altitude"), HOVER_BLOCKED("Waypoint altitude unavailable");
+        ADJUSTING("Adjusting waypoint altitude"), HOVER_BLOCKED("Waypoint altitude unavailable"), PARKING("Waiting for waypoint parking");
         final String label;
         Status(String label) { this.label = label; }
     }
@@ -33,7 +33,7 @@ final class NativeVehicleAutonavigation {
     private final Module module;
     private BlockPos previous, target, departed;
     private Direction direction;
-    private long arrived = -1;
+    private long arrived = -1, retryParking;
     private boolean departurePulsed, departureRequested, previousPower, powerKnown;
     private Status status = Status.OFF;
 
@@ -49,7 +49,7 @@ final class NativeVehicleAutonavigation {
     static boolean running(int index) {
         return index == Status.FOLLOWING.ordinal() || index == Status.WAYPOINT.ordinal()
                 || index == Status.BLOCKED.ordinal() || index == Status.COLD.ordinal()
-                || index == Status.ADJUSTING.ordinal() || index == Status.HOVER_BLOCKED.ordinal();
+                || index == Status.ADJUSTING.ordinal() || index == Status.HOVER_BLOCKED.ordinal() || index == Status.PARKING.ordinal();
     }
     static String label(int status) { return STATUSES[Math.clamp(status, 0, STATUSES.length - 1)].label; }
 
@@ -61,7 +61,17 @@ final class NativeVehicleAutonavigation {
     void next() {
         if (!active()) start();
         if (active() && waypoint(target) && (arrived >= 0 || previous == null
-                || status == Status.ADJUSTING || status == Status.HOVER_BLOCKED)) departureRequested = true;
+                || status == Status.ADJUSTING || status == Status.HOVER_BLOCKED || status == Status.PARKING)) departureRequested = true;
+    }
+
+    void resume(NativeWaypointDeparture route) {
+        if (!installed() || !route.root().offset(module.rack).equals(route.rack()))
+            throw new IllegalArgumentException("The parked Autonavigation cassette is no longer at its waypoint sensor");
+        previous = route.from();
+        target = route.marker();
+        direction = route.heading();
+        departureRequested = true;
+        status = Status.ADJUSTING;
     }
 
     private void start() {
@@ -88,6 +98,7 @@ final class NativeVehicleAutonavigation {
         direction = null;
         arrived = -1;
         departurePulsed = departureRequested = false;
+        craft.parkedWaypoint(null);
         status = reason;
         craft.brakeAutonavigation();
     }
@@ -109,6 +120,7 @@ final class NativeVehicleAutonavigation {
         if (received && !active()) start();
         if (!active()) return false;
         if (!canTravel()) {
+            if (departureRequested && craft.mode() == NativeGroundVehicle.TAXI) return false;
             stop(Status.OFF);
             return false;
         }
@@ -159,6 +171,10 @@ final class NativeVehicleAutonavigation {
         if (powered) departureRequested = true;
         if (!departureRequested) {
             if (arrived < 0) {
+                if (settings.stop() == NativeWaypointSettings.BLOCK) {
+                    parkWaypoint();
+                    return false;
+                }
                 if (!stabilize(settings.stop(), settings.height())) return false;
                 arrived = now;
             }
@@ -169,7 +185,33 @@ final class NativeVehicleAutonavigation {
             }
             departureRequested = true;
         }
-        return stabilize(settings.depart(), settings.height());
+        if (!stabilize(settings.depart(), settings.height())) return false;
+        craft.parkedWaypoint(null);
+        return true;
+    }
+
+    private void parkWaypoint() {
+        if (!stabilize(NativeWaypointSettings.TAXI, 0)) return;
+        craft.brakeAutonavigation();
+        status = Status.PARKING;
+        var world = (ServerLevel)craft.level();
+        long now = world.getGameTime();
+        if (now < retryParking) return;
+        retryParking = now + 20;
+        var player = world.getPlayerByUUID(craft.owner());
+        if (!(player instanceof net.minecraft.server.level.ServerPlayer owner)
+                || owner.distanceToSqr(craft) > 64 || owner.isSpectator() || !owner.isAlive()) return;
+        if (craft.getPassengers().size() == 1 && owner.getVehicle() == craft) owner.stopRiding();
+        if (!craft.getPassengers().isEmpty()) return;
+        try {
+            var rack = NativeVehicleTransfer.parkingRack(craft, module.rack);
+            if (rack.getX() != target.getX() || rack.getZ() != target.getZ() || rack.getY() <= target.getY()
+                    || rack.getY() > target.getY() + 17) return;
+            var departure = new NativeWaypointDeparture(NativeVehicleTransfer.anchor(craft), rack, target, previous, direction);
+            NativeVehicleTransfer.park(owner, craft, departure);
+        } catch (IllegalArgumentException incomplete) {
+            // A later, settled pose may clear the normal native parking conditions.
+        }
     }
 
     private boolean stabilize(int mode, int height) {

@@ -79,6 +79,11 @@ public final class NativeVehicleTransfer {
             craft.setOwner(root.ownerId());
             craft.setPos(controller.getX() + .5, controller.getY(), controller.getZ() + .5);
             craft.install(hull.local(), hull.pilot(), hull.facing());
+            var departure = root.waypointDeparture();
+            if (departure != null && root.ownerId().equals(player.getUUID())) {
+                var waypoint = departure.waypoint(world, controller);
+                if (waypoint != null) craft.resumeWaypoint(departure, waypoint.settings());
+            }
             var empty = air(hull.physical());
             submit(world, player, controller, root.ownerId(), hull.physical(), empty,
                 recipe(false, 0, hull.pilot(), hull.facing(), craft));
@@ -88,9 +93,14 @@ public final class NativeVehicleTransfer {
     }
 
     public static void park(ServerPlayer player, NativeGroundVehicle craft) {
+        park(player, craft, null);
+    }
+
+    static boolean park(ServerPlayer player, NativeGroundVehicle craft, NativeWaypointDeparture departure) {
         var world = player.serverLevel();
         try {
             requireEntry(world, player);
+            craft.parkedWaypoint(departure);
             if (!mayPark(world, player, craft) || escrowed(craft)) {
                 throw new IllegalArgumentException("Only the owner can park a settled, empty vehicle");
             }
@@ -101,9 +111,16 @@ public final class NativeVehicleTransfer {
             NativeVehicleCanopies.requireClearParking(world, placed);
             submit(world, player, pos, craft.owner(), emptyDestination(world, placed), placed,
                 recipe(true, turn, craft.pilotSeat(), craft.facing(), craft));
+            return true;
         } catch (RuntimeException failure) {
+            craft.parkedWaypoint(null);
             refused(player, failure);
+            return false;
         }
+    }
+
+    static BlockPos parkingRack(NativeGroundVehicle craft, BlockPos rack) {
+        return anchor(craft).offset(rack.rotate(rotation(quarter(craft.getYRot()))));
     }
 
     static void toggleCoupler(ServerPlayer player, NativeGroundVehicle craft, BlockPos head) {
@@ -604,6 +621,7 @@ public final class NativeVehicleTransfer {
                 if (tile instanceof com.vandorlabs.neoforge.coupler.NativeCouplerEntity coupler) {
                     NativeRedstoneChannels.queueRegistration(coupler);
                 }
+                if (tile instanceof NativeVehicleControllerEntity controller) NativeWaypointDeparture.queue(controller);
                 if (tile instanceof NativeScreenEntity screen) NativeRedstoneChannels.queueRegistration(screen);
                 if (tile instanceof com.vandorlabs.neoforge.apu.NativeApuEntity apu) apu.refreshChannels();
                 var state = world.getBlockState(position);

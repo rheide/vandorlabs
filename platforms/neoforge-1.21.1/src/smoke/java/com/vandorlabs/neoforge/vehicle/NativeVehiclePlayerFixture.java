@@ -64,7 +64,12 @@ public final class NativeVehiclePlayerFixture {
             ChannelList.of(87), NativeWaypointSettings.HOVER, NativeWaypointSettings.HOVER, 5);
     private static final NativeWaypointSettings HOVER_DIRECT = new NativeWaypointSettings(true, true, DIRECT_DELAY,
             ChannelList.of(88), NativeWaypointSettings.HOVER, NativeWaypointSettings.TAXI, 3);
+    private static final NativeWaypointSettings BLOCK_REDSTONE = new NativeWaypointSettings(true, false, REDSTONE_DELAY,
+            ChannelList.of(87), NativeWaypointSettings.BLOCK, NativeWaypointSettings.TAXI, 0);
     private static int waypointEditors, arrivals, pulses;
+    private static BlockPos waypointParkingRoot;
+    private static boolean parkedRouteSaved, autoAssembled;
+    private static java.util.UUID originalCraft;
     private static boolean witnessedHoverLeg, witnessedLanding;
     private static long stoppedAt = -1, pulsedAt = -1;
     private static boolean firstWaypoint, leftWaypointEarly;
@@ -91,6 +96,8 @@ public final class NativeVehiclePlayerFixture {
     public static boolean waypointControls() { return Boolean.getBoolean("vandorlabs.waypointControls"); }
 
     public static boolean waypointHover() { return Boolean.getBoolean("vandorlabs.waypointHover"); }
+
+    public static boolean waypointBlock() { return Boolean.getBoolean("vandorlabs.waypointBlock"); }
 
     public static boolean canopies() { return System.getProperty("vandorlabs.vehicleCanopies") != null; }
 
@@ -467,7 +474,7 @@ public final class NativeVehiclePlayerFixture {
         BlockPos marker = waypointEditors == 0 ? NAV_WAYPOINT : SECOND_WAYPOINT;
         var tile = (NativeWaypointEntity)world.getBlockEntity(marker);
         var expected = waypointHover() ? (waypointEditors == 0 ? HOVER_REDSTONE : HOVER_DIRECT)
-                : (waypointEditors == 0 ? REDSTONE : DIRECT);
+                : (waypointEditors == 0 ? waypointBlock() ? BLOCK_REDSTONE : REDSTONE : DIRECT);
         if (!tile.settings().equals(expected)) return;
         var restored = new NativeWaypointEntity(marker, tile.getBlockState());
         restored.loadWithComponents(tile.saveWithFullMetadata(world.registryAccess()), world.registryAccess());
@@ -524,19 +531,66 @@ public final class NativeVehiclePlayerFixture {
         if (!craft.autonavigationStatus().equals("End of route")) return;
         require(!waypointHover() || witnessedHoverLeg && witnessedLanding,
                 "travelled an airborne marked leg and landed before the last Taxi leg");
-        require(arrivals == 2 && pulses == 2 && actor.getVehicle() == craft
+        require(arrivals == 2 && pulses == 2 && (waypointBlock() ? autoAssembled && actor.getVehicle() == null : actor.getVehicle() == craft)
                 && Math.hypot(rack.x - NAV_DESTINATION.getX() - .5, rack.z - NAV_DESTINATION.getZ() - .5) < .03,
                 "completed the timed and redstone waypoint route with its pilot aboard");
         require(NativeRedstoneChannels.level(actor.serverLevel(), SECOND_WAYPOINT, 88) == 0,
                 "waypoint wireless pulse shuts off");
         finished = true;
         actor.sendSystemMessage(net.minecraft.network.chat.Component.literal("Autonavigation check passed"));
+        if (waypointBlock()) {
+            require(actor.serverLevel().isEmptyBlock(waypointParkingRoot) && parkedRouteSaved && autoAssembled,
+                    "Block stop keeps the only hull through both journal publications");
+            System.out.println("[vandorlabs][vehicle-player] server PASS durable Block stop, cassette pulse and autonomous reassembly");
+        }
         System.out.println(waypointHover()
                 ? "[vandorlabs][vehicle-player] server PASS powered Hover waypoints at two heights, airborne turn and Taxi landing"
                 : "[vandorlabs][vehicle-player] server PASS configured and restored Waypoints, timed pulses, matching cassette redstone and direct departure");
     }
 
+    private static boolean verifyBlockWaypoint() {
+        var world = actor.serverLevel();
+        if (waypointParkingRoot == null) {
+            if (!craft.autonavigationStatus().equals("Waiting for waypoint parking")) return false;
+            waypointParkingRoot = NativeVehicleTransfer.anchor(craft);
+            originalCraft = craft.getUUID();
+        }
+        if (NativeVehicleTransfer.holdsScreenChannels(world, waypointParkingRoot)) return false;
+        if (world.getBlockEntity(waypointParkingRoot) instanceof NativeVehicleControllerEntity controller) {
+            var route = controller.waypointDeparture();
+            if (route == null || route.parkedAt() < 0) return false;
+            if (!parkedRouteSaved) {
+                require(craft.isRemoved() && world.getEntity(originalCraft) == null && actor.getVehicle() == null,
+                        "dismounted owner sees only the durably parked blocks");
+                var restored = new NativeVehicleControllerEntity(waypointParkingRoot, controller.getBlockState());
+                restored.loadWithComponents(controller.saveWithFullMetadata(world.registryAccess()), world.registryAccess());
+                require(route.equals(restored.waypointDeparture()) && route.marker().equals(NAV_WAYPOINT)
+                        && world.getBlockEntity(route.rack()) instanceof NativeRackEntity bank
+                        && bank.module(1).is(NativeRackBindings.AUTOPILOT), "fresh Controller restores the waiting marker and physical cassette");
+                actor.sendSystemMessage(net.minecraft.network.chat.Component.literal("Waypoint parked as blocks"));
+                parkedRouteSaved = true;
+            }
+            if (route.pulsedAt() >= 0 && pulses == 0) {
+                require(route.pulsedAt() - route.parkedAt() == REDSTONE_DELAY
+                        && NativeRedstoneChannels.level(world, route.rack(), 87) == 15, "parked waypoint emits at its configured game tick");
+                pulses++;
+            }
+            return false;
+        }
+        if (!parkedRouteSaved) return false;
+        var admitted = world.getEntitiesOfClass(NativeGroundVehicle.class, new AABB(waypointParkingRoot).inflate(8),
+                candidate -> candidate.admitted() && !NativeVehicleTransfer.escrowed(candidate));
+        if (admitted.isEmpty()) return false;
+        require(admitted.size() == 1 && !admitted.getFirst().getUUID().equals(originalCraft) && pulses == 1
+                && world.isEmptyBlock(waypointParkingRoot), "normal assembly admitted its replacement after the matching pulse");
+        craft = admitted.getFirst();
+        arrivals = 1;
+        autoAssembled = true;
+        return true;
+    }
+
     private static void verifyAutonavigation() {
+        if (waypointBlock() && !autoAssembled && !verifyBlockWaypoint()) return;
         var rack = craft.position().add(craft.rotateLocalDirection(Vec3.atLowerCornerOf(NAV_RACK), craft.getYRot(), 0));
         if (waypointControls()) { verifyWaypointControls(rack); return; }
         if (craft.autonavigationStatus().equals("Waiting at waypoint") && !firstWaypoint) {

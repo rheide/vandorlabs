@@ -9,7 +9,7 @@ import net.minecraft.nbt.Tag;
 /** The released waypoint delay is stored in game ticks. Parked blocks never run an idle ticker. */
 public record NativeWaypointSettings(boolean automatic, boolean direct, int delay, ChannelList channels, int stop, int depart, int height) {
     public static final int MAX_DELAY = 72000;
-    public static final int TAXI = 1, HOVER = 2, MAX_HEIGHT = 16;
+    public static final int BLOCK = 0, TAXI = 1, HOVER = 2, MAX_HEIGHT = 16;
 
     public NativeWaypointSettings(boolean automatic, boolean direct, int delay, ChannelList channels) {
         this(automatic, direct, delay, channels, TAXI, TAXI, 0);
@@ -19,7 +19,7 @@ public record NativeWaypointSettings(boolean automatic, boolean direct, int dela
 
     public NativeWaypointSettings {
         Objects.requireNonNull(channels);
-        if (delay < 0 || delay > MAX_DELAY || stop < TAXI || stop > HOVER || depart < TAXI || depart > HOVER
+        if (delay < 0 || delay > MAX_DELAY || stop < BLOCK || stop > HOVER || depart < TAXI || depart > HOVER
                 || height < 0 || height > MAX_HEIGHT) throw new IllegalArgumentException("Invalid waypoint settings");
     }
 
@@ -29,7 +29,7 @@ public record NativeWaypointSettings(boolean automatic, boolean direct, int dela
                 tag.contains("WaypointDelay") ? Math.clamp(tag.getInt("WaypointDelay"), 0, MAX_DELAY) : 100,
                 TransmissionSettings.readChannels(tag.contains("RedstoneChannels", Tag.TAG_INT_ARRAY),
                         tag.getIntArray("RedstoneChannels"), ChannelList.EMPTY),
-                Math.clamp(tag.getInt("WaypointStop"), TAXI, HOVER),
+                tag.contains("WaypointStop", Tag.TAG_INT) ? Math.clamp(tag.getInt("WaypointStop"), BLOCK, HOVER) : TAXI,
                 Math.clamp(tag.getInt("WaypointDepart"), TAXI, HOVER),
                 Math.clamp(tag.getInt("WaypointHeight"), 0, MAX_HEIGHT));
     }

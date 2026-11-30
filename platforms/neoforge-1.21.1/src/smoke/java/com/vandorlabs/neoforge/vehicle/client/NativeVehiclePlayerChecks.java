@@ -154,6 +154,11 @@ public final class NativeVehiclePlayerChecks {
                 waypoint.delayField().setValue("42");
                 waypoint.channelsField().setValue("87");
                 if (NativeVehiclePlayerFixture.waypointHover()) hoverWaypoint(waypoint, 5, true);
+                if (NativeVehiclePlayerFixture.waypointBlock()) {
+                    var stop = waypoint.stopModeControl();
+                    NativeVehiclePlayerFixture.require(waypoint.mouseClicked(stop.getX()+5, stop.getY()+5, 1)
+                            && stop.getMessage().getString().endsWith("Block"), "choose the previous Block stop");
+                }
                 snap(mc, "waypoint-redstone-editor.png");
                 p.closeContainer();
                 p.getInventory().selected = 1;
@@ -186,6 +191,7 @@ public final class NativeVehiclePlayerChecks {
                 if (!craft.hasAutonavigation() || frames < 5) return;
                 if (navigationClick(mc, false)) {
                     if (NativeVehiclePlayerFixture.waypointHover()) { stage = 74; frames = 0; }
+                    else if (NativeVehiclePlayerFixture.waypointBlock()) { stage = 76; frames = 0; }
                     else if (NativeVehiclePlayerFixture.waypointControls()) { stage = 64; frames = 0; }
                     else next();
                 }
@@ -205,6 +211,18 @@ public final class NativeVehiclePlayerChecks {
                     snap(mc, "autonavigation-waypoint.png");
                     next();
                 }
+            }
+            case 76 -> {
+                if (!lastMessage.equals("Waypoint parked as blocks") || p.isPassenger()) return;
+                aim(mc, NativeVehiclePlayerFixture.NAV_WAYPOINT.getCenter().add(-1, 1, 0));
+                snap(mc, "waypoint-parked-vehicle.png");
+                next();
+            }
+            case 77 -> {
+                if (!lastMessage.equals("Autonavigation check passed")) return;
+                NativeVehiclePlayerFixture.require(!p.isPassenger(), "craft continued the marked route without a rider");
+                System.out.println("[vandorlabs][vehicle-player] client PASS Block waypoint parks and departs through real vehicle journals");
+                mc.stop();
             }
             case 74 -> {
                 if (craft.mode() != NativeGroundVehicle.HOVER || craft.getY() < root.getY() + 2 || craft.driveSpeed() <= .05) return;

@@ -95,6 +95,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private static final EntityDataAccessor<org.joml.Vector3f> SEAT_SHIFT = SynchedEntityData.defineId(
             NativeGroundVehicle.class, EntityDataSerializers.VECTOR3);
     private Set<BlockPos> pilotCells = Set.of();
+    private NativeWaypointDeparture parkedWaypoint;
+    private boolean waypointSnapshotChanged;
+    private NativeTransferSnapshot waypointSnapshotInput, waypointSnapshotOutput;
     private NativeVehicleHull hull;
     private NativeVehiclePropulsion propulsion;
     private NativeVehicleResources resources;
@@ -176,7 +179,37 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var registries = level().registryAccess();
         var saved = propulsion == null ? snapshot : propulsion.snapshot(registries);
         if (resources != null) saved = resources.snapshot(saved, registries);
-        return meters == null ? saved : meters.snapshot(saved);
+        if (meters != null) saved = meters.snapshot(saved);
+        if (!waypointSnapshotChanged || saved == null) return saved;
+        if (waypointSnapshotInput != saved) {
+            var cells = new java.util.ArrayList<com.vandorlabs.neoforge.transfer.NativeRawCell>(saved.cells().size());
+            for (var cell : saved.cells()) {
+                if (cell.pos.equals(BlockPos.ZERO)) {
+                    var tag = cell.tile();
+                    if (parkedWaypoint == null) tag.remove(NativeWaypointDeparture.KEY);
+                    else tag.put(NativeWaypointDeparture.KEY, parkedWaypoint.write());
+                    cells.add(new com.vandorlabs.neoforge.transfer.NativeRawCell(cell.pos, cell.state,
+                            tag, NativeVehicleStructure.LIMITS.tileBytes()));
+                } else cells.add(cell);
+            }
+            waypointSnapshotInput = saved;
+            waypointSnapshotOutput = new NativeTransferSnapshot(cells, NativeVehicleStructure.LIMITS);
+        }
+        return waypointSnapshotOutput;
+    }
+
+    void parkedWaypoint(NativeWaypointDeparture next) {
+        if (java.util.Objects.equals(parkedWaypoint, next)) return;
+        parkedWaypoint = next;
+        waypointSnapshotChanged = true;
+        waypointSnapshotInput = null;
+    }
+
+    void resumeWaypoint(NativeWaypointDeparture route, com.vandorlabs.neoforge.waypoint.NativeWaypointSettings settings) {
+        if (settings.depart() == com.vandorlabs.neoforge.waypoint.NativeWaypointSettings.HOVER && !propulsion.canHover(this))
+            throw new IllegalArgumentException("This craft cannot hover from the waypoint");
+        autonavigation.resume(route);
+        publishAutonavigation();
     }
 
     NativeVehicleResources resources() { return resources; }
@@ -366,6 +399,14 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         propulsion = drive;
         this.resources = resources;
         autonavigation = new NativeVehicleAutonavigation(this, resources.autonavigation);
+        for (var cell : blocks.cells()) {
+            if (cell.pos.equals(BlockPos.ZERO)) {
+                parkedWaypoint = NativeWaypointDeparture.read(cell.tile());
+                break;
+            }
+        }
+        waypointSnapshotChanged = false;
+        waypointSnapshotInput = null;
         publishAutonavigation();
         armRevision = resources.armRevision();
         entityData.set(ARM_POSES, resources.armPoses());
@@ -394,7 +435,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     public boolean canPark() {
         return snapshot != null && admitted() && isAlive() && getPassengers().isEmpty() && mode() == TAXI
-                && !autonavigationRunning() && onGround() && Math.abs(speed) < .001 && getDeltaMovement().lengthSqr() < 1e-6;
+                && (!autonavigationRunning() || parkedWaypoint != null) && onGround() && Math.abs(speed) < .001 && getDeltaMovement().lengthSqr() < 1e-6;
     }
 
     public String flightBlocker(Player actor){
@@ -751,6 +792,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         int descentInput = (motion & NativeVehicleInput.DOWN) != 0 ? 1 : 0;
         double mass = propulsion.mass(this);
         double thrust = propulsion.burn(this, flightPhase == RUNWAY || flightPhase == CRUISE, mass);
+        if (!autonavigation.active() && parkedWaypoint != null) parkedWaypoint(null);
         if (autonavigation.tick(braking)) return;
         if (flightPhase >= CRUISE) {
             entityData.set(STEERING, 0F);

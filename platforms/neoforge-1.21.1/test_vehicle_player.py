@@ -22,20 +22,23 @@ def main():
     mode.add_argument('--autonavigation', action='store_true', help='Follow marked vehicle waypoints in Taxi')
     mode.add_argument('--waypoint-controls', action='store_true', help='Configure and drive timed and redstone Waypoint departures')
     mode.add_argument('--waypoint-hover', action='store_true', help='Configure and fly a powered waypoint route with a Taxi arrival')
+    mode.add_argument('--waypoint-block', action='store_true', help='Park as blocks and reassemble from a matching Waypoint pulse')
     args = parser.parse_args()
     properties = ['vandorlabs.vehiclePlayerChecks=true']
     if args.taxi_axles:
         properties.append('vandorlabs.vehicleTaxiAxles=true')
     if args.emergency:
         properties.append('vandorlabs.vehicleEmergencyPark=true')
-    if args.autonavigation or args.waypoint_controls or args.waypoint_hover:
+    if args.autonavigation or args.waypoint_controls or args.waypoint_hover or args.waypoint_block:
         properties.append('vandorlabs.vehicleAutonavigation=true')
-    if args.waypoint_controls or args.waypoint_hover:
+    if args.waypoint_controls or args.waypoint_hover or args.waypoint_block:
         properties.append('vandorlabs.waypointControls=true')
     if args.vanilla_glass:
         properties.append('vandorlabs.vehicleVanillaGlass=true')
     if args.waypoint_hover:
         properties.append('vandorlabs.waypointHover=true')
+    if args.waypoint_block:
+        properties.append('vandorlabs.waypointBlock=true')
     if args.canopies:
         properties.append('vandorlabs.vehicleCanopies=' + args.canopies)
     if args.advanced_seat or args.cockpit_seat:
