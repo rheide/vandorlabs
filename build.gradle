@@ -722,6 +722,7 @@ sourceSets {
         java {
             // Shared unchanged by every Minecraft/Forge adapter project.
             srcDir 'src/portable/java'
+            srcDir 'testclient/shared'
         }
         resources {
             srcDir 'generated-resources'
