@@ -76,7 +76,7 @@ LEGACY_SITES = {
     'GuiLargeCanopy': 1,
     'GuiModularGear': 6,
     'GuiModuleRack': 2,
-    'GuiNavigationTable': 3,
+    'GuiNavigationTable': 2,
     'GuiPressurePlate': 2,
     'GuiProgrammableChair': 3,
     'GuiProgrammableSurface': 1,

@@ -141,6 +141,9 @@ final class MaxwellDriveLiveChecks {
             require(gui.control(95).displayString.equals("Sound: Off")&&!gui.control(99).enabled, "right click selects Off, which disables preview");
             click(gui, 95, 1);
             require(gui.control(95).displayString.equals("Sound: Sci-Fi"), "right click wraps to Sci-Fi");
+            click(gui, 99, 0);
+            for(int id=96; id<=98; id++) dragSoundSlider(gui,id);
+            require(gui.control(99).displayString.equals("Preview: On"), "dragging preserves sound preview");
             click(gui, 93, 0);
             next(7);
             return false;
@@ -150,7 +153,9 @@ final class MaxwellDriveLiveChecks {
             if (engine.maxwellFuel() != 0 || !engine.screenSettings().redstone
                     || !engine.driveSettings().inverted || !engine.driveSettings().levels
                     || engine.driveSettings().model != com.vandorlabs.drives.MaxwellModels.ARMORED_BELL
-                    || engine.driveSettings().sound != com.vandorlabs.drives.MaxwellSoundSynth.SCIFI) return false;
+                    || engine.driveSettings().sound != com.vandorlabs.drives.MaxwellSoundSynth.SCIFI
+                    || engine.driveSettings().tone != 15 || engine.driveSettings().rumble != 15
+                    || engine.driveSettings().volume != 15) return false;
             mc.player.closeScreen();
             mc.getIntegratedServer().addScheduledTask(()->setWirelessSource(mc)).get();
             next(8);
@@ -319,6 +324,22 @@ final class MaxwellDriveLiveChecks {
         net.minecraft.client.gui.GuiButton control = gui.control(id);
         require(control != null, "missing Maxwell dialog control " + id);
         gui.mouseClicked(control.x + control.width / 2, control.y + control.height / 2, button);
+    }
+
+    private static void dragSoundSlider(GuiNavigationTable gui,int id) throws Exception {
+        net.minecraftforge.fml.client.config.GuiSlider slider=(net.minecraftforge.fml.client.config.GuiSlider)gui.control(id);
+        int left=slider.x+4, right=slider.x+slider.width-4, y=slider.y+slider.height/2;
+        gui.mouseClicked(left,y,0);
+        for(int x:new int[]{(left+right)/2,right}){
+            gui.mouseClickMove(x,y,0,50);
+            gui.drawScreen(x,y,0);
+            int expected=(int)Math.round(15.0*(x-left)/(right-left));
+            require(gui.control(id)==slider&&slider.getValueInt()==expected,
+                    "held sound slider "+id+" follows mouse to "+expected);
+        }
+        gui.mouseReleased(right,y,0);
+        gui.drawScreen(left,y,0);
+        require(slider.getValueInt()==15, "released sound slider "+id+" stays in place");
     }
 
     private static void capture(Minecraft mc, File output, String name) throws Exception {

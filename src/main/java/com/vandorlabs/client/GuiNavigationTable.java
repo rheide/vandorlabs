@@ -93,9 +93,7 @@ public class GuiNavigationTable extends GuiMaterialPicker {
                 channels=ForgeDialogWidgets.field(c,fontRenderer,ChannelList.MAX_TEXT_LENGTH);
                 ChannelFields.configure(channels);channels.setText(draft);continue;
             }
-            GuiButton button=ForgeDialogWidgets.button(c);
-            if(c.kind==DialogControl.Kind.SLIDER)button=soundSlider(c.id,button);
-            buttonList.add(button);
+            buttonList.add(c.kind==DialogControl.Kind.SLIDER ? soundSlider(c) : ForgeDialogWidgets.button(c));
         }
         channels.setText(draft);
     }
@@ -113,7 +111,12 @@ public class GuiNavigationTable extends GuiMaterialPicker {
         if(tile instanceof TileEntityConstructor)PacketHandler.INSTANCE.sendToServer(new MessageMachineDisplay(inventorySlots.windowId,settings,choices,127,0,list).withDrive(drive?engine:null).withObserverScan(tile instanceof TileEntityConstructor&&((TileEntityConstructor)tile).observer()?observerScanEnabled:null));
         else PacketHandler.INSTANCE.sendToServer(new MessageNavigationTable(inventorySlots.windowId,settings,allowed,behavior,list));}
 
-    @Override protected void actionPerformed(GuiButton b){if(b.id>=20&&b.id<=20+redstoneTab()){surface=b.id-20;if(surface<choices.length)texture=choices[surface];initGui();return;}switch(b.id){case 93:mc.playerController.sendEnchantPacket(inventorySlots.windowId,com.vandorlabs.container.ContainerMaxwellDrive.PURGE_TANK);return;case 92:observerScanEnabled=!observerScanEnabled;break;case 1:cycleActivation();break;case 2:security=!security;break;case 3:animated=!animated;break;case 4:speed=GuiOptionCycle.next(speed,3);break;case 9:engine=engine.withLevels(!engine.levels);break;case 16:engine=engine.withInverted(!engine.inverted);break;case 94:engine=engine.withModel(GuiOptionCycle.next(engine.model,com.vandorlabs.drives.MaxwellModels.COUNT));break;case 95:engine=engine.withSound(GuiOptionCycle.next(engine.sound,com.vandorlabs.drives.MaxwellSoundSynth.VARIANTS),engine.tone,engine.rumble,engine.volume);if(engine.sound==com.vandorlabs.drives.MaxwellSoundSynth.OFF&&previewing())MaxwellSoundPlayer.preview=null;break;case 99:MaxwellSoundPlayer.preview=previewing()?null:(TileEntityConstructor)tile;labels();return;case 7:mc.player.closeScreen();return;}save();labels();}
+    @Override protected void actionPerformed(GuiButton b){if(b.id>=20&&b.id<=20+redstoneTab()){surface=b.id-20;if(surface<choices.length)texture=choices[surface];initGui();return;}switch(b.id){case 93:mc.playerController.sendEnchantPacket(inventorySlots.windowId,com.vandorlabs.container.ContainerMaxwellDrive.PURGE_TANK);return;case 92:observerScanEnabled=!observerScanEnabled;break;case 1:cycleActivation();break;case 2:security=!security;break;case 3:animated=!animated;break;case 4:speed=GuiOptionCycle.next(speed,3);break;case 9:engine=engine.withLevels(!engine.levels);break;case 16:engine=engine.withInverted(!engine.inverted);break;case 94:engine=engine.withModel(GuiOptionCycle.next(engine.model,com.vandorlabs.drives.MaxwellModels.COUNT));break;case 95:engine=engine.withSound(GuiOptionCycle.next(engine.sound,com.vandorlabs.drives.MaxwellSoundSynth.VARIANTS),engine.tone,engine.rumble,engine.volume);if(engine.sound==com.vandorlabs.drives.MaxwellSoundSynth.OFF&&previewing())MaxwellSoundPlayer.preview=null;break;case 99:MaxwellSoundPlayer.preview=previewing()?null:(TileEntityConstructor)tile;labels();return;case 7:mc.player.closeScreen();return;
+            // Sliders publish through their drag callback. Rebuilding here discards the held thumb.
+            default:return;
+        }
+        save();labels();
+    }
     private void cycleActivation(){
         if(!maxwell){
             redstone=!redstone;
@@ -134,12 +137,12 @@ public class GuiNavigationTable extends GuiMaterialPicker {
     @Override public void onGuiClosed(){org.lwjgl.input.Keyboard.enableRepeatEvents(false);if(previewing())MaxwellSoundPlayer.preview=null;super.onGuiClosed();}
     DriveSettings previewSettings(){return engine;}
     private boolean previewing(){return MaxwellSoundPlayer.preview!=null&&MaxwellSoundPlayer.preview==tile;}
-    /** Tone, Rumble and Volume use the shared slider, like the Turntable Controller's Height. */
-    private GuiButton soundSlider(int id,GuiButton row){
-        String prefix=id==96?"Tone: ":id==97?"Rumble: ":"Volume: ";int value=id==96?engine.tone:id==97?engine.rumble:engine.volume;
-        return new net.minecraftforge.fml.client.config.GuiSlider(id,row.x,row.y,row.width,row.height,prefix,"",0,15,value,false,true,slider->{
-            int next=slider.getValueInt();slider.setValue(next);
-            int tone=id==96?next:engine.tone,rumble=id==97?next:engine.rumble,volume=id==98?next:engine.volume;
+    private GuiButton soundSlider(DialogControl control){
+        int id=control.id;
+        int value=id==DriveDialog.TONE?engine.tone:id==DriveDialog.RUMBLE?engine.rumble:engine.volume;
+        String prefix=control.label.substring(0,control.label.lastIndexOf(' ')+1);
+        return ForgeDialogWidgets.slider(control,0,15,value,prefix,next->{
+            int tone=id==DriveDialog.TONE?next:engine.tone,rumble=id==DriveDialog.RUMBLE?next:engine.rumble,volume=id==DriveDialog.VOLUME?next:engine.volume;
             if(tone==engine.tone&&rumble==engine.rumble&&volume==engine.volume)return;
             engine=engine.withSound(engine.sound,tone,rumble,volume);save();
         });
