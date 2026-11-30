@@ -1,5 +1,6 @@
 package com.vandorlabs.neoforge.vehicle;
 
+import com.vandorlabs.physics.FlightEnvelope;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import net.minecraft.server.level.ServerPlayer;
@@ -52,7 +53,9 @@ final class NativeVehicleRiders {
                 continue;
             }
             if (world.getGameTime() % 4 != 0) continue;
-            var search = player.getBoundingBox().inflate(40, 40, 40);
+            // The anchored hull stays in the departure columns, but the crew can change altitude
+            // substantially before a disconnected passenger returns.
+            var search = player.getBoundingBox().inflate(64, FlightEnvelope.MAX_ALTITUDE, 64);
             for (var craft : world.getEntitiesOfClass(NativeGroundVehicle.class, search)) {
                 if (!craft.resumeFlightSeat(player)) continue;
                 waiting.remove();

@@ -606,6 +606,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     boolean resumeFlightSeat(ServerPlayer rider) {
         if (!highFlight() || rider.isPassenger() || assignedSeat(rider) == null || !rider.startRiding(this, true)) return false;
+        rider.connection.teleport(rider.getX(), rider.getY(), rider.getZ(), rider.getYRot(), rider.getXRot());
         cruise.refreshTerrain();
         return true;
     }
