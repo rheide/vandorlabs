@@ -5,6 +5,7 @@ import com.vandorlabs.network.MessageSyncScreenSelector;
 import com.vandorlabs.network.PacketHandler;
 import com.vandorlabs.tiles.TileEntityAnimatedScreenSelector;
 import com.vandorlabs.tiles.ScreenHousingTextures;
+import com.vandorlabs.ui.ScreenEditorDialog;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.gui.inventory.GuiContainer;
@@ -77,7 +78,7 @@ public class GuiProgrammableInput extends GuiContainer {
         for(com.vandorlabs.ui.DialogControl c:playback.controls())if(c.kind==com.vandorlabs.ui.DialogControl.Kind.BUTTON)
             buttonList.add(ForgeDialogWidgets.button(c));
         if(!(te.getBlockType() instanceof com.vandorlabs.blocks.BlockDiagonalHalfConsole)) {
-            buttonList.add(layout.control(30,128,""));
+            buttonList.add(ForgeDialogWidgets.button(ScreenEditorDialog.compactInputSize(layout.shared(),smallInput)));
         }
         buttonList.add(layout.control(4,108,""));
         buttonList.add(receiver.button());
@@ -106,7 +107,7 @@ public class GuiProgrammableInput extends GuiContainer {
             }
             if (button.id >= 1 && button.id <= 3) button.enabled = displayMode != button.id - 1;
             if (button.id >= 10 && button.id <= 12) button.enabled = speedIndex != button.id - 10;
-            if (button.id == 30) button.displayString = "Size: "+(smallInput?"Small":"Full");
+            if (button.id == ScreenEditorDialog.COMPACT_INPUT_SIZE) button.displayString = ScreenEditorDialog.inputSizeLabel(smallInput);
         }
     }
 

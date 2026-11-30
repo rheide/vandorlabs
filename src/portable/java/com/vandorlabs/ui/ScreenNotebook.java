@@ -1,5 +1,6 @@
 package com.vandorlabs.ui;
 
+import com.vandorlabs.screen.ScreenFamily;
 import java.util.ArrayList;
 import java.util.List;
 import static com.vandorlabs.ui.DialogControl.Kind.*;
@@ -9,6 +10,9 @@ import static com.vandorlabs.ui.DialogControl.Kind.*;
 public final class ScreenNotebook {
     public static final int PRIMARY=90, SECONDARY=91, SIDES=92, FRAME=93, REDSTONE=94, ARM=95, STATE=1650;
     private static final String[] ANALOG={"0","1-5","6-10","11-15"};
+    public static boolean primaryControls(ScreenFamily family){
+        return family==ScreenFamily.HALF_INPUT||family==ScreenFamily.HALF_CONSOLE;
+    }
     public static DialogPage tabs(ProgrammableDialogLayout p,boolean primaryControls,boolean paired,
             boolean upperFirst,boolean arm,int selected,int activationSlot,int mode,int state) {
         List<Integer> ids=new ArrayList<>();

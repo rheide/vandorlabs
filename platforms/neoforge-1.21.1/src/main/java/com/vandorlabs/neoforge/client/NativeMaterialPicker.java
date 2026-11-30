@@ -33,6 +33,7 @@ public final class NativeMaterialPicker {
     private final Map<Integer,ModernFinishCatalog.Entry> special=new HashMap<>();
     private record TextChoice(int indent,int color){}
     private final Map<Integer,TextChoice> textChoices=new HashMap<>();
+    private final Set<String> textChoiceGroups=new LinkedHashSet<>();
     private final List<Integer> actions=new ArrayList<>();
     private final Map<String,List<Integer>> groups=new HashMap<>();
     private final Set<String> expanded=new HashSet<>();
@@ -64,7 +65,10 @@ public final class NativeMaterialPicker {
         if(!Float.isFinite(usedU)||!Float.isFinite(usedV)||usedU<=0||usedV<=0||usedU>1||usedV>1)throw new IllegalArgumentException("Special material content bounds");
         if(id>=0||id<=-200000)throw new IllegalArgumentException("Special material ID overlaps category domain");
         if(!special.containsKey(id)){special.put(id,new ModernFinishCatalog.Entry("picker_"+id,label,category,true,false,-1,texture,usedU,usedV));options.add(special.size()-actions.size()-1,id);groups.computeIfAbsent(category,key->new ArrayList<>()).add(id);}
-        categories=List.copyOf(TextureListLayout.categories(groups.keySet()));
+        var ordered=TextureListLayout.categories(groups.keySet());
+        ordered.removeAll(textChoiceGroups);
+        ordered.addAll(textChoiceGroups);
+        categories=List.copyOf(ordered);
         for(var group:groups.values())group.sort((a,b)->{
             boolean first=textChoices.containsKey(a),second=textChoices.containsKey(b);
             if(first&&second)return Integer.compare(options.indexOf(a),options.indexOf(b));
@@ -74,6 +78,7 @@ public final class NativeMaterialPicker {
         reveal();return this;
     }
     public NativeMaterialPicker textChoice(int id,String label,String category,int indent,int color){
+        textChoiceGroups.add(category);
         textChoices.put(id,new TextChoice(indent,color));
         return specialMaterial(id,label,category,"");
     }
@@ -106,8 +111,19 @@ public final class NativeMaterialPicker {
     private void choose(int choice){selected=choice;closeInventory();chosen.accept(choice);}
     private void rebuildRows(){List<Integer> next=new ArrayList<>();String query=search==null?"":TextureListLayout.normalizeQuery(search.getValue());
         if(query.isEmpty())TextureListLayout.appendCategories(next,categories,groups,expanded,id->id);
-        else for(int id:options){var entry=entry(id);if(TextureListLayout.matches(query,entry.label(),entry.category(),entry.texture()))next.add(id);}
-        if(sampling)next.add(CUSTOM_ROW);next.addAll(actions);rows=List.copyOf(next);scroll=Math.max(0,Math.min(maximum(),scroll));
+        else for(int id:options){var entry=entry(id);if(!textChoices.containsKey(id)&&TextureListLayout.matches(query,entry.label(),entry.category(),entry.texture()))next.add(id);}
+        if(sampling)next.add(CUSTOM_ROW);
+        if(query.isEmpty()){
+            int position=textChoiceGroups.isEmpty()?-1:next.indexOf(TextureListLayout.categoryRow(categories.indexOf(textChoiceGroups.iterator().next())));
+            next.addAll(position<0?next.size():position,actions);
+        }else{
+            next.addAll(actions);
+            for(String category:textChoiceGroups){
+                next.add(TextureListLayout.categoryRow(categories.indexOf(category)));
+                for(int id:groups.get(category))if(TextureListLayout.matches(query,label(id),category,""))next.add(id);
+            }
+        }
+        rows=List.copyOf(next);scroll=Math.max(0,Math.min(maximum(),scroll));
     }
     public int top(){return y+TextureListLayout.ROW_HEIGHT;}
     public int visible(){return TextureListLayout.visibleRows(allocatedRows);}
@@ -115,7 +131,7 @@ public final class NativeMaterialPicker {
     private int maximum(){return DialogInput.maxScroll(rows.size(),visible());}
     private int thumbHeight(){return DialogInput.thumbHeight(height(),visible(),rows.size());}
     private int thumbTop(){return DialogInput.thumbY(top(),height(),thumbHeight(),scroll,maximum());}
-    private int row(int row){int id=rows.get(scroll+row);if(TextureListLayout.pinCategory(row,visible(),search.getValue().trim().isEmpty())&&option(id)&&!actions.contains(id))return TextureListLayout.categoryRow(categories.indexOf(category(id)));return id;}
+    private int row(int row){int id=rows.get(scroll+row);if(TextureListLayout.pinCategory(row,visible(),search.getValue().trim().isEmpty())&&option(id)&&!textChoices.containsKey(id))return TextureListLayout.categoryRow(categories.indexOf(category(id)));return id;}
     public void customInventory(){
         if(slotChosen!=null) inventoryPicker=new NativeInventorySamplePicker(x,y,width+7,height()+22,
             slotSample,slot->{closeInventory();slotChosen.accept(slot);},this::closeInventory);
@@ -123,11 +139,19 @@ public final class NativeMaterialPicker {
             stack->{int value=NativeBlockMaterials.sample(stack);selected=value;closeInventory();inventoryChosen.accept(value);},this::closeInventory);
         search.visible=false;search.active=false;
     }
+    private void toggleCategory(int id){
+        String category=categories.get(TextureListLayout.categoryIndex(id));
+        boolean opening=!expanded.remove(category);
+        if(opening)expanded.add(category);
+        rebuildRows();
+        if(opening&&textChoiceGroups.contains(category)&&search.getValue().isBlank())
+            scroll=Math.max(scroll,Math.min(rows.indexOf(id),maximum()));
+    }
     public boolean click(double x,double y,int button){
         if(inventoryPicker!=null)return inventoryPicker.click((int)x,(int)y,button);
         if(button==0&&y>=top()&&y<top()+height()){
             if(x>=this.x+width&&x<this.x+width+TextureListLayout.SCROLLBAR_WIDTH&&maximum()>0){dragOffset=y>=thumbTop()&&y<thumbTop()+thumbHeight()?(int)y-thumbTop():thumbHeight()/2;dragging=true;drag(x,y);return true;}
-            if(x>=this.x&&x<this.x+width){int offset=(int)(y-top())/TextureListLayout.ROW_HEIGHT;if(scroll+offset<rows.size()){int id=row(offset);if(id==CUSTOM_ROW){customInventory();return true;}if(!option(id)){String category=categories.get(TextureListLayout.categoryIndex(id));if(!expanded.remove(category))expanded.add(category);rebuildRows();}else choose(id);}return true;}
+            if(x>=this.x&&x<this.x+width){int offset=(int)(y-top())/TextureListLayout.ROW_HEIGHT;if(scroll+offset<rows.size()){int id=row(offset);if(id==CUSTOM_ROW){customInventory();return true;}if(!option(id))toggleCategory(id);else choose(id);}return true;}
         }
         return false;
     }
@@ -146,7 +170,7 @@ public final class NativeMaterialPicker {
             if(id==CUSTOM_ROW){var material=NativeBlockMaterials.material(selected);String label="Custom...";
                 if(com.vandorlabs.tiles.MaterialChoicePolicy.isCustom(selected)){label="Custom: "+(material==null?"Custom (missing block)":material.entry().label());if(material!=null){if(material.door()){graphics.blit(this.x+7,yy+3,0,8,8,material.upper());graphics.blit(this.x+7,yy+11,0,8,8,material.lower());}else graphics.blit(this.x+3,yy+3,0,16,16,material.lower());}}
                 graphics.drawString(font,font.plainSubstrByWidth(label,width-26),this.x+23,yy+7,0xFFABCFE8,false);}
-            else if(!option(id)){String category=categories.get(TextureListLayout.categoryIndex(id));int indent=TextureListLayout.indent(category);graphics.drawString(font,(expanded.contains(category)?"- ":"+ ")+TextureListLayout.categoryLabel(category),this.x+3+indent,yy+7,0xFFABCFE8,false);}
+            else if(!option(id)){String category=categories.get(TextureListLayout.categoryIndex(id));int indent=TextureListLayout.indent(category);boolean open=expanded.contains(category)||textChoiceGroups.contains(category)&&!search.getValue().isBlank();graphics.drawString(font,(open?"- ":"+ ")+TextureListLayout.categoryLabel(category),this.x+3+indent,yy+7,0xFFABCFE8,false);}
             else if(textChoices.containsKey(id)){var choice=textChoices.get(id);graphics.drawString(font,font.plainSubstrByWidth(label(id),width-choice.indent-3),this.x+choice.indent,yy+7,highlighted?0xFFFFE08A:choice.color,false);}
             else{var entry=entry(id);var sprite=minecraft.getTextureAtlas(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS).apply(net.minecraft.resources.ResourceLocation.parse(entry.texture()));int w=16,h=16;if(entry.u()<entry.v())w=Math.max(1,Math.round(16*entry.u()/entry.v()));else h=Math.max(1,Math.round(16*entry.v()/entry.u()));
                 graphics.blit(this.x+3+(16-w)/2,yy+3+(16-h)/2,0,w,h,cropped(sprite,entry.u(),entry.v()));graphics.drawString(font,font.plainSubstrByWidth(entry.label(),width-26),this.x+23,yy+7,highlighted?0xFFFFE08A:0xFFD8D8D8,false);}

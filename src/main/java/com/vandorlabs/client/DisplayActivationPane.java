@@ -20,7 +20,9 @@ final class DisplayActivationPane {
         active=mode>0&&page==tile.activationSurfaceSlot();
         if(active&&(selected<0||mode==1&&selected!=0&&selected!=3))selected=mode==1?3:0;
         boolean paired=redstonePage==3, upperFirst=tile.activationSurfaceSlot()==1;
-        boolean primaryControls=upperFirst || input && !(tile.getBlockType() instanceof com.vandorlabs.blocks.BlockDiagonalHalfConsole);
+        net.minecraft.util.ResourceLocation registeredId=tile.getBlockType().getRegistryName();
+        com.vandorlabs.screen.ScreenFamily family=registeredId==null?null:com.vandorlabs.screen.ScreenFamily.fromId(registeredId.getResourcePath());
+        boolean primaryControls=family==null?(upperFirst||input):ScreenNotebook.primaryControls(family);
         int selectedTab=page==10?ScreenNotebook.FRAME:page==11?ScreenNotebook.ARM:
                 page==redstonePage?ScreenNotebook.REDSTONE:page==redstonePage-1?ScreenNotebook.SIDES:90+page;
         for(DialogControl c:ScreenNotebook.tabs(layout.shared(),primaryControls,paired,upperFirst,
