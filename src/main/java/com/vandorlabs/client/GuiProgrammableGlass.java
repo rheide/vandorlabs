@@ -1,6 +1,7 @@
 package com.vandorlabs.client;
 
 import com.vandorlabs.container.ContainerProgrammableGlass;
+import com.vandorlabs.navigation.NavigationMap;
 import com.vandorlabs.ui.GlassDialog;
 import com.vandorlabs.network.MessageProgrammableGlass;
 import com.vandorlabs.network.PacketHandler;
@@ -12,23 +13,39 @@ import java.io.IOException;
 public final class GuiProgrammableGlass extends GuiMaterialPicker {
     private final TileEntityProgrammableGlass tile;
     private GlassDialog.State state;
+    private final GlassNavigationSettingsPane navigation;
+    private boolean navigationPage;
     private HousingTextureList textures;private FrameAppearancePane framePane;
     public GuiProgrammableGlass(TileEntityProgrammableGlass tile) {
         super(new ContainerProgrammableGlass(tile));this.tile=tile;
+        navigation=new GlassNavigationSettingsPane(tile.getPos());
         state=new GlassDialog.State(tile.getShade(),tile.getTint(),tile.getMaterial(),tile.getTextureLayout(),tile.isJoin(),tile.isFramed(),tile.isStretch());
         readCorner();
     }
-    @Override protected HousingTextureList materialPicker(){return state.framePage()&&framePane!=null?framePane.picker():textures;}
+    @Override protected HousingTextureList materialPicker(){return navigationPage?null:state.framePage()&&framePane!=null?framePane.picker():textures;}
     @Override public void initGui() {
         ProgrammableDialogLayout layout=new ProgrammableDialogLayout(width,height);
         xSize=layout.width;ySize=layout.height;super.initGui();buttonList.clear();com.vandorlabs.ui.ProgrammableDialogLayout shared=layout.shared();
-        for(GlassDialog.Control control:GlassDialog.tabs(shared,state))addControl(control);
+        boolean supportsDisplay=com.vandorlabs.blocks.GlassVehicleDisplayHit.flatSupported(tile.getWorld().getBlockState(tile.getPos()));
+        if(supportsDisplay&&tile.getVehicleDisplay()==NavigationMap.SURFACE){
+            navigation.tabs(layout,buttonList,GlassDialog.FIRST_PAGE,GlassDialog.FIRST_PAGE+1,
+                    navigationPage?GlassNavigationSettingsPane.TAB:GlassDialog.FIRST_PAGE+state.page);
+            if(navigationPage){
+                navigation.open(layout,fontRenderer,tile.getNavigationChannels());
+                addControl(GlassDialog.done(shared,"Done"));
+                return;
+            }
+        }else{
+            navigationPage=false;
+            for(GlassDialog.Control control:GlassDialog.tabs(shared,state))addControl(control);
+        }
+        navigation.close();
         textures=HousingTextureList.forGlassMaterials(state.size,shared.listX,GlassDialog.listY(shared),GlassDialog.listWidth(shared),state.shade,state.material)
                 .visibleRows(GlassDialog.listRows(shared)).keepView(textures);
-        if(!(tile.getWorld().getBlockState(tile.getPos()).getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableCornerGlass)){
+        if(supportsDisplay){
             // Vehicle Status panels are drawn over the pane; choosing a glass finish again removes the panel.
             if(tile.showsVehicleDisplay())textures.setSelected(tile.getVehicleDisplay());
-            textures.vehicle(this::chooseDisplay);
+            textures.vehicle(this::chooseDisplay).navigation(()->chooseDisplay(NavigationMap.SURFACE));
         }
         if(!state.framePage()){
             for(GlassDialog.Control control:GlassDialog.body(shared,state))addControl(control);
@@ -70,6 +87,11 @@ public final class GuiProgrammableGlass extends GuiMaterialPicker {
         if(textures!=null&&textures.selected()!=choice)textures.setSelected(choice);state=state.choose(choice,HousingTextureList.CANOPY_GLASS_BASE);send();initGui();}
     private void send(){tile.configure(state.size,state.shade,state.material,state.layout,state.join,state.tint,state.framed,-1,1);PacketHandler.INSTANCE.sendToServer(new MessageProgrammableGlass(tile.getPos(),state.size,state.shade,state.join).withAppearance(state.tint,state.framed).withMaterial(state.material).withTextureLayout(state.layout).withPlayback(tile.glassPlayback.mode(),tile.glassPlayback.speed()));}
     @Override protected void actionPerformed(GuiButton button) {
+        if(button.id==GlassNavigationSettingsPane.TAB){navigationPage=true;initGui();return;}
+        if(navigationPage&&GlassDialog.isPage(button.id)){
+            navigationPage=false;state=state.action(button.id,GuiOptionCycle.direction());initGui();return;
+        }
+        if(navigationPage&&button.id==GlassDialog.DONE){mc.player.closeScreen();return;}
         if(cornerAction(button))return;
         if(TextureJoinPane.action(button,tile)){state=new GlassDialog.State(tile.getShade(),tile.getTint(),tile.getMaterial(),tile.getTextureLayout(),tile.isJoin(),tile.isFramed(),tile.isStretch());initGui();return;}
         if(GlassPlaybackPane.action(button,tile.glassPlayback)){send();initGui();return;}
@@ -81,18 +103,25 @@ public final class GuiProgrammableGlass extends GuiMaterialPicker {
         send();initGui();
     }
     @Override protected void mouseClicked(int x,int y,int button)throws IOException {
+        if(navigationPage){if(!navigation.click(x,y,button))super.mouseClicked(x,y,button);return;}
         if(state.framePage()){if(!framePane.click(x,y,button))super.mouseClicked(x,y,button);return;}
         if(GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,new int[]{0,3,4,5,6,240,241,CORNER_SIZE,CORNER_SLOPE}))return;
         if(textures.click(x,y,button)){if(textures.picked())choose(textures.selected());return;}
         super.mouseClicked(x,y,button);
     }
 
+    @Override protected void keyTyped(char ch,int key)throws IOException{
+        if(!navigationPage||!navigation.key(ch,key))super.keyTyped(ch,key);
+    }
+    @Override public void updateScreen(){super.updateScreen();if(navigationPage)navigation.update();}
+    @Override public void onGuiClosed(){navigation.close();super.onGuiClosed();}
+
     @Override protected void drawGuiContainerBackgroundLayer(float partial,int x,int y){}
     @Override public void drawScreen(int x,int y,float partial){
         drawDefaultBackground();drawRect(guiLeft,guiTop,guiLeft+xSize,guiTop+ySize,0xFF101012);
         drawRect(guiLeft,guiTop,guiLeft+xSize,guiTop+24,0xFF202028);
         fontRenderer.drawString(GlassDialog.TITLE,guiLeft+8,guiTop+8,0xFFFFFFFF);
-        if(state.framePage())framePane.draw(x,y);else textures.draw(fontRenderer,x,y);DialogHeader.logo(guiLeft,guiTop,xSize);super.drawScreen(x,y,partial);
+        if(navigationPage)navigation.draw(fontRenderer);else if(state.framePage())framePane.draw(x,y);else textures.draw(fontRenderer,x,y);DialogHeader.logo(guiLeft,guiTop,xSize);super.drawScreen(x,y,partial);
     }
     @Override public boolean doesGuiPauseGame(){return false;}
 }

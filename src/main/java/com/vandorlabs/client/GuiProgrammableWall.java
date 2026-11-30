@@ -1,6 +1,8 @@
 package com.vandorlabs.client;
 
 import com.vandorlabs.container.ContainerAnimatedScreenSelector;
+import com.vandorlabs.navigation.NavigationMap;
+import com.vandorlabs.screen.GlassVehicleDisplay;
 import com.vandorlabs.network.MessageSyncScreenSelector;
 import com.vandorlabs.network.MessageProgrammableWallShade;
 import com.vandorlabs.network.MessageProgrammableSlabSides;
@@ -27,6 +29,8 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
     private int rows = 8;
     private boolean redstonePage,framePage;private int frameFace;private FrameAppearancePane framePane;
     private HousingTextureList textureList;
+    private GlassNavigationSettingsPane navigation;
+    private boolean navigationPage;
     private static final String[] SHADES = {"Clear", "Cyan", "Dark Grey"};
     private final TileEntityAnimatedScreenSelector tile;
     private final boolean porthole;
@@ -89,7 +93,7 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
         ySize = porthole ? 272 : slab || diagonal ? 216 : 190;
     }
 
-    @Override protected HousingTextureList materialPicker(){return framePage&&framePane!=null?framePane.picker():redstonePage?null:textureList;}
+    @Override protected HousingTextureList materialPicker(){return navigationPage?null:framePage&&framePane!=null?framePane.picker():redstonePage?null:textureList;}
     @Override public void initGui() { initWallLayout(); }
 
     private void initWallLayout() {
@@ -99,9 +103,25 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
         if(cubeDialog()){initCubeLayout();return;}
         buttonList.clear();boolean hasFrame=tile.getBlockType() instanceof BlockProgrammableWall;
         boolean separate=porthole||diagonalGlass;if(porthole&&frameFace==0)frameFace=1;
-        if(diagonalGlass){for(com.vandorlabs.ui.DialogControl c:com.vandorlabs.ui.DiagonalGlassDialog.tabs(layout.shared(),framePage?210+frameFace:195)){GuiButton tab=new DialogTabButton(c.id,c.x,c.y,c.width,c.height,c.label);tab.enabled=c.enabled;buttonList.add(tab);}}
+        if(diagonalGlass&&tile.getGlassVehicleDisplay()==NavigationMap.SURFACE){
+            if(navigation==null)navigation=new GlassNavigationSettingsPane(tile.getPos());
+            navigation.tabs(layout,buttonList,195,210,navigationPage?GlassNavigationSettingsPane.TAB:framePage?210+frameFace:195);
+            if(navigationPage){
+                navigation.open(layout,fontRenderer,tile.getRedstoneChannels());
+                buttonList.add(layout.done(100));
+                return;
+            }
+        }else if(diagonalGlass){
+            navigationPage=false;
+            for(com.vandorlabs.ui.DialogControl c:com.vandorlabs.ui.DiagonalGlassDialog.tabs(layout.shared(),framePage?210+frameFace:195)){
+                GuiButton tab=new DialogTabButton(c.id,c.x,c.y,c.width,c.height,c.label);
+                tab.enabled=c.enabled;
+                buttonList.add(tab);
+            }
+        }
         else if(separate){int count=4;buttonList.add(layout.fullTab(195,0,count,porthole?"Main":"Glass"));if(porthole)buttonList.add(layout.fullTab(213,1,count,"Glass"));String[] names={"Front","Interior","Exterior"};for(int i=porthole?1:0;i<3;i++)buttonList.add(layout.fullTab(210+i,i+1,count,names[i]));}
         else{buttonList.add(layout.fullTab(195,0,hasFrame?2:1,"Appearance"));if(hasFrame)buttonList.add(layout.fullTab(197,1,2,"Exterior"));}
+        if(navigation!=null)navigation.close();
         for(GuiButton tab:buttonList)tab.enabled=tab.id!=(framePage?(separate?210+frameFace:197):redstonePage?196:porthole&&faceTarget==-3?213:195);
         if(framePage){if(framePane==null)framePane=diagonalGlass?new FrameAppearancePane(this,tile,()->{tile.setGlassAppearance(tile.getGlassTint(),!tile.isGlassFramed());sendPortholeSettings();},()->tile.isGlassFramed()):new FrameAppearancePane(this,tile);if(separate)framePane.initGlassFace(frameFace,54,buttonList);else framePane.init(54,buttonList);buttonList.add(layout.done(100));return;}
         if(redstonePage){buttonList.add(layout.done(100));return;}
@@ -113,7 +133,7 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
                 :new HousingTextureList(listX,listY,controlsX-listX-19,selected).visibleRows(rows).custom(this::choose);
         if(diagonalGlass&&glassSurface()&&!framePage&&textureList!=null){
             if(tile.showsGlassVehicleDisplay())textureList.setSelected(tile.getGlassVehicleDisplay());
-            textureList.vehicle(this::chooseDisplay);
+            textureList.vehicle(this::chooseDisplay).navigation(()->chooseDisplay(NavigationMap.SURFACE));
         }
         if(faceTabs || slab) {
             int count=faceTabs?(slab?8:7):2;
@@ -273,7 +293,7 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
     }
 
     void choose(int choice) {
-        if(diagonalGlass&&com.vandorlabs.screen.VehicleInstrument.includes(choice))return; // chooseDisplay handles panel rows.
+        if(diagonalGlass&&GlassVehicleDisplay.shown(choice))return; // chooseDisplay handles panel rows.
         if(diagonalGlass&&glassSurface()&&tile.showsGlassVehicleDisplay())sendGlassDisplay(com.vandorlabs.screen.GlassVehicleDisplay.NONE);
         selected = choice;
         if(cubeDialog()){
@@ -305,12 +325,19 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
 
     @Override protected void mouseClicked(int mouseX, int mouseY, int button)
             throws IOException {
+        if(navigationPage){if(!navigation.click(mouseX,mouseY,button))super.mouseClicked(mouseX,mouseY,button);return;}
         if(GuiOptionCycle.rightClick(mc,buttonList,mouseX,mouseY,button,this::actionPerformed,101,102,103,104,105,106,109,110,111,112,113,114,115,116,131,240,241,CORNER_SIZE,CORNER_SLOPE))return;
         if(framePage){if(framePane.click(mouseX,mouseY,button))return;super.mouseClicked(mouseX,mouseY,button);return;}if(redstonePage){super.mouseClicked(mouseX,mouseY,button);return;}
         int before=textureList.selected();
         if(textureList.click(mouseX,mouseY,button)){if(before!=textureList.selected())choose(textureList.selected());return;}
         super.mouseClicked(mouseX, mouseY, button);
     }
+
+    @Override protected void keyTyped(char ch,int key)throws IOException{
+        if(!navigationPage||!navigation.key(ch,key))super.keyTyped(ch,key);
+    }
+    @Override public void updateScreen(){super.updateScreen();if(navigationPage)navigation.update();}
+    @Override public void onGuiClosed(){if(navigation!=null)navigation.close();super.onGuiClosed();}
 
     static final int CORNER_SIZE=272,CORNER_SLOPE=273;
     private boolean diagonalCornerWall(){
@@ -330,6 +357,11 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
         initGui();
     }
     @Override protected void actionPerformed(GuiButton button) {
+        if(button.id==GlassNavigationSettingsPane.TAB){navigationPage=true;initGui();return;}
+        if(navigationPage){
+            if(button.id==100){mc.player.closeScreen();return;}
+            navigationPage=false;
+        }
         if(button.id==CORNER_SIZE||button.id==CORNER_SLOPE){cornerAction(button.id);return;}
         if(TextureJoinPane.action(button,tile)){join=tile.isJoinPortholes();initGui();return;}
         if(cubeDialog()&&cubeAction(button))return;
@@ -434,7 +466,8 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
         drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + 24, 0xFF202028);
         fontRenderer.drawString(fontRenderer.trimStringToWidth(tile.getBlockType().getLocalizedName(),xSize-64),
                 guiLeft + 8, guiTop + 5, 0xFFFFFFFF);
-        if(framePage)framePane.draw(mouseX,mouseY);else if(!redstonePage)textureList.draw(fontRenderer,mouseX,mouseY);
+        if(navigationPage)navigation.draw(fontRenderer);
+        else if(framePage)framePane.draw(mouseX,mouseY);else if(!redstonePage)textureList.draw(fontRenderer,mouseX,mouseY);
         DialogHeader.logo(guiLeft,guiTop,xSize);super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
