@@ -25,6 +25,7 @@ public final class NativeTurntableTaxiFixture {
     private static boolean scanned, rotated, left;
 
     public static boolean enabled() { return Boolean.getBoolean("vandorlabs.vehicleTurntableTaxi"); }
+    public static boolean occupied() { return Boolean.getBoolean("vandorlabs.vehicleTurntableTaxiOccupied"); }
 
     public static void setup(ServerPlayer actor) {
         var world = actor.serverLevel();
@@ -48,11 +49,19 @@ public final class NativeTurntableTaxiFixture {
             tell(actor, SCANNED);
         }
         if (craft == null || !craft.admitted()) return false;
-        if (before == null && craft.getZ() < 5 && craft.canRideTurntable()) {
+        if (before == null && craft.getZ() < 5 && craft.canRideTurntable()
+                && (actor.getVehicle() == craft) == occupied()) {
             before = craft.position();
             heading = craft.getYRot();
-            actor.teleportTo(OPERATOR.x, OPERATOR.y, OPERATOR.z);
+            if (occupied()) NativeVehiclePlayerFixture.require(table.turn(1), "settled occupied Taxi can start rotation");
+            else actor.teleportTo(OPERATOR.x, OPERATOR.y, OPERATOR.z);
             tell(actor, PARKED);
+        }
+        if (occupied() && before != null && !rotated) {
+            NativeVehiclePlayerFixture.require(actor.getVehicle() == craft && craft.isPilot(actor)
+                    && craft.getPassengerRidingPosition(actor).subtract(actor.getVehicleAttachmentPoint(craft))
+                            .distanceToSqr(actor.position()) < .0001,
+                    "rotation preserves the original pilot assignment and exact seat position");
         }
         if (before != null && !rotated && table.positionAngle() == 90 && !table.moving()) {
             var disc = table.capture().surface().geometry;
@@ -66,11 +75,13 @@ public final class NativeTurntableTaxiFixture {
                             + " yaw=" + craft.getYRot());
             if (actor.containerMenu != actor.inventoryMenu) return false;
             rotated = true;
-            var seat = craft.position().add(craft.rotateLocalDirection(Vec3.atLowerCornerOf(craft.pilotSeat()), craft.getYRot(), 0));
-            actor.teleportTo(seat.x, OPERATOR.y, seat.z + 2.2);
+            if (!occupied()) {
+                var seat = craft.position().add(craft.rotateLocalDirection(Vec3.atLowerCornerOf(craft.pilotSeat()), craft.getYRot(), 0));
+                actor.teleportTo(seat.x, OPERATOR.y, seat.z + 2.2);
+            }
             tell(actor, ROTATED);
         }
-        if (rotated && !left && craft.canRideTurntable() && craft.getBoundingBox().minX > 12) {
+        if (rotated && !left && craft.canRideTurntable() && actor.getVehicle() == null && craft.getBoundingBox().minX > 12) {
             NativeVehiclePlayerFixture.require(craft.getX() > after.x + 4 && Math.abs(craft.getZ() - after.z) < .12,
                     "mounted forward input drives off in the rotated heading");
             left = true;
@@ -78,7 +89,7 @@ public final class NativeTurntableTaxiFixture {
             tell(actor, OFF);
         }
         if (!left || table.hasCapture()) return false;
-        System.out.println("[vandorlabs][vehicle-player] server PASS stopped Taxi rotates as one supported owner, drives off and restores Surface");
+        System.out.println("[vandorlabs][vehicle-player] server PASS stopped Taxi rotates as one supported owner, drives off and restores Surface; occupied=" + occupied());
         return true;
     }
 

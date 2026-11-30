@@ -63,6 +63,7 @@ public final class NativeTurntableBindings {
         NativeTurntableAnglePayload.register(event);
         NativeTurntableSignalsPayload.register(event);
         NativeTurntableRiderPayload.register(event);
+        NativeTurntableInteraction.register(event);
     }
 
     static boolean open(Player player, Level world, BlockPos pos) {

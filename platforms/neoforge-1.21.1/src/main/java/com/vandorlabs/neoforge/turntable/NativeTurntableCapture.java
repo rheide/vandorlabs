@@ -60,6 +60,13 @@ public record NativeTurntableCapture(NativeSurfaceLayout surface, NativeSurfaceP
         return 1 + surface.normal.getAxis().choose(extent.getX(), extent.getY(), extent.getZ());
     }
 
+    NativeTurntableCapture withTile(int index, CompoundTag data) {
+        var cells = new ArrayList<>(blocks.cells());
+        var cell = cells.get(index);
+        cells.set(index, new NativeRawCell(cell.pos, cell.state, data, MAX_TILE_BYTES));
+        return new NativeTurntableCapture(surface, prism, new NativeTransferSnapshot(cells, LIMITS));
+    }
+
     public static NativeTurntableCapture read(HolderLookup.Provider registries, CompoundTag tag, BlockPos controller) {
         if (!tag.getAllKeys().equals(Set.of("Surface", "Height", "Cells"))
                 || !tag.contains("Surface", Tag.TAG_COMPOUND) || !tag.contains("Cells", Tag.TAG_COMPOUND)
