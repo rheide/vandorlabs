@@ -3,6 +3,8 @@ package com.vandorlabs.client;
 import com.vandorlabs.container.ContainerCockpit;
 import com.vandorlabs.tiles.TileEntityCockpit;
 import com.vandorlabs.redstone.ChannelList;
+import com.vandorlabs.ui.CockpitDialogLayout;
+import com.vandorlabs.ui.DialogControl;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.nbt.NBTTagCompound;
@@ -29,15 +31,15 @@ public final class GuiCockpit extends GuiMaterialPicker {
     private int displayIndex(){return page-(seating()?1:0)-1;}
     private int controlIndex(){return displayIndex()-tile.displays.size();}
     private int pages(){return (seating()?1:0)+1+tile.displays.size()+tile.controls.size();}
-    public GuiCockpit(ContainerCockpit container){super(container);cockpit=container;tile=container.tile;page=0;for(int category=0;category<5;category++){java.util.List<Integer> candidates=categoryPages(category);if(!candidates.isEmpty()){page=candidates.get(0);break;}}xSize=580;ySize=280;}
+    public GuiCockpit(ContainerCockpit container){super(container);cockpit=container;tile=container.tile;page=0;for(int category=0;category<5;category++){java.util.List<Integer> candidates=categoryPages(category);if(!candidates.isEmpty()){page=candidates.get(0);break;}}xSize=CockpitDialogLayout.WIDTH;ySize=CockpitDialogLayout.HEIGHT;}
     @Override public void initGui(){
-        xSize=Math.min(580,width-12);ySize=Math.min(280,height-12);super.initGui();buttonList.clear();fields.clear();textures=null;receiverPane=null;rowsPane=null;org.lwjgl.input.Keyboard.enableRepeatEvents(true);
-        String[] categories={"Displays","Touch","Throttle","Pilot","Casing","Redstone"};
-        int tabX=guiLeft+12,selected=category();
-        for(int i=0;i<6;i++){if(i!=5&&categoryPages(i).isEmpty())continue;int tabWidth=fontRenderer.getStringWidth(categories[i])+7;GuiButton tab=new DialogTabButton(200+i,tabX,guiTop+28,tabWidth,20,categories[i]);tabX+=tabWidth+2;tab.enabled=selected!=i;buttonList.add(tab);}
-        java.util.List<Integer> children=categoryPages(selected);int childWidth=children.isEmpty()?70:Math.min(110,(xSize-24)/children.size());
-        for(int i=0;i<children.size();i++){int child=children.get(i),display=child-(seating()?1:0)-1,control=display-tile.displays.size();String caption=display>=0&&display<tile.displays.size()?tile.displays.get(display).id:control>=0?tile.controls.get(control).id:"";if(children.size()>1){GuiButton tab=new DialogTabButton(300+child,guiLeft+12+i*childWidth,guiTop+50,childWidth-2,18,fontRenderer.trimStringToWidth(caption.replace("screen_","").replace("touch_","").replace("throttle_",""),childWidth-6));tab.enabled=child!=page;buttonList.add(tab);}}
-        buttonList.add(new CockpitButton(2,guiLeft+xSize-92,guiTop+ySize-26,84,20,"Done"));
+        CockpitDialogLayout layout=new CockpitDialogLayout(width,height);xSize=layout.width;ySize=layout.height;super.initGui();buttonList.clear();fields.clear();textures=null;receiverPane=null;rowsPane=null;org.lwjgl.input.Keyboard.enableRepeatEvents(true);
+        int selected=category();
+        for(DialogControl option:layout.categories(selected,i->i==5||!categoryPages(i).isEmpty(),fontRenderer::getStringWidth).controls()) widget(option);
+        java.util.List<Integer> children=categoryPages(selected);int[] ids=new int[children.size()];String[] captions=new String[ids.length];
+        for(int i=0;i<children.size();i++){int child=children.get(i),display=child-(seating()?1:0)-1,control=display-tile.displays.size();String caption=display>=0&&display<tile.displays.size()?tile.displays.get(display).id:control>=0?tile.controls.get(control).id:"";ids[i]=child;captions[i]=caption.replace("screen_","").replace("touch_","").replace("throttle_","");}
+        for(DialogControl option:layout.children(ids,captions,page).controls())widget(option);
+        widget(layout.done());
         int d=displayIndex(),c=controlIndex(),x=guiLeft+12,y=guiTop+76,w=xSize-24;
         if(redstonePage){buttonList.add(new CockpitButton(90,x,guiTop+68,Math.min(240,w),20,"Transmitter..."));
         }else if(pilotPage()){
@@ -47,38 +49,50 @@ public final class GuiCockpit extends GuiMaterialPicker {
             for(int i=0;i<3;i++)text(i+1,x+((i+1)%2)*(w/2+3),guiTop+112+((i+1)/2)*40,w/2-3,ChannelFields.text(tile.modeChannels(i)));
             for(int i=0;i<3;i++)buttonList.add(new CockpitButton(20+i,x+i*w/3,guiTop+ySize-50,w/3-2,20,new String[]{"Park mode","Taxi mode","Hover mode"}[i]));
         }else if(sidePage()){
-            int top=tile.design().equals("chair_siderests")||tile.design().equals("cockpit")?100:76;
-            if(tile.design().equals("cockpit"))buttonList.add(new CockpitButton(13,x,guiTop+76,w,20,"Throttles: "+(tile.throttleCount()==1?"Single":"Twin")));
-            if(tile.design().equals("chair_siderests"))buttonList.add(new CockpitButton(12,x,guiTop+76,w,20,"Height: +"+(tile.getHeight()*2)+"px"));
-            textures=new HousingTextureList(x,guiTop+top,w-8,tile.sideTexture(),8).visibleRows(Math.max(2,(ySize-top-34)/HousingTextureList.ROW_HEIGHT));
-            buttonList.add(new CockpitButton(34,x,guiTop+ySize-26,110,20,"Default casing"));
+            for(DialogControl option:layout.casing(tile.design().equals("cockpit"),tile.throttleCount(),
+                    tile.design().equals("chair_siderests"),tile.getHeight()*2,true).controls()){
+                if(option.kind==DialogControl.Kind.PICKER){
+                    int count=Math.max(2,option.height/HousingTextureList.ROW_HEIGHT);
+                    textures=new HousingTextureList(option.x,option.y,option.width,tile.sideTexture(),8).visibleRows(count);
+                }else widget(option);
+            }
         }else if(d<tile.displays.size()){
-            TileEntityCockpit.Display screen=tile.displays.get(d);boolean input="touch".equals(screen.role);int controlW=Math.min(154,(xSize-30)/2),cx=guiLeft+xSize-controlW-12;
-            GuiButton displayTab=new DialogTabButton(400,x,guiTop+74,76,18,"Displays"),receiveTab=new DialogTabButton(401,x+160,guiTop+74,84,18,"Redstone"),controlsTab=new DialogTabButton(402,x+80,guiTop+74,76,18,"Controls");displayTab.enabled=surfaceRedstone||surfaceControls;receiveTab.enabled=!surfaceRedstone;controlsTab.enabled=!surfaceControls;buttonList.add(displayTab);buttonList.add(receiveTab);buttonList.add(controlsTab);
+            TileEntityCockpit.Display screen=tile.displays.get(d);boolean input="touch".equals(screen.role);
+            for(DialogControl option:layout.surfaceTabs(surfaceRedstone?CockpitDialogLayout.RECEIVE:surfaceControls?CockpitDialogLayout.CONTROLS:CockpitDialogLayout.ARTWORK).controls())widget(option);
             if(!screen.split)bottom=false;
             if(surfaceControls){net.minecraft.nbt.NBTTagList values=new net.minecraft.nbt.NBTTagList();for(int row=0;row<screen.count(bottom);row++)values.appendTag(tile.control(screen.id+"/"+((bottom?3:0)+row)).write());final int display=d;rowsPane=new RedstoneRowsPane(fontRenderer,screen.panelCapacity(),values,rows->applyRows(display,rows));rowsPane.layout(x,guiTop+98,w,ySize-124,buttonList);}
             else if(surfaceRedstone){receiverPane=new ReceiverPane(40,32,fontRenderer,x,guiTop+104,Math.min(240,w),screen.receiveChannels(),screen.activation());buttonList.add(receiverPane.button());}
             else{
-                textures=new HousingTextureList(x,guiTop+100,cx-x-10,screen.choice(bottom),Math.max(2,(ySize-134)/HousingTextureList.ROW_HEIGHT),null,
-                        value->HousingTextureList.generalTexture(value)||ScreenTextureList.artwork(value,input)).visibleRows(Math.max(2,(ySize-134)/HousingTextureList.ROW_HEIGHT)).custom(this::choose);
-                if(screen.split)textures.redstoneHalf(this::redstone).vehicleHalf(this::choose);
-                else textures.redstone(this::redstone).vehicle(this::choose);
-                if(!input){
-                    buttonList.add(new CockpitButton(35,cx,guiTop+176,controlW,18,"Split display: "+(screen.split?"On":"Off")));
-                    if(screen.split)buttonList.add(new CockpitButton(36,cx,guiTop+196,controlW,18,"Editing: "+(bottom?"Bottom":"Top")));
+                for(DialogControl option:layout.artwork(!input,screen.split,bottom,screen.animated,new String[]{"Slow","Normal","Fast"}[screen.speed]).controls()){
+                    if(option.kind==DialogControl.Kind.PICKER){
+                        int count=Math.max(2,option.height/HousingTextureList.ROW_HEIGHT);
+                        textures=new HousingTextureList(option.x,option.y,option.width,screen.choice(bottom),count,null,
+                                value->HousingTextureList.generalTexture(value)||ScreenTextureList.artwork(value,input)).visibleRows(count).custom(this::choose);
+                        if(screen.split)textures.redstoneHalf(this::redstone).vehicleHalf(this::choose);
+                        else textures.redstone(this::redstone).vehicle(this::choose);
+                    }else widget(option);
                 }
-                buttonList.add(new CockpitButton(30,cx,guiTop+104,controlW,20,"Animation: "+(screen.animated?"On":"Off")));
-                buttonList.add(new CockpitButton(31,cx,guiTop+128,controlW,20,"Speed: "+new String[]{"Slow","Normal","Fast"}[screen.speed]));
-                buttonList.add(new CockpitButton(33,cx,guiTop+152,controlW,20,"Blank surface"));
             }
         }else{
             TileEntityCockpit.Control control=tile.controls.get(c);
-            text(0,x,y+12,w,control.label);text(1,x,y+52,w,ChannelFields.text(control.channels));
             if(control.isThrottle()){
-                buttonList.add(new CockpitButton(42,x,y+84,w/2-2,20,"Low: "+control.min));buttonList.add(new CockpitButton(43,x+w/2+2,y+84,w/2-2,20,"High: "+control.max));
-            }else buttonList.add(new CockpitButton(40,x,y+84,w,20,"Control: "+new String[]{"Toggle","Slider","Pulse (1 second)","Channel status"}[control.kind]));
-            buttonList.add(new CockpitButton(41,x,y+106,w,20,(control.isThrottle()?new String[]{"Off","Low","Medium","High"}[control.step()]+": ":"Output: ")+control.level+"  (operate)"));
+                for(DialogControl option:layout.throttle(control.label,ChannelFields.text(control.channels),control.min,control.max,
+                        new String[]{"Off","Low","Medium","High"}[control.step()]+": "+control.level+"  (operate)",true).controls()){
+                    if(option.kind==DialogControl.Kind.FIELD)text(option.id,option.x,option.y,option.width,option.label);
+                    else widget(option);
+                }
+            }else{
+                text(0,x,y+12,w,control.label);text(1,x,y+52,w,ChannelFields.text(control.channels));
+                buttonList.add(new CockpitButton(40,x,y+84,w,20,"Control: "+new String[]{"Toggle","Slider","Pulse (1 second)","Channel status"}[control.kind]));
+                buttonList.add(new CockpitButton(41,x,y+106,w,20,"Output: "+control.level+"  (operate)"));
+            }
         }
+    }
+    private void widget(DialogControl option){
+        GuiButton button=option.tab?new DialogTabButton(option.id,option.x,option.y,option.width,option.height,
+                fontRenderer.trimStringToWidth(option.label,option.width-5)):
+                new CockpitButton(option.id,option.x,option.y,option.width,option.height,option.label);
+        button.enabled=option.enabled;buttonList.add(button);
     }
     int inlineTransmitterSelector(){return 0;}
     private void text(int id,int x,int y,int width,String value){GuiTextField field=new GuiTextField(id,fontRenderer,x,y,width,18);field.setMaxStringLength(id==0?128:256);field.setText(value);fields.add(field);}

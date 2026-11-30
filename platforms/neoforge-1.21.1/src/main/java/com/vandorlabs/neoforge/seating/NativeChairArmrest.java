@@ -32,7 +32,7 @@ final class NativeChairArmrest implements NativeChannelLatch {
     @Override public BlockEntity channelBlockEntity() { return owner; }
     @Override public ChannelList getRedstoneChannels() { return channels; }
     @Override public ChannelList transmittedChannels() { return channels; }
-    @Override public int transmissionRange() { return TransmissionSettings.DEFAULT_RANGE; }
+    @Override public int transmissionRange() { return owner.kind() == NativeSeatKind.COCKPIT ? owner.cockpitOptions().range() : TransmissionSettings.DEFAULT_RANGE; }
     @Override public boolean isChannelMemberActive() {
         return NativeChannelLatch.super.isChannelMemberActive() && !owner.inert() && !owner.heldForTransfer()
             && owner.armrestEnabled(this) && ((NativeSeatBlock) owner.getBlockState().getBlock()).complete(owner.getLevel(), owner.getBlockPos());
@@ -86,10 +86,11 @@ final class NativeChairArmrest implements NativeChannelLatch {
         return step;
     }
 
-    void cycle() {
+    void cycle() { cycle(1); }
+    void cycle(int direction) {
         int step = step();
-        int next = detent((step + 1) % 4);
-        if (next == detent(step)) next = detent((step + 2) % 4);
+        int next = detent(Math.floorMod(step + direction, 4));
+        if (next == detent(step)) next = detent(Math.floorMod(step + 2 * direction, 4));
         if (channels.isEmpty()) {
             level = next;
             owner.armrestsChanged();

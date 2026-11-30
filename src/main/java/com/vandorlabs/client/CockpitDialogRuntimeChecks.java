@@ -17,6 +17,7 @@ final class CockpitDialogRuntimeChecks {
     static void runStandalone(Minecraft mc,File output)throws Exception{run(mc,output,true);}
     private static void run(Minecraft mc,File output,boolean standalone)throws Exception{
         GuiScreen previous=mc.currentScreen;int checked=0;
+        if (Boolean.getBoolean("vandorlabs.cockpitDialogPairs")) capturePages(mc, output);
         Field redstone=GuiCockpit.class.getDeclaredField("redstonePage"),surfaceRedstone=GuiCockpit.class.getDeclaredField("surfaceRedstone"),receiverField=GuiCockpit.class.getDeclaredField("receiverPane"),rowsField=GuiCockpit.class.getDeclaredField("rowsPane");redstone.setAccessible(true);surfaceRedstone.setAccessible(true);receiverField.setAccessible(true);rowsField.setAccessible(true);
         Field page=GuiCockpit.class.getDeclaredField("page"),fields=GuiCockpit.class.getDeclaredField("fields");page.setAccessible(true);fields.setAccessible(true);
         Field buttons;try{buttons=GuiScreen.class.getDeclaredField("buttonList");}catch(NoSuchFieldException mapped){buttons=GuiScreen.class.getDeclaredField("field_146292_n");}buttons.setAccessible(true);
@@ -57,6 +58,49 @@ final class CockpitDialogRuntimeChecks {
             }
         }finally{mc.displayGuiScreen(previous);if(previous==null)mc.player.openContainer=mc.player.inventoryContainer;}
         System.out.println("[vandorlabs][reprolab] cockpit-dialog PASS "+checked+" pages/resolutions visible control bounds and overlap checks");
+    }
+    private static void capturePages(Minecraft mc,File output)throws Exception {
+        TileEntityCockpit tile=new TileEntityCockpit("cockpit");
+        tile.setWorld(mc.world);
+        tile.setPos(new BlockPos(2048,128,2048));
+        GuiCockpit gui=new GuiCockpit(new ContainerCockpit(tile,null));
+        gui.inventorySlots.windowId=-77;
+        Field page=GuiCockpit.class.getDeclaredField("page");
+        Field redstone=GuiCockpit.class.getDeclaredField("redstonePage");
+        Field receive=GuiCockpit.class.getDeclaredField("surfaceRedstone");
+        Field rows=GuiCockpit.class.getDeclaredField("surfaceControls");
+        for(Field field:new Field[]{page,redstone,receive,rows})field.setAccessible(true);
+        String[] ids={"touch_right_keyboard","screen_center","screen_left","screen_right","touch_left_forward",
+                "touch_center_keyboard","touch_right_forward"};
+        for (int i=0;i<tile.displays.size();i++) {
+            TileEntityCockpit.Display display=tile.displays.get(i);
+            int slot=java.util.Arrays.asList(ids).indexOf(display.id);
+            if(slot<0)continue;
+            page.setInt(gui,2+i);
+            for(int variant=0;variant<=2;variant++){
+                receive.setBoolean(gui,variant==1);
+                rows.setBoolean(gui,variant==2);
+                capturePage(mc,gui,output,"cockpit-editor-"+("touch".equals(display.role)?"touch":"display")+"-"+slot+"-"+variant);
+            }
+        }
+        receive.setBoolean(gui,false);
+        rows.setBoolean(gui,false);
+        for (int i=0;i<tile.controls.size();i++) {
+            String id=tile.controls.get(i).id;
+            if(!id.startsWith("throttle_"))continue;
+            page.setInt(gui,2+tile.displays.size()+i);
+            capturePage(mc,gui,output,"cockpit-editor-throttle-"+id.substring(9));
+        }
+        page.setInt(gui,0);
+        capturePage(mc,gui,output,"cockpit-editor-pilot");
+        page.setInt(gui,1);
+        capturePage(mc,gui,output,"cockpit-editor-casing");
+        redstone.setBoolean(gui,true);
+        capturePage(mc,gui,output,"cockpit-editor-redstone");
+    }
+    private static void capturePage(Minecraft mc,GuiCockpit gui,File output,String name)throws Exception {
+        gui.setWorldAndResolution(mc,427,240);
+        javax.imageio.ImageIO.write(DialogRenderCapture.image(mc,gui,427,240),"png",new File(output,name+".png"));
     }
     private static void checkDrag(GuiCockpit gui)throws Exception{
         Field field=GuiCockpit.class.getDeclaredField("textures");field.setAccessible(true);HousingTextureList list=(HousingTextureList)field.get(gui);if(list==null)return;

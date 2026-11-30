@@ -200,7 +200,7 @@ final class NativeVehicleMeters {
 
     private void addCockpit(BlockPos pos, BlockState state, CompoundTag tag, boolean server) {
         var cockpit = new NativeVehicleCockpit(state, tag);
-        var panel = new Panel(pos, slotCount, TransmissionSettings.DEFAULT_RANGE, false, cockpit, false, NativeVehicleCockpit.FIRST_THROTTLE + cockpit.throttleCount);
+        var panel = new Panel(pos, slotCount, com.vandorlabs.neoforge.seating.NativeCockpitOptions.transmissionRange(tag), false, cockpit, false, NativeVehicleCockpit.FIRST_THROTTLE + cockpit.throttleCount);
         var largest = server ? tag.copy() : null;
         for (int slot = 0; slot < panel.surfaces.length; slot++) {
             if (NativeVehicleCockpit.throttle(slot)) {

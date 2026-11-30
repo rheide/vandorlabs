@@ -35,7 +35,7 @@ public final class NativeSeatBindings {
         event.register(Registries.ENTITY_TYPE,h->{MOUNT=EntityType.Builder.<NativeChairMount>of(NativeChairMount::new,MobCategory.MISC).sized(.01F,.01F).clientTrackingRange(8).updateInterval(10).noSummon().build("vandorlabs:chair_seat");h.register(id("chair_seat"),MOUNT);});
         event.register(Registries.MENU,h->{MENU=net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create((window,inventory,buffer)->new NativeSeatMenu(MENU,window,inventory,buffer.readBlockPos(),buffer.isReadable()?buffer.readUnsignedByte():NativeChairArmrest.LEFT));h.register(id("programmable_chair"),MENU);});
     }
-    @SubscribeEvent public static void packets(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event){NativeSeatPayload.register(event);NativeChairArmrestPayload.register(event);}
+    @SubscribeEvent public static void packets(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event){NativeSeatPayload.register(event);NativeChairArmrestPayload.register(event);NativeCockpitOptionsPayload.register(event);}
     @SubscribeEvent public static void creative(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent event){if(enabled()&&event.getTabKey().location().equals(id("vandorlabs")))for(var item:ITEMS.values())event.accept(item);}
     public static boolean open(Player actor,Level world,BlockPos pos){
         if(!enabled()||MENU==null||!NativeSeatBlock.loaded(world,pos))return false;
@@ -71,10 +71,7 @@ public final class NativeSeatBindings {
             ||!world.mayInteract(actor,pos)||!actor.mayUseItemAt(pos,grip.ray().getDirection(),actor.getMainHandItem()))return false;
         if(actor instanceof ServerPlayer player){
             if(!player.getServer().isSameThread()||!NativeSeatBlock.matchesAuthoredHit(world,actor,pos,grip.ray()))return false;
-            player.connection.send(owner.getUpdatePacket());
-            player.openMenu(new SimpleMenuProvider((window,inventory,ignored)->new NativeSeatMenu(MENU,window,owner,grip.index()),
-                net.minecraft.network.chat.Component.literal("Cockpit Throttles")),
-                buffer->{buffer.writeBlockPos(owner.getBlockPos());buffer.writeByte(grip.index());});
+            openEditor(player, owner, 2, grip.index() - NativeChairArmrest.LEFT);
         }
         return true;
     }
@@ -87,14 +84,21 @@ public final class NativeSeatBindings {
         int slot=panel==null?0:panel.slot();
         if(actor instanceof ServerPlayer player){
             if(!player.getServer().isSameThread()||panel!=null&&!NativeSeatBlock.matchesAuthoredHit(world,actor,pos,panel.hit()))return false;
-            var menu=com.vandorlabs.neoforge.screen.NativeScreenRegistrations.MENU.get();
-            player.connection.send(owner.getUpdatePacket());
-            var title=owner.kind()==NativeSeatKind.COCKPIT
-                ?net.minecraft.network.chat.Component.translatable("block.vandorlabs.cockpit.displays"):owner.getBlockState().getBlock().getName();
-            player.openMenu(new SimpleMenuProvider((id,inv,ignored)->new com.vandorlabs.neoforge.screen.NativeScreenMenu(menu,id,owner,slot),
-                title),buffer->{buffer.writeBlockPos(owner.getBlockPos());buffer.writeByte(slot);});
+            openEditor(player, owner, panel == null && owner.kind() == NativeSeatKind.COCKPIT ? 2 : slot, -1);
         }
         return true;
     }
+    private static void openEditor(ServerPlayer player, NativeChairEntity owner, int slot, int throttle) {
+        var menu = com.vandorlabs.neoforge.screen.NativeScreenRegistrations.MENU.get();
+        player.connection.send(owner.getUpdatePacket());
+        player.openMenu(new SimpleMenuProvider((id,inventory,ignored)->
+            new com.vandorlabs.neoforge.screen.NativeScreenMenu(menu,id,owner,slot,throttle),
+            owner.getBlockState().getBlock().getName()), buffer->{
+                buffer.writeBlockPos(owner.getBlockPos());
+                buffer.writeByte(slot);
+                if(throttle>=0)buffer.writeByte(throttle);
+            });
+    }
+
     private NativeSeatBindings(){}
 }

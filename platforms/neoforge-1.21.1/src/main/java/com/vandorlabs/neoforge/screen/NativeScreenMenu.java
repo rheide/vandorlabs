@@ -14,23 +14,35 @@ public final class NativeScreenMenu extends AbstractContainerMenu {
  private final NativeChairEntity cockpit;
  private final net.minecraft.world.level.block.Block block;
  private final int initialSlot;
+ private final int cockpitThrottle;
  public NativeScreenMenu(MenuType<?> type,int id,BlockEntity owner){this(type,id,owner,0);}
  public NativeScreenMenu(MenuType<?> type,int id,BlockEntity owner,int initialSlot){
-  super(type,id);this.initialSlot=initialSlot;
+  this(type,id,owner,initialSlot,-1);
+ }
+ public NativeScreenMenu(MenuType<?> type,int id,BlockEntity owner,int initialSlot,int cockpitThrottle){
+  super(type,id);this.initialSlot=initialSlot;this.cockpitThrottle=cockpitThrottle;
   if(owner instanceof NativeScreenEntity screen&&screen.getBlockState().getBlock() instanceof NativeScreenBlock nativeBlock
       &&nativeBlock.family()==screen.family()){tile=screen;cockpit=null;block=nativeBlock;}
   else if(owner instanceof NativeChairEntity chair&&chair.cockpitTouch()!=null){tile=null;cockpit=chair;block=chair.getBlockState().getBlock();}
   else throw new IllegalArgumentException("Screen host unavailable");
-  if(initialSlot<0||initialSlot>=controlSlots())throw new IllegalArgumentException("Screen menu slot");
+  if(initialSlot<0||initialSlot>=controlSlots()||cockpitThrottle< -1||cockpitThrottle>=2
+      ||cockpitThrottle>=0&&(!programmableCockpit()||cockpitThrottle>=cockpit.throttleCount()))
+   throw new IllegalArgumentException("Screen menu slot");
  }
  public NativeScreenMenu(MenuType<?> type,int id,Inventory inventory,BlockPos pos){this(type,id,inventory,pos,0);}
  public NativeScreenMenu(MenuType<?> type,int id,Inventory inventory,BlockPos pos,int slot){this(type,id,require(inventory.player,pos),slot);}
+ public NativeScreenMenu(MenuType<?> type,int id,Inventory inventory,BlockPos pos,int slot,int throttle){
+  this(type,id,require(inventory.player,pos),slot,throttle);
+ }
  private static BlockEntity require(Player player,BlockPos pos){
   if(!player.level().hasChunkAt(pos))throw new IllegalArgumentException("Missing loaded Screen");
   return player.level().getBlockEntity(pos);
  }
  public NativeScreenEntity tile(){return tile;}
  public boolean cockpit(){return cockpit!=null;}
+ public boolean programmableCockpit(){return cockpit!=null&&cockpit.kind()==com.vandorlabs.neoforge.seating.NativeSeatKind.COCKPIT;}
+ public NativeChairEntity cockpitOwner(){return cockpit;}
+ public int initialThrottle(){return cockpitThrottle;}
  public int initialSlot(){return initialSlot;}
  public int controlSlots(){return cockpit()?cockpit.cockpitTouch().controlSlots():tile.controlSlots();}
  public com.vandorlabs.neoforge.seating.NativeCockpitTouch cockpitTouch(){return cockpit.cockpitTouch();}
@@ -45,6 +57,10 @@ public final class NativeScreenMenu extends AbstractContainerMenu {
   if(owner.isRemoved()||owner.getBlockState().getBlock()!=block||level instanceof ServerLevel server&&!NativeRedstoneChannels.open(server)
       ||!NativeConfigurationAccess.canEditDialog(player,owner))return false;
   return cockpit()?!cockpit.inert()&&((com.vandorlabs.neoforge.seating.NativeSeatBlock)block).complete(level,hostPos()):!tile.inert();
+ }
+ @Override public boolean clickMenuButton(Player player, int id) {
+  return player instanceof ServerPlayer actor && programmableCockpit()
+      && editing(actor,hostPos(),containerId)==this && cockpit.cockpitButton(actor,id);
  }
  @Override public ItemStack quickMoveStack(Player player,int index){return ItemStack.EMPTY;}
  public static NativeScreenMenu editing(ServerPlayer player,BlockPos pos,int window){return player.getServer().isSameThread()&&player.containerMenu instanceof NativeScreenMenu menu&&(menu.cockpit()||NativeConfigurationAccess.canConfigure(player))&&menu.containerId==window&&menu.hostPos().equals(pos)&&!menu.editing()&&menu.stillValid(player)?menu:null;}

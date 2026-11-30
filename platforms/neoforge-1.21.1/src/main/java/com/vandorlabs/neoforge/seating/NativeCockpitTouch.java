@@ -90,7 +90,7 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
     @Override public int controlSlots(){return surfaces.length;}
     @Override public int rowCapacity(int slot){return supportsRowSlot(slot)?monitor(slot)?6:3:0;}
     @Override public boolean supportsRowSlot(int slot){return slot>=0&&slot<surfaces.length;}
-    @Override public int rowTransmissionRange(){return TransmissionSettings.DEFAULT_RANGE;}
+    @Override public int rowTransmissionRange(){return owner.kind() == NativeSeatKind.COCKPIT ? owner.cockpitOptions().range() : TransmissionSettings.DEFAULT_RANGE;}
     @Override public BlockEntity channelBlockEntity(){return owner;}
     @Override public ChannelList getRedstoneChannels(){return ChannelList.EMPTY;}
     @Override public void setChannelLevel(int ignored){}

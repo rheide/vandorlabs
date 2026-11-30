@@ -1,6 +1,9 @@
 package com.vandorlabs.neoforge.seating;
 
+import com.vandorlabs.neoforge.seating.client.NativeCockpitScreen;
+import com.vandorlabs.ui.CockpitDialogLayout;
 import java.nio.file.Files;
+import java.util.ArrayDeque;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -28,31 +31,48 @@ import static com.vandorlabs.neoforge.seating.NativeCockpitFrameFixture.*;
 public final class NativeCockpitFrameClient {
     private static int stage,ticks,wait;
     private static String screenshot;
+    private record GalleryPage(int category, int child, int subpage, String name) {}
+    private static final ArrayDeque<GalleryPage> gallery = new ArrayDeque<>();
     private static java.util.concurrent.CompletableFuture<Void> reload;
 
-    private static void control(com.vandorlabs.neoforge.client.NativeScreenScreen editor,int id,int mouse){
+    private static void control(NativeCockpitScreen editor,int id,int mouse){
         var control=editor.button(id);
         check(control!=null&&control.active&&editor.mouseClicked(control.getX()+control.getWidth()/2D,
             control.getY()+control.getHeight()/2D,mouse),"actual Cockpit editor control "+id);
     }
-    private static void selectSurface(com.vandorlabs.neoforge.client.NativeScreenScreen editor,String label){
-        for(int slot=0;slot<NativeCockpitTouch.MAX_SURFACES;slot++){
-            if(editor.button(594).getMessage().getString().equals(label))return;
-            control(editor,594,0);
-        }
-        throw new AssertionError("Missing Cockpit surface "+label);
+    private static void selectSurface(NativeCockpitScreen editor,int slot,int subpage){
+        int category=editor.getMenu().cockpitTouch().monitor(slot)?200:201;
+        clickEnabled(editor,category);
+        clickEnabled(editor,300+slot);
+        clickEnabled(editor,400+subpage);
     }
-    private static void choose(com.vandorlabs.neoforge.client.NativeScreenScreen editor,String search,int choice){
+    private static void clickEnabled(NativeCockpitScreen editor,int id){
+        var button=editor.button(id);
+        if(button!=null&&button.active)control(editor,id,0);
+    }
+    private static void prepareGallery(){
+        for(int slot:new int[]{2,1,3,0,4,6,5}){
+            int category=slot>=1&&slot<=3?200:201;
+            for(int tab:new int[]{0,2,1})
+                gallery.add(new GalleryPage(category,slot,tab,"cockpit-editor-"+(category==200?"display":"touch")+"-"+slot+"-"+tab+".png"));
+        }
+        gallery.add(new GalleryPage(202,0,-1,"cockpit-editor-throttle-left.png"));
+        gallery.add(new GalleryPage(202,1,-1,"cockpit-editor-throttle-right.png"));
+        gallery.add(new GalleryPage(203,-1,-1,"cockpit-editor-pilot.png"));
+        gallery.add(new GalleryPage(204,-1,-1,"cockpit-editor-casing.png"));
+        gallery.add(new GalleryPage(205,-1,-1,"cockpit-editor-redstone.png"));
+    }
+    private static void choose(NativeCockpitScreen editor,String search,int choice){
         var picker=editor.activePicker();
         picker.searchField().setValue(search);
         int row=picker.rows().indexOf(choice);
         while(row>=picker.scroll()+picker.visible()){
             int before=picker.scroll();
-            check(editor.mouseScrolled(editor.panel().listX+4,picker.top()+5,0,-1)&&picker.scroll()>before,
+            check(editor.mouseScrolled(editor.layout().left+16,picker.top()+5,0,-1)&&picker.scroll()>before,
                 "wheel reaches cockpit artwork choice");
         }
-        check(row>=picker.scroll()&&editor.mouseClicked(editor.panel().listX+4,picker.top()+5+(row-picker.scroll())*22,0)
-            &&editor.activePicker().selected()==choice,"select real Cockpit artwork row "+search);
+        check(row>=picker.scroll()&&editor.mouseClicked(editor.layout().left+16,picker.top()+5+(row-picker.scroll())*22,0)
+            &&(choice==NativeCockpitSurfaceEdit.REDSTONE||editor.activePicker().selected()==choice),"select real Cockpit artwork row "+search);
     }
 
     private static void aimThrottle(Minecraft game,NativeChairEntity owner){
@@ -124,40 +144,51 @@ public final class NativeCockpitFrameClient {
                 stage++;
             }
             case 21 -> {
-                if(!(game.screen instanceof com.vandorlabs.neoforge.client.NativeScreenScreen editor))return;
-                check(editor.getMenu().cockpit()&&editor.getTitle().getString().equals("Cockpit Displays"),
-                    "normal Configurizer opens the shared touch-row editor");
-                selectSurface(editor,"Right arm keyboard");
-                for(int row=0;row<3;row++)editor.action(590,1);
-                check(!editor.button(590).active,"authored three-row touch capacity");
-                editor.rowLabel(2).setValue("Trim");
-                editor.rowChannels(2).setValue(Integer.toString(TOUCH_CHANNEL));
-                editor.action(702,1);
-                selectSurface(editor,"Center monitor");
-                for(int row=0;row<6;row++)editor.action(590,1);
-                check(!editor.button(590).active,"six center rows");
-                for(int scroll=0;scroll<5;scroll++)editor.mouseScrolled(0,0,0,-1);
-                int last=editor.rowLabels().size()-1;
-                editor.rowLabel(last).setValue("Last");
-                editor.rowChannels(last).setValue(Integer.toString(CENTER_CHANNEL));
-                selectSurface(editor,"Left monitor");
-                control(editor,595,0);
+                if(!(game.screen instanceof NativeCockpitScreen editor))return;
+                check(editor.getMenu().programmableCockpit()&&editor.button(200)!=null&&editor.button(205)!=null,
+                    "Configurer opens the dedicated cockpit editor with its six shared tabs");
+                prepareGallery();
+                stage=74;
+            }
+            case 74 -> {
+                if(!(game.screen instanceof NativeCockpitScreen editor)||screenshot!=null)return;
+                var page=gallery.poll();
+                if(page==null){stage=75;return;}
+                clickEnabled(editor,page.category());
+                if(page.child()>=0)clickEnabled(editor,300+page.child());
+                if(page.subpage()>=0)clickEnabled(editor,400+page.subpage());
+                screenshot=page.name();
+            }
+            case 75 -> {
+                if(!(game.screen instanceof NativeCockpitScreen editor))return;
+                selectSurface(editor,0,CockpitDialogLayout.CONTROLS);
+                for(int row=0;row<3;row++)control(editor,NativeCockpitScreen.ADD_ROW,0);
+                check(!editor.button(NativeCockpitScreen.ADD_ROW).active,"authored three-row touch capacity");
+                editor.labelField().setValue("Trim");
+                editor.channelField().setValue(Integer.toString(TOUCH_CHANNEL));
+                control(editor,NativeCockpitScreen.ROW_KIND,0);
+                selectSurface(editor,1,CockpitDialogLayout.CONTROLS);
+                for(int row=0;row<6;row++)control(editor,NativeCockpitScreen.ADD_ROW,0);
+                check(!editor.button(NativeCockpitScreen.ADD_ROW).active,"six center rows");
+                editor.labelField().setValue("Last");
+                editor.channelField().setValue(Integer.toString(CENTER_CHANNEL));
+                selectSurface(editor,2,CockpitDialogLayout.ARTWORK);
                 choose(editor,"Black",NativeCockpitSurfaceEdit.BLACK);
-                control(editor,597,0);
+                control(editor,401,0);
                 editor.channelField().setValue(Integer.toString(DISPLAY_CHANNEL));
-                control(editor,1602,1);
-                selectSurface(editor,"Right touch panel");
-                control(editor,595,0);
+                control(editor,32,1);
+                selectSurface(editor,6,CockpitDialogLayout.ARTWORK);
                 choose(editor,"Redstone controls",NativeCockpitSurfaceEdit.REDSTONE);
-                control(editor,596,0);
-                editor.action(590,1);
-                editor.rowLabel(0).setValue("Sensors");
-                editor.rowChannels(0).setValue(Integer.toString(EXTRA_CHANNEL));
-                control(editor,700,1);
-                check(editor.button(700).getMessage().getString().equals("Channel status"),"reverse cycle reaches the read-only meter");
-                editor.action(20,1);
+                check(!editor.button(402).active,"choosing Redstone artwork keeps the same window on Controls");
+                control(editor,NativeCockpitScreen.ADD_ROW,0);
+                editor.labelField().setValue("Sensors");
+                editor.channelField().setValue(Integer.toString(EXTRA_CHANNEL));
+                control(editor,NativeCockpitScreen.ROW_KIND,1);
+                check(editor.button(NativeCockpitScreen.ROW_KIND).getMessage().getString().equals("Channel status"),
+                    "reverse cycle reaches the read-only meter");
+                control(editor,NativeCockpitScreen.DONE,0);
                 select(game,3);
-                wait=ticks;stage++;
+                wait=ticks;stage=22;
             }
             case 22 -> {
                 if(ticks<wait+8||game.screen!=null||!player.getMainHandItem().isEmpty()
@@ -307,8 +338,8 @@ public final class NativeCockpitFrameClient {
                 stage++;
             }
             case 68 -> {
-                if(!(game.screen instanceof com.vandorlabs.neoforge.client.NativeScreenScreen editor))return;
-                check(editor.getMenu().initialSlot()==2&&editor.getTitle().getString().equals("Cockpit Displays"),
+                if(!(game.screen instanceof NativeCockpitScreen editor))return;
+                check(editor.getMenu().initialSlot()==2&&editor.getMenu().programmableCockpit(),
                     "normal monitor click opens the same editor focused on the aimed surface");
                 editor.onClose();
                 aimThrottle(game,owner);
@@ -332,15 +363,14 @@ public final class NativeCockpitFrameClient {
                 stage++;
             }
             case 63 -> {
-                if(!(game.screen instanceof com.vandorlabs.neoforge.seating.client.NativeSeatScreen editor))return;
-                check(editor.getMenu().initialArmrest==NativeCockpitThrottle.LEFT&&editor.getTitle().getString().equals("Cockpit Throttles"),
-                    "Configurator aims at same posed throttle and opens its own control");
-                editor.armrestChannelsField().setValue(Integer.toString(THROTTLE_CHANNEL));
-                var apply=editor.armrestApply();
-                check(apply.active&&editor.mouseClicked(apply.getX()+4,apply.getY()+4,0),"configured throttle channel");
-                var count=editor.option(13);
-                check(editor.mouseClicked(count.getX()+4,count.getY()+4,1),"single throttle changes through physical editor reverse cycle");
-                editor.onClose();
+                if(!(game.screen instanceof NativeCockpitScreen editor))return;
+                check(editor.getMenu().initialThrottle()==0&&!editor.button(202).active,
+                    "Configurator on the physical grip opens the same editor focused on its throttle");
+                editor.channelField().setValue(Integer.toString(THROTTLE_CHANNEL));
+                editor.labelField().setValue("Main thrust");
+                control(editor,204,0);
+                control(editor,13,1);
+                control(editor,NativeCockpitScreen.DONE,0);
                 select(game,3);
                 stage++;
             }
