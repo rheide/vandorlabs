@@ -32,13 +32,14 @@ final class OptionalDecorLiveChecks {
                 StructuralDecorChecks.verify(world);
                 if (Loader.isModLoaded("carpentersblockport")) verifyCarpenterPlacement(world);
                 IndustrialDecorChecks.run(world);
+                if (Loader.isModLoaded("industrialrenewal")) IndustrialRenewalVehicleChecks.verify(world);
                 ScienceFictionBuildingChecks.run(world);
             });
         }
         if (!pending.isDone()) return false;
         try {
             pending.get();
-            if (net.minecraftforge.fml.common.Loader.isModLoaded("fp") && !OptionalDecorTaxiChecks.tick(mc)) return false;
+            if ((Loader.isModLoaded("fp") || Loader.isModLoaded("industrialrenewal")) && !OptionalDecorTaxiChecks.tick(mc)) return false;
             System.out.println("[vandorlabs] optional-decor PASS");
             return true;
         } catch (ExecutionException failure) {
