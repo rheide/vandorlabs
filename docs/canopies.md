@@ -29,7 +29,7 @@ by the shell. To show live flight readings on a Canopy, Long Canopy or Front
 Canopy Glass, choose **HUD (Small)** or **HUD (Large)** in its material picker
 before assembly. The display follows the main glazing as the canopy moves.
 
-On the short Canopy, the HUD sits low on the windshield. Recess the Pilot Seat one block below the canopy deck to bring the readout into the pilot’s forward view. The standard Front Canopy works with a deck-level seat.
+On the short Canopy, the HUD sits low on the windshield. Recess the Pilot Seat one block below the canopy deck and look forward and up to see the readout. The standard Front Canopy works with a deck-level seat.
 
 ## Components and placement
 
