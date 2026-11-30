@@ -55,7 +55,7 @@ TransmitterScreen GuiTransmitterItem WirelessDialog
 # These adapters use the shared widget factories for every interactive rectangle. Reject
 # reintroducing a local button/field or repositioning one after it has been bound.
 FACTORY_ONLY = {
-    'GuiAPU', 'NativeApuScreen', 'GuiProgrammableArmor', 'NativeArmorScreen',
+    'GuiDuplifier', 'NativeCopifierScreen', 'GuiAPU', 'NativeApuScreen', 'GuiProgrammableArmor', 'NativeArmorScreen',
     'GuiProgrammableTrapdoor', 'NativeTrapdoorScreen', 'GuiSegmentedDoor',
     'NativeSegmentedScreen', 'GuiCoupler', 'NativeCouplerScreen', 'NativePropulsionScreen',
 }

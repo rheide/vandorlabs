@@ -13,9 +13,10 @@ public final class CopifierDialog {
  private static final DuplifierOptionCatalog.Option[] OPTIONS=DuplifierOptionCatalog.options();
  private static final String[] PAGES=DuplifierOptionCatalog.pages();
  public static int height(){int rows=0;for(int page=0;page<PAGES.length;page++){int count=0;for(DuplifierOptionCatalog.Option option:OPTIONS)if(option.page==page)count++;rows=Math.max(rows,(count+1)/2);}return Math.max(234,104+rows*21+28);}
- public static final class Control {
-  public final int id,x,y,width,height;public final String label;public final boolean enabled,tab;
-  private Control(int id,int x,int y,int width,int height,String label,boolean enabled,boolean tab){this.id=id;this.x=x;this.y=y;this.width=width;this.height=height;this.label=label;this.enabled=enabled;this.tab=tab;}
+ public static final class Control extends DialogControl {
+  private Control(int id,int x,int y,int width,int height,String label,boolean enabled,boolean tab){
+   super(id,x,y,width,height,label,tab,enabled);
+  }
  }
  public static List<Control> controls(int left,int top,int page,long[] words,boolean connected,boolean ignore,String done){return controls(left,top,page,words,connected,ignore,false,done);}
  public static List<Control> controls(int left,int top,int page,long[] words,boolean connected,boolean ignore,boolean respectJoins,String done){

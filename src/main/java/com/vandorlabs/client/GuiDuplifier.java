@@ -62,10 +62,7 @@ public final class GuiDuplifier extends GuiContainer {
         for(CopifierDialog.Control control:CopifierDialog.controls(guiLeft,guiTop,page,
                 DuplifierApplyOptions.maskWords(tool()),DuplifierApplyOptions.connected(tool()),
                 DuplifierApplyOptions.ignoreDirectionality(tool()),DuplifierApplyOptions.respectJoins(tool()),"Done")) {
-            GuiButton button=control.tab?new DialogTabButton(control.id,control.x,control.y,
-                    control.width,control.height,control.label):new GuiButton(control.id,control.x,
-                    control.y,control.width,control.height,control.label);
-            button.enabled=control.enabled;buttonList.add(button);
+            buttonList.add(ForgeDialogWidgets.button(control));
         }
     }
 
