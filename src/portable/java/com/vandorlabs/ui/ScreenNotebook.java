@@ -22,8 +22,7 @@ public final class ScreenNotebook {
         ids.add(SIDES);ids.add(FRAME);ids.add(REDSTONE);
         if(arm)ids.add(ARM);
         DialogPage.Builder page=new DialogPage.Builder();
-        int x=p.left+12, span=(p.width-22)/ids.size();
-        int available=p.width-24-2*(ids.size()-1);
+        int gap=2, inset=12, span=(p.width-22)/ids.size();
         int[] weights=new int[ids.size()];
         int total=0;
         for(int i=0;i<ids.size();i++){
@@ -31,15 +30,19 @@ public final class ScreenNotebook {
             weights[i]=Math.max(14,label.length()*6+8);
             total+=weights[i];
         }
+        boolean weighted=arm||mode>0;
+        int minimum=total-4*ids.size();
+        if(weighted)inset=Math.max(4,Math.min(inset,(p.width-minimum-gap*(ids.size()-1))/2));
+        int x=p.left+inset,available=p.width-2*inset-gap*(ids.size()-1);
         for(int i=0;i<ids.size();i++){
-            int id=ids.get(i), width=span-2;
-            if(arm||mode>0){
-                width=available<total?available*weights[i]/total:weights[i]+(available-total)/ids.size();
-                if(i==ids.size()-1)width=p.left+p.width-12-x;
+            int id=ids.get(i), width=span-gap;
+            if(weighted){
+                width=available<minimum?available*weights[i]/total:weights[i]-4+(available-minimum)/ids.size();
+                if(i==ids.size()-1)width=p.left+p.width-inset-x;
             }
             boolean current=id>=STATE ? selected==PRIMARY+activationSlot&&id==STATE+state : id==selected;
             page.add(id,TAB,x,p.top+30,width,18,label(id,primaryControls,mode),!current);
-            x+=width+2;
+            x+=width+gap;
         }
         return page.build();
     }
