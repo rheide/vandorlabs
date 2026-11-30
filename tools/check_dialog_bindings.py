@@ -19,6 +19,10 @@ NativeCopyScreen GuiCopyController CopyControllerDialog
 NativeCouplerScreen GuiCoupler CouplerDialog
 NativeCredentialReaderScreen GuiTokenSlot CredentialReaderDialog
 NativeCubeScreen GuiProgrammableWall ProgrammableBlockDialog
+NativeCubeScreen GuiProgrammableWall SlabStairDialog
+NativeCubeScreen GuiProgrammableWall PlainWallDialog
+NativeCubeScreen GuiProgrammableWall DiagonalWallDialog
+NativeCubeScreen GuiProgrammableWall WallVariantDialog
 NativeDoorScreen GuiSpaceDoor SpaceDoorDialog
 NativeDriveScreen GuiNavigationTable DriveDialog
 NativeGearScreen GuiModularGear GearDialog
@@ -51,6 +55,14 @@ NativeWirelessScreen GuiWirelessRedstone WirelessDialog
 TransmitterScreen GuiTransmitterItem WirelessDialog
 """.splitlines()
 
+
+# Delegated pages have production bindings too, but are not standalone container screens.
+PANES = """
+NativePortholePane GuiProgrammableWall PortholeDialog
+NativePortholePane GuiProgrammableWall DiagonalGlassDialog
+NativeGlassScreen GlassNavigationSettingsPane GlassNavigationDialog
+NativeGlassNavigationField GlassNavigationSettingsPane GlassNavigationDialog
+""".splitlines()
 
 # These adapters use the shared widget factories for every interactive rectangle. Reject
 # reintroducing a local button/field or repositioning one after it has been bound.
@@ -85,9 +97,10 @@ def check():
     forge = sources('src/main/java')
     portable = sources('src/portable/java/com/vandorlabs/ui')
     bound = set()
-    for line in filter(str.strip, BINDINGS):
+    for line in filter(str.strip, BINDINGS + PANES):
         modern, source, layout = line.split()
-        bound.add(modern)
+        if line in BINDINGS:
+            bound.add(modern)
         if layout not in portable:
             raise ValueError(f'{layout} must live in the portable UI package')
         usage = rf'\b{layout}\s*\.|\bnew\s+(?:[\w.]+\.)?{layout}\s*\('
