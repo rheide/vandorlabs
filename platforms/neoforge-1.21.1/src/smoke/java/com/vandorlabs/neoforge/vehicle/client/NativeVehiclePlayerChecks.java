@@ -29,7 +29,7 @@ public final class NativeVehiclePlayerChecks {
     private static final int[] THROTTLE_LEVELS={5,10,15,0,5};
     private static Vec3 start,parking;
     private static float taxiTurnStartYaw;
-    private static boolean priorHideGui;
+    private static boolean priorHideGui, retriedOccupiedParking;
 
     private static String lastMessage="";
     @SubscribeEvent public static void chat(net.neoforged.neoforge.client.event.ClientChatReceivedEvent.System event){
@@ -592,6 +592,14 @@ public final class NativeVehiclePlayerChecks {
                 next();
             }
             case 12 -> {
+                if (NativeVehiclePlayerFixture.occupiedSeats() && !retriedOccupiedParking
+                        && lastMessage.equals(NativeVehiclePlayerFixture.PARK_FAULT)) {
+                    NativeVehiclePlayerFixture.require(p.getVehicle() == craft && !craft.isRemoved(),
+                            "interrupted parking keeps the live mounted pilot on the restored vehicle");
+                    retriedOccupiedParking = true;
+                    stage=10;frames=0;
+                    return;
+                }
                 if(!craft.isRemoved() || mc.screen!=null)return;
                 if (NativeVehiclePlayerFixture.occupiedSeats()
                         && (!(p.getVehicle() instanceof com.vandorlabs.neoforge.seating.NativeChairMount chair)

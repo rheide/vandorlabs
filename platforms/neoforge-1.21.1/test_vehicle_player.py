@@ -43,7 +43,7 @@ def main():
     if args.turntable_taxi_occupied:
         properties.append('vandorlabs.vehicleTurntableTaxiOccupied=true')
     if args.occupied_seats:
-        properties.append('vandorlabs.vehicleOccupiedSeats=true')
+        properties += ['vandorlabs.vehicleOccupiedSeats=true', 'vandorlabs.cellJournalFaults=true']
     if args.emergency:
         properties.append('vandorlabs.vehicleEmergencyPark=true')
     if args.autonavigation or args.waypoint_controls or args.waypoint_hover or args.waypoint_block or args.waypoint_staircase:

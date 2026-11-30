@@ -91,6 +91,8 @@ public final class NativeVehiclePlayerFixture {
     private static ServerPlayer actor;
     public static final int COCKPIT_TOGGLE=78528, COCKPIT_THROTTLE=78529;
     private static boolean drove,rode,positioned,finished,controlsPassed;
+    private static boolean chairStayedMounted, interruptedParking;
+    public static final String PARK_FAULT = "Occupied parking fixture interrupted after the first cell";
     private static int detents;
     private static Vec3 origin;
     private static BlockPos landing;
@@ -164,6 +166,15 @@ public final class NativeVehiclePlayerFixture {
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (!enabled() || !(event.getEntity() instanceof ServerPlayer player)) return;
         actor=player;
+        if (occupiedSeats()) {
+            com.vandorlabs.neoforge.transfer.NativeBuilderJournalFault.set((stage, header, index) -> {
+                if (!interruptedParking && drove && stage.equals("after-cell")
+                        && header.family().getPath().equals("vehicle_transfer")) {
+                    interruptedParking = true;
+                    throw new IllegalStateException(PARK_FAULT);
+                }
+            });
+        }
         var level=player.serverLevel();
         require(level.getRecipeManager().byKey(ResourceLocation.parse("vandorlabs:vehicle_controller")).isPresent(),"Controller crafting recipe");
         var top=Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE,SlabType.TOP);
@@ -393,6 +404,11 @@ public final class NativeVehiclePlayerFixture {
                 &&owner.seatPosition()==(withdrawnCockpit()?1:0)&&!world.getBlockState(CANOPY_READY).is(Blocks.LIME_WOOL))
             world.setBlockAndUpdate(CANOPY_READY,Blocks.LIME_WOOL.defaultBlockState());
         if (craft==null) {
+            if (occupiedSeats() && NativeVehicleTransfer.holdsTerrain(world, ROOT) && world.isEmptyBlock(ROOT)) {
+                require(actor.getVehicle() instanceof com.vandorlabs.neoforge.seating.NativeChairMount,
+                    "the source chair keeps its rider while its cell receipt is pending");
+                chairStayedMounted = true;
+            }
             var nearby=world.getEntitiesOfClass(NativeGroundVehicle.class,new AABB(ROOT).inflate(12));
             if (nearby.size()==1 && nearby.get(0).admitted() && !NativeVehicleTransfer.escrowed(nearby.get(0))) {
                 craft=nearby.get(0); origin=craft.position();
@@ -466,6 +482,8 @@ public final class NativeVehiclePlayerFixture {
                 if(world.getBlockEntity(pos) instanceof NativeVehicleControllerEntity tile && actor.getUUID().equals(tile.ownerId())) {
                     if (occupiedSeats()) {
                         if (!(actor.getVehicle() instanceof com.vandorlabs.neoforge.seating.NativeChairMount chair)) return;
+                        require(chairStayedMounted && interruptedParking, "occupied chair hold and parking rollback were exercised");
+                        com.vandorlabs.neoforge.transfer.NativeBuilderJournalFault.set(null);
                         require(chair.chairPos().equals(pos.offset(craft.pilotSeat().rotate(
                             Rotation.values()[Math.floorMod(Math.round(craft.getYRot() / 90F), 4)]))),
                             "parked pilot remains mounted to its exact transformed stationary chair");
