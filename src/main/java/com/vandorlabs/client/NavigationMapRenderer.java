@@ -22,6 +22,7 @@ import java.util.*;
 public final class NavigationMapRenderer {
     private NavigationMapRenderer(){}
     private static final Map<com.vandorlabs.vehicle.EntityGroundVehicle,Map<BlockPos,Entry>> CARRIED_IMAGES=new LinkedHashMap<>();
+    static final int CACHE_BYTES = 16 * 1024 * 1024;
     private static long nextRequest;
     private static boolean ticking,trimPending;
     private static final Map<BlockPos,Entry> IMAGES=new LinkedHashMap<BlockPos,Entry>(32,.75f,true);
@@ -31,6 +32,7 @@ public final class NavigationMapRenderer {
     private static final String[] LABELS={"<",">","^","v","+","-","","SET"};
     private static final class Entry {
         TileEntity tile;final int slot;boolean vehicleFollow,vehicleMissing;NavigationCanvas canvas;Object shape;DynamicTexture texture,ui;ResourceLocation resource,uiResource;
+        int textureWidth = 1, textureHeight = 1;
         int serial,revision,promptHeight;long requested,received,due;boolean waiting,pending,interactionPending;double loadingStarted;MessageNavigationImage data,queued;final NavigationMotion motion=new NavigationMotion();int targetZoom=4;
         // Logical pixels -> local render coordinates, recalculated only when the surface changes.
         double ox,oy,oz,ux,uy,uz,vx,vy,vz,nx,ny,nz;Object geometry;
@@ -44,7 +46,7 @@ public final class NavigationMapRenderer {
         // A queued raster can grow during tick traversal. Evict only after all active
         // iterators have finished; applying it must not invalidate the tick iterator.
         if(ticking){trimPending=true;return;}
-        int bytes=0,count=IMAGES.size();for(Entry e:IMAGES.values())bytes+=e.bytes();for(Map<BlockPos,Entry> entries:CARRIED_IMAGES.values()){count+=entries.size();for(Entry e:entries.values())bytes+=e.bytes();}java.util.List<Map<BlockPos,Entry>> groups=new ArrayList<>();groups.add(IMAGES);groups.addAll(CARRIED_IMAGES.values());for(Map<BlockPos,Entry> group:groups){Iterator<Entry> it=group.values().iterator();while((count>32||bytes>16*1024*1024)&&it.hasNext()){Entry e=it.next();bytes-=e.bytes();count--;e.delete();it.remove();}}}
+        int bytes=0,count=IMAGES.size();for(Entry e:IMAGES.values())bytes+=e.bytes();for(Map<BlockPos,Entry> entries:CARRIED_IMAGES.values()){count+=entries.size();for(Entry e:entries.values())bytes+=e.bytes();}java.util.List<Map<BlockPos,Entry>> groups=new ArrayList<>();groups.add(IMAGES);groups.addAll(CARRIED_IMAGES.values());for(Map<BlockPos,Entry> group:groups){Iterator<Entry> it=group.values().iterator();while((count>32||bytes>CACHE_BYTES)&&it.hasNext()){Entry e=it.next();bytes-=e.bytes();count--;e.delete();it.remove();}}}
     private static Map<BlockPos,Entry> images(TileEntity tile){if(!NavigationVehicle.carried(tile))return IMAGES;com.vandorlabs.vehicle.EntityGroundVehicle craft=NavigationVehicle.craft(tile.getWorld());return CARRIED_IMAGES.computeIfAbsent(craft,k->new LinkedHashMap<BlockPos,Entry>(16,.75F,true));}
     private static Entry entry(TileEntity raw,int slot){
         checkWorld();TileEntity tile=NavigationService.owner(raw);if(tile==null)tile=raw;Map<BlockPos,Entry> cache=images(tile);Entry e=cache.get(tile.getPos());
@@ -98,7 +100,7 @@ public final class NavigationMapRenderer {
     }
     private static void apply(Entry e,MessageNavigationImage packet){
         MessageNavigationImage old=e.data;
-        if(packet.pixels!=null){if(e.texture.getTextureData().length!=packet.pixels.length||old!=null&&(old.width!=packet.width||old.height!=packet.height)){Minecraft.getMinecraft().getTextureManager().deleteTexture(e.resource);e.texture=new DynamicTexture(packet.width,packet.height);e.resource=Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation("navigation_map",e.texture);}System.arraycopy(packet.pixels,0,e.texture.getTextureData(),0,packet.pixels.length);e.texture.updateDynamicTexture();mapUploads++;}
+        if(packet.pixels!=null){if(e.textureWidth!=packet.width||e.textureHeight!=packet.height){Minecraft.getMinecraft().getTextureManager().deleteTexture(e.resource);e.texture=new DynamicTexture(packet.width,packet.height);e.textureWidth=packet.width;e.textureHeight=packet.height;e.resource=Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation("navigation_map",e.texture);}System.arraycopy(packet.pixels,0,e.texture.getTextureData(),0,packet.pixels.length);e.texture.updateDynamicTexture();mapUploads++;}
         else if(e.revision!=packet.revision){e.revision=0;e.pending=true;e.due=0;return;}else acknowledgements++;
         e.waiting=false;e.pending=false;e.interactionPending=false;e.received=Minecraft.getSystemTime();e.revision=packet.revision;e.data=packet;e.motion.snap(packet.x,packet.z,e.canvas.scale(packet.zoom));e.targetZoom=packet.zoom;
         if(old==null||old.x!=packet.x||old.z!=packet.z||old.zoom!=packet.zoom||old.hasChip!=packet.hasChip||old.noSignal!=packet.noSignal||old.write!=packet.write||old.unlinked!=packet.unlinked||old.noPower!=packet.noPower)updateUI(e);trim();

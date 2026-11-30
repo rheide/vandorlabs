@@ -22,10 +22,10 @@ final class NavigationQueuedCacheChecks {
         return field.get(owner instanceof Class ? null : owner);
     }
 
-    private static MessageNavigationImage raster(TileEntityNavigationTable tile, int serial) {
+    private static MessageNavigationImage raster(TileEntityNavigationTable tile, int serial, int size) {
         MessageNavigationImage image = new MessageNavigationImage(tile.getPos(), 0, serial,
-                0, 0, 4, 16, false, ItemStack.EMPTY, true, 0, new int[500 * 500]);
-        image.width = image.height = 500;
+                0, 0, 4, 16, false, ItemStack.EMPTY, true, 0, new int[size * size]);
+        image.width = image.height = size;
         return image;
     }
 
@@ -37,11 +37,17 @@ final class NavigationQueuedCacheChecks {
             @SuppressWarnings("unchecked") Map<BlockPos, ?> entries =
                     (Map<BlockPos, ?>) get(NavigationMapRenderer.class, "IMAGES");
             Object first = entries.get(root.getPos());
+            // OptiFine stores additional normal and specular planes in shader-enabled textures.
+            // Pick a raster size that puts the cache limit halfway through the final upload.
+            int planes = ((net.minecraft.client.renderer.texture.DynamicTexture) get(first, "texture")).getTextureData().length;
+            int uiInts = ((net.minecraft.client.renderer.texture.DynamicTexture) get(first, "ui")).getTextureData().length;
+            int available = NavigationMapRenderer.CACHE_BYTES - 5 * (uiInts * 8 + 640);
+            int size = (int) Math.sqrt(available / (20.0 + 36.0 * planes));
             NavigationMotion motion = (NavigationMotion) get(first, "motion");
             double now = (Double) get(NavigationMapRenderer.class, "visualTicks");
             motion.snap(0, 0, 1);
             motion.move(1, 0, 1, now);
-            NavigationMapRenderer.receive(raster(root, (Integer) get(first, "serial")));
+            NavigationMapRenderer.receive(raster(root, (Integer) get(first, "serial"), size));
             if (get(first, "queued") == null) throw new IllegalStateException("Raster was not queued");
 
             // Four completed high-resolution maps fit alongside the queued CPU raster.
@@ -55,7 +61,10 @@ final class NavigationQueuedCacheChecks {
                 peer.layout(0, pos, true, pos, 1, 1, EnumFacing.NORTH);
                 NavigationMapRenderer.bind(peer, 0, 1);
                 Object entry = entries.get(pos);
-                NavigationMapRenderer.receive(raster(peer, (Integer) get(entry, "serial")));
+                NavigationMapRenderer.receive(raster(peer, (Integer) get(entry, "serial"), size));
+                Object allocated = get(entry, "texture");
+                NavigationMapRenderer.receive(raster(peer, (Integer) get(entry, "serial"), size));
+                if (allocated != get(entry, "texture")) throw new IllegalStateException("Same-size map upload replaced its texture");
             }
             if (entries.size() != 5 || !entries.containsKey(root.getPos()))
                 throw new IllegalStateException("Cache fixture evicted before queued upload");
