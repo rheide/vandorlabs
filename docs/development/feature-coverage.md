@@ -16,7 +16,7 @@ The source inventory includes 58 active generated-catalog registrations and expl
 
 The [3.1 version guide](../versions/version-3.1.md) covers the flight changes, Maxwell bell models and positional engine sound, APU, Display Arm and Alignifier. Native full- and half-height screens can display connected fuel and battery totals, four flight gauges and two HUD sizes. Flat Glass and straight, full-height Diagonal Glass support those instruments and Vehicle Status. The Synthesis Tower shows the selected design’s RF cost. The Enclosed Gantry builds the seven propulsion block families.
 
-Tile mode repeats artwork once per module of a joined Large Door. A resting ordinary Door or an independent upright Large Door can bake its opaque geometry into the terrain when it fits inside its section. Moving leaves, joined assemblies and geometry crossing a section boundary use the block-entity renderer. Iris Doors are available on Forge 1.12.2.
+Tile mode repeats artwork once per module of a joined Large Door. A resting ordinary Door or an independent upright Large Door can draw its frame and leaves from the terrain mesh when they fit inside the section. Tinted glazing keeps its own material pass. Stationary diagonal Wall finishes and eligible Diagonal Glass panes also use the terrain mesh. Moving leaves, joined assemblies and geometry crossing a section boundary use the block-entity renderer. Iris Doors are available on Forge 1.12.2.
 
 Grounded, grid-aligned vehicles can attach and release a parked rigid section through matching Couplers. Each section retains its cargo across parking and restart. Moving articulation and multi-controller splits remain open. [Coupler guide](../couplers.md#neoforge-1211)
 
@@ -44,7 +44,7 @@ Remaining parity work:
 | Programmable viewscreens | partial (seven roles enabled; focused runtime checks pass) | partial | non-vehicle first |
 | Console, input and diagonal screen variants | partial (seven roles enabled; focused runtime checks pass) | partial | non-vehicle first |
 | Ordinary programmable Glass | partial (public Glass, dedicated editor and source-matched rendering enabled) | unimplemented | non-vehicle first |
-| Canopy and cockpit glass | standalone Canopies enabled | canonical standalone family | Vehicle/carried integration deferred |
+| Canopy and cockpit glass | standalone Canopies and carried open/closed Long Canopy HUD in both sizes | canonical standalone family | Flight and parking |
 | Programmable and large doors (Segmented Doors tracked separately) | partial (ordinary and Large Doors enabled) | unimplemented | non-vehicle first |
 | Trapdoors and diagonal trapdoors | partial (both enabled) | unimplemented | non-vehicle first |
 | Programmable lights and propulsion | partial (Lights and standalone propulsion enabled) | unimplemented | non-vehicle first |
@@ -57,9 +57,9 @@ Remaining parity work:
 | Resource transfer ports | partial (Power, Fluid and Matter Ports enabled; focused transfer, UI and item ownership checks pass) | unimplemented | non-vehicle first |
 | Navigation and observers | standalone flat/angled tables, Screen navigation, Survey Dishes and Sentinel Arrays with live sweeps | unimplemented | non-vehicle first |
 | Ramp controllers and moving endpoints | partial (Controllers and Slabs enabled; bounded actor recovery) | unimplemented | non-vehicle first |
-| Vehicles and controller/navigation blocks | 3.0 Vehicle Controller, Pilot Seat, Taxi, Hover, Maxwell Flight, high cruise and parking | unimplemented | articulated couplers and other carried systems pending |
-| Cockpits and peripherals | stationary Cockpit with screen lift, seven independently configurable surfaces and one or two physical throttles; Advanced Pilot Chair armrest controls and Yoke and Screen Redstone | unimplemented | Cockpit connected player check passed; carried integration deferred |
-| Vehicle Couplers | both Gantry products, six-way full Coupler, upper/lower Slabs, channel and manual controls, rigid hull discovery | unimplemented | moving pickup, release and articulation remain in Forge |
+| Vehicles and controller/navigation blocks | Vehicle Controller, Pilot Seat, Taxi, Hover, Maxwell Flight, high cruise, Speed Autopilot and parking | unimplemented | articulated couplers and other carried systems pending |
+| Cockpits and peripherals | stationary Cockpit with sliding pilot seat, rear clearance and screen lift, seven independently configurable surfaces and one or two physical throttles; Advanced Pilot Chair armrest controls and Yoke and Screen Redstone | unimplemented | Cockpit connected player check passed; carried integration deferred |
+| Vehicle Couplers | both Gantry products, six-way full Coupler, upper/lower Slabs, channel and manual controls, rigid hull discovery, grounded attachment and release of parked sections | unimplemented | in-motion articulation and multi-controller splits remain in Forge |
 | Modular landing gear and wheels | partial (modular arms/feet, Track and stationary side wheels enabled; opt-in imported wheel and inventory conversion) | unimplemented | standalone first; vehicle effects deferred |
 | Turntables | Programmable Surfaces and Controller public; block-only Scan, rendered rotation with swept collision, Redstone, upward-facing riders and quarter-turn Restore; captured interactions pending | unimplemented | non-vehicle first |
 | Industrial Table and Programmable Pressure Plate | both enabled for stationary use | partial | non-vehicle first |
