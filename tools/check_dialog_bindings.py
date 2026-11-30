@@ -55,9 +55,13 @@ TransmitterScreen GuiTransmitterItem WirelessDialog
 # These adapters use the shared widget factories for every interactive rectangle. Reject
 # reintroducing a local button/field or repositioning one after it has been bound.
 FACTORY_ONLY = {
-    'GuiDuplifier', 'NativeCopifierScreen', 'GuiAPU', 'NativeApuScreen', 'GuiProgrammableArmor', 'NativeArmorScreen',
-    'GuiProgrammableTrapdoor', 'NativeTrapdoorScreen', 'GuiSegmentedDoor',
-    'NativeSegmentedScreen', 'GuiCoupler', 'NativeCouplerScreen', 'NativePropulsionScreen',
+    'GuiAPU', 'GuiAnimatedScreenSelector', 'GuiChipAppliance', 'GuiCoupler',
+    'GuiDuplifier', 'GuiMatterInfuser', 'GuiProgrammableArmor', 'GuiProgrammableLight',
+    'GuiProgrammableTrapdoor', 'GuiSegmentedDoor', 'GuiSynthesisTower',
+    'NativeApplianceScreen', 'NativeApuScreen', 'NativeArmorScreen', 'NativeBuilderScreen',
+    'NativeCopifierScreen', 'NativeCouplerScreen', 'NativeInfuserScreen',
+    'NativeNavigationTableScreen', 'NativePropulsionScreen', 'NativeSegmentedScreen',
+    'NativeTrackScreen', 'NativeTrapdoorScreen', 'NativeVehicleControllerScreen',
 }
 LOCAL_WIDGET = re.compile(
     r'\bnew\s+(?:[\w.]+\.)?(?:GuiButton\w*|GuiTextField|GuiSlider|EditBox|'
