@@ -25,8 +25,7 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
  private DialogPage playbackPage;
  private boolean displayBottom;
  private void bind(DialogControl c){
-  int actionId=playbackPage!=null&&page==0&&c.id==3004?3006:c.id;
-  Button button=NativeDialogWidgets.button(c,ignored->action(actionId,1));buttons.put(actionId,button);addRenderableWidget(button);
+  Button button=NativeDialogWidgets.button(c,ignored->action(c.id,1));buttons.put(c.id,button);addRenderableWidget(button);
  }
  private NativeDisplayArmData arm;
  private Direction armFacing;
