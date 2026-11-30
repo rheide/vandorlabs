@@ -84,7 +84,7 @@ The Long Canopy HUD keeps a horizon and aiming mark with three readings: speed o
 
 ## NeoForge Vehicle Chip writing
 
-Use the parked Vehicle Controller’s **Design** tab to name a scanned craft and write it to a Vehicle Chip in the attached Data Chip Mount. See [Write a Vehicle Chip](../vehicles-1.21.md#write-a-vehicle-chip).
+Use the parked Vehicle Controller’s **Design** tab to name a scanned craft and write it to a Vehicle Chip in the attached Data Chip Mount. The Copy Controller can construct supported hulls with a standard Pilot Seat from that chip, including configured Screens and Consoles. See [Write a Vehicle Chip](../vehicles-1.21.md#write-a-vehicle-chip).
 
 ## NeoForge Autonavigation
 

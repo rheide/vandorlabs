@@ -42,6 +42,7 @@ final class NativeCopyPlan {
         }
         if(source.isEmpty())throw new IllegalArgumentException("The input contains no blocks");
         NativeCopyTiles.requireCompleteChests(source);
+        NativeCopyVehicle.validate(source, settings.chip);
         NativeCopyObservers.validate(source);
         NativeCopyBuilders.validate(source,settings.chip);
         NativeCopyNavigationTable.requireComplete(source);
@@ -57,7 +58,7 @@ final class NativeCopyPlan {
             var relative = settings.chip ? cell.pos : cell.pos.subtract(sourceVolume.min());
             var destination = targetVolume.min().offset(relative).offset(shift[0],shift[1],shift[2]);
             if (!targetVolume.contains(destination)) throw new IllegalArgumentException("Construction design exceeds output prism");
-            var material = NativeCopyTiles.at(cell,destination,root.key());
+            var material = NativeCopyTiles.at(cell,destination,root.key(),actor.getUUID());
             if (!actor.isCreative() && material.state.getBlock() instanceof com.vandorlabs.neoforge.reservoir.NativeBufferBlock) {
                 // Validate the complete original contents before deriving an empty destination tank or battery.
                 NativeCopyTiles.stage(world,material);

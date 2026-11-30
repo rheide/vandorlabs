@@ -43,6 +43,7 @@ final class NativeCopyReceipt {
         else for(var cell:source.cells())if(!cell.state.isAir())rawSource.add(cell);
         if(rawSource.isEmpty()||rawSource.size()!=costSource.cells().size())throw new IllegalArgumentException("Copy cost/source coverage");
         NativeCopyTiles.requireCompleteChests(rawSource);
+        NativeCopyVehicle.validate(rawSource, settings.chip);
         NativeCopyObservers.validate(rawSource);
         NativeCopyBuilders.validate(rawSource,settings.chip);
         if(settings.chip)NativeCopyScreens.boundary(rawSource,true);
@@ -54,7 +55,7 @@ final class NativeCopyReceipt {
             var cell = rawSource.get(i);
             var relative = settings.chip ? cell.pos : cell.pos.subtract(sourceVolume.min());
             var destination = targetVolume.min().offset(relative).offset(shift[0],shift[1],shift[2]);
-            var material = NativeCopyTiles.at(cell,destination,header.owner());
+            var material = NativeCopyTiles.at(cell,destination,header.owner(),header.actor());
             if (emptyBuffers) material = NativeCopyTiles.emptyCopiedBuffer(material);
             if (!material.identical(costSource.cells().get(i))) throw new IllegalArgumentException("Copy cost differs from translated source");
         }

@@ -40,6 +40,7 @@ final class NativeCopyTiles {
     }
 
     static boolean supported(BlockEntity tile){
+        if(tile instanceof com.vandorlabs.neoforge.vehicle.NativeVehicleControllerEntity || NativeCopyVehicle.supportsSeat(tile))return true;
         if(tile instanceof com.vandorlabs.neoforge.builders.NativeBuilderEntity builder)return !builder.inert();
         if(tile instanceof com.vandorlabs.neoforge.builders.NativeBuilderPartEntity)return true;
         if(tile instanceof com.vandorlabs.neoforge.screen.NativeScreenEntity screen)return !screen.inert();
@@ -72,8 +73,8 @@ final class NativeCopyTiles {
         }
         return tile;
     }
-    static NativeRawCell at(NativeRawCell source,BlockPos target,UUID copyOwner){
-        var raw=source.tile();if(raw!=null){raw.putInt("x",target.getX());raw.putInt("y",target.getY());raw.putInt("z",target.getZ());NativeCopyObservers.translateIdentity(source,target,copyOwner,raw);NativeCopyBuilders.translateIdentity(source,target,copyOwner,raw);
+    static NativeRawCell at(NativeRawCell source,BlockPos target,UUID copyOwner,UUID actor){
+        var raw=source.tile();if(raw!=null){raw.putInt("x",target.getX());raw.putInt("y",target.getY());raw.putInt("z",target.getZ());NativeCopyObservers.translateIdentity(source,target,copyOwner,raw);NativeCopyBuilders.translateIdentity(source,target,copyOwner,raw);NativeCopyVehicle.assign(source,raw,actor);
             if(source.state.getBlock() instanceof com.vandorlabs.neoforge.screen.NativeScreenBlock)NativeCopyScreens.resetReceived(raw);
             // A drawing claim is not a transferable authority over an unrelated destination controller.
             if(source.state.getBlock() instanceof com.vandorlabs.neoforge.surface.NativeSurfaceBlock){for(String field:List.of("Owner","OwnerKey","OwnerKeyMost","OwnerKeyLeast"))raw.remove(field);}

@@ -40,9 +40,9 @@ final class NativeCopyScreens {
     }
 
     static Set<BlockPos> boundary(List<NativeRawCell> cells,boolean constructionChip){
+        if(constructionChip)return Set.of();
         var screens=new HashMap<BlockPos,NativeRawCell>();
         for(var cell:cells)if(cell.state.getBlock() instanceof NativeScreenBlock)screens.put(cell.pos,cell);
-        if(constructionChip&&!screens.isEmpty())throw new IllegalArgumentException("Copy Screens from a complete stationary input area");
         var boundary=new HashSet<BlockPos>();
         for(var cell:screens.values()){
             for(var side:Direction.values())boundary.add(cell.pos.relative(side));

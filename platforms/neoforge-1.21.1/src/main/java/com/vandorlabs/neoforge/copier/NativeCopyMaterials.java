@@ -38,6 +38,7 @@ public final class NativeCopyMaterials {
                 if(builderMatter.contains(saved.pos))addFrame(needs,raw);
                 continue;
             }
+            if (NativeCopyVehicle.ordinarySeat(state) && state.getValue(com.vandorlabs.neoforge.seating.NativeSeatBlock.UPPER)) continue;
             var item=state.getBlock().asItem();if(item==Items.AIR)throw new IllegalArgumentException("Block has no obtainable material item");
             int count=1;if((state.getBlock() instanceof DoorBlock||state.getBlock() instanceof DoublePlantBlock)&&state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF)==DoubleBlockHalf.UPPER)count=0;
             if(state.getBlock() instanceof BedBlock&&state.getValue(BlockStateProperties.BED_PART)==BedPart.HEAD)count=0;
