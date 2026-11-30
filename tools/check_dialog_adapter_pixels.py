@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Compare logical widget footprints from the two Minecraft framebuffers."""
 import argparse
+import os
+import subprocess
+import sys
 from pathlib import Path
 from PIL import Image, ImageChops
 
@@ -60,9 +63,45 @@ def compare(forge, neo):
                 raise AssertionError(f"{name}: color mismatch {error} at matched geometry")
     print(f"PASS {len(REGIONS)} rendered widget and logo footprints at {SIZE[0]}×{SIZE[1]} logical pixels")
 
+def run_capture(command, root, env, marker):
+    location = None
+    with subprocess.Popen(command, cwd=root, env=env, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, errors="replace") as child:
+        for line in child.stdout:
+            print(line, end="", flush=True)
+            if line.startswith(marker):
+                location = root / line[len(marker):].strip()
+        if child.wait():
+            raise subprocess.CalledProcessError(child.returncode, command)
+    if location is None:
+        raise RuntimeError(f"Client completed without a capture location ({marker})")
+    return location
+
+
+def live():
+    root = Path(__file__).resolve().parents[1]
+    env = dict(os.environ, VANDOR_DIALOG_GALLERY="true", VANDOR_DIALOG_WIDGETS_ONLY="true")
+    if os.name == "nt":
+        forge = run_capture([sys.executable, "testclient/run_windows.py", "--focus", "utility26"],
+                            root, env, "Live-client output:") / "dialog-gallery"
+    else:
+        forge = run_capture(["bash", "tools/focus.sh", "utility26", "--shots"], root, env, "dialog gallery:")
+    command = [sys.executable, "platforms/neoforge-1.21.1/test_dialog_parity.py", "--widgets-only"]
+    if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
+        command.append("--xvfb")
+    neo = run_capture(command, root, env, "Dialog gallery:") / "gallery"
+    return forge / "adapter.png", neo / "adapter.png"
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("forge", type=Path)
-    parser.add_argument("neo", type=Path)
+    parser.add_argument("--live", action="store_true", help="Run the two generic client fixtures sequentially")
+    parser.add_argument("images", type=Path, nargs="*", metavar="PNG", help="Existing Forge and NeoForge captures")
     args = parser.parse_args()
-    compare(logical(args.forge), logical(args.neo))
+    if args.live and not args.images:
+        forge, neo = live()
+    elif not args.live and len(args.images) == 2:
+        forge, neo = args.images
+    else:
+        parser.error("supply --live or two captured PNGs in Forge, NeoForge order")
+    compare(logical(forge), logical(neo))
