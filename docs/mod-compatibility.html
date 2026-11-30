@@ -7,7 +7,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 system-ui,sans-serif}
 main{max-width:91rem;margin:auto;padding:clamp(1rem,3vw,3rem)}h1{font-size:clamp(2rem,5vw,3.25rem);line-height:1.12;margin:0 0 .3em}h2{margin:1.5em 0 .3em}
 summary{cursor:pointer;color:var(--yes)}p{max-width:100ch;margin:.6em 0}a{color:var(--yes);text-underline-offset:.15em}a:focus-visible,[tabindex]:focus-visible{outline:3px solid currentColor;outline-offset:2px}
-.matrix{margin-top:1.25rem;max-height:78vh;overflow:auto;border:1px solid var(--line);border-radius:.5rem;background:var(--panel)}
+.matrix{position:relative;margin-top:1.25rem;max-height:78vh;overflow:auto;border:1px solid var(--line);border-radius:.5rem;background:var(--panel)}
 table{border-collapse:separate;border-spacing:0;width:100%;min-width:64rem;font-variant-numeric:tabular-nums}caption{text-align:left;padding:1rem;font-weight:650}thead{background:var(--head);color:white}
 th,td{padding:.48em 1em;border-bottom:1px solid var(--line)}thead th{position:sticky;top:0;z-index:1;background:var(--head);width:9%}thead th:first-child{width:37%}th:first-child{text-align:left}tbody th{font-weight:550}tr:last-child :is(td,th){border-bottom:0}td{text-align:center;font-weight:650;font-size:1.12rem}
 tr:target,li:target{outline:2px solid var(--yes);outline-offset:-2px}.yes{color:var(--yes)}.no{color:var(--no)}sup{font-size:.76em}sup a{padding:.2em}.notes{max-width:95ch;padding-left:2em}.notes li{margin-bottom:.55em;padding-left:.25em}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
