@@ -509,7 +509,12 @@ task testPortableContracts(type: Exec) {
     description = 'Verify shared contracts with Java 8'
     commandLine pythonExecutable, 'tools/test_portable.py', '--jdk', '8'
 }
-check.dependsOn testPortableContracts
+task checkDialogBindings(type: Exec) {
+    group = 'verification'
+    description = 'Check that registered client editors use the portable layout on both platforms'
+    commandLine pythonExecutable, 'tools/check_dialog_bindings.py'
+}
+check.dependsOn testPortableContracts, checkDialogBindings
 
 task testSegmentedDoorGeometry(type: JavaExec) {
     dependsOn compilePortableTests

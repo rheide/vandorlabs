@@ -75,4 +75,6 @@ Authored notebook tabs are not vanilla buttons. Their idle/hover/selected fills,
 2. Run `python3 platforms/neoforge-1.21.1/test_dialog_parity.py --widgets-only --xvfb` for NeoForge.
 3. Pass the two captured `adapter.png` files, Forge first, to `python3 tools/check_dialog_adapter_pixels.py`. The comparison normalizes the framebuffer scale and checks every visible pixel's position in each widget region. It also compares the colors of the tabs, Done and logo.
 
+`checkDialogBindings` runs under the ordinary Gradle `check` task. It inventories production container screens and verifies that each designated Forge and NeoForge binding references its portable definition. It catches an omitted binding or a new unregistered editor. A page can still contain additional locally placed controls during migration.
+
 Use the gallery to review family-specific content and identify missing captures. `tools/compare_dialog_galleries.py` pairs the two manifests and accepts supplemental Maxwell and cockpit focus screenshots. An unmatched screenshot identifies a coverage gap. For inventory editing, permission checks or network changes, exercise the relevant player interaction separately.
