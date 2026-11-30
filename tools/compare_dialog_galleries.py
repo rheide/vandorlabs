@@ -112,8 +112,8 @@ def main():
             continue
         if family == 'NativeCubeScreen' or owner == 'programmable_diagonal_glass':
             counterpart = 'GuiProgrammableWall-' + owner
-        elif owner == 'programmable_half_input':
-            counterpart = 'GuiProgrammableInput'
+        elif owner in ('programmable_half_input', 'programmable_diagonal_half_screen'):
+            counterpart = 'GuiProgrammableInput-' + owner
         elif owner == 'programmable_half_console':
             counterpart = 'GuiProgrammableHalfConsole-' + owner
         elif owner == 'programmable_display_arm':

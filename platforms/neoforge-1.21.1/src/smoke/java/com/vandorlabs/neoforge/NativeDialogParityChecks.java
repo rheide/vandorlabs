@@ -82,7 +82,7 @@ public final class NativeDialogParityChecks {
                     "programmable_stairs","programmable_corner_wall","programmable_diagonal_corner_wall",
                     "programmable_porthole_wall","programmable_porthole_block","programmable_diagonal_porthole"))
                 inventory.add(new Case("com.vandorlabs.neoforge.client.NativeCubeScreen",null,owner));
-            for(String owner:List.of("programmable_display_arm","programmable_half_console","programmable_half_input"))
+            for(String owner:List.of("programmable_display_arm","programmable_half_console","programmable_half_input","programmable_diagonal_half_screen"))
                 inventory.add(new Case("com.vandorlabs.neoforge.client.NativeScreenScreen",null,owner));
             inventory.add(new Case("com.vandorlabs.neoforge.client.NativeCubeScreen",null,"programmable_diagonal_glass"));
             inventory.add(new Case("com.vandorlabs.neoforge.ports.client.NativePortScreen",null,"battery_block"));
