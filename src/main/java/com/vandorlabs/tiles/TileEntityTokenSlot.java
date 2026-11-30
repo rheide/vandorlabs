@@ -49,7 +49,7 @@ public class TileEntityTokenSlot extends TileEntityRedstoneChannel implements II
     public static int singleCompany(int mask){return com.vandorlabs.credentials.CredentialCatalog.singleCompany(mask);}
     public int effectiveAllowed(){return any?127:singleCompany(allowed);}
     public void cycleLogo(){int mask=effectiveAllowed();if((mask&1)!=0)return;for(int i=1;i<=7;i++){int candidate=(logoDesign()+i)%7;if((mask&(1<<candidate))!=0){logoDesign=candidate;changed(false);return;}}}
-    public static String behaviorName(int mode){return new String[]{"Stay Inserted","Stay Inserted: Pulse","Return After Open: Toggle","Return After Open: Pulse"}[Math.max(0,Math.min(3,mode))];}
+    public static String behaviorName(int mode){return com.vandorlabs.credentials.CredentialCatalog.behaviorName(mode);}
 
     public TileEntityTokenSlot(){}
     public TileEntityTokenSlot(boolean chip){this.chip=chip;}

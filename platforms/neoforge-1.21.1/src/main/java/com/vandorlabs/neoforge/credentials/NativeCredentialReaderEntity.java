@@ -44,6 +44,12 @@ public class NativeCredentialReaderEntity extends BlockEntity implements NativeC
     },chip);}
     public boolean permitsVehicleOperation(){return !chip&&!inert()&&!reader.returning()&&reader.behavior()==0&&reader.matches();}
     public boolean chip(){return chip;}
+    public boolean vehicleAccessMount() {
+        if (chip || level == null || !(getBlockState().getBlock() instanceof NativeCredentialReaderBlock reader)) return false;
+        var controller = worldPosition.relative(reader.supportDirection(getBlockState()));
+        return level.hasChunkAt(controller)
+                && level.getBlockEntity(controller) instanceof com.vandorlabs.neoforge.vehicle.NativeVehicleControllerEntity;
+    }
     public boolean inert(){return projectionOnly&&level!=null&&level.isClientSide?visual.inert:inert;}
     public Visual visual(){return visual;}
     /** Bounded immutable display-only data; adjacent Screens never obtain the physical token. */
