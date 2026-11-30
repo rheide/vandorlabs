@@ -32,9 +32,13 @@ final class NativeTurntableRiders {
                 || actor instanceof Cow cow && !cow.isLeashed());
     }
 
-    static boolean sameSaveOwner(Step step) {
-        return step.actor() instanceof ServerPlayer || step.actor().chunkPosition().equals(
-                new ChunkPos(BlockPos.containing(step.actor().position().add(step.delta()))));
+    static boolean destinationReady(net.minecraft.server.level.ServerLevel world, Step step) {
+        var target = BlockPos.containing(step.actor().position().add(step.delta()));
+        var chunk = new ChunkPos(target);
+        if (step.actor() instanceof ServerPlayer || step.actor().chunkPosition().equals(chunk)) return true;
+        // setPos moves the existing entity between vanilla tracking sections. Both sections
+        // must be live before the rider leaves its current chunk.
+        return world.areEntitiesLoaded(chunk.toLong()) && world.isPositionEntityTicking(target);
     }
 
     static void apply(List<Step> steps) {

@@ -27,7 +27,7 @@ Grounded, grid-aligned vehicles can attach and release a parked rigid section th
 | Coupled vehicles | Rigid sections can attach or release while parked. A moving articulated train and a split into independently controlled vehicles still require Forge. |
 | Seats | The pilot can use a Pilot Seat, Advanced Pilot Chair or Cockpit. Extra riders in passenger chairs and group cruise are pending. |
 | Carried Arms | A complete independent Arm column can travel with its hull. A joined platform, an external payload or hidden sections cannot travel with it. |
-| Turntable riders | An upward disc can turn a stopped, unoccupied Taxi. Carried non-player entities must stay in their existing entity chunk. |
+| Turntable riders | An upward disc can turn a stopped, unoccupied Taxi. Riders can cross into an adjacent entity-ticking chunk. A turn is refused if the destination cannot tick the rider. |
 | Screen splits | A full-height Screen can pair two instruments, including clickable Status and Autopilot. Independently programmable Redstone rows for each half remain pending. |
 | Canopy glazing | Side-pane flight instruments and independent instrument selection for the roof and windshield remain pending. |
 

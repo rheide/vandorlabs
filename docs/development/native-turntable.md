@@ -21,7 +21,7 @@ same permission checks and journal as the manual buttons.
 
 An upward-facing Turntable carries a standing player and turns their view.
 The player must be on the disc or supported by the captured blocks. Eligible
-pigs, cows and dropped item stacks ride within their current entity chunk.
+pigs, cows and dropped item stacks can cross into neighboring loaded, entity-ticking chunks.
 Each dropped stack keeps its item data and pickup delay. The Turntable stops
 if a rider's path is obstructed or the sweep reaches an unsupported actor.
 Use Restore after riders clear the placement volume.

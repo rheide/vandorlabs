@@ -10,7 +10,7 @@ Choose **Fuel and Battery** in the Vehicle Status folder on a full or half displ
 
 The [Forge mod compatibility chart](../mod-compatibility.md) lists which decorative blocks can be installed on a vehicle, rotated on a Turntable and digitized in the Tower. Industrial Renewal catwalks retain their configured rail openings, and their gates and hatches retain their position when the structure rotates.
 
-The Turntable Controller is available by default in 1.21.1. Build a pad from Programmable Surfaces, set the scan height and turn captured blocks in quarter turns. Closed barrels rotate with their contents. [Native Turntable guide](../development/native-turntable.md)
+The Turntable Controller is available by default in 1.21.1. Build a pad from Programmable Surfaces, set the scan height and turn captured blocks in quarter turns. Closed barrels rotate with their contents. Riders and loose items can cross chunk boundaries on a turning pad when the destination is ticking. [Native Turntable guide](../development/native-turntable.md)
 
 NeoForge vehicles and floor-mounted Turntables rotate selected decorative blocks from Industrial Renewal Neoforged, Mekanism, SCP Foundation Requisites and SecurityCraft. [Supported families](../mod-compatibility.md)
 

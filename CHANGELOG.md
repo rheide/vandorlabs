@@ -2,6 +2,8 @@
 
 ## 3.1.0 (in development)
 
+- NeoForge Turntables can carry riders and dropped items across a chunk boundary when the destination is ticking.
+
 - Pair two Vehicle Status instruments on a full-height NeoForge screen and operate each half independently in Block and Vehicle modes.
 
 - Name a scanned NeoForge craft and write its construction design and silhouette to a mounted Vehicle Chip from the parked Vehicle Controller. The Copy Controller can rebuild supported hulls with a Pilot Seat, Advanced Pilot Chair, or settled Cockpit from the written chip, including Screens, Consoles and complete fuel-free Maxwell Drives.

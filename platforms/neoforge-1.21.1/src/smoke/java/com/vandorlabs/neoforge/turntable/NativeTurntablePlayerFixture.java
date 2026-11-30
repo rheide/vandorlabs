@@ -35,11 +35,11 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 @EventBusSubscriber(modid = "vandorlabs")
 public final class NativeTurntablePlayerFixture {
-    static final BlockPos ROOT = new BlockPos(14, 130, 6);
+    static final BlockPos ROOT = new BlockPos(14, 130, itemPhase().isEmpty() ? 6 : 15);
     static final BlockPos SOURCE = ROOT.east(2).above();
     static final BlockPos TARGET = SOURCE.south();
     static final BlockPos CUBE = ROOT.east().above().south(), ROTATED_CUBE = ROOT.east().above();
-    static final Vec3 ACTOR = new Vec3(14.5, 130, 3.5);
+    static final Vec3 ACTOR = new Vec3(14.5, 130, ROOT.getZ() - 2.5);
     private static final boolean ENABLED = Boolean.getBoolean("vandorlabs.turntablePlayerChecks");
     private static ServerPlayer player;
     private static boolean captured;
@@ -230,6 +230,11 @@ public final class NativeTurntablePlayerFixture {
                     + "; angle=" + controller.positionAngle() + ", physical owners=" + matches.size());
         }
         reported = true;
+        var source = new net.minecraft.world.level.ChunkPos(BlockPos.containing(itemFeet(false)));
+        var target = new net.minecraft.world.level.ChunkPos(BlockPos.containing(itemFeet(true)));
+        if (source.equals(target) || !item.chunkPosition().equals(target)) {
+            throw new AssertionError("The original item must move to the destination entity chunk");
+        }
         System.out.println("[vandorlabs][turntable-player] server PASS physical item UUID, 17 named items, components and position " + itemPhase());
         player.displayClientMessage(Component.literal(ITEM_DONE), true);
     }

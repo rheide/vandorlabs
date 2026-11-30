@@ -131,7 +131,7 @@ final class NativeTurntableMotion {
     private boolean riderClear(ServerLevel world, Map<Entity, NativeTurntableRiders.Step> riders,
                                NativeTurntableRiders.Step step) {
         var actor = step.actor();
-        if (!NativeTurntableRiders.sameSaveOwner(step)) return false;
+        if (!NativeTurntableRiders.destinationReady(world, step)) return false;
         if (actor instanceof NativeGroundVehicle craft) return taxiClear(world, riders, step, craft);
         var sweep = actor.getBoundingBox().expandTowards(step.delta()).inflate(.0001);
         if (!loaded(world, sweep)) return false;
