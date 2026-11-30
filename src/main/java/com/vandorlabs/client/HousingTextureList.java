@@ -14,7 +14,7 @@ import java.util.*;
 
 /** One categorized, scrollable artwork picker with atlas thumbnails. */
 final class HousingTextureList {
-    static final int ROW_HEIGHT=22;
+    static final int ROW_HEIGHT=TextureListLayout.ROW_HEIGHT;
     static final int CANOPY_GLASS_BASE=0x10000000;
     private static final int CUSTOM_ROW=-100000,REDSTONE_ROW=-100001,VEHICLE_ROW=-100002,CHIP_ROW=-100003,NAVIGATION_ROW=-100004;
     private Runnable navigationAction;
@@ -64,7 +64,7 @@ final class HousingTextureList {
         this(x,y,width,selected,count,nativeEntries,include,category,HousingTextureList::name);
     }
     HousingTextureList(int x,int y,int width,int selected,int count,List<Option> nativeEntries,java.util.function.IntPredicate include,java.util.function.IntFunction<String> category,java.util.function.IntFunction<String> label) {
-        this.x=x;this.y=y+ROW_HEIGHT;this.width=width;this.count=Math.max(1,count*12/ROW_HEIGHT-1);
+        this.x=x;this.y=y+ROW_HEIGHT;this.width=width;this.count=TextureListLayout.visibleRows(count*12/ROW_HEIGHT);
         nativeOptions=nativeEntries!=null;
         if(nativeOptions)for(Option option:nativeEntries)options.put(option.choice,option);
         else for(int i=0;i<ScreenHousingTextures.IDS.length;i++)if(ScreenHousingTextures.visible(i) && include.test(i))options.put(i,new Option(i,label.apply(i),category.apply(i),ScreenHousingTextures.fullTexture(i)));
@@ -208,7 +208,7 @@ final class HousingTextureList {
                 :entry!=null && entry.has("textureFamily")?ScreenHousingTextures.sizedTextureIndex(entry.get("textureFamily").getAsString(),detail):choice;
     }
     HousingTextureList visibleRows(int rows) {
-        count=Math.max(1,rows-1);
+        count=TextureListLayout.visibleRows(rows);
         setSelected(selected());
         return this;
     }
@@ -247,7 +247,7 @@ final class HousingTextureList {
     }
     private boolean matches(Option option){return TextureListLayout.matches(query,option.label,option.category,option.texture);}
     private net.minecraft.client.gui.GuiTextField searchField(){
-        if(search==null){search=new net.minecraft.client.gui.GuiTextField(0,Minecraft.getMinecraft().fontRenderer,x+2,y-ROW_HEIGHT+2,width+3,18);search.setMaxStringLength(128);search.setText(query);}
+        if(search==null){search=ForgeDialogWidgets.field(TextureListLayout.searchField(x,y-ROW_HEIGHT,width,query),Minecraft.getMinecraft().fontRenderer,128);}
         return search;
     }
     boolean searchClick(int mx,int my,int button){
@@ -282,7 +282,7 @@ final class HousingTextureList {
     boolean click(int mouseX,int mouseY,int button) {
         picked=false;if(searchClick(mouseX,mouseY,button))return true;if(inventoryPicker!=null)return inventoryPicker.click(mouseX,mouseY,button);
         if(button!=0 || mouseY<y || mouseY>=y+height())return false;
-        if(mouseX>=x+width && mouseX<x+width+7 && maxScroll()>0) {
+        if(mouseX>=x+width && mouseX<x+width+TextureListLayout.SCROLLBAR_WIDTH && maxScroll()>0) {
             dragOffset=mouseY>=thumbY() && mouseY<thumbY()+thumbHeight()?mouseY-thumbY():thumbHeight()/2;
             dragging=true;drag(mouseY);return true;
         }
@@ -315,7 +315,7 @@ final class HousingTextureList {
     void release(){dragging=false;}
     boolean wheel(int mouseX,int mouseY,int delta) {
         if(inventoryPicker!=null)return inventoryPicker.wheel(mouseX,mouseY,delta);
-        if(delta==0 || mouseX<x || mouseX>=x+width+7 || mouseY<y || mouseY>=y+height())return false;
+        if(delta==0 || mouseX<x || mouseX>=x+width+TextureListLayout.SCROLLBAR_WIDTH || mouseY<y || mouseY>=y+height())return false;
         scroll=com.vandorlabs.ui.DialogInput.wheel(scroll,maxScroll(),delta);return true;
     }
     static String name(int choice) {
@@ -382,6 +382,6 @@ final class HousingTextureList {
             }
         }
         if(rows.isEmpty())font.drawString("No matching textures",x+4,y+7,0xABCFE8);
-        if(maxScroll()>0){Gui.drawRect(x+width,y,x+width+7,y+height(),0xFF303038);Gui.drawRect(x+width,thumbY(),x+width+7,thumbY()+thumbHeight(),0xFF808090);}
+        if(maxScroll()>0){Gui.drawRect(x+width,y,x+width+TextureListLayout.SCROLLBAR_WIDTH,y+height(),0xFF303038);Gui.drawRect(x+width,thumbY(),x+width+TextureListLayout.SCROLLBAR_WIDTH,thumbY()+thumbHeight(),0xFF808090);}
     }
 }

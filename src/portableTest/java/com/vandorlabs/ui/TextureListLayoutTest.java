@@ -8,6 +8,9 @@ public final class TextureListLayoutTest {
     private static void require(boolean value,String message){if(!value)throw new AssertionError(message);}
     private static void equal(Object actual,Object expected,String message){require(actual.equals(expected),message+": "+actual);}
     public static void main(String[] args){
+        DialogControl search=TextureListLayout.searchField(13,29,120,"Steel");
+        require(search.x==15&&search.y==31&&search.width==123&&search.height==18&&search.label.equals("Steel"),"Search field bounds and contents");
+        require(TextureListLayout.visibleRows(1)==1&&TextureListLayout.visibleRows(9)==8&&TextureListLayout.ROW_HEIGHT==22&&TextureListLayout.SCROLLBAR_WIDTH==7,"Search and scrollbar reservations");
         List<String> categories=TextureListLayout.categories(Arrays.asList("Bridge/Sub","Frame","Bridge"));
         equal(categories,Arrays.asList("Bridge","Bridge/Sub","Frame"),"Completed category hierarchy");
         equal(TextureListLayout.categories(Arrays.asList("alpha","Alpha","alpha/Sub")),Arrays.asList("Alpha","alpha","alpha/Sub"),"Category case tie uses natural order");

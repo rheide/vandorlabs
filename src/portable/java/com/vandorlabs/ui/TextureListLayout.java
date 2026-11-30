@@ -14,6 +14,12 @@ import java.util.function.ToIntFunction;
 /** Categorized material rows; saved IDs, filtering, action rows and widgets stay host-owned. */
 public final class TextureListLayout {
     private TextureListLayout() { }
+    public static final int ROW_HEIGHT=ProgrammableDialogLayout.ROW_HEIGHT;
+    public static final int SCROLLBAR_WIDTH=7;
+    public static int visibleRows(int allocated){return Math.max(1,allocated-1);}
+    public static DialogControl searchField(int left,int top,int width,String query){
+        return new DialogControl(0,DialogControl.Kind.FIELD,left+2,top+2,width+3,18,query,true);
+    }
     public static List<String> categories(Collection<String> groups){
         Set<String> paths=new HashSet<String>(groups);
         for(String path:new ArrayList<String>(paths))while(path.contains("/")){path=path.substring(0,path.lastIndexOf('/'));paths.add(path);}

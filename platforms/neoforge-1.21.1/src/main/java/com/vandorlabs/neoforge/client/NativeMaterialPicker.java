@@ -81,7 +81,7 @@ public final class NativeMaterialPicker {
     public void layout(int x,int y,int width,int allocatedRows,boolean center){
         boolean first=search==null;var previous=inventoryPicker;boolean same=this.x==x&&this.y==y&&this.width==width&&this.allocatedRows==allocatedRows;
         String query=search==null?"":search.getValue();this.x=x;this.y=y;this.width=width;this.allocatedRows=allocatedRows;inventoryPicker=null;
-        search=new EditBox(font,x+2,y+2,width+3,18,Component.literal("Search textures"));search.setMaxLength(128);search.setHint(Component.literal("Search textures"));search.setValue(query);search.setResponder(ignored->{scroll=0;rebuildRows();});rebuildRows();if(center||first)center();
+        search=NativeDialogWidgets.field(TextureListLayout.searchField(x,y,width,query),font,128);search.setHint(Component.literal("Search textures"));search.setResponder(ignored->{scroll=0;rebuildRows();});rebuildRows();if(center||first)center();
         if(previous!=null&&same){customInventory();inventoryPicker.restoreScroll(previous.scroll());}
     }
     private void choose(int choice){selected=choice;closeInventory();chosen.accept(choice);}
@@ -90,9 +90,9 @@ public final class NativeMaterialPicker {
         else for(int id:options){var entry=entry(id);if(TextureListLayout.matches(query,entry.label(),entry.category(),entry.texture()))next.add(id);}
         if(sampling)next.add(CUSTOM_ROW);rows=List.copyOf(next);scroll=Math.max(0,Math.min(maximum(),scroll));
     }
-    public int top(){return y+22;}
-    public int visible(){return Math.max(1,allocatedRows-1);}
-    private int height(){return visible()*22;}
+    public int top(){return y+TextureListLayout.ROW_HEIGHT;}
+    public int visible(){return TextureListLayout.visibleRows(allocatedRows);}
+    private int height(){return visible()*TextureListLayout.ROW_HEIGHT;}
     private int maximum(){return DialogInput.maxScroll(rows.size(),visible());}
     private int thumbHeight(){return DialogInput.thumbHeight(height(),visible(),rows.size());}
     private int thumbTop(){return DialogInput.thumbY(top(),height(),thumbHeight(),scroll,maximum());}
@@ -107,8 +107,8 @@ public final class NativeMaterialPicker {
     public boolean click(double x,double y,int button){
         if(inventoryPicker!=null)return inventoryPicker.click((int)x,(int)y,button);
         if(button==0&&y>=top()&&y<top()+height()){
-            if(x>=this.x+width&&x<this.x+width+7&&maximum()>0){dragOffset=y>=thumbTop()&&y<thumbTop()+thumbHeight()?(int)y-thumbTop():thumbHeight()/2;dragging=true;drag(x,y);return true;}
-            if(x>=this.x&&x<this.x+width){int offset=(int)(y-top())/22;if(scroll+offset<rows.size()){int id=row(offset);if(id==CUSTOM_ROW){customInventory();return true;}if(!option(id)){String category=categories.get(TextureListLayout.categoryIndex(id));if(!expanded.remove(category))expanded.add(category);rebuildRows();}else choose(id);}return true;}
+            if(x>=this.x+width&&x<this.x+width+TextureListLayout.SCROLLBAR_WIDTH&&maximum()>0){dragOffset=y>=thumbTop()&&y<thumbTop()+thumbHeight()?(int)y-thumbTop():thumbHeight()/2;dragging=true;drag(x,y);return true;}
+            if(x>=this.x&&x<this.x+width){int offset=(int)(y-top())/TextureListLayout.ROW_HEIGHT;if(scroll+offset<rows.size()){int id=row(offset);if(id==CUSTOM_ROW){customInventory();return true;}if(!option(id)){String category=categories.get(TextureListLayout.categoryIndex(id));if(!expanded.remove(category))expanded.add(category);rebuildRows();}else choose(id);}return true;}
         }
         return false;
     }
@@ -119,11 +119,11 @@ public final class NativeMaterialPicker {
     }
     public boolean drag(double x,double y){if(dragging){scroll=DialogInput.scrollForDrag((int)y,top(),height(),thumbHeight(),maximum(),dragOffset);return true;}return false;}
     public void release(){dragging=false;}
-    public boolean wheel(double x,double y,double vertical){if(inventoryPicker!=null&&inventoryPicker.wheel((int)x,(int)y,vertical>0?1:vertical<0?-1:0))return true;if(vertical!=0&&x>=this.x&&x<this.x+width+7&&y>=top()&&y<top()+height()){scroll=DialogInput.wheel(scroll,maximum(),vertical>0?1:-1);return true;}return false;}
+    public boolean wheel(double x,double y,double vertical){if(inventoryPicker!=null&&inventoryPicker.wheel((int)x,(int)y,vertical>0?1:vertical<0?-1:0))return true;if(vertical!=0&&x>=this.x&&x<this.x+width+TextureListLayout.SCROLLBAR_WIDTH&&y>=top()&&y<top()+height()){scroll=DialogInput.wheel(scroll,maximum(),vertical>0?1:-1);return true;}return false;}
     public void render(GuiGraphics graphics,int mouseX,int mouseY){
         graphics.fill(this.x-1,top()-1,this.x+width+8,top()+height()+1,0xFF000000);
         if(inventoryPicker!=null){inventoryPicker.draw(graphics,mouseX,mouseY);return;}
-        for(int offset=0;offset<visible()&&scroll+offset<rows.size();offset++){int id=row(offset),yy=top()+offset*22;boolean highlighted=id==selected||id==CUSTOM_ROW&&com.vandorlabs.tiles.MaterialChoicePolicy.isCustom(selected);if(highlighted)graphics.fill(this.x,yy,this.x+width,yy+22,0xFF2A4A6A);
+        for(int offset=0;offset<visible()&&scroll+offset<rows.size();offset++){int id=row(offset),yy=top()+offset*TextureListLayout.ROW_HEIGHT;boolean highlighted=id==selected||id==CUSTOM_ROW&&com.vandorlabs.tiles.MaterialChoicePolicy.isCustom(selected);if(highlighted)graphics.fill(this.x,yy,this.x+width,yy+TextureListLayout.ROW_HEIGHT,0xFF2A4A6A);
             if(id==CUSTOM_ROW){var material=NativeBlockMaterials.material(selected);String label="Custom...";
                 if(com.vandorlabs.tiles.MaterialChoicePolicy.isCustom(selected)){label="Custom: "+(material==null?"Custom (missing block)":material.entry().label());if(material!=null){if(material.door()){graphics.blit(this.x+7,yy+3,0,8,8,material.upper());graphics.blit(this.x+7,yy+11,0,8,8,material.lower());}else graphics.blit(this.x+3,yy+3,0,16,16,material.lower());}}
                 graphics.drawString(font,font.plainSubstrByWidth(label,width-26),this.x+23,yy+7,0xFFABCFE8,false);}
@@ -131,7 +131,7 @@ public final class NativeMaterialPicker {
             else{var entry=entry(id);var sprite=minecraft.getTextureAtlas(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS).apply(net.minecraft.resources.ResourceLocation.parse(entry.texture()));int w=16,h=16;if(entry.u()<entry.v())w=Math.max(1,Math.round(16*entry.u()/entry.v()));else h=Math.max(1,Math.round(16*entry.v()/entry.u()));
                 graphics.blit(this.x+3+(16-w)/2,yy+3+(16-h)/2,0,w,h,cropped(sprite,entry.u(),entry.v()));graphics.drawString(font,font.plainSubstrByWidth(entry.label(),width-26),this.x+23,yy+7,highlighted?0xFFFFE08A:0xFFD8D8D8,false);}
         }
-        if(maximum()>0){graphics.fill(this.x+width,top(),this.x+width+7,top()+height(),0xFF303038);graphics.fill(this.x+width,thumbTop(),this.x+width+7,thumbTop()+thumbHeight(),0xFF808090);}
+        if(maximum()>0){graphics.fill(this.x+width,top(),this.x+width+TextureListLayout.SCROLLBAR_WIDTH,top()+height(),0xFF303038);graphics.fill(this.x+width,thumbTop(),this.x+width+TextureListLayout.SCROLLBAR_WIDTH,thumbTop()+thumbHeight(),0xFF808090);}
     }
     private net.minecraft.client.renderer.texture.TextureAtlasSprite cropped(net.minecraft.client.renderer.texture.TextureAtlasSprite sprite,float u,float v){
         if(u==1&&v==1)return sprite;
