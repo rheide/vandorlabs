@@ -1499,6 +1499,12 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if (mode != FLIGHT) cabin.clear();
     }
 
+    boolean assembleHover() {
+        if (!hasHoverLift()) return false;
+        finishFlight(HOVER);
+        return true;
+    }
+
     private void requestMode(ServerPlayer rider, int mode) {
         if (rider != pilot() || mode == mode() || emergencyOwner != null) return;
         if (mode == FLIGHT) {

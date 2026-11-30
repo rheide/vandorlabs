@@ -136,7 +136,7 @@ public final class NativeCockpitLiftRenderer implements BlockEntityRenderer<Nati
             int pixels=panel.visibleHeight(face,slot);
             if(pixels==0||settings.playback()==0)continue;
             if(settings.artwork()==NativeCockpitSurfaceEdit.REDSTONE)
-                touch.emitCockpit(face,rows(tile,panel.controls(slot),craft,local,slot),stack,buffers,
+                touch.emitCockpit(face,rows(tile,panel.visibleControls(slot),craft,local,slot),stack,buffers,
                         FULL_LIGHT,tile.getLevel().getGameTime(),pixels);
             else{
                 int choice=settings.artwork()==NativeCockpitSurfaceEdit.ORIGINAL?panel.originalArtwork(slot):settings.artwork();

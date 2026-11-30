@@ -37,13 +37,18 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
         new Surface("screen_right","Right monitor",true,"bridge_bare_engineering"),
         new Surface("touch_left_forward","Left touch panel",false,"console_controls_navigation_controls"),
         new Surface("touch_center_keyboard","Center keyboard",false,"extra_bare_personal_terminal"),
-        new Surface("touch_right_forward","Right touch panel",false,"console_controls_sensor_controls")
+        new Surface("touch_right_forward","Right touch panel",false,"console_controls_sensor_controls"),
+        new Surface("screen_center_bottom","Bottom center monitor",true,null),
+        new Surface("screen_left_bottom","Bottom left monitor",true,null),
+        new Surface("screen_right_bottom","Bottom right monitor",true,null)
     };
     private static final Surface CHAIR = new Surface("touch_right_single","Right touch panel",false,"console_controls_communications_keyboard");
     private static final Surface[] CHAIR_SURFACES = {CHAIR};
-    public static final int MAX_SURFACES = COCKPIT.length;
+    public static final int AUTHORED_SURFACES = 7, MAX_SURFACES = COCKPIT.length;
+    private static final String SPLIT = "CockpitSplitMonitors";
+    private static final int ALL_MONITORS = 0b111;
     private static final double APRON=10.5/16;
-    private static final List<Map<Direction,NativeYokeGeometry.Face>> FACES=faces("cockpit",COCKPIT);
+    private static final List<Map<Direction,NativeYokeGeometry.Face>> FACES=faces("cockpit",java.util.Arrays.copyOf(COCKPIT,AUTHORED_SURFACES));
     private static final Map<Direction,List<NativeYokeGeometry.Face>> CHAIR_FACES=chairFaces();
     private final NativeChairEntity owner;
     private final NativeScreenControlService service;
@@ -52,6 +57,7 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
     private final Receiver[] receivers;
     private final NativeCockpitSurfaceEdit[] settings;
     private boolean loaded;
+    private int splits;
 
     NativeCockpitTouch(NativeChairEntity owner){
         this.owner=owner;
@@ -68,7 +74,8 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
     }
 
     private NativeCockpitSurfaceEdit defaults(int slot){
-        int artwork=surfaces==COCKPIT&&slot<=CENTER?NativeCockpitSurfaceEdit.REDSTONE:NativeCockpitSurfaceEdit.ORIGINAL;
+        int artwork=surfaces==COCKPIT&&slot<=CENTER?NativeCockpitSurfaceEdit.REDSTONE
+            :slot>=AUTHORED_SURFACES?NativeCockpitSurfaceEdit.BLACK:NativeCockpitSurfaceEdit.ORIGINAL;
         return new NativeCockpitSurfaceEdit(artwork,2,1,0,ChannelList.EMPTY);
     }
 
@@ -88,7 +95,42 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
     public String label(int slot){return surfaces[slot].label;}
     private boolean redstone(int slot){return settings[slot].artwork()==NativeCockpitSurfaceEdit.REDSTONE;}
     @Override public int controlSlots(){return surfaces.length;}
-    @Override public int rowCapacity(int slot){return supportsRowSlot(slot)?monitor(slot)?6:3:0;}
+    @Override public int rowCapacity(int slot){return supportsRowSlot(slot)&&monitor(slot)&&slot<AUTHORED_SURFACES?6:3;}
+    public int editorCapacity(int slot) { return splitsSurface(slot) ? 3 : rowCapacity(slot); }
+    @Override public boolean publishesRows(int slot) { return present(slot); }
+    @Override public int activeRowCount(int slot) { return editorCapacity(slot); }
+
+    public static int baseSurface(int slot) { return slot < AUTHORED_SURFACES ? slot : slot - AUTHORED_SURFACES + 1; }
+    public static int bottomSurface(int top) { return AUTHORED_SURFACES + top - 1; }
+    public static boolean monitorSplit(int splits, int slot) {
+        int monitor = baseSurface(slot);
+        return monitor >= 1 && monitor <= 3 && (splits & 1 << (monitor - 1)) != 0;
+    }
+    public static int splitFlags(CompoundTag data) { return data.getInt(SPLIT) & ALL_MONITORS; }
+    public boolean splitsSurface(int slot) { return surfaces == COCKPIT && monitorSplit(splits, slot); }
+    public static boolean present(int splits, int slot) { return slot < AUTHORED_SURFACES || monitorSplit(splits, slot); }
+    private boolean present(int slot) { return present(splits, slot); }
+
+    public NativeScreenControls visibleControls(int slot) {
+        var rows = data[slot];
+        int limit = Math.min(rows.rows().size(), editorCapacity(slot));
+        return limit == rows.rows().size() ? rows : new NativeScreenControls(rows.enabled(),rows.title(),rows.rows().subList(0,limit));
+    }
+
+    boolean toggleSplit(int top) {
+        if (surfaces != COCKPIT || top < 1 || top > 3 || !(owner.getLevel() instanceof ServerLevel world)
+                || !NativeRedstoneChannels.open(world) || !isChannelMemberActive() || service.editing()) return false;
+        int bottom = bottomSurface(top);
+        NativeRedstoneChannels.batch(world, () -> {
+            NativeRedstoneChannels.unregister(receivers[bottom]);
+            splits ^= 1 << (top - 1);
+            service.savedChanged();
+            if (present(bottom)) NativeRedstoneChannels.queueRegistration(receivers[bottom]);
+        });
+        owner.setChanged();
+        publish();
+        return true;
+    }
     @Override public boolean supportsRowSlot(int slot){return slot>=0&&slot<surfaces.length;}
     @Override public int rowTransmissionRange(){return owner.kind() == NativeSeatKind.COCKPIT ? owner.cockpitOptions().range() : TransmissionSettings.DEFAULT_RANGE;}
     @Override public BlockEntity channelBlockEntity(){return owner;}
@@ -131,7 +173,7 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
         return "NativeSeatRows_"+COCKPIT[slot].id;
     }
 
-    public static int cockpitRowCapacity(int slot){return COCKPIT[slot].monitor?6:3;}
+    public static int cockpitRowCapacity(int slot){return COCKPIT[slot].monitor&&slot<AUTHORED_SURFACES?6:3;}
 
     private String configKey(int slot){return "NativeSeatSurface_"+surfaces[slot].id;}
 
@@ -155,6 +197,7 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
     }
 
     static void project(NativeSeatKind kind,CompoundTag raw,CompoundTag output){
+        if (kind == NativeSeatKind.COCKPIT && splitFlags(raw) != 0) output.putInt(SPLIT, splitFlags(raw));
         var faces=kind==NativeSeatKind.COCKPIT?COCKPIT:CHAIR_SURFACES;
         for(int slot=0;slot<faces.length;slot++){
             String key="NativeSeatSurface_"+faces[slot].id;
@@ -173,7 +216,8 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
                     ?slot==TOUCH?"NativeCockpitTouchRows":"NativeCockpitCenterRows"
                     :"NativeSeatRows_"+faces[slot].id;
             if(!raw.contains(key,Tag.TAG_COMPOUND))continue;
-            var controls=NativeScreenControls.read(raw.getCompound(key),faces[slot].monitor?6:3);
+            var controls=NativeScreenControls.read(raw.getCompound(key),
+                    kind==NativeSeatKind.COCKPIT?cockpitRowCapacity(slot):3);
             var rows=controls.rows().stream().map(row->new NativeScreenControls.Row(row.label(),ChannelList.EMPTY,
                     row.slider(),row.pulse(),row.min(),row.max(),row.level(),java.util.Map.of(),ChannelList.EMPTY,
                     row.active(),row.pulseUntil(),row.status())).toList();
@@ -189,6 +233,10 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
 
     boolean read(CompoundTag tag,boolean fromClientUpdate){
         try{
+            if (surfaces == COCKPIT) {
+                if (tag.contains(SPLIT) && (!tag.contains(SPLIT,Tag.TAG_INT) || tag.getInt(SPLIT) != splitFlags(tag))) return false;
+                splits = splitFlags(tag);
+            }
             for(int slot=0;slot<surfaces.length;slot++){
                 settings[slot]=defaults(slot);
                 receivers[slot].active=true;
@@ -223,6 +271,10 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
     }
 
     void write(CompoundTag tag,boolean item){
+        if (surfaces == COCKPIT) {
+            if (splits != 0) tag.putInt(SPLIT, splits);
+            else tag.remove(SPLIT);
+        }
         for(int slot=0;slot<surfaces.length;slot++){
             var config=settings[slot];
             String key=configKey(slot);
@@ -250,11 +302,24 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
 
     public boolean configure(int slot,NativeScreenRowEdit edit){
         finishLoading();
-        return supportsRowSlot(slot)&&service.configure(slot,edit,redstone(slot));
+        if (!supportsRowSlot(slot) || !present(slot) || edit.rows().size() > editorCapacity(slot)) return false;
+        if (slot < AUTHORED_SURFACES && splitsSurface(slot) && data[slot].rows().size() > 3) {
+            var complete = new java.util.ArrayList<>(edit.rows());
+            // Preserve all authored extras when the monitor returns to its full-height layout.
+            var before = data[slot].rows();
+            while (complete.size() < 3) complete.add(new NativeScreenRowEdit.Row("",ChannelList.EMPTY,false,false,5,15));
+            for (int row = 3; row < before.size(); row++) {
+                var previous = before.get(row);
+                complete.add(new NativeScreenRowEdit.Row(previous.label(),previous.channels(),previous.slider(),
+                    previous.pulse(),previous.min(),previous.max(),previous.status()));
+            }
+            edit = new NativeScreenRowEdit(edit.title(),complete);
+        }
+        return service.configure(slot,edit,redstone(slot));
     }
     public boolean configure(int slot,NativeCockpitSurfaceEdit edit){
         finishLoading();
-        if(!supportsRowSlot(slot)||!loaded||!isChannelMemberActive()||!validArtwork(slot,edit.artwork()))return false;
+        if(!supportsRowSlot(slot)||!present(slot)||!loaded||!isChannelMemberActive()||!validArtwork(slot,edit.artwork()))return false;
         var previous=settings[slot];
         settings[slot]=edit;
         if(!service.setEnabled(slot,redstone(slot))){
@@ -289,7 +354,7 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
         Receiver(int slot){this.slot=slot;}
         @Override public BlockEntity channelBlockEntity(){return owner;}
         @Override public ChannelList getRedstoneChannels(){return settings[slot].channels();}
-        @Override public boolean isChannelMemberActive(){return loaded&&NativeCockpitTouch.this.isChannelMemberActive();}
+        @Override public boolean isChannelMemberActive(){return loaded&&present(slot)&&NativeCockpitTouch.this.isChannelMemberActive();}
         @Override public void setChannelLevel(int signal){
             var config=settings[slot];
             boolean next=config.activation()==0||config.channels().isEmpty()||(signal>0)==(config.activation()==1);
@@ -302,11 +367,23 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
 
     public NativeYokeGeometry.Face surface(Direction facing,int slot,double lift){return surface(facing,slot,lift,0);}
     public NativeYokeGeometry.Face surface(Direction facing,int slot,double lift,double slide){
-        return surfaces==COCKPIT?cockpitFace(facing,slot,lift,slide):CHAIR_FACES.get(facing).get(owner.pilotHeight());
+        return surfaces==COCKPIT?cockpitFace(facing,slot,lift,slide,splits):CHAIR_FACES.get(facing).get(owner.pilotHeight());
     }
 
     public static NativeYokeGeometry.Face cockpitFace(Direction facing,int slot,double lift,double slide){
-        var face=face(facing,slot,lift);
+        return cockpitFace(facing,slot,lift,slide,0);
+    }
+
+    public static NativeYokeGeometry.Face cockpitFace(Direction facing,int slot,double lift,double slide,int splits){
+        int base = baseSurface(slot);
+        if (slot >= AUTHORED_SURFACES && !monitorSplit(splits, slot)) return null;
+        var face=face(facing,base,lift);
+        if (face != null && monitorSplit(splits,slot)) {
+            var down = face.down().scale(.5);
+            var top = slot == base ? face.topLeft() : face.topLeft().add(down);
+            if (Math.max(top.y,top.y+face.right().y) <= APRON) return null;
+            face = new NativeYokeGeometry.Face(top,face.right(),down,face.normal(),face.height()/2);
+        }
         if(slot!=TOUCH||slide==0)return face;
         var travel=Vec3.atLowerCornerOf(facing.getOpposite().getNormal())
                 .scale(slide*com.vandorlabs.animation.CockpitTimeline.SEAT_TRAVEL);
@@ -357,7 +434,7 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
         double lift=surfaces==COCKPIT?owner.liftPosition():0;
         Pick nearest=null;
         for(int slot=0;slot<surfaces.length;slot++){
-            var hit=pick(root,clicked,start,end,surface(facing,slot,lift,owner.seatPosition()),slot,data[slot].rows().size(),monitor(slot));
+            var hit=pick(root,clicked,start,end,surface(facing,slot,lift,owner.seatPosition()),slot,Math.min(data[slot].rows().size(),editorCapacity(slot)),monitor(slot));
             if(hit!=null&&(nearest==null||hit.hit().getLocation().distanceToSqr(start)<nearest.hit().getLocation().distanceToSqr(start)))
                 nearest=hit;
         }

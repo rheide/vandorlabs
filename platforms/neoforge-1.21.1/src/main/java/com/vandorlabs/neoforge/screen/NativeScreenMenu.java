@@ -47,7 +47,7 @@ public final class NativeScreenMenu extends AbstractContainerMenu {
  public int controlSlots(){return cockpit()?cockpit.cockpitTouch().controlSlots():tile.controlSlots();}
  public com.vandorlabs.neoforge.seating.NativeCockpitTouch cockpitTouch(){return cockpit.cockpitTouch();}
  public boolean rowsOnly(){return cockpit()||tile.yoke();}
- public int rowCapacity(int slot){return cockpit()?cockpit.cockpitTouch().rowCapacity(slot):tile.rowCapacity(slot);}
+ public int rowCapacity(int slot){return cockpit()?cockpit.cockpitTouch().editorCapacity(slot):tile.rowCapacity(slot);}
  public NativeScreenControls controls(int slot){return cockpit()?cockpit.cockpitTouch().controls(slot):tile.controls(slot);}
  private BlockEntity owner(){return cockpit()?cockpit:tile;}
  public BlockPos hostPos(){return owner().getBlockPos();}

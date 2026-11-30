@@ -190,7 +190,7 @@ final class NativeVehicleMeters {
             if (largest != null) {
                 var expanded = largest.getCompound(NativeScreenSplitRows.key(slot));
                 var full = rows.rows().stream().map(row -> !row.status() && !row.pulse() ? latchRow(row, 15) : row).toList();
-                new NativeScreenControls(true, rows.title(), full).write(expanded);
+                preserveDormantCockpitRows(slot, expanded, new NativeScreenControls(true, rows.title(), full)).write(expanded);
                 largest.put(NativeScreenSplitRows.key(slot), expanded);
             }
         }
@@ -211,6 +211,7 @@ final class NativeVehicleMeters {
                 if (largest != null) NativeVehicleCockpit.writeThrottle(largest, slot, latchRow(row, 15));
                 continue;
             }
+            if (!NativeCockpitTouch.present(cockpit.splits,slot)) continue;
             var config = NativeCockpitTouch.cockpitSurfaceData(tag, slot);
             int activation = config.getInt("Activation");
             var selected = ChannelList.of(config.getIntArray("Channels"));
@@ -225,11 +226,19 @@ final class NativeVehicleMeters {
                 String key = NativeCockpitTouch.cockpitRowKey(slot);
                 var expanded = largest.getCompound(key);
                 var full = rows.rows().stream().map(row -> !row.status() && !row.pulse() ? latchRow(row, 15) : row).toList();
-                new NativeScreenControls(true, rows.title(), full).write(expanded);
+                preserveDormantCockpitRows(slot, expanded, new NativeScreenControls(true, rows.title(), full)).write(expanded);
                 largest.put(key, expanded);
             }
         }
         register(panel, tag, largest);
+    }
+
+    private static NativeScreenControls preserveDormantCockpitRows(int slot, CompoundTag raw, NativeScreenControls next) {
+        var prior=NativeScreenControls.read(raw,NativeCockpitTouch.cockpitRowCapacity(slot)).rows();
+        if(prior.size()<=next.rows().size())return next;
+        var merged=new ArrayList<>(next.rows());
+        merged.addAll(prior.subList(merged.size(),prior.size()));
+        return new NativeScreenControls(next.enabled(),next.title(),merged);
     }
 
     private void register(Panel panel, CompoundTag tag, CompoundTag largest) {
@@ -451,7 +460,9 @@ final class NativeVehicleMeters {
                 }
                 String key = panel.cockpit == null ? NativeScreenSplitRows.key(slot) : NativeCockpitTouch.cockpitRowKey(slot);
                 var data = raw.getCompound(key);
-                surface.saved().write(data);
+                var next=surface.saved();
+                if(panel.cockpit!=null)next=preserveDormantCockpitRows(slot,data,next);
+                next.write(data);
                 raw.put(key, data);
             }
             cells.add(new NativeRawCell(cell.pos, cell.state, raw, NativeVehicleStructure.LIMITS.tileBytes()));

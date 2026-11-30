@@ -43,11 +43,13 @@ public final class GuiCockpit extends GuiMaterialPicker {
         int d=displayIndex(),c=controlIndex(),x=guiLeft+12,y=guiTop+76,w=xSize-24;
         if(redstonePage){buttonList.add(new CockpitButton(90,x,guiTop+68,Math.min(240,w),20,"Transmitter..."));
         }else if(pilotPage()){
-            buttonList.add(new CockpitButton(10,x,guiTop+74,w/2-2,20,"Taxi on boarding: "+(tile.isTaxiMode()?"On":"Off")));
-            buttonList.add(new RedstoneActivationButton(11,x+w/2+2,guiTop+74,w/2-2,tile.getRedstoneMode()));
-            text(0,x,guiTop+112,w/2-3,ChannelFields.text(tile.getRedstoneChannels()));
-            for(int i=0;i<3;i++)text(i+1,x+((i+1)%2)*(w/2+3),guiTop+112+((i+1)/2)*40,w/2-3,ChannelFields.text(tile.modeChannels(i)));
-            for(int i=0;i<3;i++)buttonList.add(new CockpitButton(20+i,x+i*w/3,guiTop+ySize-50,w/3-2,20,new String[]{"Park mode","Taxi mode","Hover mode"}[i]));
+            String[] banks=new String[4];banks[0]=ChannelFields.text(tile.getRedstoneChannels());
+            for(int i=0;i<3;i++)banks[i+1]=ChannelFields.text(tile.modeChannels(i));
+            for(DialogControl option:layout.pilot(tile.isTaxiMode(),tile.getRedstoneMode(),banks).controls()){
+                if(option.id==11)buttonList.add(new RedstoneActivationButton(option.id,option.x,option.y,option.width,tile.getRedstoneMode()));
+                else if(option.kind==DialogControl.Kind.FIELD)text(option.id,option.x,option.y,option.width,option.label);
+                else if(option.kind==DialogControl.Kind.BUTTON)widget(option);
+            }
         }else if(sidePage()){
             for(DialogControl option:layout.casing(tile.design().equals("cockpit"),tile.throttleCount(),
                     tile.design().equals("chair_siderests"),tile.getHeight()*2,true).controls()){
@@ -61,7 +63,7 @@ public final class GuiCockpit extends GuiMaterialPicker {
             for(DialogControl option:layout.surfaceTabs(surfaceRedstone?CockpitDialogLayout.RECEIVE:surfaceControls?CockpitDialogLayout.CONTROLS:CockpitDialogLayout.ARTWORK).controls())widget(option);
             if(!screen.split)bottom=false;
             if(surfaceControls){net.minecraft.nbt.NBTTagList values=new net.minecraft.nbt.NBTTagList();for(int row=0;row<screen.count(bottom);row++)values.appendTag(tile.control(screen.id+"/"+((bottom?3:0)+row)).write());final int display=d;rowsPane=new RedstoneRowsPane(fontRenderer,screen.panelCapacity(),values,rows->applyRows(display,rows));rowsPane.layout(x,guiTop+98,w,ySize-124,buttonList);}
-            else if(surfaceRedstone){receiverPane=new ReceiverPane(40,32,fontRenderer,x,guiTop+104,Math.min(240,w),screen.receiveChannels(),screen.activation());buttonList.add(receiverPane.button());}
+            else if(surfaceRedstone){receiverPane=new ReceiverPane(fontRenderer,layout.receive(screen.activation()),screen.receiveChannels(),screen.activation());buttonList.add(receiverPane.button());}
             else{
                 for(DialogControl option:layout.artwork(!input,screen.split,bottom,screen.animated,new String[]{"Slow","Normal","Fast"}[screen.speed]).controls()){
                     if(option.kind==DialogControl.Kind.PICKER){
@@ -163,9 +165,9 @@ public final class GuiCockpit extends GuiMaterialPicker {
         @Override public void drawButton(net.minecraft.client.Minecraft mc,int mx,int my,float partial){
             if(!visible)return;hovered=mx>=x&&my>=y&&mx<x+width&&my<y+height;
             net.minecraft.client.renderer.GlStateManager.disableLighting();net.minecraft.client.renderer.GlStateManager.color(1,1,1,1);
-            drawRect(x,y,x+width,y+height,enabled&&hovered?0xff64879d:0xff3c5363);
-            drawRect(x+1,y+1,x+width-1,y+height-1,enabled&&hovered?0xff344e60:0xff243642);
-            drawCenteredString(mc.fontRenderer,mc.fontRenderer.trimStringToWidth(displayString,width-8),x+width/2,y+(height-8)/2,enabled?0xffffff:0x8b969d);
+            drawRect(x,y,x+width,y+height,CockpitDialogLayout.buttonOutline(enabled&&hovered));
+            drawRect(x+1,y+1,x+width-1,y+height-1,CockpitDialogLayout.buttonBody(enabled&&hovered));
+            drawCenteredString(mc.fontRenderer,mc.fontRenderer.trimStringToWidth(displayString,width-8),x+width/2,y+(height-8)/2,CockpitDialogLayout.buttonText(enabled));
         }
     }
     @Override public void handleMouseInput()throws IOException{super.handleMouseInput();if(rowsPane!=null)rowsPane.wheel(org.lwjgl.input.Mouse.getEventDWheel());}

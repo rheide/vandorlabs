@@ -40,6 +40,14 @@ final class NativeVehicleScan {
         return capture(world, mate, controller, owner, actor, null);
     }
 
+    static BlockPos controllerFromCockpit(ServerLevel world, BlockPos seat, UUID actor) {
+        var hull=capture(world,seat,seat,actor,actor,null);
+        var controllers=hull.cells().stream().filter(cell->cell.state.is(NativeVehicleBindings.CONTROLLER)).toList();
+        if (controllers.size()!=1)
+            throw new IllegalArgumentException("Connect one Vehicle Controller to this cockpit");
+        return controllers.getFirst().pos;
+    }
+
     private static NativeTransferSnapshot capture(ServerLevel world, BlockPos start, BlockPos controller, UUID owner, UUID actor, BlockPos writerMount) {
         if (!world.getServer().isSameThread()) throw new IllegalStateException("Vehicle scan requires its server thread");
         var visited = new HashSet<BlockPos>();

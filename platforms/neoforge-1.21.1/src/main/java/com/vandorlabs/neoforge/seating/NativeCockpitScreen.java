@@ -1,5 +1,6 @@
 package com.vandorlabs.neoforge.seating.client;
 
+import com.vandorlabs.neoforge.client.NativeActivationButton;
 import com.vandorlabs.neoforge.client.NativeDialogButton;
 import com.vandorlabs.neoforge.client.NativeDialogTabButton;
 import com.vandorlabs.neoforge.client.NativeDialogVisuals;
@@ -14,14 +15,17 @@ import com.vandorlabs.neoforge.seating.NativeChairArmrestPayload;
 import com.vandorlabs.neoforge.seating.NativeChairEntity;
 import com.vandorlabs.neoforge.seating.NativeCockpitOptions;
 import com.vandorlabs.neoforge.seating.NativeCockpitOptionsPayload;
+import com.vandorlabs.neoforge.seating.NativeCockpitPilot;
+import com.vandorlabs.neoforge.seating.NativeCockpitPilotPayload;
 import com.vandorlabs.neoforge.seating.NativeCockpitSurfaceEdit;
+import com.vandorlabs.neoforge.seating.NativeCockpitTouch;
 import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.redstone.TransmissionSettings;
 import com.vandorlabs.ui.CockpitDialogLayout;
 import com.vandorlabs.ui.DialogControl;
 import com.vandorlabs.ui.DialogInput;
 import com.vandorlabs.ui.DialogStyle;
-import com.vandorlabs.ui.RedstoneActivation;
+import com.vandorlabs.ui.RedstoneRowsLayout;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,12 +44,12 @@ import static com.vandorlabs.ui.CockpitDialogLayout.*;
 public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScreenMenu> {
     public static final int CATEGORY = 200, CHILD = 300, SURFACE = 400, DONE = 2;
     public static final int THROTTLE_COUNT = 13;
-    public static final int ADD_ROW = 590, REMOVE_ROW = 591, SELECT_ROW = 592, ROW_KIND = 700;
+    public static final int ADD_ROW = RedstoneRowsLayout.ADD, REMOVE_ROW = RedstoneRowsLayout.DELETE;
+    public static final int ROW_KIND = RedstoneRowsLayout.TYPE;
     private static final int[] MONITORS = {2, 1, 3}, TOUCH_PANELS = {0, 4, 6, 5};
     private static final String[] MONITOR_LABELS = {"left", "center", "right"};
     private static final String[] TOUCH_LABELS = {"right_keyboard", "left_forward", "right_forward", "center_keyboard"};
     private static final String[] SPEED = {"Slow", "Normal", "Fast"};
-    private static final String[] KINDS = {"Toggle", "Slider", "Pulse (1 second)", "Channel status"};
     private static final String[] LEVELS = {"Off", "Low", "Medium", "High"};
     private static final DialogStyle.Shell SHELL = new DialogStyle.Shell(
         DialogStyle.PROGRAMMABLE.body, DialogStyle.PROGRAMMABLE.header, HEADER, 12, 12, HEADER);
@@ -59,11 +63,16 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     private final Map<Integer, Button> buttons = new LinkedHashMap<>();
     private final Map<Integer, NativeMaterialPicker> pickers = new LinkedHashMap<>();
     private NativeCockpitOptions options;
+    private NativeCockpitPilot pilot;
+    private final List<EditBox> pilotFields = new ArrayList<>();
+    private List<DialogControl> pilotLabels = List.of();
+    private DialogControl receiveCaption;
     private CockpitDialogLayout layout;
     private NativeMaterialPicker picker;
     private EditBox channels, label;
-    private int category, slot, subpage = ARTWORK, row, side, throttleCount;
-    private int editedSlot = -1, editedRow = -1;
+    private int category, slot, subpage = ARTWORK, row, side, throttleCount, splits;
+    private int editedSlot = -1, editedRow = -1, rowScroll;
+    private RedstoneRowsLayout rowLayout;
     private static final boolean EDITABLE = true;
 
     public NativeCockpitScreen(NativeScreenMenu menu, Inventory inventory, Component title) {
@@ -71,7 +80,9 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
         owner = menu.cockpitOwner();
         throttleCount = owner.throttleCount();
         options = owner.cockpitOptions();
+        pilot = owner.cockpitPilot();
         slot = menu.initialSlot();
+        for (int monitor : MONITORS) if (menu.cockpitTouch().splitsSurface(monitor)) splits |= 1 << (monitor - 1);
         category = menu.initialThrottle() >= 0 ? THROTTLE : menu.cockpitTouch().monitor(slot) ? DISPLAYS : TOUCH;
         side = Math.max(0, menu.initialThrottle());
         surfaces = new NativeCockpitSurfaceEdit[menu.controlSlots()];
@@ -105,8 +116,12 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
         clearWidgets();
         buttons.clear();
         picker = null;
+        rowLayout = null;
+        receiveCaption = null;
         channels = label = null;
         editedSlot = editedRow = -1;
+        pilotFields.clear();
+        pilotLabels = List.of();
         for (var option : layout.categories(category, ignored -> true, font::width).controls()) widget(option);
         switch (category) {
             case DISPLAYS -> buildSurfaces(MONITORS, MONITOR_LABELS, center);
@@ -122,11 +137,11 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
 
     private void buildSurfaces(int[] slots, String[] labels, boolean center) {
         int x = layout.left + 12;
-        for (var option : layout.children(slots, labels, slot).controls()) widget(option);
+        for (var option : layout.children(slots, labels, NativeCockpitTouch.baseSurface(slot)).controls()) widget(option);
         for (var option : layout.surfaceTabs(subpage).controls()) widget(option);
         if (subpage == ARTWORK) buildArtwork(center);
         else if (subpage == CONTROLS) buildRows(x);
-        else buildReceive(x);
+        else buildReceive();
     }
 
     private void buildArtwork(boolean center) {
@@ -136,38 +151,41 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
             .specialMaterial(NativeCockpitSurfaceEdit.ORIGINAL, "Original artwork", "Screens", "vandorlabs:models/cockpits/blank")
             .specialMaterial(NativeCockpitSurfaceEdit.BLACK, "Black", "Screens", "minecraft:block/black_concrete")
             .specialMaterial(NativeCockpitSurfaceEdit.REDSTONE, "Redstone controls", "Screens", "minecraft:block/redstone_block"));
-        picker.select(current.artwork(), false);
-        for (var option : layout.artwork(false, false, false, current.playback() == 2, SPEED[current.speed()]).controls())
+        int displayed = current.artwork()==NativeCockpitSurfaceEdit.ORIGINAL?menu.cockpitTouch().originalArtwork(slot):current.artwork();
+        picker.select(displayed<0?current.artwork():displayed, false);
+        boolean split = NativeCockpitTouch.monitorSplit(splits, slot);
+        for (var option : layout.artwork(menu.cockpitTouch().monitor(slot), split,
+                slot >= NativeCockpitTouch.AUTHORED_SURFACES, current.playback() == 2, SPEED[current.speed()]).controls())
             if (option.kind == DialogControl.Kind.PICKER) layoutPicker(option, center);
             else widget(option);
     }
 
-    private void buildReceive(int x) {
-        int w = Math.min(240, layout.width - 24), y = layout.top + 113;
-        channels = field(x, y, w, channelText(surfaces[slot].channels()), ChannelList.MAX_TEXT_LENGTH);
-        add(32, x, y + 23, w, 20, RedstoneActivation.label(surfaces[slot].activation()), true, false);
+    private void buildReceive() {
+        var page = layout.receive(surfaces[slot].activation());
+        receiveCaption = page.control(100);
+        var field = page.control(40);
+        channels = field(field.x, field.y, field.width, channelText(surfaces[slot].channels()), ChannelList.MAX_TEXT_LENGTH);
+        widget(page.control(32));
     }
 
     private void buildRows(int x) {
-        var values = rows.get(slot);
-        int w = layout.width - 24, y = layout.top + 98;
-        row = Math.max(0, Math.min(row, values.size() - 1));
-        int third = w / 3;
-        add(SELECT_ROW, x, y, third - 2, 20, values.isEmpty() ? "No rows" : "Row " + (row + 1) + "/" + values.size(),
-            values.size() > 1, false);
-        add(ADD_ROW, x + third, y, third - 2, 20, "Add row", values.size() < menu.rowCapacity(slot), false);
-        add(REMOVE_ROW, x + 2 * third, y, w - 2 * third, 20, "Remove row", !values.isEmpty(), false);
-        if (values.isEmpty()) return;
-        var control = values.get(row);
-        editedSlot = slot;
-        editedRow = row;
-        int half = (w - 8) / 2;
-        label = field(x, y + 32, half, control.label(), control.slider() ? NativeScreenControls.SLIDER_LABEL : NativeScreenControls.MAX_LABEL);
-        channels = field(x + half + 8, y + 32, half, channelText(control.channels()), ChannelList.MAX_TEXT_LENGTH);
-        add(ROW_KIND, x, y + 54, w, 20, KINDS[kind(control)], true, false);
-        if (control.slider()) {
-            add(800, x, y + 77, half, 20, "Low: " + control.min(), true, false);
-            add(820, x + half + 8, y + 77, half, 20, "High: " + control.max(), true, false);
+        var values = editableRows();
+        row = values.isEmpty() ? -1 : Math.clamp(row, 0, values.size()-1);
+        var control = row < 0 ? null : values.get(row);
+        rowLayout = new RedstoneRowsLayout(x,layout.top+98,layout.width-24,layout.height-124);
+        rowScroll = Math.clamp(rowScroll,0,Math.max(0,values.size()-rowLayout.visibleRows(0)));
+        for (var option : rowLayout.controls(values.size(),row,rowCapacity(),control==null?0:kind(control),
+                control==null?0:control.min(),control==null?0:control.max()).controls()) {
+            if (option.kind == DialogControl.Kind.BUTTON) {
+                if (row >= 0 || option.id < RedstoneRowsLayout.TYPE) widget(option);
+            } else if (control != null) {
+                editedSlot = slot;
+                editedRow = row;
+                if (option.id == RedstoneRowsLayout.LABEL)
+                    label=field(option.x,option.y,option.width,control.label(),control.slider()
+                        ? NativeScreenControls.SLIDER_LABEL : NativeScreenControls.MAX_LABEL);
+                else channels=field(option.x,option.y,option.width,channelText(control.channels()),ChannelList.MAX_TEXT_LENGTH);
+            }
         }
     }
 
@@ -185,9 +203,15 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     }
 
     private void buildPilot() {
-        int x = layout.left + 12, w = layout.width - 24, y = layout.top + 74;
-        add(50, x, y, w, 20, "Operate screen lift", EDITABLE, false);
-        add(51, x, y + 24, w, 20, "Operate seat slide", EDITABLE, false);
+        String[] banks = pilot.banks().stream().map(NativeCockpitScreen::channelText).toArray(String[]::new);
+        var page = layout.pilot(pilot.taxi(),pilot.activation(),banks);
+        var labels = new ArrayList<DialogControl>();
+        for (var option : page.controls()) {
+            if (option.kind==DialogControl.Kind.FIELD) pilotFields.add(field(option.x,option.y,option.width,option.label,ChannelList.MAX_TEXT_LENGTH));
+            else if (option.kind==DialogControl.Kind.LABEL) labels.add(option);
+            else widget(option);
+        }
+        pilotLabels = List.copyOf(labels);
     }
 
     private void buildCasing(boolean center) {
@@ -246,9 +270,18 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
             ScreenSettingsPayload.COCKPIT, slot, value));
     }
 
+    private int rowCapacity() {
+        return NativeCockpitTouch.monitorSplit(splits,slot) ? 3 : NativeCockpitTouch.cockpitRowCapacity(slot);
+    }
+
+    private List<NativeScreenRowEdit.Row> editableRows() {
+        var rowsForSlot = rows.get(slot);
+        return rowsForSlot.subList(0, Math.min(rowCapacity(), rowsForSlot.size()));
+    }
+
     private void publishRows() {
         PacketDistributor.sendToServer(new ScreenSettingsPayload(menu.hostPos(), menu.containerId,
-            ScreenSettingsPayload.ROWS, slot, new NativeScreenRowEdit(titles[slot], rows.get(slot))));
+            ScreenSettingsPayload.ROWS, slot, new NativeScreenRowEdit(titles[slot], editableRows())));
     }
 
     private void preserveDraft() {
@@ -262,6 +295,16 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     }
 
     private boolean flush() {
+        if (category==PILOT && pilotFields.size()==4) {
+            var banks=new ArrayList<ChannelList>(4);
+            for (var field : pilotFields) {
+                var parsed=ChannelList.parse(field.getValue());
+                field.setTextColor(parsed==null?0xff7777:0xe0e0e0);
+                if(parsed==null)return false;
+                banks.add(parsed);
+            }
+            sendPilot(new NativeCockpitPilot(pilot.taxi(),pilot.activation(),banks));
+        }
         if (channels == null) return true;
         var bank = ChannelList.parse(channels.getValue());
         channels.setTextColor(bank == null ? 0xff7777 : 0xe0e0e0);
@@ -275,11 +318,23 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
             var old = surfaces[slot];
             surface(new NativeCockpitSurfaceEdit(old.artwork(), old.playback(), old.speed(), old.activation(), bank));
         } else if (subpage == CONTROLS) {
-            if (!NativeScreenControls.validLabel(label.getValue())) return false;
+            var selected=rows.get(editedSlot).get(editedRow);
+            int limit=selected.slider()?com.vandorlabs.screen.ScreenControlLayout.SLIDER_LABEL_WIDTH
+                :RedstoneRowsLayout.LABEL_WIDTH;
+            if (!NativeScreenControls.validLabel(label.getValue()) || font.width(label.getValue())>limit) {
+                label.setTextColor(0xff7777);
+                return false;
+            }
             preserveDraft();
             publishRows();
         }
         return true;
+    }
+
+    private void sendPilot(NativeCockpitPilot next) {
+        if (next.equals(pilot)) return;
+        pilot = next;
+        PacketDistributor.sendToServer(new NativeCockpitPilotPayload(menu.hostPos(),menu.containerId,next));
     }
 
     public void action(int id, int direction) {
@@ -292,19 +347,22 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
             category = id - CATEGORY;
             if (category == DISPLAYS || category == TOUCH) slot = (category == DISPLAYS ? MONITORS : TOUCH_PANELS)[0];
             subpage = ARTWORK;
-            row = 0;
+            row = rowScroll = 0;
         } else if (id >= CHILD && id < CHILD + surfaces.length) {
             if (category == THROTTLE) side = id - CHILD;
             else slot = id - CHILD;
-            row = 0;
+            row = rowScroll = 0;
             subpage = ARTWORK;
         } else if (id >= SURFACE && id <= SURFACE + CONTROLS) {
             subpage = id - SURFACE;
-            row = 0;
+            row = rowScroll = 0;
         } else {
             var old = surfaces[slot];
-            var values = rows.get(slot);
+            var values = editableRows();
             switch (id) {
+                case 10 -> sendPilot(new NativeCockpitPilot(!pilot.taxi(),pilot.activation(),pilot.banks()));
+                case 11 -> sendPilot(new NativeCockpitPilot(pilot.taxi(),DialogInput.cycle(pilot.activation(),3,direction),pilot.banks()));
+                case 20,21,22 -> clickMenu(NativeChairEntity.COCKPIT_PARK + id-20);
                 case 30 -> surface(new NativeCockpitSurfaceEdit(old.artwork(), old.playback() == 2 ? 1 : 2,
                     old.speed(), old.activation(), old.channels()));
                 case 31 -> surface(new NativeCockpitSurfaceEdit(old.artwork(), old.playback(),
@@ -313,20 +371,31 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
                     DialogInput.cycle(old.activation(), 3, direction), old.channels()));
                 case 33 -> artwork(NativeCockpitSurfaceEdit.BLACK);
                 case 34 -> casing(-1);
+                case 35 -> {
+                    int monitor=NativeCockpitTouch.baseSurface(slot);
+                    splits ^= 1 << (monitor - 1);
+                    slot = monitor;
+                    row = rowScroll = 0;
+                    clickMenu(NativeChairEntity.COCKPIT_SPLIT + monitor);
+                }
+                case 36 -> {
+                    int monitor=NativeCockpitTouch.baseSurface(slot);
+                    slot = slot == monitor ? NativeCockpitTouch.bottomSurface(monitor) : monitor;
+                    row = rowScroll = 0;
+                }
                 case 41 -> clickMenu(NativeChairEntity.COCKPIT_OPERATE + side + (direction < 0 ? 2 : 0));
                 case 42 -> low[side] = DialogInput.cycle(low[side], high[side] - 1, direction);
                 case 43 -> high[side] = low[side] + 2 + DialogInput.cycle(high[side] - low[side] - 2, 14 - low[side], direction);
-                case 50 -> clickMenu(NativeChairEntity.COCKPIT_LIFT);
-                case 51 -> clickMenu(NativeChairEntity.COCKPIT_SLIDE);
                 case THROTTLE_COUNT -> {
                     throttleCount = 3 - throttleCount;
                     side = Math.min(side, throttleCount - 1);
                     clickMenu(NativeChairEntity.COCKPIT_THROTTLES + throttleCount - 1);
                 }
                 case ADD_ROW -> {
-                    if (values.size() >= menu.rowCapacity(slot)) return;
+                    if (values.size() >= rowCapacity()) return;
                     row = values.size();
-                    values.add(new NativeScreenRowEdit.Row("Control", ChannelList.EMPTY, false, false, 5, 15));
+                    values.add(new NativeScreenRowEdit.Row("Item "+(row+1), ChannelList.EMPTY, false, false, 5, 15));
+                    rowScroll = Math.max(0,row-rowLayout.visibleRows(0)+1);
                     publishRows();
                 }
                 case REMOVE_ROW -> {
@@ -334,8 +403,15 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
                     values.remove(row);
                     publishRows();
                 }
-                case SELECT_ROW -> row = DialogInput.cycle(row, values.size(), direction);
-                case ROW_KIND, 800, 820 -> rowChoice(values, id, direction);
+                case RedstoneRowsLayout.UP, RedstoneRowsLayout.DOWN -> {
+                    int next = row + (id == RedstoneRowsLayout.UP ? -1 : 1);
+                    if (next < 0 || next >= values.size()) return;
+                    java.util.Collections.swap(values,row,next);
+                    row = next;
+                    rowScroll = Math.min(row,Math.max(rowScroll,row-rowLayout.visibleRows(0)+1));
+                    publishRows();
+                }
+                case ROW_KIND, RedstoneRowsLayout.LOW, RedstoneRowsLayout.HIGH -> rowChoice(values, id, direction);
                 default -> { return; }
             }
         }
@@ -348,8 +424,8 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     private void rowChoice(List<NativeScreenRowEdit.Row> values, int id, int direction) {
         var old = values.get(row);
         int kind = id == ROW_KIND ? DialogInput.cycle(kind(old), 4, direction) : kind(old);
-        int min = id == 800 ? 1 + DialogInput.cycle(old.min() - 1, old.max() - 2, direction) : old.min();
-        int max = id == 820 ? min + 2 + DialogInput.cycle(old.max() - min - 2, 14 - min, direction) : old.max();
+        int min = id == RedstoneRowsLayout.LOW ? 1 + DialogInput.cycle(old.min() - 1, old.max() - 2, direction) : old.min();
+        int max = id == RedstoneRowsLayout.HIGH ? min + 2 + DialogInput.cycle(old.max() - min - 2, 14 - min, direction) : old.max();
         String text = old.label();
         if (kind == 1) text = font.plainSubstrByWidth(text.substring(0, Math.min(text.length(), NativeScreenControls.SLIDER_LABEL)),
             com.vandorlabs.screen.ScreenControlLayout.SLIDER_LABEL_WIDTH);
@@ -364,7 +440,17 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     private void add(int id, int x, int y, int width, int height, String text, boolean active, boolean tab) {
         var title = Component.literal(font.plainSubstrByWidth(text, width - 5));
         Button button = tab ? new NativeDialogTabButton(x, y, width, height, title, ignored -> action(id, 1))
-            : NativeDialogButton.builder(title, ignored -> action(id, 1)).bounds(x, y, width, height).build();
+            : id==32||id==11 ? new NativeActivationButton(x,y,width,height,title,ignored->action(id,1))
+            : id>=RedstoneRowsLayout.BASE&&id<=RedstoneRowsLayout.HIGH
+                ? NativeDialogButton.builder(title,ignored->action(id,1)).bounds(x,y,width,height).build()
+            : new NativeDialogButton(x, y, width, height, title, ignored -> action(id, 1)) {
+                @Override protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
+                    boolean hover = active && isHovered();
+                    graphics.fill(x,y,x+width,y+height,buttonOutline(hover));
+                    graphics.fill(x+1,y+1,x+width-1,y+height-1,buttonBody(hover));
+                    graphics.drawCenteredString(font,getMessage(),x+width/2,y+(height-8)/2,buttonText(active));
+                }
+            };
         button.active = active;
         buttons.put(id, button);
         addRenderableWidget(button);
@@ -398,13 +484,26 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
         if (category == THROTTLE) {
             label(g, "Label", label.getX(), label.getY() - 11);
             label(g, "Target channels", channels.getX(), channels.getY() - 11);
+        } else if (category == PILOT) {
+            for (var position : pilotLabels) label(g, position.label, position.x, position.y);
         } else if (category == REDSTONE) {
             label(g, "Range for all cockpit controls", layout.left + 12, layout.top + 54);
-        } else if (category <= TOUCH && subpage == RECEIVE) {
-            label(g, "Receive channels", channels.getX(), channels.getY() - 11);
-        } else if (category <= TOUCH && subpage == CONTROLS && editedRow >= 0) {
-            label(g, "Label", label.getX(), label.getY() - 10);
-            label(g, "Target channels", channels.getX(), channels.getY() - 10);
+        } else if (receiveCaption != null) {
+            label(g, receiveCaption.label, receiveCaption.x, receiveCaption.y);
+        } else if (rowLayout != null) renderRows(g);
+    }
+
+    private void renderRows(GuiGraphics graphics) {
+        var values=editableRows();
+        for (int index=rowScroll;index<Math.min(values.size(),rowScroll+rowLayout.visibleRows(0));index++) {
+            int y=rowLayout.y+(index-rowScroll)*RedstoneRowsLayout.ROW_HEIGHT;
+            graphics.fill(rowLayout.x,y,rowLayout.right-8,y+18,
+                index==row?RedstoneRowsLayout.LIST_SELECTED:RedstoneRowsLayout.LIST_IDLE);
+            label(graphics,font.plainSubstrByWidth(values.get(index).label(),rowLayout.right-rowLayout.x-16),rowLayout.x+4,y+5);
+        }
+        if (editedRow >= 0) {
+            label(graphics,"Label",rowLayout.right,label.getY()+5);
+            label(graphics,values.get(editedRow).status()?"Listen":"Targets",rowLayout.right,channels.getY()+5);
         }
     }
 
@@ -414,6 +513,12 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     @Override public boolean isPauseScreen() { return false; }
 
     @Override public boolean mouseClicked(double x, double y, int button) {
+        if (rowLayout != null && button == 0 && x >= rowLayout.x && x < rowLayout.right-8 && y >= rowLayout.y
+                && y < rowLayout.y+rowLayout.visibleRows(0)*RedstoneRowsLayout.ROW_HEIGHT) {
+            int next=rowScroll+(int)(y-rowLayout.y)/RedstoneRowsLayout.ROW_HEIGHT;
+            if (next < editableRows().size() && flush()) { row=next; rebuild(false); }
+            return true;
+        }
         if (button == 1) for (var entry : buttons.entrySet()) {
             if (entry.getValue().active && entry.getValue().isMouseOver(x, y)) {
                 action(entry.getKey(), -1);
@@ -435,6 +540,10 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     }
 
     @Override public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        if (rowLayout!=null && x>=rowLayout.x && x<rowLayout.right && y>=rowLayout.y && y<rowLayout.y+rowLayout.height) {
+            rowScroll=Math.clamp(rowScroll+(vertical<0?1:-1),0,Math.max(0,editableRows().size()-rowLayout.visibleRows(0)));
+            return true;
+        }
         return picker != null && picker.wheel(x, y, vertical) || super.mouseScrolled(x, y, horizontal, vertical);
     }
 

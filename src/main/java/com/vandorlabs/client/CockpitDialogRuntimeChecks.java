@@ -60,7 +60,9 @@ final class CockpitDialogRuntimeChecks {
         System.out.println("[vandorlabs][reprolab] cockpit-dialog PASS "+checked+" pages/resolutions visible control bounds and overlap checks");
     }
     private static void capturePages(Minecraft mc,File output)throws Exception {
-        TileEntityCockpit tile=new TileEntityCockpit("cockpit");
+        TileEntityCockpit tile=new TileEntityCockpit("cockpit") {
+            @Override public net.minecraft.block.Block getBlockType() { return net.minecraft.block.Block.getBlockFromName("vandorlabs:cockpit"); }
+        };
         tile.setWorld(mc.world);
         tile.setPos(new BlockPos(2048,128,2048));
         GuiCockpit gui=new GuiCockpit(new ContainerCockpit(tile,null));
@@ -77,6 +79,9 @@ final class CockpitDialogRuntimeChecks {
             int slot=java.util.Arrays.asList(ids).indexOf(display.id);
             if(slot<0)continue;
             page.setInt(gui,2+i);
+            int artwork=display.choice(false);
+            tile.configureRows(i,new net.minecraft.nbt.NBTTagList(),false);
+            display.setChoice(false,artwork);
             for(int variant=0;variant<=2;variant++){
                 receive.setBoolean(gui,variant==1);
                 rows.setBoolean(gui,variant==2);
@@ -85,6 +90,18 @@ final class CockpitDialogRuntimeChecks {
         }
         receive.setBoolean(gui,false);
         rows.setBoolean(gui,false);
+        Field bottom=GuiCockpit.class.getDeclaredField("bottom");bottom.setAccessible(true);
+        for(int i=0;i<tile.displays.size();i++)if(tile.displays.get(i).id.equals("screen_right")){
+            page.setInt(gui,2+i);
+            TileEntityCockpit.Display display=tile.displays.get(i);
+            display.split=true;
+            capturePage(mc,gui,output,"cockpit-editor-split-top");
+            bottom.setBoolean(gui,true);
+            capturePage(mc,gui,output,"cockpit-editor-split-bottom");
+            display.split=false;
+            bottom.setBoolean(gui,false);
+            break;
+        }
         for (int i=0;i<tile.controls.size();i++) {
             String id=tile.controls.get(i).id;
             if(!id.startsWith("throttle_"))continue;

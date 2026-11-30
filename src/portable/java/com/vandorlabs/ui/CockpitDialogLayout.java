@@ -11,6 +11,10 @@ public final class CockpitDialogLayout {
     public static final int SURFACE_TAB_Y = 74, CONTENT_Y = 100, DONE_WIDTH = 84, DONE_Y = 26;
     public static final int DISPLAYS = 0, TOUCH = 1, THROTTLE = 2, PILOT = 3, CASING = 4, REDSTONE = 5;
     public static final int ARTWORK = 0, RECEIVE = 1, CONTROLS = 2;
+    public static int buttonOutline(boolean hovered) { return hovered ? 0xff64879d : 0xff3c5363; }
+    public static int buttonBody(boolean hovered) { return hovered ? 0xff344e60 : 0xff243642; }
+    public static int buttonText(boolean enabled) { return enabled ? 0xffffff : 0x8b969d; }
+
     private static final String[] LABELS = {"Displays", "Touch", "Throttle", "Pilot", "Casing", "Redstone"};
 
     public final int width, height, left, top;
@@ -57,16 +61,29 @@ public final class CockpitDialogLayout {
     public DialogPage artwork(boolean monitor, boolean split, boolean bottom, boolean animated, String speed) {
         DialogPage.Builder result = new DialogPage.Builder();
         int x = left + 12, controlWidth = Math.min(154, (width - 30) / 2), right = left + width - controlWidth - 12;
+        int spacing = split ? Math.min(24, Math.max(18, (height - DONE_Y - 104 - 20) / 4)) : 24;
+        int controlHeight = Math.min(20, spacing - 1);
         result.add(0, Kind.PICKER, x, top + CONTENT_Y, right - x - 10, height - CONTENT_Y - 34, "", true);
-        result.add(30, Kind.BUTTON, right, top + 104, controlWidth, 20, "Animation: " + (animated ? "On" : "Off"), true);
-        result.add(31, Kind.BUTTON, right, top + 128, controlWidth, 20, "Speed: " + speed, true);
-        result.add(33, Kind.BUTTON, right, top + 152, controlWidth, 20, "Blank surface", true);
+        result.add(30, Kind.BUTTON, right, top + 104, controlWidth, controlHeight, "Animation: " + (animated ? "On" : "Off"), true);
+        result.add(31, Kind.BUTTON, right, top + 104 + spacing, controlWidth, controlHeight, "Speed: " + speed, true);
+        result.add(33, Kind.BUTTON, right, top + 104 + spacing * 2, controlWidth, controlHeight, "Blank surface", true);
         if (monitor) {
-            result.add(35, Kind.BUTTON, right, top + 176, controlWidth, 18, "Split display: " + (split ? "On" : "Off"), true);
-            if (split) result.add(36, Kind.BUTTON, right, top + 196, controlWidth, 18, "Editing: " + (bottom ? "Bottom" : "Top"), true);
+            result.add(35, Kind.BUTTON, right, top + 104 + spacing * 3, controlWidth, 18, "Split display: " + (split ? "On" : "Off"), true);
+            if (split) result.add(36, Kind.BUTTON, right, top + 104 + spacing * 4, controlWidth, 18, "Editing: " + (bottom ? "Bottom" : "Top"), true);
         }
         return result.build();
     }
+
+    public DialogPage receive(int activation) {
+        DialogPage.Builder result = new DialogPage.Builder();
+        int x = left + 12, width = Math.min(240, this.width - 24), y = top + 104;
+        result.add(100, Kind.LABEL, x, y, width, 8, "Receive channels (blank = local)", true);
+        result.add(40, Kind.FIELD, x, y + 12, width, 18, "Receive channels", true);
+        result.add(32, Kind.BUTTON, x, y + 42, width, 20, activation(activation), true);
+        return result.build();
+    }
+
+    private static String activation(int mode) { return "Activation: " + RedstoneActivation.label(mode); }
 
     public DialogPage casing(boolean throttles, int count, boolean heightControl, int heightPixels, boolean editable) {
         DialogPage.Builder result = new DialogPage.Builder();
@@ -87,6 +104,22 @@ public final class CockpitDialogLayout {
         result.add(42, Kind.BUTTON, x, y + 84, w / 2 - 2, 20, "Low: " + low, editable);
         result.add(43, Kind.BUTTON, x + w / 2 + 2, y + 84, w / 2 - 2, 20, "High: " + high, editable);
         result.add(41, Kind.BUTTON, x, Math.min(y + 106, doneY() - 20), w, 20, operation, editable);
+        return result.build();
+    }
+
+    public DialogPage pilot(boolean taxi, int activation, String[] banks) {
+        DialogPage.Builder result=new DialogPage.Builder();
+        int x=left+12,w=width-24,second=x+w/2+2;
+        result.add(10,Kind.BUTTON,x,top+74,w/2-2,20,"Taxi on boarding: "+(taxi?"On":"Off"),true);
+        result.add(11,Kind.BUTTON,second,top+74,w/2-2,20,activation(activation),true);
+        String[] labels={"Trigger channels","Block channels","Taxi channels","Hover channels"};
+        for(int i=0;i<4;i++){
+            int start=x+(i%2)*(w/2+3), y=top+112+(i/2)*40;
+            result.add(100+i,Kind.LABEL,start,y-11,w/2-3,8,labels[i],true);
+            result.add(i,Kind.FIELD,start,y,w/2-3,18,banks[i],true);
+        }
+        String[] modes={"Park mode","Taxi mode","Hover mode"};
+        for(int i=0;i<3;i++)result.add(20+i,Kind.BUTTON,x+i*w/3,top+height-50,w/3-2,20,modes[i],true);
         return result.build();
     }
 

@@ -2,13 +2,15 @@ package com.vandorlabs.client;
 
 import com.vandorlabs.redstone.*;
 import com.vandorlabs.tiles.RedstoneScreenContents;
+import com.vandorlabs.ui.RedstoneRowsLayout;
+import com.vandorlabs.ui.DialogControl;
 import net.minecraft.client.gui.*;
 import net.minecraft.nbt.*;
 import java.util.*;
 
 /** Shared row editor hosted inside its block's existing configuration window. */
 public final class RedstoneRowsPane {
-    public static final int BASE=600;
+    public static final int BASE=RedstoneRowsLayout.BASE;
     private final FontRenderer font;
     private final int maxRows;
     private final java.util.function.Consumer<NBTTagList> apply;
@@ -20,12 +22,17 @@ public final class RedstoneRowsPane {
     public RedstoneRowsPane(FontRenderer font,int maxRows,NBTTagList values,java.util.function.Consumer<NBTTagList> apply){this.font=font;this.maxRows=maxRows;this.apply=apply;for(int i=0;i<values.tagCount();i++)rows.add(values.getCompoundTagAt(i).copy());if(!rows.isEmpty())selected=0;}
     static int listWidth(int width){return Math.max(80,width-184);}
     public void layout(int x,int y,int width,int height,List<GuiButton> host){
-        if(label!=null)store();this.x=x;this.y=y;this.width=width;this.height=height;right=x+listWidth(width);int w=x+width-right;buttons.clear();actions.clear();
-        for(int i=0;i<4;i++)buttons.add(new GuiButton(BASE+i,right+i*w/4,y,w/4-2,18,new String[]{"Add","Del","Up","Down"}[i]));
-        label=new GuiTextField(BASE,font,right+32,y+22,w-32,18);label.setMaxStringLength(RedstoneScreenContents.MAX_LABEL);
-        channels=new GuiTextField(BASE+1,font,right+42,y+44,w-42,18);ChannelFields.configure(channels);
-        int kindY=y+66;
-        buttons.add(new GuiButton(BASE+4,right,kindY,w,18,""));buttons.add(new GuiButton(BASE+5,right,kindY+20,w/2-2,18,""));buttons.add(new GuiButton(BASE+6,right+w/2+2,kindY+20,w/2-2,18,""));
+        if(label!=null)store();this.x=x;this.y=y;this.width=width;this.height=height;
+        RedstoneRowsLayout layout=new RedstoneRowsLayout(x,y,width,height);right=layout.right;buttons.clear();actions.clear();
+        for(DialogControl widget:layout.controls(rows.size(),selected,maxRows,0,0,0).controls()){
+            if(widget.kind==DialogControl.Kind.BUTTON){
+                buttons.add(new GuiButton(widget.id,widget.x,widget.y,widget.width,widget.height,widget.label));
+            }else if(widget.id==RedstoneRowsLayout.LABEL){
+                label=new GuiTextField(BASE,font,widget.x,widget.y,widget.width,widget.height);label.setMaxStringLength(RedstoneScreenContents.MAX_LABEL);
+            }else{
+                channels=new GuiTextField(BASE+1,font,widget.x,widget.y,widget.width,widget.height);ChannelFields.configure(channels);
+            }
+        }
         for(GuiButton button:buttons)actions.put(button,button.id-BASE);host.addAll(buttons);load();refresh();
     }
     public int selected(){return selected;}
@@ -37,7 +44,17 @@ public final class RedstoneRowsPane {
     private void load(){label.setText(selected<0?"":rows.get(selected).getString("Label"));channels.setText(selected<0?"":ChannelFields.text(ChannelData.read(rows.get(selected),0)));}
     private boolean store(){if(selected<0)return true;String value=label.getText();int kind=rows.get(selected).getInteger("Kind");boolean valid=RedstoneScreenContents.validLabel(value)&&RedstoneScreenText.fits(font,value,kind==1?RedstoneScreenContents.SLIDER_LABEL_WIDTH:RedstoneScreenText.LABEL_WIDTH)&&(kind!=1||value.length()<=RedstoneScreenContents.SLIDER_LABEL);ChannelList targets=ChannelFields.parse(channels);label.setTextColor(valid?0xe0e0e0:0xff7777);if(!valid||targets==null)return false;rows.get(selected).setString("Label",value);ChannelData.write(rows.get(selected),targets);return true;}
     public boolean save(){if(!store())return false;NBTTagList list=new NBTTagList();for(NBTTagCompound row:rows)list.appendTag(row.copy());apply.accept(list);return true;}
-    private void refresh(){for(GuiButton button:buttons){int id=actions.containsKey(button)?actions.get(button):button.id-BASE;button.enabled=id==0?rows.size()<maxRows:selected>=0;if(id==2)button.enabled=selected>0;if(id==3)button.enabled=selected>=0&&selected<rows.size()-1;if(id>=4){button.visible=selected>=0;if(selected>=0){NBTTagCompound row=rows.get(selected);int kind=row.getInteger("Kind");button.displayString=id==4?"Control: "+new String[]{"Toggle","Slider","Pulse","Channel status"}[kind]:id==5?"Low: "+row.getInteger("Min"):id==6?"High: "+row.getInteger("Max"):"Transmitter...";if(id==5||id==6)button.enabled=kind==1;}}}label.setVisible(selected>=0);channels.setVisible(selected>=0);}
+    private void refresh(){
+        NBTTagCompound values=selected>=0?rows.get(selected):new NBTTagCompound();
+        com.vandorlabs.ui.DialogPage layout=new RedstoneRowsLayout(x,y,width,height).controls(rows.size(),selected,maxRows,
+                values.getInteger("Kind"),values.getInteger("Min"),values.getInteger("Max"));
+        for(GuiButton button:buttons){
+            DialogControl widget=layout.control(button.id);
+            button.enabled=widget.enabled;button.displayString=widget.label;
+            if(button.id>=RedstoneRowsLayout.TYPE)button.visible=selected>=0;
+        }
+        label.setVisible(selected>=0);channels.setVisible(selected>=0);
+    }
     public boolean action(GuiButton button){int id=actions.containsKey(button)?actions.get(button):button.id-BASE;if(id<0||id>7)return false;if(!store())return true;if(id==7)return true;
         if(id==0&&rows.size()<maxRows){NBTTagCompound row=new NBTTagCompound();row.setString("Label","Item "+(rows.size()+1));ChannelData.write(row,ChannelList.EMPTY);row.setInteger("Min",5);row.setInteger("Max",15);rows.add(row);selected=rows.size()-1;scroll=Math.max(0,selected-visibleRows()+1);}
         else if(selected>=0){if(id==1){rows.remove(selected);selected=Math.min(selected,rows.size()-1);}

@@ -127,7 +127,9 @@ public class NativeSeatBlock extends HorizontalDirectionalBlock implements Entit
             }
         }
         if(world.isClientSide)return InteractionResult.SUCCESS;
-        NativeChairMount.mount(world,actor,owner,false);
+        if(NativeChairMount.mount(world,actor,owner,false)&&kind==NativeSeatKind.COCKPIT
+                &&actor instanceof net.minecraft.server.level.ServerPlayer player&&owner.cockpitPilot().taxi())
+            com.vandorlabs.neoforge.vehicle.NativeVehicleTransfer.cockpitMode(player,owner,1,true);
         return InteractionResult.CONSUME;
     }
     static boolean matchesAuthoredHit(Level world,Player actor,BlockPos pos,BlockHitResult panel){

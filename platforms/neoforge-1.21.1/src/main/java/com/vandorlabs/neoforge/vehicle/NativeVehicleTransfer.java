@@ -86,6 +86,30 @@ public final class NativeVehicleTransfer {
     }
 
     public static void assemble(ServerPlayer player, BlockPos controller) {
+        assemble(player, controller, NativeGroundVehicle.TAXI);
+    }
+
+    /** The cockpit delegates all actual block/entity ownership changes to the normal vehicle transfer. */
+    public static boolean cockpitMode(ServerPlayer player, com.vandorlabs.neoforge.seating.NativeChairEntity cockpit,
+                                      int mode, boolean boarding) {
+        var world = player.serverLevel();
+        if (!NativeConfigurationAccess.canEditDialog(player,cockpit)
+                || cockpit.kind()!=com.vandorlabs.neoforge.seating.NativeSeatKind.COCKPIT
+                || mode<0||mode>2||boarding&&!cockpit.cockpitPilot().taxi()) return false;
+        if (mode==0) {
+            player.displayClientMessage(Component.literal("The cockpit is already parked."),true);
+            return true;
+        }
+        try {
+            var controller = NativeVehicleScan.controllerFromCockpit(world,cockpit.getBlockPos(),player.getUUID());
+            return assemble(player,controller,mode==2?NativeGroundVehicle.HOVER:NativeGroundVehicle.TAXI);
+        } catch (RuntimeException failure) {
+            if (!boarding) refused(player,failure);
+            return false;
+        }
+    }
+
+    private static boolean assemble(ServerPlayer player, BlockPos controller, int mode) {
         var world = player.serverLevel();
         try {
             requireEntry(world, player);
@@ -99,6 +123,8 @@ public final class NativeVehicleTransfer {
             craft.setOwner(root.ownerId());
             craft.setPos(controller.getX() + .5, controller.getY(), controller.getZ() + .5);
             craft.install(hull.local(), hull.pilot(), hull.facing());
+            if (mode==NativeGroundVehicle.HOVER && !craft.assembleHover())
+                throw new IllegalArgumentException("The vehicle needs lift and a clear Hover pose");
             var departure = root.waypointDeparture();
             if (departure != null && root.ownerId().equals(player.getUUID())) {
                 var waypoint = departure.waypoint(world, controller);
@@ -108,8 +134,10 @@ public final class NativeVehicleTransfer {
             submit(world, player, controller, root.ownerId(), hull.physical(), empty,
                 recipe(false, 0, hull.pilot(), hull.facing(), craft,
                     NativeVehicleRiderTransfer.stationary(world, hull.physical(), controller)));
+            return true;
         } catch (RuntimeException failure) {
             refused(player, failure);
+            return false;
         }
     }
 

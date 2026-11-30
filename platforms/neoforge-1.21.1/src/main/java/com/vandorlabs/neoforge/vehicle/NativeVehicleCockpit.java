@@ -21,6 +21,7 @@ final class NativeVehicleCockpit {
     static final int FIRST_THROTTLE = NativeCockpitTouch.MAX_SURFACES;
     private final Direction facing;
     private final double bank, seat;
+    final int splits;
     final int throttleCount;
 
     NativeVehicleCockpit(BlockState state, CompoundTag tag) {
@@ -28,6 +29,7 @@ final class NativeVehicleCockpit {
         bank = NativeCarriedSeat.monitorPosition(tag);
         seat = NativeCarriedSeat.withdrawn(tag) ? 1 : 0;
         throttleCount = tag.getInt("CockpitThrottles") == 1 ? 1 : 2;
+        splits = NativeCockpitTouch.splitFlags(tag);
     }
 
     static boolean throttle(int slot) { return slot >= FIRST_THROTTLE; }
@@ -39,11 +41,13 @@ final class NativeVehicleCockpit {
             return null;
         var rows = NativeScreenControls.read(tag.getCompound(NativeCockpitTouch.cockpitRowKey(slot)),
                 NativeCockpitTouch.cockpitRowCapacity(slot));
-        return rows.enabled() && !rows.rows().isEmpty() ? rows : null;
+        if (!rows.enabled() || rows.rows().isEmpty()) return null;
+        int capacity = NativeCockpitTouch.monitorSplit(NativeCockpitTouch.splitFlags(tag),slot) ? 3 : rows.rows().size();
+        return rows.rows().size() <= capacity ? rows : new NativeScreenControls(rows.enabled(),rows.title(),rows.rows().subList(0,capacity));
     }
 
     NativeVehicleMeters.CockpitClick touch(int slot, int rows, Vec3 start, Vec3 end) {
-        var sample = NativeCockpitTouch.cockpitSample(NativeCockpitTouch.cockpitFace(facing, slot, bank, seat),
+        var sample = NativeCockpitTouch.cockpitSample(NativeCockpitTouch.cockpitFace(facing, slot, bank, seat, splits),
                 slot, start, end, rows);
         if (sample == null) return null;
         return new NativeVehicleMeters.CockpitClick(new NativeVehicleMeters.Click(slot, sample.row(), sample.sliderStep()),

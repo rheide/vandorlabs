@@ -22,7 +22,7 @@ public final class NativeCockpitFrameFixture {
     static final BlockPos ROOT=new BlockPos(0,96,0);
     static final Vec3 START=new Vec3(.5,96,2.75);
     static final BlockPos MINE=ROOT.east();
-    static final int TOUCH_CHANNEL=8641,CENTER_CHANNEL=8642,DISPLAY_CHANNEL=8643,EXTRA_CHANNEL=8644,THROTTLE_CHANNEL=8645;
+    static final int TOUCH_CHANNEL=8641,CENTER_CHANNEL=8642,DISPLAY_CHANNEL=8643,EXTRA_CHANNEL=8644,THROTTLE_CHANNEL=8645,SPLIT_CHANNEL=8646;
     private static ServerPlayer player;
     private static boolean sawSignal,sawCenter,sawIndependent,sawThrottle;
     static boolean enabled(){return Boolean.getBoolean("vandorlabs.cockpitFrameCheck");}
@@ -53,7 +53,7 @@ public final class NativeCockpitFrameFixture {
                 check(cells.add(NativeCockpitGeometry.offset(part,facing)),"eight unique reservations in each facing");
             check(cells.contains(BlockPos.ZERO)&&NativeCockpitGeometry.shape(0,facing).bounds().minY==0,
                 "fixed anchor and authored floor collision "+facing);
-            for(int slot=0;slot<NativeCockpitTouch.MAX_SURFACES;slot++){
+            for(int slot=0;slot<NativeCockpitTouch.AUTHORED_SURFACES;slot++){
                 var face=NativeCockpitTouch.face(facing,slot,0);
                 check(face!=null&&face.height()>=10&&face.right().dot(face.normal())<1e-5
                     &&face.down().dot(face.normal())<1e-5,"authored Cockpit ray plane "+facing+" slot "+slot);
@@ -72,6 +72,11 @@ public final class NativeCockpitFrameFixture {
         if(!sawIndependent&&level.getBlockEntity(ROOT) instanceof NativeChairEntity owner
             &&owner.cockpitTouch().settings(2).activation()==2&&owner.cockpitTouch().controls(6).rows().size()==1){
             var controls=owner.cockpitTouch();
+            int bottom=NativeCockpitTouch.bottomSurface(3);
+            var splitRows=controls.controls(bottom).rows();
+            check(controls.splitsSurface(3)&&controls.surface(Direction.NORTH,bottom,0)!=null
+                &&splitRows.size()==1&&splitRows.getFirst().channels().contains(SPLIT_CHANNEL)
+                &&splitRows.getFirst().label().equals("Lower half"),"split artwork and rows reach the lower half only");
             var display=controls.settings(2);
             var row=controls.controls(6).rows().getFirst();
             check(display.artwork()==NativeCockpitSurfaceEdit.BLACK&&display.channels().contains(DISPLAY_CHANNEL)&&controls.active(2)
@@ -82,7 +87,8 @@ public final class NativeCockpitFrameFixture {
             var copy=new NativeChairEntity(ROOT,owner.getBlockState());
             copy.loadWithComponents(saved,level.registryAccess());
             check(!copy.inert()&&copy.cockpitTouch().settings(2).equals(display)
-                &&copy.cockpitTouch().controls(6).rows().getFirst().equals(row),"independent surface configuration reloads");
+                &&copy.cockpitTouch().controls(6).rows().getFirst().equals(row)
+                &&copy.cockpitTouch().splitsSurface(3)&&copy.cockpitTouch().controls(bottom).rows().equals(splitRows),"independent surface configuration reloads");
             sawIndependent=true;
             System.out.println("[vandorlabs][cockpit-frame] independent artwork/rows/receiver/save PASS");
         }

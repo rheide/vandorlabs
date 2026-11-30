@@ -147,11 +147,14 @@ public final class NativeCockpitFrameClient {
                 if(!(game.screen instanceof NativeCockpitScreen editor))return;
                 check(editor.getMenu().programmableCockpit()&&editor.button(200)!=null&&editor.button(205)!=null,
                     "Configurer opens the dedicated cockpit editor with its six shared tabs");
+                game.getToasts().clear();
+                game.gui.getChat().clearMessages(true);
                 prepareGallery();
                 stage=74;
             }
             case 74 -> {
                 if(!(game.screen instanceof NativeCockpitScreen editor)||screenshot!=null)return;
+                game.getToasts().clear();
                 var page=gallery.poll();
                 if(page==null){stage=75;return;}
                 clickEnabled(editor,page.category());
@@ -161,6 +164,23 @@ public final class NativeCockpitFrameClient {
             }
             case 75 -> {
                 if(!(game.screen instanceof NativeCockpitScreen editor))return;
+                selectSurface(editor,3,CockpitDialogLayout.ARTWORK);
+                control(editor,35,0);
+                screenshot="cockpit-editor-split-top.png";
+                stage=76;
+            }
+            case 76 -> {
+                if(!(game.screen instanceof NativeCockpitScreen editor)||screenshot!=null)return;
+                control(editor,36,0);
+                screenshot="cockpit-editor-split-bottom.png";
+                stage=77;
+            }
+            case 77 -> {
+                if(!(game.screen instanceof NativeCockpitScreen editor)||screenshot!=null)return;
+                choose(editor,"Redstone controls",NativeCockpitSurfaceEdit.REDSTONE);
+                control(editor,NativeCockpitScreen.ADD_ROW,0);
+                editor.labelField().setValue("Lower half");
+                editor.channelField().setValue(Integer.toString(SPLIT_CHANNEL));
                 selectSurface(editor,0,CockpitDialogLayout.CONTROLS);
                 for(int row=0;row<3;row++)control(editor,NativeCockpitScreen.ADD_ROW,0);
                 check(!editor.button(NativeCockpitScreen.ADD_ROW).active,"authored three-row touch capacity");
@@ -184,7 +204,7 @@ public final class NativeCockpitFrameClient {
                 editor.labelField().setValue("Sensors");
                 editor.channelField().setValue(Integer.toString(EXTRA_CHANNEL));
                 control(editor,NativeCockpitScreen.ROW_KIND,1);
-                check(editor.button(NativeCockpitScreen.ROW_KIND).getMessage().getString().equals("Channel status"),
+                check(editor.button(NativeCockpitScreen.ROW_KIND).getMessage().getString().equals("Control: Channel status"),
                     "reverse cycle reaches the read-only meter");
                 control(editor,NativeCockpitScreen.DONE,0);
                 select(game,3);
