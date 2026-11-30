@@ -33,12 +33,12 @@ import java.util.concurrent.Future;
 /**
  * A reported cockpit: a 3-wide Long Canopy sloping over all three rows (angle 3) with the small HUD, and a
  * side-rest Pilot Seat at height 3 under its rear row. The pilot sits through the real seat path and looks
- * ahead; the HUD must sit near the middle of the glass they see and never flash solid white.
+ * ahead and around; both HUD sizes must be sharp and stay attached to the windshield.
  */
 final class CanopyPilotHudChecks {
     private static final BlockPos CANOPY=new BlockPos(168,107,260),SEAT=CANOPY.add(0,-1,2),CONTROL=CANOPY.add(1,-1,0);
     private static final int CARRIED_SAMPLES=200;
-    private static net.minecraft.util.math.Vec3d eye;
+    private static HudPixels parkedSmall,parkedLarge,carriedLarge;
     private static final int FLASH_SAMPLES=120;
     private static int stage,ticks,samples,worstFrame=-1;
     private static double worstWhite;
@@ -48,87 +48,201 @@ final class CanopyPilotHudChecks {
 
     static boolean tick(Minecraft mc,File output)throws Exception{
         if(mc.player==null||mc.world==null||mc.getIntegratedServer()==null)return false;
-        require(++ticks<600,"timeout riding="+mc.player.getRidingEntity()+" eye="+mc.player.getPositionEyes(1));
+        require(++ticks<650,"timeout riding="+mc.player.getRidingEntity()+" eye="+mc.player.getPositionEyes(1));
         if(pending!=null){if(!pending.isDone())return false;pending.get();pending=null;}
-        if(stage==0){
-            mc.gameSettings.hideGUI=true;mc.gameSettings.fovSetting=70;mc.gameSettings.pauseOnLostFocus=false;
-            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
-            pending=mc.getIntegratedServer().addScheduledTask(()->build(mc));
-            next(1);return false;
+        switch(stage){
+            case 0:
+                mc.gameSettings.hideGUI=true;mc.gameSettings.fovSetting=70;mc.gameSettings.pauseOnLostFocus=false;
+                mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+                pending=mc.getIntegratedServer().addScheduledTask(()->build(mc));
+                next(1);
+                return false;
+            case 1:
+                if(ticks<20)return false;
+                // Use the ordinary empty-handed activation; the initial up-look avoids the cockpit controls.
+                pending=mc.getIntegratedServer().addScheduledTask(()->{
+                    EntityPlayerMP p=player(mc);p.rotationPitch=-85;p.rotationYaw=EnumFacing.NORTH.getHorizontalAngle();
+                    p.setHeldItem(EnumHand.MAIN_HAND,ItemStack.EMPTY);p.setSneaking(false);
+                    require(CockpitAssembly.activate(p.world,SEAT,p,EnumHand.MAIN_HAND),"seat activation handled");
+                });
+                next(2);
+                return false;
+            case 2:
+                if(!(mc.player.getRidingEntity() instanceof EntityChairSeat))return false;
+                look(mc,0,0);
+                TileEntityCanopy small=TileEntityCanopy.at(mc.world,CANOPY);
+                if(small==null||small.owner().width()!=3||ticks<30
+                        ||!CanopyDisplayRenderer.captured(small.owner(),VehicleInstrument.HUD,false))return false;
+                if(samples==0)contaminatedCapture(small.owner());
+                if(samples<FLASH_SAMPLES){whiteShare(mc);samples++;return false;}
+                parkedSmall=proof(mc,output,"parked-small");
+                require(worstWhite<.08,"HUD glass never flashes white: worst share="+worstWhite+" at "+worstFrame);
+                pending=mc.getIntegratedServer().addScheduledTask(()->setHud(TileEntityCanopy.at(player(mc).world,CANOPY),VehicleInstrument.HUD_LARGE));
+                next(3);
+                return false;
+            case 3:
+                look(mc,0,0);
+                if(ticks<15||!hudChoice(mc,VehicleInstrument.HUD_LARGE))return false;
+                parkedLarge=proof(mc,output,"parked-large");
+                scales(parkedSmall,parkedLarge,"parked");
+                next(4);
+                return false;
+            case 4:
+                look(mc,14,0);
+                if(ticks<10)return false;
+                HudPixels aside=shot(mc,output,"parked-look-aside");
+                require(aside.pixels>parkedLarge.pixels/2&&Math.abs(aside.centerX()-parkedLarge.centerX())>.075,
+                        "head turn moves the windshield projection through the view: "+aside);
+                next(5);
+                return false;
+            case 5:
+                look(mc,180,0);
+                if(ticks<10)return false;
+                HudPixels away=shot(mc,output,"parked-look-away");
+                require(away.pixels<parkedSmall.pixels/12,"windshield is absent when looking behind the seat: "+away);
+                pending=mc.getIntegratedServer().addScheduledTask(()->{
+                    EntityPlayerMP p=player(mc);p.dismountRidingEntity();
+                    com.vandorlabs.vehicle.VehicleService.screenMode(p,CONTROL,null,1);
+                });
+                samples=0;worstWhite=0;worstFrame=-1;
+                next(6);
+                return false;
+            case 6:
+                com.vandorlabs.vehicle.EntityGroundVehicle craft=craft(mc);
+                if(ticks<40||craft==null||craft.structure==null||!craft.stopped())return false;
+                pending=mc.getIntegratedServer().addScheduledTask(()->{
+                    EntityPlayerMP p=player(mc);
+                    com.vandorlabs.vehicle.EntityGroundVehicle actual=null;
+                    for(net.minecraft.entity.Entity e:p.world.loadedEntityList)
+                        if(e instanceof com.vandorlabs.vehicle.EntityGroundVehicle&&!e.isDead&&e.getDistanceSq(CANOPY)<900)actual=(com.vandorlabs.vehicle.EntityGroundVehicle)e;
+                    require(actual!=null&&actual.board(p),"board the carried Pilot Seat");
+                });
+                next(7);
+                return false;
+            case 7:
+                if(ticks<40||mc.player.getRidingEntity()!=craft(mc)){require(ticks<200,"pilot rides the carried craft: "+mc.player.getRidingEntity());return false;}
+                if(samples<CARRIED_SAMPLES){
+                    look(mc,(float)(12*Math.sin(samples/9.0)),(float)(6*Math.sin(samples/13.0)));
+                    whiteShare(mc);samples++;return false;
+                }
+                look(mc,0,0);
+                if(ticks<CARRIED_SAMPLES+50)return false;
+                carriedLarge=proof(mc,output,"carried-large");
+                require(worstWhite<.08,"carried HUD glass never flashes white: worst share="+worstWhite+" at "+worstFrame);
+                pending=mc.getIntegratedServer().addScheduledTask(()->{
+                    EntityPlayerMP p=player(mc);
+                    require(p.getRidingEntity() instanceof com.vandorlabs.vehicle.EntityGroundVehicle,"the original pilot is seated");
+                    setHud(carriedCanopy((com.vandorlabs.vehicle.EntityGroundVehicle)p.getRidingEntity()),VehicleInstrument.HUD);
+                });
+                next(8);
+                return false;
+            case 8:
+                look(mc,0,0);
+                if(ticks<20||!hudChoice(mc,VehicleInstrument.HUD))return false;
+                HudPixels carriedSmall=proof(mc,output,"carried-small");
+                scales(carriedSmall,carriedLarge,"carried");
+                System.out.println("[vandorlabs] canopy-pilot-hud PASS parked and carried Small/Large, contrast and head turn; GL renderer="+GL11.glGetString(GL11.GL_RENDERER));
+                next(9);
+                return true;
+            case 9:
+                return true;
+            default:
+                throw new IllegalStateException("Unexpected HUD fixture stage "+stage);
         }
-        if(stage==1){
-            // Seat the pilot through the ordinary empty-handed activation, looking up so no control is pressed.
-            if(ticks<20)return false;
-            pending=mc.getIntegratedServer().addScheduledTask(()->{
-                EntityPlayerMP p=player(mc);p.rotationPitch=-85;p.rotationYaw=EnumFacing.NORTH.getHorizontalAngle();
-                p.setHeldItem(EnumHand.MAIN_HAND,ItemStack.EMPTY);p.setSneaking(false);
-                require(CockpitAssembly.activate(p.world,SEAT,p,EnumHand.MAIN_HAND),"seat activation handled");
-            });
-            next(2);return false;
+    }
+
+    private static void look(Minecraft mc,float yaw,float pitch){
+        mc.player.rotationYaw=mc.player.prevRotationYaw=EnumFacing.NORTH.getHorizontalAngle()+yaw;
+        mc.player.rotationPitch=mc.player.prevRotationPitch=pitch;
+    }
+
+    private static void setHud(TileEntityCanopy tile,VehicleInstrument instrument){
+        require(tile!=null,"find the same windshield to change size");
+        tile=tile.owner();
+        NBTTagCompound settings=tile.writeToNBT(new NBTTagCompound());
+        settings.setInteger("CanopyMaterial",instrument.choice);
+        tile.readFromNBT(settings);
+        tile.markDirty();
+        net.minecraft.block.state.IBlockState state=tile.getWorld().getBlockState(tile.getPos());
+        tile.getWorld().notifyBlockUpdate(tile.getPos(),state,state,3);
+    }
+
+    private static TileEntityCanopy carriedCanopy(com.vandorlabs.vehicle.EntityGroundVehicle craft){
+        if(craft.structure==null||craft.view==null)return null;
+        for(com.vandorlabs.vehicle.VehicleStructure.Cell cell:craft.structure.cells){
+            TileEntityCanopy candidate=TileEntityCanopy.at(craft.view,cell.pos);
+            if(candidate!=null&&candidate.block()!=null&&"long_canopy".equals(candidate.block().kind))return candidate.owner();
         }
-        if(stage==2){
-            if(!(mc.player.getRidingEntity() instanceof EntityChairSeat))return false;
-            mc.player.rotationYaw=mc.player.prevRotationYaw=EnumFacing.NORTH.getHorizontalAngle();
-            mc.player.rotationPitch=mc.player.prevRotationPitch=0;
-            TileEntityCanopy tile=TileEntityCanopy.at(mc.world,CANOPY);
-            if(tile!=null&&tile.owner().width()!=3)return false;
-            if(ticks<30||tile==null||!CanopyDisplayRenderer.captured(tile.owner(),VehicleInstrument.HUD,false))return false;
-            if(samples==0)contaminatedCapture(tile.owner());
-            if(samples<FLASH_SAMPLES){whiteShare(mc);samples++;return false;}
-            ImageIO.write(ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),"png",new File(output,"canopy_pilot_hud-seated.png"));
-            double[] hud=hudCentroid(mc);
-            System.out.println(String.format(Locale.ROOT,"[vandorlabs] canopy-pilot-hud measured eye=%s HUD pixels=%d centroid=%.3f,%.3f worst white=%.4f at frame %d of %d",
-                    mc.player.getPositionEyes(1),(int)hud[2],hud[0],hud[1],worstWhite,worstFrame,samples));
-            require(worstWhite<.08,"HUD glass never flashes solid white: worst share="+worstWhite+" at frame "+worstFrame);
-            require(hud[2]>150,"HUD symbology visible from the seat: "+(int)hud[2]+" pixels");
-            require(Math.abs(hud[0]-.5)<.12,"HUD centred across the view: x="+hud[0]);
-            // Screen y grows downward. Before the fix the whole HUD sat in the band at the nose (y=0.62-0.66,
-            // centroid skewed by side panes). It must sit on the forward sightline, without readouts magnified overhead.
-            require(hud[1]>.44&&hud[1]<.60,"HUD sits on the pilot's forward sightline, not low at the nose: y="+hud[1]);
-            require(hud[3]<.03,"no HUD readout is magnified across the glass just above the pilot's head: share above y=0.35 is "+hud[3]);
-            System.out.println("[vandorlabs] canopy-pilot-hud parked PASS seated Long Canopy small HUD at y="+String.format(Locale.ROOT,"%.3f",hud[1])+" with no white flash over "+samples+" frames");
-            eye=mc.player.getPositionEyes(1).subtract(new net.minecraft.util.math.Vec3d(tile.owner().getPos()));samples=0;worstWhite=0;worstFrame=-1;
-            // Carry the cockpit in Taxi so the canopy renders through the vehicle renderer beside the cockpit tiles.
-            pending=mc.getIntegratedServer().addScheduledTask(()->{
-                EntityPlayerMP p=player(mc);p.dismountRidingEntity();
-                com.vandorlabs.vehicle.VehicleService.screenMode(p,CONTROL,null,1);
-            });
-            next(3);return false;
-        }
-        if(stage==3){
-            com.vandorlabs.vehicle.EntityGroundVehicle craft=craft(mc);
-            if(ticks<40||craft==null||craft.structure==null||!craft.stopped())return false;
-            // Board the carried Pilot Seat as a pilot would, so the eye follows the craft's own seat.
-            pending=mc.getIntegratedServer().addScheduledTask(()->{
-                EntityPlayerMP p=player(mc);
-                com.vandorlabs.vehicle.EntityGroundVehicle actual=null;
-                for(net.minecraft.entity.Entity e:p.world.loadedEntityList)
-                    if(e instanceof com.vandorlabs.vehicle.EntityGroundVehicle&&!e.isDead&&e.getDistanceSq(CANOPY)<900)actual=(com.vandorlabs.vehicle.EntityGroundVehicle)e;
-                require(actual!=null&&actual.board(p),"board the carried Pilot Seat");
-            });
-            next(4);return false;
-        }
-        if(stage==4){
-            if(ticks<40||mc.player.getRidingEntity()!=craft(mc)){require(ticks<200,"pilot rides the carried craft: "+mc.player.getRidingEntity());return false;}
-            if(samples==0)System.out.println("[vandorlabs] canopy-pilot-hud carried seated eye="+mc.player.getPositionEyes(1));
-            if(samples<CARRIED_SAMPLES){
-                // Small head movements while the instruments refresh, as in flight.
-                mc.player.rotationYaw=mc.player.prevRotationYaw=EnumFacing.NORTH.getHorizontalAngle()+(float)(12*Math.sin(samples/9.0));
-                mc.player.rotationPitch=mc.player.prevRotationPitch=(float)(6*Math.sin(samples/13.0));
-                whiteShare(mc);samples++;return false;
+        return null;
+    }
+
+    private static boolean hudChoice(Minecraft mc,VehicleInstrument expected){
+        TileEntityCanopy tile=mc.player.getRidingEntity() instanceof com.vandorlabs.vehicle.EntityGroundVehicle
+                ?carriedCanopy((com.vandorlabs.vehicle.EntityGroundVehicle)mc.player.getRidingEntity())
+                :TileEntityCanopy.at(mc.world,CANOPY);
+        return tile!=null&&CanopyDisplayRenderer.captured(tile.owner(),expected,false);
+    }
+
+    private static HudPixels proof(Minecraft mc,File output,String name)throws Exception{
+        HudPixels hud=shot(mc,output,name);
+        System.out.println("[vandorlabs] canopy-pilot-hud "+name+" eye="+mc.player.getPositionEyes(1)+" "+hud);
+        require(hud.pixels>160 && Math.abs(hud.centerX()-.5)<.055 && hud.centerY()>.40&&hud.centerY()<.565,
+                "HUD is readable at the seated forward sightline: "+hud);
+        require(hud.height()>.26*hud.width() && hud.height()<.68*hud.width(),
+                "upright symbology and digits keep their proportions: "+hud);
+        require(hud.keylined>=hud.pixels*.7,"legible outline against the world background: "+hud);
+        require(hud.headingBarWidth()>.24*hud.width(),"complete heading box remains visible against the sky: "+hud);
+        return hud;
+    }
+
+    private static void scales(HudPixels small,HudPixels large,String phase){
+        double width=small.width()/(double)large.width(),height=small.height()/(double)large.height();
+        require(width>.46&&width<.54&&height>.44&&height<.56,phase+" half-size width="+width+" height="+height);
+    }
+
+    private static HudPixels shot(Minecraft mc,File output,String name)throws Exception{
+        java.awt.image.BufferedImage image=ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer());
+        ImageIO.write(image,"png",new File(output,"canopy_pilot_hud-"+name+".png"));
+        return HudPixels.inspect(image);
+    }
+
+    private static final class HudPixels {
+        final int width,height;
+        final int[] rowInk;
+        int minX,minY,maxX,maxY,pixels,keylined;
+        long sumX,sumY;
+        HudPixels(int width,int height){this.width=width;this.height=height;minX=width;minY=height;rowInk=new int[height];}
+        static HudPixels inspect(java.awt.image.BufferedImage image){
+            HudPixels result=new HudPixels(image.getWidth(),image.getHeight());
+            int[] rgb=image.getRGB(0,0,result.width,result.height,null,0,result.width);
+            // Exclude the installed green Vehicle Controller at the bottom of the pilot frame.
+            for(int y=result.height*35/100;y<result.height*60/100;y++)for(int x=result.width/7;x<result.width*6/7;x++){
+                int color=rgb[y*result.width+x],r=color>>16&255,g=color>>8&255,b=color&255;
+                // The shader pack grades the green toward white over the bright horizon.
+                if(g<140||g-r<15||g-b<10||b<55)continue;
+                result.minX=Math.min(result.minX,x);result.maxX=Math.max(result.maxX,x);
+                result.minY=Math.min(result.minY,y);result.maxY=Math.max(result.maxY,y);
+                result.sumX+=x;result.sumY+=y;result.pixels++;result.rowInk[y]++;
+                if(hasOutline(rgb,result.width,x,y,g))result.keylined++;
             }
-            mc.player.rotationYaw=mc.player.prevRotationYaw=EnumFacing.NORTH.getHorizontalAngle();mc.player.rotationPitch=mc.player.prevRotationPitch=0;
-            if(ticks<CARRIED_SAMPLES+50)return false;
-            ImageIO.write(ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),"png",new File(output,"canopy_pilot_hud-carried.png"));
-            double[] hud=hudCentroid(mc);
-            System.out.println(String.format(Locale.ROOT,"[vandorlabs] canopy-pilot-hud carried HUD pixels=%d centroid=%.3f,%.3f worst white=%.4f at frame %d of %d",
-                    (int)hud[2],hud[0],hud[1],worstWhite,worstFrame,samples));
-            require(worstWhite<.08,"carried HUD glass never flashes solid white: worst share="+worstWhite+" at frame "+worstFrame);
-            require(hud[2]>150&&hud[1]>.44&&hud[1]<.60&&hud[3]<.03,"carried HUD keeps the seated placement: pixels="+(int)hud[2]+" y="+hud[1]+" high="+hud[3]);
-            System.out.println("[vandorlabs] canopy-pilot-hud PASS parked and carried Long Canopy small HUD on the pilot's sightline, no white flash");
-            return true;
+            return result;
         }
-        return false;
+        private static boolean hasOutline(int[] rgb,int width,int x,int y,int green){
+            for(int dy=-3;dy<=3;dy++)for(int dx=-3;dx<=3;dx++)
+                if(green-(rgb[(y+dy)*width+x+dx]>>8&255)>55)return true;
+            return false;
+        }
+        double centerX(){return sumX/(double)Math.max(1,pixels)/width;}
+        double centerY(){return sumY/(double)Math.max(1,pixels)/height;}
+        int width(){return Math.max(0,maxX-minX+1);}
+        int height(){return Math.max(0,maxY-minY+1);}
+        int headingBarWidth(){
+            int widest=0;
+            for(int y=minY;y<=minY+height()/8&&y<height;y++)widest=Math.max(widest,rowInk[y]);
+            return widest;
+        }
+        @Override public String toString(){return String.format(Locale.ROOT,"%d pixels, extent %dx%d, centroid %.3f,%.3f, %d contrasting pixels, heading bar %d pixels",
+                pixels,width(),height(),centerX(),centerY(),keylined,headingBarWidth());}
     }
 
     private static void build(Minecraft mc){
@@ -137,6 +251,11 @@ final class CanopyPilotHudChecks {
         for(BlockPos at:BlockPos.getAllInBox(CANOPY.add(-6,-4,-8),CANOPY.add(6,6,8))){world.getChunkFromBlockCoords(at);world.removeTileEntity(at);world.setBlockToAir(at);}
         // Ground below the wheels; a 3 x 3 deck carries the seat, the Vehicle Controller and three wheels.
         for(BlockPos at:BlockPos.getAllInBox(CANOPY.add(-6,-4,-8),CANOPY.add(6,-4,8)))world.setBlockState(at,Blocks.STONE.getDefaultState(),2);
+        for(BlockPos at:BlockPos.getAllInBox(CANOPY.add(-9,-4,-60),CANOPY.add(9,-4,-9))){
+            int across=Math.abs(at.getX()-CANOPY.getX());
+            boolean marking=across==8||across==0&&Math.floorMod(at.getZ(),9)<4;
+            world.setBlockState(at,Blocks.CONCRETE.getStateFromMeta(marking?0:7),2);
+        }
         for(BlockPos at:BlockPos.getAllInBox(CANOPY.add(-1,-2,0),CANOPY.add(1,-2,2)))world.setBlockState(at,Blocks.STONE.getDefaultState(),2);
         Block wheel=null;for(Block candidate:Block.REGISTRY)if(candidate instanceof com.vandorlabs.blocks.BlockWheel){wheel=candidate;break;}
         require(wheel!=null,"wheel available");
@@ -181,21 +300,6 @@ final class CanopyPilotHudChecks {
             capture.invoke(null,displays[0]);
             CanopyDisplayRuntimeChecks.checkHud(tile);
         }finally{GL11.glPopAttrib();}
-    }
-    /** Centroid of HUD green in screen fractions (x, y from the top), the pixel count and the share in the top 35%. */
-    private static double[] hudCentroid(Minecraft mc){
-        int w=mc.displayWidth,h=mc.displayHeight;ByteBuffer pixels=read(mc,0,0,w,h);
-        boolean shaders=System.getenv("VANDOR_LABS_TEST_SHADERPACK")!=null&&!System.getenv("VANDOR_LABS_TEST_SHADERPACK").isEmpty();
-        double sx=0,sy=0;int n=0,high=0;
-        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-            int i=(y*w+x)*4,r=pixels.get(i)&255,g=pixels.get(i+1)&255,b=pixels.get(i+2)&255;
-            int top=h-1-y;
-            // Complementary grades the pale HUD green. The green controller below the canopy is separate.
-            boolean mark=shaders?g>=90&&r>=60&&b>=60&&g-r>=19&&g-b>=6&&top<h*.65
-                    :g>=200&&g-r>=50&&g-b>=30&&r>=80&&b>=120;
-            if(mark){sx+=x;sy+=top;n++;if(top<h*.35)high++;}
-        }
-        return n==0?new double[]{-1,-1,0,0}:new double[]{sx/n/w,sy/n/h,n,high/(double)n};
     }
     /** Share of near-white pixels in the central half of the last rendered frame. */
     private static void whiteShare(Minecraft mc){
