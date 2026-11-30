@@ -29,14 +29,14 @@ def footprint(image):
     diff = ImageChops.difference(image, Image.new("RGB", image.size, BACKGROUND))
     bands = diff.split()
     return ImageChops.lighter(ImageChops.lighter(bands[0], bands[1]), bands[2]).point(
-        lambda value: 255 if value > 4 else 0).getbbox()
+        lambda value: 255 if value > 4 else 0)
 
 def compare(forge, neo):
     for name, region in REGIONS.items():
         a, b = forge.crop(region), neo.crop(region)
         actual, expected = footprint(b), footprint(a)
-        if expected is None or actual != expected:
-            raise AssertionError(f"{name}: Forge {expected}, NeoForge {actual}, region {region}")
+        if expected.getbbox() is None or ImageChops.difference(actual, expected).getbbox():
+            raise AssertionError(f"{name}: Forge bounds {expected.getbbox()}, NeoForge bounds {actual.getbbox()}, region {region}")
         if name in ("header logo", "idle tab", "selected tab", "Done"):
             error = max(high for _, high in ImageChops.difference(a,b).getextrema())
             if error > 4:
