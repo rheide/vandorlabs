@@ -60,7 +60,8 @@ public final class NativeVehicleTransferChecks {
     private static final BlockPos BARREL = ROOT.south();
     private static final BlockPos PARK = ROOT.east(8);
     private static final BlockPos ENGINE = ROOT.east(2).south().above(), CARD = ROOT.west();
-    private static final int FUEL_MB = 614;
+    // Leave room for the exact reserve-port refill in the 3.1 width-3 Maxwell buffer.
+    private static final int FUEL_MB = 87;
     private static final UUID OWNER = new UUID(0, 0x7381);
     private static final AABB VOLUME = new AABB(ROOT).minmax(new AABB(PARK)).inflate(8);
     private static ServerLevel world;
@@ -408,7 +409,8 @@ public final class NativeVehicleTransferChecks {
         if (core.maxwellFuel() == 0) {
             var pos = core.maxwellPort(Direction.NORTH);
             var inlet = world.getCapability(Capabilities.FluidHandler.BLOCK, pos, Direction.NORTH);
-            require(inlet != null && inlet.fill(new FluidStack(fuel, FUEL_MB), FluidAction.EXECUTE) == FUEL_MB,
+            require(inlet != null && inlet.getTankCapacity(0) == MaxwellEngine.tankCapacity(3)
+                    && inlet.fill(new FluidStack(fuel, FUEL_MB), FluidAction.EXECUTE) == FUEL_MB,
                 "registered fuel fills the real native Maxwell inlet");
         }
         return true;
