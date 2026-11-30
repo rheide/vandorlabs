@@ -205,11 +205,38 @@ public final class NativeDialogParityChecks {
             System.out.println("[vandorlabs][dialog-parity] client PASS gallery completed");mc.stop();
         }
     }
-    @SubscribeEvent public static void draw(ScreenEvent.Render.Post event){if(done||!capture||event.getScreen()!=screen)return;var mc=Minecraft.getInstance();try{observed=new Observed(mc);com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT,Minecraft.ON_OSX);observed.fill(0,0,mc.getWindow().getGuiScaledWidth(),mc.getWindow().getGuiScaledHeight(),0xff080a0c);observed.flush();screen.render(observed,variant==1?hoverX:variant==2?buttonX:-1,variant==1?hoverY:variant==2?buttonY:-1,0);observed.flush();}catch(Throwable failure){done=true;throw new IllegalStateException("Actual dialog render "+inventory.get(index).type,failure);}}
+    @SubscribeEvent public static void draw(ScreenEvent.Render.Post event){if(done||!capture||event.getScreen()!=screen)return;var mc=Minecraft.getInstance();try{observed=new Observed(mc);if(GALLERY&&!probeCaptured){drawWidgets(mc,observed);return;}com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT,Minecraft.ON_OSX);observed.fill(0,0,mc.getWindow().getGuiScaledWidth(),mc.getWindow().getGuiScaledHeight(),0xff080a0c);observed.flush();screen.render(observed,variant==1?hoverX:variant==2?buttonX:-1,variant==1?hoverY:variant==2?buttonY:-1,0);observed.flush();}catch(Throwable failure){done=true;throw new IllegalStateException("Actual dialog render "+inventory.get(index).type,failure);}}
+    private static boolean probeCaptured;
+    private static void drawWidgets(Minecraft mc,GuiGraphics graphics) {
+        int w=mc.getWindow().getGuiScaledWidth(),h=mc.getWindow().getGuiScaledHeight();
+        com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT,Minecraft.ON_OSX);
+        graphics.fill(0,0,w,h,0xff193049);
+        for(var c:com.vandorlabs.ui.DialogWidgetPlacement.page(w,h).controls()){
+            net.minecraft.client.gui.components.AbstractWidget widget=switch(c.kind){
+                case FIELD -> com.vandorlabs.neoforge.client.NativeDialogWidgets.field(c,mc.font,100);
+                case SLIDER -> com.vandorlabs.neoforge.client.NativeDialogWidgets.slider(c,0,10,5,"Level: ",i->{});
+                default -> com.vandorlabs.neoforge.client.NativeDialogWidgets.button(c,b->{});
+            };
+            widget.render(graphics,-1,-1,0);
+        }
+        com.vandorlabs.neoforge.client.NativeDialogVisuals.logo(graphics,0,0,w,24);
+        graphics.flush();
+    }
+    private static void saveWidgets(Minecraft mc)throws Exception {
+        var path=mc.gameDirectory.toPath().resolve("screenshots/gallery/adapter.png");
+        java.nio.file.Files.createDirectories(path.getParent());
+        try(var image=net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget())){image.writeToFile(path);}
+    }
     @SubscribeEvent public static void frame(RenderFrameEvent.Post event)throws Exception {if(GALLERY) {
             if(done||!capture||screen==null||observed==null)return;
             capture=false;settle=0;
             var client=Minecraft.getInstance();
+            if(!probeCaptured){ saveWidgets(client);probeCaptured=true;
+                if(Boolean.getBoolean("vandorlabs.dialogWidgetsOnly")){
+                    done=true;client.setScreen(null);client.level.disconnect();client.disconnect();
+                    System.out.println("[vandorlabs][dialog-parity] client PASS adapter placement");client.stop();
+                }
+                return; }
             try { if(!NativeDialogGallery.page(client,screen,observed.tabs()))nextGallery(client); }
             catch(Exception problem){ NativeDialogGallery.missing(client,screen.getClass().getName(),problem); nextGallery(client); }
             return;

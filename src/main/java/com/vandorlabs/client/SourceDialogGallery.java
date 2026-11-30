@@ -37,6 +37,22 @@ final class SourceDialogGallery {
                         (x,y) -> b.mousePressed(mc,x,y));
             }
         });
+        GuiScreen probe = new GuiScreen() {
+            @Override public void drawScreen(int x,int y,float partial) {
+                drawRect(0,0,width,height,0xff193049);
+                for (com.vandorlabs.ui.DialogControl c : com.vandorlabs.ui.DialogWidgetPlacement.page(width,height).controls()) {
+                    switch(c.kind) {
+                        case FIELD: ForgeDialogWidgets.field(c,fontRenderer,100).drawTextBox(); break;
+                        case SLIDER: ForgeDialogWidgets.slider(c,0,10,5,"Level: ",i->{}).drawButton(mc,-1,-1,0); break;
+                        default: ForgeDialogWidgets.button(c).drawButton(mc,-1,-1,0); break;
+                    }
+                }
+                DialogHeader.logo(0,0,width,24);
+            }
+        };
+        probe.setWorldAndResolution(mc,427,240);
+        ImageIO.write(DialogRenderCapture.image(mc,probe,427,240),"png",new File(dir,"adapter.png"));
+        if("true".equals(System.getenv("VANDOR_DIALOG_WIDGETS_ONLY")))return;
         BlockPos at = mc.player.getPosition().up();
         GuiScreen prior = mc.currentScreen;
         Container container = mc.player.openContainer;
