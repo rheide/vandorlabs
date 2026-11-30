@@ -213,9 +213,15 @@ public final class NativeCopyScreenChecks {
                 for(var at:List.of(outputPos,outputPos.offset(groupStep))){
                     var screen=(NativeScreenEntity)world.getBlockEntity(at);
                     require(screen.getRedstoneChannels().equals(targetBank())&&screen.screenSettings().channelLevel()==12
-                        &&screen.localOutput()==0&&screen.screenSettings().primarySurface()==artwork&&!screen.visual().frames().displayFit
+                        &&screen.localOutput()==(family==ScreenFamily.CONSOLE?10:0)&&screen.screenSettings().primarySurface()==artwork&&!screen.visual().frames().displayFit
                         &&screen.getBlockState()==state()&&screen.family()==family
                         &&(!family.secondary||screen.screenSettings().secondarySurface()==artwork),"exact face, artwork and frame fit");
+                }
+                if (family==ScreenFamily.CONSOLE) {
+                    var row = output.controls(1).rows().getFirst();
+                    require(output.controls(1).enabled() && row.channels().equals(ChannelList.of(8751+SHIFT))
+                            && row.latchedLevel(8751+SHIFT)==10 && output.transmission().channels().equals(ChannelList.of(8750+SHIFT)),
+                            "copied slider channels, latch level and transmission increment");
                 }
                 require(supply.getItem(2).isEmpty() && ItemStack.matches(output.storedChip(), installedChip)
                         && ItemStack.matches(receiver(inputPos).storedChip(), installedChip), "one paid private chip at each physical reader");
@@ -261,10 +267,36 @@ public final class NativeCopyScreenChecks {
         return state.setValue(NativeScreenBlock.FACING,Direction.NORTH);
     }
 
+    static void configureRows(CompoundTag data) {
+        var bank = new CompoundTag();
+        bank.putBoolean("Local",true);
+        bank.putInt("Range",16);
+        bank.putIntArray("Channels",new int[]{8750});
+        var transmit = new CompoundTag();
+        transmit.put("main",bank);
+        data.getCompound("ForgeData").put(com.vandorlabs.redstone.TransmissionSettings.SETTINGS,transmit);
+        var row = new CompoundTag();
+        row.putString("Label","Cabin lights");
+        row.putBoolean("Slider",true);
+        row.putInt("Min",0);
+        row.putInt("Max",15);
+        row.putInt("Level",10);
+        row.putIntArray("Levels",new int[]{10});
+        row.putIntArray("LatchedChannels",new int[]{8751});
+        row.putIntArray("RedstoneChannels",new int[]{8751});
+        var rows = new net.minecraft.nbt.ListTag();
+        rows.add(row);
+        var panel = new CompoundTag();
+        panel.putBoolean("Enabled",true);
+        panel.put("Rows",rows);
+        data.put("RedstoneSecondary",panel);
+    }
+
     private static void screen(BlockPos pos){
         world.setBlockAndUpdate(pos,state());
         var tile=(NativeScreenEntity)world.getBlockEntity(pos);
         var data=tile.saveWithFullMetadata(world.registryAccess());
+        if (family == ScreenFamily.CONSOLE) configureRows(data);
         data.putIntArray("RedstoneChannels",sourceBank().toArray());
         data.putInt("PrimarySurfaceTexture",artwork);
         if(family.secondary)data.putInt("SecondarySurfaceTexture",artwork);

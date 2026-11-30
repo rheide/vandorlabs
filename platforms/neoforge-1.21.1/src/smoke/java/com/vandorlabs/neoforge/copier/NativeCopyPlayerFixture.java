@@ -102,6 +102,7 @@ public final class NativeCopyPlayerFixture {
             reader.put("InsertedToken",com.vandorlabs.neoforge.credentials.NativeCredentialItems.writeStack(chip,world.registryAccess()));
             data.put("ScreenChipReader",reader);
             data.putInt("PrimarySurfaceTexture",-4);
+            NativeCopyScreenChecks.configureRows(data);
             source.loadWithComponents(data,world.registryAccess());
         } else world.setBlockAndUpdate(INPUT.above(), Blocks.STONE.defaultBlockState());
         world.setBlockAndUpdate(SUPPLY, Blocks.CHEST.defaultBlockState());
@@ -152,7 +153,7 @@ public final class NativeCopyPlayerFixture {
             assertNavigationOwnership(world, false);
             stage = 6;
         } else if ((navigation() ? stage == 6 : stage == 3) && !tile.busy() && tile.status().equals("Copy complete")) {
-            require(tile.input() != null && tile.output() != null, "both pads remain claimed");
+            require(tile.input() != null && tile.output() != null, "both pads remain claimed, input=" + tile.input() + " output=" + tile.output() + " error=" + tile.error());
             if (navigation()) {
                 assertNavigationOwnership(world, true);
                 require(tablePublications == 2, "retry publishes the full output group once");

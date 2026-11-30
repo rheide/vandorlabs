@@ -60,7 +60,7 @@ final class NativeCopyTiles {
     static BlockEntity stage(ServerLevel world,NativeRawCell cell){
         if(cell.hasTile()){var raw=cell.tile();if(raw.contains("LootTable"))throw new IllegalArgumentException("Open loot containers before copying");}
         var tile=cell.stage(world,NativeCopyTiles::supported,NativeCopyTiles::same);
-        if(tile instanceof com.vandorlabs.neoforge.screen.NativeScreenEntity screen)NativeCopyScreens.requireStatic(screen,cell.tile());
+        if(tile instanceof com.vandorlabs.neoforge.screen.NativeScreenEntity screen)NativeCopyScreens.requireCopyable(screen,cell.tile());
         if(tile instanceof com.vandorlabs.neoforge.builders.NativeBuilderEntity builder&&(!builder.isEmpty()||builder.processing()||builder.connected()))
             throw new IllegalArgumentException("Empty and disconnect the idle builder before copying");
         if(tile instanceof com.vandorlabs.neoforge.builders.NativeBuilderPartEntity part&&part.inert())

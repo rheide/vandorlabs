@@ -15,7 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 
 /** Exact translation of closed, stationary Screen neighborhoods with no item or signal output authority. */
 final class NativeCopyScreens {
-    static void requireStatic(NativeScreenEntity screen,CompoundTag raw){
+    static void requireCopyable(NativeScreenEntity screen,CompoundTag raw){
         if(!NativeScreenOwnership.screenStorageInstallable(raw,true)
             ||!screen.storedChip().isEmpty()&&!com.vandorlabs.screen.ScreenChipMount.integrated(screen.family())
             ||opaque(raw,"ForgeCaps")||opaque(raw,"NeoForgeData")||opaque(raw,"neoforge:attachments")||opaque(raw,"components")
@@ -23,11 +23,8 @@ final class NativeCopyScreens {
             ||!raw.getCompound("ForgeData").getCompound(TransmissionSettings.SETTINGS).getAllKeys().equals(Set.of("main"))
             ||!raw.getCompound("ForgeData").getCompound(TransmissionSettings.SETTINGS).getCompound("main")
                 .getAllKeys().equals(Set.of("Range","Local","Channels"))
-            ||!screen.transmission().channels().isEmpty()
-            ||screen.getRedstoneChannels().isEmpty()&&screen.screenSettings().channelLevel()!=0
-            ||!screen.controls(0).rows().isEmpty()||!screen.controls(1).rows().isEmpty()
-            ||screen.controls(0).enabled()||screen.controls(1).enabled()){
-            throw new IllegalArgumentException("Screen contains credentials, a private surface, or channel controls");
+            ||screen.getRedstoneChannels().isEmpty()&&screen.screenSettings().channelLevel()!=0){
+            throw new IllegalArgumentException("Screen contains credentials outside an integrated reader or unrecognized saved settings");
         }
     }
 

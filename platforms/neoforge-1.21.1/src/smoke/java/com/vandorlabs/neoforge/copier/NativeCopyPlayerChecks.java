@@ -100,6 +100,7 @@ public final class NativeCopyPlayerChecks {
                 if (NativeCopyPlayerFixture.journal()) {
                     var output = NativeCopyPlayerFixture.console(mc.level,NativeCopyPlayerFixture.OUTPUT.above());
                     if (output == null || output.chipView() == null || output.chipView().journal == null) return;
+                    require(output.controls(1).enabled() && output.controls(1).rows().getFirst().label().equals("Cabin lights"), "copied Console shows the configured control row");
                     require(output.chipView().journal.title.equals("Flight log"), "new Console publishes copied journal");
                 } else if (!mc.level.getBlockState(NativeCopyPlayerFixture.OUTPUT.above()).is(Blocks.STONE)) return;
                 require(!tile.busy() && tile.error().isEmpty(), "completed Copy clears busy and error");

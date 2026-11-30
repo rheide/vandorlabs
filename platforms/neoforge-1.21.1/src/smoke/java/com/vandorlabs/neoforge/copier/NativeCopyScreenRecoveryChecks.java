@@ -86,6 +86,7 @@ public final class NativeCopyScreenRecoveryChecks {
                 var screen=screen(pos);
                 var raw=screen.saveWithFullMetadata(world.registryAccess());
                 raw.putIntArray("RedstoneChannels",SOURCE_BANK.toArray());
+                if (FAMILY == ScreenFamily.CONSOLE) NativeCopyScreenChecks.configureRows(raw);
                 if (FAMILY == ScreenFamily.CONSOLE && pos.equals(SOURCE)) {
                     var reader = new net.minecraft.nbt.CompoundTag();
                     reader.put("InsertedToken",com.vandorlabs.neoforge.credentials.NativeCredentialItems.writeStack(journal(),world.registryAccess()));
@@ -118,6 +119,11 @@ public final class NativeCopyScreenRecoveryChecks {
             if(!phase().equals("read")||copy.busy()||!receives(OUTPUT,OUTPUT_BANK,15))return;
             checkJournal(SOURCE,false);
             checkJournal(OUTPUT,false);
+            if (FAMILY == ScreenFamily.CONSOLE) {
+                var output = screen(OUTPUT);
+                require(output.localOutput()==10 && output.controls(1).rows().getFirst().latchedLevel(8788)==10
+                    && output.transmission().channels().equals(ChannelList.of(8787)), "cold row latch and shifted transmitter bank");
+            }
             require(receives(SOURCE,SOURCE_BANK,15)&&supplyCount()==1,"cold retry charges just two items; source bank remains exact");
             require(world.getEntitiesOfClass(ItemEntity.class,new AABB(ROOT).inflate(10)).isEmpty(),"zero duplicate items after cold retry");
             toggle(OUTPUT_BANK);
@@ -134,6 +140,7 @@ public final class NativeCopyScreenRecoveryChecks {
         require(screen(OUTPUT)!=null&&screen(OUTPUT.east())==null&&supplyCount()==1,
             "one output physically installed in memory after full survival withdrawal");
         checkJournal(OUTPUT,false);
+        require(screen(OUTPUT).localOutput()==0,"staged row has no local redstone output before publication");
         NativeRedstoneChannels.flush(world);
         require(NativeCellTransactions.reservedBy(world,header,OUTPUT)&&screen(OUTPUT).getRedstoneChannels().equals(OUTPUT_BANK)
             &&screen(OUTPUT).screenSettings().channelLevel()==0,"exact armed output bank withheld from receiver network");
