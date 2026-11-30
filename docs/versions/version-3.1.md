@@ -34,7 +34,11 @@ On a full-height NeoForge screen, each half can display its own instrument or up
 
 Choose **Fuel and Battery** in the Vehicle Status folder on a full or half display to see the combined Maxwell fuel and rack battery readings. [Display guide](../redstone-screen-controls.md#vehicle-fuel-and-battery)
 
-The [Forge mod compatibility chart](../mod-compatibility.md) lists which decorative blocks can be installed on a vehicle, rotated on a Turntable and digitized in the Tower. Industrial Renewal catwalks retain their configured rail openings, and their gates and hatches retain their position when the structure rotates.
+NeoForge cockpits offer **Vehicle Status** under **Displays → Artwork** and **Touch → Artwork**. Choose a different instrument for each half of a split monitor. [Cockpit guide](../cockpits.md)
+
+Yuushya Townscape on 1.21.1 supports dry building pieces such as asphalt, stone tables and curtains on vehicles and Turntables. Both halves of a hinged window door travel together with their floor. [Supported block families](../mod-compatibility.md)
+
+The [mod compatibility chart](../mod-compatibility.md) lists which decorative blocks can be installed on a vehicle, rotated on a Turntable and digitized in the Tower. Industrial Renewal catwalks retain their configured rail openings, and their gates and hatches retain their position when the structure rotates.
 
 The Turntable Controller is available by default in 1.21.1. Build a pad from Programmable Surfaces, set the scan height and turn captured blocks in quarter turns. Closed barrels rotate with their contents. Riders and loose items can cross chunk boundaries on a turning pad when the destination is ticking. [Native Turntable guide](../turntables.md#minecraft-1211)
 

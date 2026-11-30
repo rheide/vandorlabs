@@ -2,6 +2,7 @@ package com.vandorlabs.neoforge.seating;
 
 import com.vandorlabs.neoforge.seating.client.NativeCockpitScreen;
 import com.vandorlabs.ui.CockpitDialogLayout;
+import com.vandorlabs.screen.VehicleInstrument;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
 import net.minecraft.client.CameraType;
@@ -117,6 +118,7 @@ public final class NativeCockpitFrameClient {
             }
             case 2 -> {
                 if(owner==null||!block.complete(game.level,ROOT)||!player.getMainHandItem().isEmpty())return;
+                if(owner.cockpitTouch().settings(NativeCockpitTouch.CENTER).instrument()!=VehicleInstrument.STATUS)return;
                 check(owner.getBlockState().getValue(NativeSeatBlock.FACING)==Direction.NORTH,"source player-oriented formation");
                 for(int part=0;part<NativeCockpitGeometry.CELLS;part++){
                     var pos=ROOT.offset(NativeCockpitGeometry.offset(part,Direction.NORTH));
@@ -165,7 +167,17 @@ public final class NativeCockpitFrameClient {
             case 75 -> {
                 if(!(game.screen instanceof NativeCockpitScreen editor))return;
                 selectSurface(editor,3,CockpitDialogLayout.ARTWORK);
+                var picker=editor.activePicker();
+                picker.searchField().setValue("Vehicle Status");
+                for(var instrument:VehicleInstrument.CHOICES)
+                    check(picker.rows().contains(NativeCockpitSurfaceEdit.choice(instrument)),"cockpit folder includes "+instrument.label);
+                choose(editor,"Status",NativeCockpitSurfaceEdit.choice(VehicleInstrument.STATUS));
+                stage=90;
+            }
+            case 90 -> {
+                if(!(game.screen instanceof NativeCockpitScreen editor)||owner.cockpitTouch().settings(3).instrument()!=VehicleInstrument.STATUS)return;
                 control(editor,35,0);
+                choose(editor,"Compass (Half)",NativeCockpitSurfaceEdit.choice(VehicleInstrument.COMPASS));
                 screenshot="cockpit-editor-split-top.png";
                 stage=76;
             }
@@ -250,6 +262,19 @@ public final class NativeCockpitFrameClient {
             case 5 -> {
                 if(screenshot!=null)return;
                 game.options.setCameraType(CameraType.FIRST_PERSON);
+                var face=owner.cockpitTouch().surface(Direction.NORTH,3,0);
+                aim(game,Vec3.atLowerCornerOf(ROOT).add(face.topLeft()).add(face.right().scale(.5)).add(face.down().scale(.5)));
+                game.options.hideGui=true;
+                wait=ticks;stage=91;
+            }
+            case 91 -> {
+                if(ticks<wait+8)return;
+                screenshot="cockpit-vehicle-compass-seated.png";
+                stage=92;
+            }
+            case 92 -> {
+                if(screenshot!=null)return;
+                game.options.hideGui=false;
                 aimLift(game);
                 wait=ticks;stage=40;
             }

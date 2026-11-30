@@ -2,6 +2,9 @@
 
 ## 3.1.0
 
+- Both cockpit editors offer the same nine Vehicle Status choices on monitors, split monitors and touch panels. A newly placed NeoForge cockpit starts with Status on its center monitor.
+- On NeoForge 1.21.1, supported Yuushya Townscape building blocks travel on vehicles, rotate on Turntables and can be learned by the Synthesis Tower.
+
 - The NeoForge Maxwell Drive uses the Engine and Redstone pages from Forge. Programmable Screens have the same playback controls and Done button, and the Display Arm groups position and rotation into separate columns. Cockpit monitor setup includes independent upper and lower control rows.
 
 - On NeoForge, attach sections at a stop in Hover and separate independently powered sections without landing. A carrier can transport a parked craft on its deck, with the child’s controls and lift inactive until it returns to world blocks.

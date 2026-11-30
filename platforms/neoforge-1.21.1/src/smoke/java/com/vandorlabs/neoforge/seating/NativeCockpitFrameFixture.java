@@ -60,6 +60,8 @@ public final class NativeCockpitFrameFixture {
             }
         }
         level.removeBlock(obstructed,false);
+        com.vandorlabs.neoforge.vehicle.NativeCockpitInstrumentActionChecks.check(
+                NativeSeatBindings.BLOCKS.get(NativeSeatKind.COCKPIT).defaultBlockState(),level.registryAccess());
         actor.getInventory().setItem(1,new ItemStack(Items.DIAMOND_PICKAXE));
         actor.getInventory().setItem(2,new ItemStack(com.vandorlabs.neoforge.VandorLabsBootstrap.CONFIGURIZER.get()));
         actor.inventoryMenu.broadcastChanges();
@@ -86,6 +88,7 @@ public final class NativeCockpitFrameFixture {
             check(controls.splitsSurface(3)&&controls.surface(Direction.NORTH,bottom,0)!=null
                 &&splitRows.size()==1&&splitRows.getFirst().channels().isEmpty()
                 &&splitRows.getFirst().label().equals("Lower half"),"split artwork and rows reach the lower half only");
+            check(controls.settings(3).instrument()==com.vandorlabs.screen.VehicleInstrument.COMPASS,"split monitor keeps its selected compass");
             var display=controls.settings(2);
             var row=controls.controls(6).rows().getFirst();
             check(display.artwork()==NativeCockpitSurfaceEdit.BLACK&&display.channels().contains(DISPLAY_CHANNEL)&&controls.active(2)
@@ -96,6 +99,7 @@ public final class NativeCockpitFrameFixture {
             var copy=new NativeChairEntity(ROOT,owner.getBlockState());
             copy.loadWithComponents(saved,level.registryAccess());
             check(!copy.inert()&&copy.cockpitTouch().settings(2).equals(display)
+                &&copy.cockpitTouch().settings(3).equals(controls.settings(3))
                 &&copy.cockpitTouch().controls(6).rows().getFirst().equals(row)
                 &&copy.cockpitTouch().splitsSurface(3)&&copy.cockpitTouch().controls(bottom).rows().equals(splitRows),"independent surface configuration reloads");
             sawIndependent=true;
