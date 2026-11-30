@@ -2,6 +2,9 @@ package com.vandorlabs.neoforge.armor;
 
 import com.vandorlabs.animation.ScreenBehavior;
 import com.vandorlabs.neoforge.ModernFinishCatalog;
+import com.vandorlabs.neoforge.storage.NativeStorageAssets;
+import com.vandorlabs.neoforge.storage.NativeStorageBlock;
+import com.vandorlabs.neoforge.storage.NativeStorageEntity;
 import com.vandorlabs.neoforge.screen.NativeScreenBlock;
 import com.vandorlabs.neoforge.screen.NativeScreenEntity;
 import com.vandorlabs.neoforge.screen.NativeScreenPowerViews;
@@ -164,7 +167,7 @@ public final class NativeArmorWorldSampling {
 
     static boolean usesRendererArtwork(BlockState state) {
         var block = state.getBlock();
-        return block instanceof NativeLightBlock || block instanceof NativeProgrammableDoorBlock
+        return block instanceof NativeStorageBlock || block instanceof NativeLightBlock || block instanceof NativeProgrammableDoorBlock
                 || block instanceof NativeLargeDoorBlock || block instanceof NativeTrapdoorBlock
                 || block instanceof NativeFlatWallBlock || block instanceof NativeDiagonalWallBlock diagonal && !diagonal.isGlass()
                 || block instanceof NativeScreenBlock screen && screen.family() == ScreenFamily.SCREEN;
@@ -186,6 +189,13 @@ public final class NativeArmorWorldSampling {
             choice = visual.facing() == face
                     ? NativeLightArtwork.face(visual.settings().light(), visual.on() && visual.level() > 0)
                     : visual.housing().mainTexture;
+        } else if (tile instanceof NativeStorageEntity storage && !storage.inert()) {
+            var housing=storage.visual().appearance();
+            int local=ProgrammableBlock.localTextureFace(face,state.getValue(NativeStorageBlock.FACING));
+            boolean override=housing.facesEnabled && housing.face(local)>=0;
+            choice=ModernFinishCatalog.storedChoice(override?housing.face(local):housing.mainTexture);
+            var set=NativeStorageAssets.sets().get(choice);
+            if(set!=null)return (override?set.front():set.face(local)).id();
         } else if (tile instanceof NativeProgrammableDoorEntity door && !door.placementRecovery()) {
             var settings = door.settings();
             choice = settings.faceTexture() < 0 ? NativeArmorInventorySources.doorArtwork(settings.door()) : settings.faceTexture();

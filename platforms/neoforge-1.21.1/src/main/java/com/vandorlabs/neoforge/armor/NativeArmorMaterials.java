@@ -108,6 +108,9 @@ public final class NativeArmorMaterials {
     private static Map<String, ModernFinishCatalog.Entry> bySprite() {
         var result = new HashMap<String, ModernFinishCatalog.Entry>();
         for (var entry : ModernFinishCatalog.ENTRIES) result.putIfAbsent(entry.texture(), entry);
+        for(var face:com.vandorlabs.neoforge.storage.NativeStorageAssets.textures()){
+            result.putIfAbsent(face.id(),new ModernFinishCatalog.Entry(face.id(),face.id(),"Sampled",true,false,-1,face.id(),face.u(),face.v()));
+        }
         return Map.copyOf(result);
     }
 

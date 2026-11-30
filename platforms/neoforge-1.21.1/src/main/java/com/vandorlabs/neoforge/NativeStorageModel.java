@@ -19,7 +19,7 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 /** Source Storage cube faces. Workers consume scalar model data; vanilla performs ordinary side culling. */
 public final class NativeStorageModel extends BakedModelWrapper<BakedModel> {
  private static final int[] MESH_FACE={1,0,4,5,2,3};
- record Artwork(ProgrammableModel.MaterialSnapshot front,ProgrammableModel.MaterialSnapshot side,ProgrammableModel.MaterialSnapshot top){ProgrammableModel.MaterialSnapshot face(int local){return local==2?front:local<=1?top:side;}}
+ record Artwork(ProgrammableModel.MaterialSnapshot front,ProgrammableModel.MaterialSnapshot side,ProgrammableModel.MaterialSnapshot top){ProgrammableModel.MaterialSnapshot face(int local){return com.vandorlabs.render.StorageFaceArtwork.select(local,front,side,top);}}
  public static final class Bake {
   public static final int MESH_BUDGET=4*1024*1024;private static final int FACE_BYTES=512;
   private final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<ProgrammableModel.MaterialSnapshot> general;private final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<Artwork> artwork;

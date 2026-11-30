@@ -54,7 +54,7 @@ public final class NativeArmorClientCheck {
         if (player == null || game.gameMode == null || game.getOverlay() != null) return;
         require(++ticks < 1000, "timeout stage=" + stage + " mounted=" + standCase + " mode=" + game.gameMode.getPlayerMode()
             + " selected=" + player.getInventory().selected + " main=" + player.getMainHandItem()
-            + " offhand=" + player.getOffhandItem());
+            + " offhand=" + player.getOffhandItem() + " sample=" + NativeArmorItem.worldSample(player.getOffhandItem()));
         var offhand = player.getOffhandItem();
         switch (stage) {
             case 30 -> {
@@ -215,6 +215,19 @@ public final class NativeArmorClientCheck {
             case 43 -> {
                 if (!NativeArmorFixture.authoredScreenSprite().equals(NativeArmorItem.worldSample(offhand))) return;
                 System.out.println("[vandorlabs][armor] configured and original static Screen artwork samples PASS");
+                sampleFace(game,NativeArmorFixture.CABINET,Direction.EAST);
+                stage=44;
+            }
+            case 44, 45, 46 -> {
+                String face = stage == 44 ? "front" : stage == 45 ? "side" : "top";
+                String expected = "vandorlabs:blocks/storage/cabinet_" + face;
+                if (!expected.equals(NativeArmorItem.worldSample(offhand))) return;
+                if (stage < 46) {
+                    sampleFace(game, NativeArmorFixture.CABINET, stage == 44 ? Direction.NORTH : Direction.UP);
+                    stage++;
+                    return;
+                }
+                System.out.println("[vandorlabs][armor] rotated Storage front, side and top PASS");
                 sampleFace(game, NativeArmorFixture.CUBE, Direction.NORTH);
                 stage = 25;
             }

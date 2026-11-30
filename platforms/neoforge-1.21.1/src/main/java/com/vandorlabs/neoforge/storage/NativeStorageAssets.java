@@ -6,7 +6,7 @@ import java.util.*;
 /** Immutable authored Storage descriptors. No worlds, stacks or atlas objects are retained. */
 public final class NativeStorageAssets {
  public record Texture(String id,int width,int height,int canvas,float u,float v){}
- public record Artwork(int choice,Texture front,Texture side,Texture top) {public Texture face(int local){return local==2?front:local<=1?top:side;}}
+ public record Artwork(int choice,Texture front,Texture side,Texture top) {public Texture face(int local){return com.vandorlabs.render.StorageFaceArtwork.select(local,front,side,top);}}
  private record Data(List<Texture> textures,Map<Integer,Artwork> sets,Map<Integer,ModernFinishCatalog.Entry> presentation){}
  private static final class Holder {static final Data DATA=load();}
  private NativeStorageAssets(){}

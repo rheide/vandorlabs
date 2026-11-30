@@ -71,6 +71,7 @@ public final class NativeArmorFixture {
     static final int CUBE_SLOT = 1, DOOR_SLOT = 2, INVALID_SLOT = 3;
     static final BlockPos LOG = new BlockPos(2, 79, 0), CUBE = new BlockPos(2, 79, 1);
     static final String LOG_TOP = "minecraft:block/oak_log_top", LOG_SIDE = "minecraft:block/oak_log";
+    static final BlockPos CABINET=new BlockPos(1,79,-1);
     static final BlockPos DEFAULT_SCREEN = new BlockPos(-3, 79, -1);
     static final BlockPos STATIC_SCREEN = new BlockPos(-2, 79, -1), GENERATED_SCREEN = new BlockPos(-2, 79, -2);
     static final BlockPos WALL = new BlockPos(1, 79, 2), DIAGONAL_WALL = new BlockPos(2, 79, 2);
@@ -119,6 +120,8 @@ public final class NativeArmorFixture {
         player.teleportTo(0.5, 79, 0.5);
         var world = player.serverLevel();
         world.setBlock(player.blockPosition().below(), Blocks.STONE.defaultBlockState(), 3);
+        world.setBlockAndUpdate(CABINET,com.vandorlabs.neoforge.storage.NativeStorageRegistrations.BLOCK.get().defaultBlockState()
+                .setValue(com.vandorlabs.neoforge.storage.NativeStorageBlock.FACING,Direction.EAST));
         world.setBlock(LOG, Blocks.OAK_LOG.defaultBlockState(), 3);
         world.setBlock(CUBE, VandorLabsBootstrap.PROGRAMMABLE_BLOCK.get().defaultBlockState()
             .setValue(ProgrammableBlock.FACING, Direction.EAST), 3);

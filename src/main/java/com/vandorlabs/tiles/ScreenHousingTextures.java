@@ -113,9 +113,10 @@ public final class ScreenHousingTextures {
     }
     /** Storage sets use their front as the ordinary shared material thumbnail. */
     public static String storageTexture(int choice, net.minecraft.util.EnumFacing localFace) {
-        if(localFace==net.minecraft.util.EnumFacing.NORTH)return texture(choice);
-        String selected=(localFace.getAxis()==net.minecraft.util.EnumFacing.Axis.Y?STORAGE_TOP:STORAGE_SIDE)[textureIndex(choice)];
-        return selected==null?texture(choice):selected;
+        int index=textureIndex(choice);
+        String front=texture(choice);
+        String selected=com.vandorlabs.render.StorageFaceArtwork.select(localFace.getIndex(),front,STORAGE_SIDE[index],STORAGE_TOP[index]);
+        return selected==null?front:selected;
     }
     public static boolean isDoor(int choice){if(CustomBlockMaterials.isCustom(choice))return com.vandorlabs.VandorLabs.proxy!=null && com.vandorlabs.VandorLabs.proxy.customDoor(choice);com.google.gson.JsonObject e=entry(choice);return e!=null && e.has("design");}
     public static int doorIndex(int design,int detail){
