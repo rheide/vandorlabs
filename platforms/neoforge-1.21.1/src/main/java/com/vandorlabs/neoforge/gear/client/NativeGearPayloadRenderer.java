@@ -24,7 +24,7 @@ import org.joml.Matrix4f;
 @net.neoforged.fml.common.EventBusSubscriber(modid="vandorlabs",value=net.neoforged.api.distmarker.Dist.CLIENT)
 public final class NativeGearPayloadRenderer {
     private static final int LIMIT=16*1024*1024,QUAD_LIMIT=8*1024*1024;
-    private record Key(BlockState state,CompoundTag projection){}
+    private record Key(BlockState state,BlockPos tileOffset,CompoundTag projection){}
     private record Cell(BlockPos offset,Palette palette){}
     private record Header(List<Cell> cells,int bytes){}
     // Values contain the public cells/projections, never the weak header key or its private source snapshot.
@@ -36,7 +36,7 @@ public final class NativeGearPayloadRenderer {
     private static Header build(Level level,BlockPos context,NativeGearPayloadView view){
         var mc=Minecraft.getInstance();var palettes=new HashMap<Key,Palette>();var cells=new ArrayList<Cell>(view.cells().size());int bytes=512+view.cells().size()*64,quadBytes=0;
         for(var cell:view.cells()){
-            var key=new Key(cell.state(),cell.projection());var palette=palettes.get(key);
+            var key=new Key(cell.state(),cell.state().hasBlockEntity()?cell.source():null,cell.projection());var palette=palettes.get(key);
             if(palette==null){
                 palette=NativeSnapshotPalette.build(level,context.offset(cell.source()),cell.state(),key.projection,QUAD_LIMIT-quadBytes);
                 quadBytes=Math.addExact(quadBytes,palette.quadBytes());bytes=Math.addExact(bytes,palette.retainedBytes()-palette.quadBytes());palettes.put(key,palette);
@@ -59,7 +59,18 @@ public final class NativeGearPayloadRenderer {
         for(var cell:header.cells){var palette=cell.palette;poses.pushPose();poses.translate(cell.offset.getX(),cell.offset.getY(),cell.offset.getZ());
             if(palette.fallback())mc.getBlockRenderer().renderSingleBlock(palette.state(),poses,buffers,light,overlay,palette.data(),null);
             else for(var layer:palette.layers()){var buffer=buffers.getBuffer(layer.type());for(var quad:layer.quads()){int color=quad.isTinted()?mc.getBlockColors().getColor(palette.state(),level,context.offset(cell.offset),quad.getTintIndex()):0xffffff;var normal=transform.vector(quad.getDirection().getStepX(),quad.getDirection().getStepY(),quad.getDirection().getStepZ());float shade=quad.isShade()?(float)(normal.x*normal.x*.6+normal.y*normal.y*(normal.y>0?1:.5)+normal.z*normal.z*.8):1;buffer.putBulkData(poses.last(),quad,(color>>16&255)/255F*shade,(color>>8&255)/255F*shade,(color&255)/255F*shade,1,light,overlay);}}
-            if(palette.tile()!=null&&mc.getBlockEntityRenderDispatcher().getRenderer(palette.tile())!=null)mc.getBlockEntityRenderDispatcher().render(palette.tile(),partial,poses,buffers);
+            if (palette.tile() != null) {
+                var renderer = mc.getBlockEntityRenderDispatcher().getRenderer(palette.tile());
+                if (renderer != null) {
+                    if (root.getLevel() == null) {
+                        // The parent vehicle was culled at its current position. The detached
+                        // visual tile still has the position where this mesh was first baked.
+                        renderer.render(palette.tile(), partial, poses, buffers, light, overlay);
+                    } else {
+                        mc.getBlockEntityRenderDispatcher().render(palette.tile(), partial, poses, buffers);
+                    }
+                }
+            }
             poses.popPose();
         }
         poses.popPose();
