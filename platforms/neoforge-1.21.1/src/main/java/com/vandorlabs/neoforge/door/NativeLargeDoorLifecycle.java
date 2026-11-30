@@ -104,9 +104,25 @@ public final class NativeLargeDoorLifecycle {
         }
     }
     public static void neighbor(Level level,BlockPos pos,NativeLargeDoorBlock block){
-        if(level.isClientSide||removing(level)||NativeLargeDoorPlacement.mutating(level,pos))return;var root=root(level,pos);if(root==null){if(level.getBlockEntity(pos) instanceof NativeLargeDoorEntity part&&loaded(level,part.anchorPos()))level.removeBlock(pos,false);return;}
-        BlockPos anchor=root.getBlockPos();Direction face=root.getBlockState().getValue(NativeLargeDoorBlock.FACING);for(int x=0;x<3;x++)for(int y=-1;y<3;y++)if(!loaded(level,cell(anchor,face,root.isHorizontal(),x,y)))return;
-        if(!complete(level,root)||!supported(level,anchor,face,root.isHorizontal())){if(!com.vandorlabs.neoforge.ramp.NativeRampHeldOwners.blocked(level,anchor))level.destroyBlock(anchor,true);return;}root.localInputChanged();
+        check(level,pos,block,false);
+    }
+
+    static void check(Level level,BlockPos pos,NativeLargeDoorBlock block,boolean settled){
+        if(level.isClientSide||removing(level)||NativeLargeDoorPlacement.mutating(level,pos))return;
+        var root=root(level,pos);
+        if(root==null){
+            if(level.getBlockEntity(pos) instanceof NativeLargeDoorEntity part&&loaded(level,part.anchorPos())){
+                if(settled)level.removeBlock(pos,false);else level.scheduleTick(pos,block,2);
+            }
+            return;
+        }
+        BlockPos anchor=root.getBlockPos();
+        Direction face=root.getBlockState().getValue(NativeLargeDoorBlock.FACING);
+        for(int x=0;x<3;x++)for(int y=-1;y<3;y++)if(!loaded(level,cell(anchor,face,root.isHorizontal(),x,y)))return;
+        if(!complete(level,root)||!supported(level,anchor,face,root.isHorizontal())){
+            if(!settled)level.scheduleTick(anchor,block,2);
+            else if(!com.vandorlabs.neoforge.ramp.NativeRampHeldOwners.blocked(level,anchor))level.destroyBlock(anchor,true);
+        }else if(!settled)root.localInputChanged();
     }
     /** Shared structural state after every physical owner has passed loaded and transfer-hold checks. */
     public static boolean setState(Level level,NativeLargeDoorEntity root,boolean powered,boolean open){

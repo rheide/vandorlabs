@@ -30,6 +30,22 @@ public final class LargeDoorJoinChecks {
     private static final Direction FACE=Direction.SOUTH;
     private static ServerLevel pendingRead;
     private static int readTicks;
+    private static final BlockPos PASTE=WALL.offset(-6,6,0),ORPHAN=PASTE.west(5);
+    private static ServerLevel pasteWorld;
+    private static int pasteTicks;
+    private static void pasteCell(ServerLevel world,BlockPos anchor,int column,int row){
+        var pos=NativeLargeDoorLifecycle.cell(anchor,FACE,false,column,row);
+        var block=NativeLargeDoorRegistrations.BLOCK.get();
+        world.setBlockAndUpdate(pos,block.defaultBlockState().setValue(NativeLargeDoorBlock.FACING,FACE));
+        ((NativeLargeDoorEntity)world.getBlockEntity(pos)).assign(anchor);
+        NativeLargeDoorLifecycle.neighbor(world,pos,block);
+    }
+    private static void beginPaste(ServerLevel world){
+        for(int x=0;x<3;x++)world.setBlockAndUpdate(NativeLargeDoorLifecycle.cell(PASTE,FACE,false,x,-1),Blocks.STONE.defaultBlockState());
+        pasteCell(world,PASTE,1,1);pasteCell(world,PASTE,0,0);pasteCell(world,ORPHAN,0,0);
+        need(world.getBlockEntity(PASTE)!=null&&world.getBlockEntity(ORPHAN)!=null,"incomplete copies survive the initial neighbor notifications");
+        pasteWorld=world;
+    }
     private static final class Actor extends FakePlayer {
         BlockPos denied;
         Actor(ServerLevel level){super(level,new GameProfile(new UUID(0,531), "LargeDoorJoinTest"));}
@@ -57,11 +73,22 @@ public final class LargeDoorJoinChecks {
         }
         if(phase.equals("write"))opposite(level,actor);
         if(phase.equals("write"))clicks(level,actor);
-        if(phase.equals("write"))finish(level,"write");
+        if(phase.equals("write"))beginPaste(level);
         else pendingRead=level;
     }
 
     @SubscribeEvent public static void tick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event){
+        if(pasteWorld!=null){
+            if(++pasteTicks==1)for(int x=0;x<3;x++)for(int y=0;y<3;y++){
+                if((x!=0||y!=0)&&(x!=1||y!=1))pasteCell(pasteWorld,PASTE,x,y);
+            }
+            if(pasteTicks>=6){
+                need(NativeLargeDoorLifecycle.complete(pasteWorld,owner(pasteWorld,PASTE)),"completed region paste remains a whole door");
+                need(pasteWorld.isEmptyBlock(ORPHAN),"genuinely incomplete paste is removed");
+                var finished=pasteWorld;pasteWorld=null;finish(finished,"write");
+            }
+            return;
+        }
         var level=pendingRead;
         if(level==null||event.getServer()!=level.getServer()||++readTicks<6)return;
         pendingRead=null;

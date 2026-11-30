@@ -57,6 +57,9 @@ public class NativeLargeDoorBlock extends BaseEntityBlock implements SimpleWater
     @Override protected RenderShape getRenderShape(BlockState state){return RenderShape.MODEL;}
     @Override protected VoxelShape getShape(BlockState state,BlockGetter getter,BlockPos pos,CollisionContext context){return getter instanceof Level level?largeShape(level,pos,false):Shapes.empty();}
     @Override protected VoxelShape getCollisionShape(BlockState state,BlockGetter getter,BlockPos pos,CollisionContext context){return getter instanceof Level level?largeShape(level,pos,true):Shapes.empty();}
+    @Override protected void tick(BlockState state,net.minecraft.server.level.ServerLevel world,BlockPos pos,net.minecraft.util.RandomSource random){
+        NativeLargeDoorLifecycle.check(world,pos,this,true);
+    }
     @Override protected void neighborChanged(BlockState state,Level level,BlockPos pos,Block changed,BlockPos from,boolean moving){com.vandorlabs.neoforge.fluid.NativeFluidWorld.queueAt(level,pos);NativeLargeDoorLifecycle.neighbor(level,pos,this);}
     @Override public BlockState playerWillDestroy(Level level,BlockPos pos,BlockState state,Player player){if(!level.isClientSide){var root=NativeLargeDoorLifecycle.root(level,pos);if(root!=null){var drop=root.attachOpaqueCredentialRecovery(new ItemStack(canonical.get()));if(level.getBlockEntity(pos) instanceof NativeLargeDoorEntity clicked)clicked.prepareRemovalDrop(player.isCreative()?ItemStack.EMPTY:drop);root.prepareCreativeRecoveryDrop((player.isCreative()||!state.canHarvestBlock(level,pos,player))&&!root.opaqueCredentialRecovery().isEmpty()?drop:ItemStack.EMPTY);}}return super.playerWillDestroy(level,pos,state,player);}
     @Override protected void onRemove(BlockState state,Level level,BlockPos pos,BlockState next,boolean moving){if(!state.is(next.getBlock()))NativeLargeDoorLifecycle.removed(level,pos,state,this);super.onRemove(state,level,pos,next,moving);}
