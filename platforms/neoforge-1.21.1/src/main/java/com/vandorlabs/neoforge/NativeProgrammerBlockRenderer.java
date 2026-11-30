@@ -22,11 +22,24 @@ public final class NativeProgrammerBlockRenderer implements BlockEntityRenderer<
  private NativeProgrammerBake observed;
  private NativeFlatWallModel.Bake observedMaterials;
  private NativeProgrammerJournalRenderer journal;
+ private NativeProgrammerVehicleRenderer vehicle;
  public NativeProgrammerBlockRenderer(BlockEntityRendererProvider.Context context){INSTANCES.add(this);}
- public void clear(){if(journal!=null)journal.clear();journal=null;observed=null;observedMaterials=null;}
+ public void clear(){if(journal!=null)journal.clear();journal=null;vehicle=null;observed=null;observedMaterials=null;}
  @Override public void render(NativeProgrammerEntity owner,float partial,PoseStack poses,MultiBufferSource buffers,int passedLight,int overlay){com.mojang.blaze3d.systems.RenderSystem.assertOnRenderThread();var bake=NativeProgrammerResources.currentBake();var visual=owner.visual();if(bake==null||visual.inert()||owner.isRemoved()||owner.getLevel()==null||!(owner.getBlockState().getBlock() instanceof NativeProgrammerBlock)||owner.getBlockState().getValue(NativeProgrammerBlock.PART)!=0)return;Direction face=owner.getBlockState().getValue(NativeProgrammerBlock.FACING);var layout=NativeProgrammerLayout.of(face);var materials=NativePanelPlaybackRenderer.currentBake();if(observed!=bake||observedMaterials!=materials){clear();observed=bake;observedMaterials=materials;}int light=passedLight;var sample=scratch.sample.setWithOffset(owner.getBlockPos(),layout.originX(),1,layout.originZ());if(owner.getLevel().hasChunkAt(sample))light=LevelRenderer.getLightColor(owner.getLevel(),sample);NativeProgrammerMesh.emit(bake,visual.status(),face,0,poses.last(),buffers.getBuffer(NativePanelPlaybackRenderer.frameRenderType()),layout.originX(),0,layout.originZ(),light,overlay,1);
   for(int slot=0;slot<Math.min(3,visual.slots().size());slot++){var token=visual.slots().get(slot);if(token.kind()<1||token.kind()>2||token.company()<0||token.company()>6)continue;var target=scratch.poses;target.last().pose().set(poses.last().pose());target.last().normal().set(poses.last().normal());NativeProgrammerDockFrame.apply(face,slot,token.kind()==2,target);Minecraft.getInstance().getItemRenderer().renderStatic(Tokens.VALUES[token.kind()-1][token.company()],ItemDisplayContext.FIXED,light,OverlayTexture.NO_OVERLAY,target,buffers,owner.getLevel(),0);}
-  if(visual.journal()!=null){if(journal==null){if(materials!=null)journal=new NativeProgrammerJournalRenderer(Minecraft.getInstance().font,materials);}if(journal!=null){var target=scratch.poses;target.last().pose().set(poses.last().pose());target.last().normal().set(poses.last().normal());target.translate(layout.originX(),0,layout.originZ());journal.render(visual.journal(),face,target,buffers);}}
+  String name=owner.vehiclePreviewName();
+  if(name==null&&visual.journal()==null)return;
+  var target=scratch.poses;
+  target.last().pose().set(poses.last().pose());
+  target.last().normal().set(poses.last().normal());
+  target.translate(layout.originX(),0,layout.originZ());
+  if(name!=null){
+      if(vehicle==null)vehicle=new NativeProgrammerVehicleRenderer(Minecraft.getInstance().font);
+      vehicle.render(owner.vehiclePreview(),name,owner.vehiclePreviewCompany(),face,target,buffers);
+  }else if(materials!=null){
+      if(journal==null)journal=new NativeProgrammerJournalRenderer(Minecraft.getInstance().font,materials);
+      journal.render(visual.journal(),face,target,buffers);
+  }
  }
  @Override public boolean shouldRenderOffScreen(NativeProgrammerEntity owner){return true;}
  @Override public int getViewDistance(){return 64;}

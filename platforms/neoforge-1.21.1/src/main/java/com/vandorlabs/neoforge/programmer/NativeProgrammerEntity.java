@@ -35,13 +35,16 @@ public class NativeProgrammerEntity extends BlockEntity implements Container {
  private volatile Visual visual;
  private com.vandorlabs.vehicle.VehiclePreviewShape vehicleShape;
  private String previewName;
+ private int previewCompany;
  public com.vandorlabs.vehicle.VehiclePreviewShape vehiclePreview(){return inert ? null : vehicleShape;}
  public String vehiclePreviewName(){return inert ? null : previewName;}
+ public int vehiclePreviewCompany(){return previewCompany;}
  private void updateVehiclePreview() {
   ItemStack chip = service.localItem(1);
   if (!com.vandorlabs.neoforge.screen.NativeChipJournal.vehicle(chip)) chip = service.localItem(2);
   vehicleShape = com.vandorlabs.neoforge.screen.NativeChipJournal.vehiclePreview(chip);
   previewName = com.vandorlabs.neoforge.screen.NativeChipJournal.vehicleName(chip);
+  previewCompany = previewName==null ? 0 : NativeCredentialItems.company(chip);
  }
  private NativeProgrammerJournalView journal;private boolean journalDirty=true;
  public NativeProgrammerEntity(BlockEntityType<?> type,BlockPos pos,BlockState state){super(type,pos,state);service=new NativeProgrammerService(new NativeProgrammerService.Host(){public boolean current(){return NativeProgrammerEntity.this.current();}public boolean removing(){return removalAccess();}public void changed(boolean full){if(full)journalDirty=true;publish(full);}});visual=emptyVisual(false,0);}
@@ -86,6 +89,8 @@ public class NativeProgrammerEntity extends BlockEntity implements Container {
  @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registries){if(inert||projectionOnly){NativePlatformComponents.clearForInertSave(this);tag.merge(original.copy());return;}super.saveAdditional(tag,registries);tag.merge(retained.copy());service.writeKnownInto(tag,registries);}
  private void readProjection(CompoundTag tag){if(tag.getBoolean("PhaseOnly")){readPhase(tag);return;}var kinds=tag.getIntArray("Kinds");var companies=tag.getIntArray("Companies");int status=tag.getInt("Status");long sequence=tag.getLong("Sequence");if(sequence<visual.sequence())return;try{if(tag.getInt("ProgrammerProjectionVersion")!=1||kinds.length!=3||companies.length!=3||status<0||status>=ProgrammerStatus.values().length)throw new IllegalArgumentException("Programmer projection bounds");var slots=new ArrayList<SlotVisual>(3);boolean failed=tag.getBoolean("Inert")||level instanceof ServerLevel;for(int slot=0;slot<3;slot++){if(kinds[slot]<0||kinds[slot]>2||kinds[slot]==0&&companies[slot]!=-1||kinds[slot]!=0&&(companies[slot]<0||companies[slot]>6)||failed&&kinds[slot]!=0)throw new IllegalArgumentException("Programmer projection credential");slots.add(new SlotVisual(kinds[slot],companies[slot]));}service.reset();projectionOnly=true;inert=failed;original=tag.copy();
  previewName=tag.contains("VehicleName",Tag.TAG_STRING)?com.vandorlabs.programmer.JournalText.bounded(tag.getString("VehicleName"),40):null;
+ int company=tag.getInt("VehicleCompany");
+ previewCompany=previewName!=null&&company>=0&&company<=6?company:0;
  int[] shape=tag.getIntArray("VehicleShape");
  vehicleShape=previewName!=null && shape.length==com.vandorlabs.vehicle.VehiclePreviewShape.WORDS?new com.vandorlabs.vehicle.VehiclePreviewShape(shape):null;
  var draft=NativeProgrammerDraft.empty();if(tag.contains("Draft")){if(!(tag.get("Draft") instanceof CompoundTag edit)||!edit.contains("Title",Tag.TAG_STRING)||edit.getString("Title").length()>40||!(edit.get("Pages") instanceof ListTag pages)||pages.size()!=8||pages.getElementType()!=Tag.TAG_STRING)throw new IllegalArgumentException("Programmer draft projection bounds");for(int page=0;page<8;page++)if(pages.getString(page).length()>512)throw new IllegalArgumentException("Programmer projected page bounds");draft=NativeProgrammerDraft.read(edit,kinds[1]==2);if(!draft.available())throw new IllegalArgumentException("Invalid Programmer draft projection");}NativeProgrammerJournalView view=null;if(tag.contains("Journal")){if(!(tag.get("Journal") instanceof CompoundTag text))throw new IllegalArgumentException("Programmer journal projection type");view=NativeProgrammerJournalView.read(text);if(failed||view.journal.source.equals("Input")&&(kinds[1]!=2||!draft.journal())||view.journal.source.equals("Output")&&kinds[2]!=2)throw new IllegalArgumentException("Programmer journal projection owner");var previous=visual.journal();if(previous!=null&&previous.journal.key.equals(view.journal.key))view=previous.withPage(view.page);}visual=new Visual(facing(),ProgrammerStatus.values()[status],failed,slots,sequence,failed?NativeProgrammerDraft.empty():draft,view);}catch(RuntimeException failure){projectionOnly=true;inert=true;original=tag.copy();service.reset();visual=emptyVisual(true,sequence);}}
@@ -99,7 +104,7 @@ public class NativeProgrammerEntity extends BlockEntity implements Container {
  }
  private CompoundTag phaseTag(){var current=visual;var tag=new CompoundTag();tag.putBoolean("ProgrammerProjection",true);tag.putInt("ProgrammerProjectionVersion",1);tag.putBoolean("PhaseOnly",true);tag.putInt("Status",current.status().ordinal());tag.putLong("Sequence",current.sequence());tag.putInt("JournalDisplayPage",current.journal()==null?0:current.journal().page);return tag;}
  @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries){var current=visual;var tag=new CompoundTag();tag.putBoolean("ProgrammerProjection",true);tag.putInt("ProgrammerProjectionVersion",1);tag.putBoolean("Inert",current.inert());tag.putInt("Status",current.status().ordinal());tag.putLong("Sequence",current.sequence());var kinds=new int[3];var companies=new int[3];for(int slot=0;slot<3;slot++){kinds[slot]=current.slots().get(slot).kind();companies[slot]=current.slots().get(slot).company();}tag.putIntArray("Kinds",kinds);tag.putIntArray("Companies",companies);var draft=new CompoundTag();current.draft().write(draft);tag.put("Draft",draft);if(current.journal()!=null)tag.put("Journal",current.journal().write());
- if(vehiclePreviewName()!=null){tag.putString("VehicleName",previewName);if(vehicleShape!=null)tag.putIntArray("VehicleShape",vehicleShape.words());}
+ if(vehiclePreviewName()!=null){tag.putString("VehicleName",previewName);tag.putInt("VehicleCompany",previewCompany);if(vehicleShape!=null)tag.putIntArray("VehicleShape",vehicleShape.words());}
  return tag;}
  @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this,(owner,registries)->{var tag=pendingFull||inert?getUpdateTag(registries):phaseTag();pendingFull=false;return tag;});}
  @Override public void saveToItem(ItemStack stack,HolderLookup.Provider registries){stack.remove(DataComponents.BLOCK_ENTITY_DATA);}

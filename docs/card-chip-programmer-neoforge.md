@@ -26,6 +26,8 @@ For an Access Card, choose the company through the inserted Master and click **P
 
 The large screen shows the Input Journal draft, or the committed Output Journal when no Input draft is selected. Previous and Next on that screen only change the displayed view. Long entries continue across views without changing the saved text.
 
+A written Vehicle Chip in Input shows its name and a rotating silhouette in the dialog’s **Vehicle** tab. The physical screen previews the Vehicle Chip in Input, or the one in Output when Input contains no Vehicle Chip. A blank Vehicle Chip shows its label with an empty preview.
+
 ## Dismantle and recover
 
 Breaking any occupied cell removes the complete console. Its three physical items are released separately and exactly once; ordinary picked or dropped Programmer items contain no copy of that inventory. The original member-break and tool behavior is retained.
