@@ -185,6 +185,8 @@ final class NativeVehicleCouplings {
             var state = cell.state;
             for (var part : NativeVehicleStructure.requiredParts(at, state, cell.tile()))
                 if (cells.containsKey(part) && seen.add(part)) queue.add(part);
+            for (var part : NativeVehicleArms.columnLinks(cell))
+                if (cells.containsKey(part) && seen.add(part)) queue.add(part);
             for (var part : NativeVehicleCanopies.links(cell, false))
                 if (cells.containsKey(part) && seen.add(part)) queue.add(part);
             if (NativeVehicleCanopies.helper(cell)) continue;

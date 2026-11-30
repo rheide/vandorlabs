@@ -5,7 +5,9 @@ import com.vandorlabs.gear.core.ArmResource;
 import com.vandorlabs.gear.core.GearMotion;
 import com.vandorlabs.gear.core.GearTopology;
 import com.vandorlabs.neoforge.gear.*;
+import com.vandorlabs.neoforge.seating.NativeCarriedSeat;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
+import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
 import com.vandorlabs.redstone.ChannelList;
 import java.util.*;
 import net.minecraft.core.BlockPos;
@@ -14,11 +16,12 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.IntArrayTag;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
-/** Detached, independently mounted columns. Endpoints stay owned by the hull, including while the arm moves. */
+/** Detached native columns and their exclusively owned moving attachments. */
 final class NativeVehicleArms {
     private static final int DYNAMIC_BYTES = 256;
     private static final int MAX_ROOTS = 32;
@@ -33,21 +36,16 @@ final class NativeVehicleArms {
     private final Map<BlockPos, NativeRawCell> hull;
     private int revision, collisionRevision = -1;
     private List<AABB> collision = List.of();
+    private Map<BlockPos, List<AABB>> collisionByRoot = Map.of();
 
     NativeVehicleArms(Map<BlockPos, NativeRawCell> hull, HolderLookup.Provider registries) {
         this.hull = hull;
         var values = new ArrayList<Arm>();
         for (var cell : hull.values()) {
-            if (!(cell.state.getBlock() instanceof NativeGearBlock block)) continue;
+            if (!block(cell.state)) continue;
             var raw = cell.tile();
             if (!raw.getBoolean("GearController")) continue;
-            if (!(block.newBlockEntity(cell.pos, cell.state) instanceof NativeGearEntity detached)) {
-                throw new IllegalArgumentException("Missing carried Arm factory");
-            }
-            detached.loadWithComponents(raw, registries);
-            if (detached.inert() || !detached.controller() || !detached.canTransferResources() || detached.ownsCaptured()) {
-                throw new IllegalArgumentException("Invalid native carried Arm owner");
-            }
+            var detached = NativeCarriedArmOwnership.detached(cell, registries);
             values.add(new Arm(cell, detached, raw));
         }
         values.sort(Comparator.comparing(a -> a.cell.pos));
@@ -65,26 +63,45 @@ final class NativeVehicleArms {
             || block.definition().kind == NativeGearDefinition.Kind.MOUNT);
     }
 
-    static CompoundTag appearance(CompoundTag raw) {
+    static final String PUBLIC_VIEW = "CarriedArmView";
+
+    static CompoundTag appearance(BlockPos pos, BlockState state, CompoundTag raw, HolderLookup.Provider registries) {
         var result = new CompoundTag();
         for (var key : APPEARANCE) if (raw.contains(key)) result.put(key, raw.get(key).copy());
+        if (raw.contains(NativeCarriedArmOwnership.PAYLOAD)) {
+            var detached = NativeCarriedArmOwnership.detached(
+                new NativeRawCell(pos, state, raw, NativeVehicleStructure.LIMITS.tileBytes()), registries);
+            if (detached.payloadView() != null) result.put(PUBLIC_VIEW, detached.payloadView().write());
+        } else if (raw.contains(PUBLIC_VIEW, Tag.TAG_COMPOUND)) {
+            var view = NativeGearPayloadView.read(raw.getCompound(PUBLIC_VIEW), registries);
+            if (!raw.getBoolean("GearController") || view.materialized())
+                throw new IllegalArgumentException("Invalid carried Arm appearance owner");
+            result.put(PUBLIC_VIEW, view.write());
+        }
         return result;
     }
 
-    static void validate(Map<BlockPos, NativeRawCell> hull) {
+    static void validate(Map<BlockPos, NativeRawCell> hull, HolderLookup.Provider registries) {
         var members = new HashSet<BlockPos>();
         var roots = new ArrayList<NativeRawCell>();
         var owners = new HashSet<UUID>();
+        var payloadOwners = new HashSet<UUID>();
+        int owned = hull.size();
         for (var cell : hull.values()) {
             if (!block(cell.state)) continue;
             var raw = cell.tile();
             if (raw == null || !raw.hasUUID("NativeGearIdentity") || !owners.add(raw.getUUID("NativeGearIdentity"))
                 || !raw.contains("GearOwnerOffset", Tag.TAG_LONG) || !raw.contains("ArmMountDirection", Tag.TAG_STRING)
-                || raw.getBoolean("NativeGearInert") || raw.getBoolean("ArmAdjustingStart") || raw.contains("NativeGearPayload")
-                || raw.contains("ArmPayload") || raw.contains("ArmStoredSections") || raw.contains("NativeGearStoredSections")) {
-                throw new IllegalArgumentException("Carry only Arm assemblies without payload or hidden sections");
+                || raw.getBoolean("NativeGearInert") || raw.getBoolean("ArmAdjustingStart")
+                || raw.contains("ArmPayload") || raw.contains("ArmStoredSections") || raw.contains(PUBLIC_VIEW)) {
+                throw new IllegalArgumentException("Invalid carried Arm or retained ownership format");
             }
-            if (raw.getBoolean("GearController")) roots.add(cell); else members.add(cell.pos);
+            if (raw.getBoolean("GearController")) roots.add(cell);
+            else {
+                if (raw.contains(NativeCarriedArmOwnership.PAYLOAD) || raw.contains(NativeCarriedArmOwnership.SECTIONS))
+                    throw new IllegalArgumentException("Only the carried Arm root owns payload or hidden sections");
+                members.add(cell.pos);
+            }
         }
         if (roots.size() > MAX_ROOTS) throw new IllegalArgumentException("Vehicle has too many Arm assemblies (maximum 32)");
         for (var root : roots) {
@@ -95,6 +112,24 @@ final class NativeVehicleArms {
             double progress = raw.getDouble("GearProgress");
             var mount = Direction.valueOf(raw.getString("ArmMountDirection"));
             var offsets = new HashSet<BlockPos>();
+            var arm = NativeCarriedArmOwnership.detached(root, registries);
+            var hidden = new HashMap<BlockPos, NativeRawCell>();
+            for (var row : NativeCarriedArmOwnership.hidden(arm, NativeVehicleStructure.LIMITS.tileBytes())) {
+                if (hull.containsKey(row.pos) || !row.tile().hasUUID("NativeGearIdentity")
+                    || !owners.add(row.tile().getUUID("NativeGearIdentity"))) {
+                    throw new IllegalArgumentException("A hidden Arm section has two owners");
+                }
+                hidden.put(row.pos, row);
+                owned++;
+            }
+            var payload = arm.payload();
+            if (payload != null) {
+                if (payload.materialized() || !payloadOwners.add(payload.id()))
+                    throw new IllegalArgumentException("A carried Arm attachment has two owners");
+                owned += payload.size();
+            }
+            if (owned > NativeVehicleStructure.LIMITS.cells())
+                throw new IllegalArgumentException("Vehicle Arm ownership exceeds the hull cell limit");
             if (!NativeGearEntity.savedOwnerOffset(raw).equals(BlockPos.ZERO) || settings.carryLoad()
                 || settings.pushBlocks() || !raw.getString("GearKind").equals(GearTopology.FootKind.NONE.name())
                 || columns.isEmpty() || columns.size() > 64 || columns.size() > 1 && !settings.join()
@@ -116,16 +151,162 @@ final class NativeVehicleArms {
                     var position = top.relative(mount, i);
                     if (root.pos.equals(position)) continue;
                     var column = hull.get(position);
-                    if (!members.remove(position) || column == null || !column.state.is(root.state.getBlock())
+                    boolean nativeMember = members.remove(position);
+                    if (!nativeMember && i != 0) column = hidden.remove(position);
+                    if (column == null || !column.state.is(root.state.getBlock())
                         || !column.tile().getString("ArmMountDirection").equals(mount.name())
                         || !NativeGearEntity.savedOwnerOffset(column.tile()).equals(root.pos.subtract(position))) {
                         throw new IllegalArgumentException("Vehicle is missing a member of its Arm assembly");
                     }
                 }
             }
+            if (!hidden.isEmpty()) throw new IllegalArgumentException("A hidden Arm section is outside its assembly");
             if (!offsets.contains(BlockPos.ZERO)) throw new IllegalArgumentException("Vehicle Arm is missing its root column");
         }
         if (!members.isEmpty()) throw new IllegalArgumentException("Vehicle Arm section has no carried controller");
+    }
+
+    static List<BlockPos> columnLinks(NativeRawCell cell) {
+        if (!block(cell.state) || !cell.hasTile()) return List.of();
+        var raw = cell.tile();
+        if (!raw.getBoolean("GearController")) return List.of(cell.pos.offset(NativeGearEntity.savedOwnerOffset(raw)));
+        var mount = Direction.valueOf(raw.getString("ArmMountDirection"));
+        var links = new ArrayList<BlockPos>();
+        for (var column : raw.getList("GearColumns", Tag.TAG_INT_ARRAY)) {
+            var xyz = ((IntArrayTag) column).getAsIntArray();
+            if (xyz.length != 3) throw new IllegalArgumentException("Invalid carried Arm column");
+            var top = cell.pos.offset(xyz[0], xyz[1], xyz[2]);
+            links.add(top.relative(mount.getOpposite()));
+            for (int i = 0; i < raw.getInt("GearHeight"); i++) {
+                var at = top.relative(mount, i);
+                if (!at.equals(cell.pos)) links.add(at);
+            }
+        }
+        return links;
+    }
+
+    static NativeTransferSnapshot capture(NativeTransferSnapshot physical, HolderLookup.Provider registries) {
+        var cells = index(physical);
+        var payloads = new HashSet<BlockPos>();
+        boolean changed = false;
+        for (var cell : physical.cells()) {
+            if (!block(cell.state) || !cell.tile().getBoolean("GearController")) continue;
+            var arm = NativeCarriedArmOwnership.detached(cell, registries);
+            if (arm.payload() != null && !arm.payload().materialized()) continue;
+            var selected = new LinkedHashSet<>(NativeCarriedArmOwnership.nativePayloadCells(arm));
+            if (arm.settings().resourceTransfer() == ArmResource.DISABLED) {
+                selected.addAll(discover(arm, cells));
+            }
+            var rows = new ArrayList<NativeRawCell>();
+            var ownSections = new HashSet<>(arm.members());
+            var hidden = NativeCarriedArmOwnership.hidden(arm, NativeVehicleStructure.LIMITS.tileBytes()).stream()
+                .map(row -> row.pos).collect(java.util.stream.Collectors.toSet());
+            for (var at : selected) {
+                var source = cells.get(at);
+                if (source == null) continue;
+                if (block(source.state) || ownSections.contains(at) && !hidden.contains(at)
+                    || !payloads.add(at)) throw new IllegalArgumentException("Arm attachment overlaps another hull owner");
+                rows.add(source);
+            }
+            if (rows.isEmpty() && arm.payload() == null) continue;
+            var raw = NativeCarriedArmOwnership.capture(arm, rows, registries);
+            cells.put(cell.pos, new NativeRawCell(cell.pos, cell.state, raw, NativeVehicleStructure.LIMITS.tileBytes()));
+            changed = true;
+        }
+        if (!changed) return physical;
+        payloads.forEach(cells::remove);
+        return new NativeTransferSnapshot(cells.values(), NativeVehicleStructure.LIMITS);
+    }
+
+    private static Set<BlockPos> discover(NativeGearEntity arm, Map<BlockPos, NativeRawCell> hull) {
+        var supports = NativeCarriedArmOwnership.endpointSupportCells(arm);
+        var selected = new LinkedHashSet<BlockPos>();
+        var own = new HashSet<>(arm.members());
+        for (var at : supports) {
+            var row = hull.get(at);
+            if (row != null && !own.contains(at) && !block(row.state)
+                && !row.state.is(NativeVehicleBindings.CONTROLLER) && !NativeCarriedSeat.root(row.state)) selected.add(at);
+        }
+        // A dock still connected to the fixed hull stays a fixed hull cell.
+        selected.removeIf(at -> {
+            for (var face : Direction.values()) {
+                var next = at.relative(face);
+                var peer = hull.get(next);
+                if (peer != null && !own.contains(next) && !supports.contains(next)
+                    && NativeVehicleStructure.touches(hull.get(at).state, peer.state, face)) return true;
+            }
+            return false;
+        });
+        return selected;
+    }
+
+    static NativeTransferSnapshot parking(NativeTransferSnapshot worldHull, HolderLookup.Provider registries) {
+        var cells = index(worldHull);
+        boolean changed = false;
+        for (var root : worldHull.cells()) {
+            if (!block(root.state) || !root.tile().getBoolean("GearController")) continue;
+            var arm = NativeCarriedArmOwnership.detached(root, registries);
+            var hidden = new ArrayList<>(NativeCarriedArmOwnership.hidden(arm, NativeVehicleStructure.LIMITS.tileBytes()));
+            if (arm.payload() == null && hidden.isEmpty()) continue;
+            var target = NativeCarriedArmOwnership.endpoint(arm, NativeVehicleStructure.LIMITS.tileBytes());
+            if (arm.payload() != null && target.isEmpty()) continue;
+            for (var row : target) {
+                var occupant = cells.get(row.pos);
+                if (occupant != null) {
+                    if (arm.progress() != 0 || arm.definition().kind != NativeGearDefinition.Kind.EXTENDER
+                        || !arm.members().contains(row.pos)
+                        || arm.columns().stream().map(root.pos::offset).anyMatch(row.pos::equals)
+                        || !occupant.state.is(root.state.getBlock())
+                        || !NativeGearEntity.savedOwnerOffset(occupant.tile()).equals(root.pos.subtract(row.pos))) {
+                        throw new IllegalArgumentException("The parked Arm endpoint overlaps the hull");
+                    }
+                    hidden.add(occupant);
+                }
+                cells.put(row.pos, row);
+            }
+            var occupied = target.stream().map(row -> row.pos).collect(java.util.stream.Collectors.toSet());
+            var retained = new ArrayList<NativeRawCell>();
+            for (var row : hidden) {
+                if (occupied.contains(row.pos)) retained.add(row);
+                else if (cells.putIfAbsent(row.pos, row) != null)
+                    throw new IllegalArgumentException("A parked hidden Arm section overlaps the hull");
+            }
+            cells.put(root.pos, new NativeRawCell(root.pos, root.state,
+                NativeCarriedArmOwnership.parked(arm, target, retained, registries), NativeVehicleStructure.LIMITS.tileBytes()));
+            changed = true;
+        }
+        return changed ? new NativeTransferSnapshot(cells.values(), NativeVehicleStructure.LIMITS) : worldHull;
+    }
+
+    private static Map<BlockPos, NativeRawCell> index(NativeTransferSnapshot snapshot) {
+        var cells = new LinkedHashMap<BlockPos, NativeRawCell>();
+        for (var cell : snapshot.cells()) cells.put(cell.pos, cell);
+        return cells;
+    }
+
+    static void requireClearParking(net.minecraft.server.level.ServerLevel world, NativeTransferSnapshot snapshot) {
+        var hull = index(snapshot);
+        for (var root : snapshot.cells()) {
+            if (!block(root.state) || !root.tile().getBoolean("GearController")) continue;
+            var gear = NativeCarriedArmOwnership.detached(root, world.registryAccess());
+            var payload = gear.payload();
+            if (payload == null || payload.materialized()) continue;
+            for (var shape : payload.boxes(gear, gear.progress())) {
+                var box = shape.deflate(.0001);
+                if (!NativeVehicleHull.loadedColumns(world, box) || !world.getWorldBorder().isWithinBounds(box)
+                    || world.getBlockCollisions(null, box).iterator().hasNext()
+                    || !world.getEntities((Entity) null, box, entity -> !entity.isSpectator() && !(entity instanceof NativeGroundVehicle)).isEmpty()) {
+                    throw new IllegalArgumentException("Parking is obstructed at the captured Arm attachment");
+                }
+                for (var at : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ),
+                    BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
+                    NativeVehicleScan.requireLoaded(world, at);
+                    var row = hull.get(at);
+                    if (row != null && !gear.members().contains(at) && box.intersects(new AABB(at)))
+                        throw new IllegalArgumentException("The parked captured Arm attachment overlaps the hull");
+                }
+            }
+        }
     }
 
     static void rotate(CompoundTag raw, Rotation rotation) {
@@ -153,7 +334,11 @@ final class NativeVehicleArms {
     }
 
     boolean readyToPark() {
-        for (var arm : arms) if (arm.gear.progress() != 1 || !arm.gear.target() || arm.gear.blocked()) return false;
+        for (var arm : arms) {
+            var gear = arm.gear;
+            if (gear.blocked() || gear.progress() != (gear.target() ? 1 : 0)
+                || !gear.target() && gear.payload() == null && !gear.hasStoredSections()) return false;
+        }
         return true;
     }
 
@@ -173,15 +358,24 @@ final class NativeVehicleArms {
     }
 
     List<AABB> collision() {
+        collisionByRoot();
+        return collision;
+    }
+
+    Map<BlockPos, List<AABB>> collisionByRoot() {
         if (collisionRevision != revision) {
             var result = new ArrayList<AABB>();
-            for (var arm : arms) for (var box : arm.gear.interactionBoxes(arm.gear.progress())) {
-                result.add(box.move(-.5, 0, -.5));
+            var owned = new LinkedHashMap<BlockPos, List<AABB>>();
+            for (var arm : arms) {
+                var boxes = arm.gear.interactionBoxes(arm.gear.progress()).stream().map(box -> box.move(-.5, 0, -.5)).toList();
+                result.addAll(boxes);
+                owned.put(arm.cell.pos, boxes);
             }
             collision = List.copyOf(result);
+            collisionByRoot = Collections.unmodifiableMap(owned);
             collisionRevision = revision;
         }
-        return collision;
+        return collisionByRoot;
     }
     Set<BlockPos> payloadRoots() { return payloadRoots; }
 
@@ -244,9 +438,10 @@ final class NativeVehicleArms {
     }
 
     private boolean clear(NativeGroundVehicle craft, Arm owner, double before, double after) {
-        var first = NativeGearGeometry.mechanismBoxes(owner.gear, before);
-        var second = NativeGearGeometry.mechanismBoxes(owner.gear, after);
+        var first = NativeGearGeometry.boxes(owner.gear, before);
+        var second = NativeGearGeometry.boxes(owner.gear, after);
         if (first.size() != second.size()) return false;
+        int mechanismCount = NativeGearGeometry.mechanismBoxes(owner.gear, before).size();
         for (int i = 0; i < first.size(); i++) {
             if (first.get(i).equals(second.get(i))) continue;
             var sweep = NativeGearGeometry.swept(owner.gear, first.get(i), second.get(i), before, after);
@@ -258,7 +453,7 @@ final class NativeVehicleArms {
                 if (!cell.intersects(sweep)) continue;
                 // A single level hinge starting at zero moves the socket monotonically away from
                 // its home face along the mounting axis. Arc padding can overlap an exactly flush dock.
-                boolean socket = (i + 1) % (first.size() / owner.gear.columns().size()) == 0;
+                boolean socket = i < mechanismCount && (i + 1) % (mechanismCount / owner.gear.columns().size()) == 0;
                 if (socket && owner.levelDocks.contains(at) && !cell.intersects(first.get(i).minmax(second.get(i)))) continue;
                 return false;
             }

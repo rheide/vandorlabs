@@ -10,6 +10,7 @@ import com.vandorlabs.neoforge.NativeMountedSwitchBlock;
 import com.vandorlabs.neoforge.credentials.NativeCredentialReaderBlock;
 import com.vandorlabs.neoforge.credentials.NativeCredentialReaderEntity;
 import com.vandorlabs.persistence.SaveSchema;
+import com.vandorlabs.neoforge.gear.NativeCarriedArmOwnership;
 import com.vandorlabs.neoforge.gear.NativeGearEntity;
 import com.vandorlabs.neoforge.landing.NativeSideWheel;
 import com.vandorlabs.neoforge.navigation.observer.*;
@@ -99,7 +100,7 @@ public final class NativeVehicleStructure {
         if (controllers > 1) NativeVehicleCouplings.requireControlledSections(cells, pilot);
         NativeBuilderTransfer.validateVehicle(snapshot.cells(), registries);
         NativeVehicleObservers.build(snapshot.cells(), cells);
-        NativeVehicleArms.validate(cells);
+        NativeVehicleArms.validate(cells, registries);
     }
 
     static boolean pilot(BlockState state) { return NativeCarriedSeat.pilot(state); }
@@ -224,7 +225,7 @@ public final class NativeVehicleStructure {
         if (NativeVehicleRftoolsCell.supports(tile)) return true;
         if (tile instanceof NativeGearEntity gear) {
             return NativeVehicleArms.block(gear.getBlockState()) && !gear.inert() && gear.owner() != null
-                && gear.payload() == null && !gear.hasStoredSections();
+                && (gear.controller() || gear.payload() == null && !gear.hasStoredSections());
         }
         if (tile instanceof com.vandorlabs.neoforge.propulsion.NativePropulsionEntity propulsion) return !propulsion.inert();
         if (tile instanceof com.vandorlabs.neoforge.canopy.NativeCanopyEntity canopy) return canopy.available();
@@ -269,44 +270,59 @@ public final class NativeVehicleStructure {
     }
 
     static NativeTransferSnapshot translate(NativeTransferSnapshot source, BlockPos anchor, Rotation rotation) {
-        var cells = new ArrayList<NativeRawCell>(source.cells().size());
-        for (var cell : source.cells()) {
-            var target = anchor.offset(cell.pos.rotate(rotation));
-            var state = rotateState(cell.state, rotation);
-            var tile = cell.tile();
-            if (tile != null) {
-                tile.putInt("x", target.getX());
-                tile.putInt("y", target.getY());
-                tile.putInt("z", target.getZ());
-                if (rotation != Rotation.NONE && (cell.state.getBlock() instanceof NativeBuilderPartBlock
-                    || cell.state.getBlock() instanceof NativeObserverPartBlock)) {
-                    if (!tile.contains("ConstructorOwner", Tag.TAG_LONG) || tile.contains("ConstructorMatter")) {
-                        throw new IllegalArgumentException("Vehicle machine frame needs native part ownership");
-                    }
-                    tile.putLong("ConstructorOwner", BlockPos.of(tile.getLong("ConstructorOwner")).rotate(rotation).asLong());
-                    NativeConstructorFrame.rotate(tile, rotation::rotate);
+        return translate(source, anchor, rotation, null);
+    }
+
+    static NativeTransferSnapshot translate(NativeTransferSnapshot source, BlockPos anchor, Rotation rotation,
+                                            HolderLookup.Provider registries) {
+        return new NativeTransferSnapshot(source.cells().stream()
+            .map(cell -> translateCell(cell, anchor, rotation, registries)).toList(), LIMITS);
+    }
+
+    private static NativeRawCell translateCell(NativeRawCell cell, BlockPos anchor, Rotation rotation,
+                                               HolderLookup.Provider registries) {
+        var target = anchor.offset(cell.pos.rotate(rotation));
+        var state = rotateState(cell.state, rotation);
+        var tile = cell.tile();
+        if (tile != null) {
+            tile.putInt("x", target.getX());
+            tile.putInt("y", target.getY());
+            tile.putInt("z", target.getZ());
+            if (rotation != Rotation.NONE && (cell.state.getBlock() instanceof NativeBuilderPartBlock
+                || cell.state.getBlock() instanceof NativeObserverPartBlock)) {
+                if (!tile.contains("ConstructorOwner", Tag.TAG_LONG) || tile.contains("ConstructorMatter")) {
+                    throw new IllegalArgumentException("Vehicle machine frame needs native part ownership");
                 }
-                if (rotation != Rotation.NONE && cell.state.getBlock() instanceof NativeCredentialReaderBlock
-                    && cell.state.getValue(NativeMountedSwitchBlock.ROTATION) != state.getValue(NativeMountedSwitchBlock.ROTATION)) {
-                    tile.putInt(SaveSchema.Redstone.MOUNT_ROTATION, state.getValue(NativeMountedSwitchBlock.ROTATION));
-                }
-                if (rotation != Rotation.NONE && NativeVehicleArms.block(cell.state)) NativeVehicleArms.rotate(tile, rotation);
-                if (rotation != Rotation.NONE && NativeGlassDisplay.isFlat(cell.state) && tile.contains("GlassPanelFacing", Tag.TAG_INT)) {
-                    var facing=Direction.from2DDataValue(tile.getInt("GlassPanelFacing"));
-                    tile.putInt("GlassPanelFacing",rotation.rotate(facing).get2DDataValue());
-                }
-                if (NativeVehicleCanopies.block(cell.state)) NativeVehicleCanopies.translate(cell, tile, target, rotation);
-                if (rotation != Rotation.NONE && tile.contains("PortFaces", Tag.TAG_INT_ARRAY)) {
-                    var old = tile.getIntArray("PortFaces");
-                    if (old.length != 6) throw new IllegalArgumentException("Invalid vehicle port face bank");
-                    var faces = new int[6];
-                    for (var side : Direction.values()) faces[rotation.rotate(side).get3DDataValue()] = old[side.get3DDataValue()];
-                    tile.putIntArray("PortFaces", faces);
+                tile.putLong("ConstructorOwner", BlockPos.of(tile.getLong("ConstructorOwner")).rotate(rotation).asLong());
+                NativeConstructorFrame.rotate(tile, rotation::rotate);
+            }
+            if (rotation != Rotation.NONE && cell.state.getBlock() instanceof NativeCredentialReaderBlock
+                && cell.state.getValue(NativeMountedSwitchBlock.ROTATION) != state.getValue(NativeMountedSwitchBlock.ROTATION)) {
+                tile.putInt(SaveSchema.Redstone.MOUNT_ROTATION, state.getValue(NativeMountedSwitchBlock.ROTATION));
+            }
+            if (NativeVehicleArms.block(cell.state)) {
+                if (rotation != Rotation.NONE) NativeVehicleArms.rotate(tile, rotation);
+                if (tile.contains(NativeCarriedArmOwnership.PAYLOAD) || tile.contains(NativeCarriedArmOwnership.SECTIONS)) {
+                    if (registries == null) throw new IllegalArgumentException("Arm ownership rebase requires loaded registries");
+                    var next = new NativeRawCell(target, state, tile, LIMITS.tileBytes());
+                    NativeCarriedArmOwnership.rebase(NativeCarriedArmOwnership.detached(cell, registries), tile, next,
+                        rotation, registries, LIMITS.tileBytes(), row -> translateCell(row, anchor, rotation, registries));
                 }
             }
-            cells.add(new NativeRawCell(target, state, tile, LIMITS.tileBytes()));
+            if (rotation != Rotation.NONE && NativeGlassDisplay.isFlat(cell.state) && tile.contains("GlassPanelFacing", Tag.TAG_INT)) {
+                var facing=Direction.from2DDataValue(tile.getInt("GlassPanelFacing"));
+                tile.putInt("GlassPanelFacing",rotation.rotate(facing).get2DDataValue());
+            }
+            if (NativeVehicleCanopies.block(cell.state)) NativeVehicleCanopies.translate(cell, tile, target, rotation);
+            if (rotation != Rotation.NONE && tile.contains("PortFaces", Tag.TAG_INT_ARRAY)) {
+                var old = tile.getIntArray("PortFaces");
+                if (old.length != 6) throw new IllegalArgumentException("Invalid vehicle port face bank");
+                var faces = new int[6];
+                for (var side : Direction.values()) faces[rotation.rotate(side).get3DDataValue()] = old[side.get3DDataValue()];
+                tile.putIntArray("PortFaces", faces);
+            }
         }
-        return new NativeTransferSnapshot(cells, LIMITS);
+        return new NativeRawCell(target, state, tile, LIMITS.tileBytes());
     }
 
     private static BlockState rotateState(BlockState state, Rotation rotation) {

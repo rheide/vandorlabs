@@ -92,7 +92,7 @@ public final class NativeVehicleVisual {
             row.putLong("Offset", source.pos.asLong());
             row.putInt("State", Block.getId(source.state));
             if (source.hasTile()) {
-                var appearance = projectCell(source.state, source.tile(), registries);
+                var appearance = projectCell(source.pos, source.state, source.tile(), registries);
                 if (appearance.sizeInBytes() > MAX_TILE_BYTES) throw new IllegalArgumentException("Vehicle appearance tile limit");
                 row.put("Appearance", appearance);
             }
@@ -129,7 +129,7 @@ public final class NativeVehicleVisual {
             var appearance = row.getCompound("Appearance");
             if (!bounded(at) || !seen.add(at) || state.isAir() || tile != state.hasBlockEntity()
                     || appearance.sizeInBytes() > MAX_TILE_BYTES
-                    || !projectCell(state, appearance, registries).equals(appearance)) {
+                    || !projectCell(at, state, appearance, registries).equals(appearance)) {
                 throw new IllegalArgumentException("Unsupported vehicle appearance cell");
             }
             cells.add(new Cell(at, state, appearance));
@@ -137,8 +137,8 @@ public final class NativeVehicleVisual {
         return new NativeVehicleVisual(cells);
     }
 
-    private static CompoundTag projectCell(BlockState state, CompoundTag raw, HolderLookup.Provider registries) {
-        if (NativeVehicleArms.block(state)) return NativeVehicleArms.appearance(raw);
+    private static CompoundTag projectCell(BlockPos pos, BlockState state, CompoundTag raw, HolderLookup.Provider registries) {
+        if (NativeVehicleArms.block(state)) return NativeVehicleArms.appearance(pos, state, raw, registries);
         if (NativeVehicleCanopies.block(state)) return NativeVehicleCanopies.project(state, raw);
         return NativeSnapshotAppearance.project(state, raw, registries);
     }

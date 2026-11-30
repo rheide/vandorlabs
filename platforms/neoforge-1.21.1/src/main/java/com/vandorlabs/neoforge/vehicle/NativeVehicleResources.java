@@ -313,6 +313,7 @@ final class NativeVehicleResources {
     int armRevision() { return arms.revision(); }
     CompoundTag armPoses() { return arms.poses(); }
     List<net.minecraft.world.phys.AABB> armCollision() { return arms.collision(); }
+    Map<BlockPos, List<net.minecraft.world.phys.AABB>> armCollisionByRoot() { return arms.collisionByRoot(); }
 
     private void relay(NativeGroundVehicle craft, ArmLink link, HolderLookup.Provider registries) {
         var gear = link.arm.gear;

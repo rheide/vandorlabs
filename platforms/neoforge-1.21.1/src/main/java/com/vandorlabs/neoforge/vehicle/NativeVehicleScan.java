@@ -1,5 +1,6 @@
 package com.vandorlabs.neoforge.vehicle;
 
+import com.vandorlabs.neoforge.gear.NativeCarriedArmOwnership;
 import com.vandorlabs.neoforge.gear.NativeGearEntity;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
@@ -28,7 +29,8 @@ final class NativeVehicleScan {
             throw new IllegalArgumentException("Missing Vehicle Controller");
         }
         var physical = capture(world, controller, controller, root.ownerId(), actor, writerMount);
-        var local = NativeVehicleStructure.translate(physical, BlockPos.ZERO.subtract(controller), Rotation.NONE);
+        var local = NativeVehicleStructure.translate(NativeVehicleArms.capture(physical, world.registryAccess()),
+            BlockPos.ZERO.subtract(controller), Rotation.NONE, world.registryAccess());
         var pilot = NativeVehicleCouplings.pilot(local);
         NativeVehicleStructure.validate(local, pilot.seat(), pilot.facing(), world.registryAccess());
         return new Result(physical, local, pilot.seat(), pilot.facing());
@@ -43,6 +45,7 @@ final class NativeVehicleScan {
         var visited = new HashSet<BlockPos>();
         var pending = new ArrayDeque<BlockPos>();
         var cells = new ArrayList<NativeRawCell>();
+        var exclusivelyOwned = new HashSet<BlockPos>();
         long tileBytes = 0;
         visited.add(start);
         pending.add(start);
@@ -53,11 +56,12 @@ final class NativeVehicleScan {
             }
             var chunk = requireLoaded(world, pos);
             var state = chunk.getBlockState(pos);
+            if (state.isAir() && exclusivelyOwned.contains(pos)) continue;
             NativeVehicleStructure.requireSupported(state);
             if (state.getDestroySpeed(world, pos) < 0) throw new IllegalArgumentException("The hull contains an immovable block at " + pos.toShortString());
             var tile = world.getBlockEntity(pos);
             if (tile instanceof NativeGearEntity gear && !gear.canCarryWithVehicle()) {
-                throw new IllegalArgumentException("Deploy and settle the mounted Arm at " + pos.toShortString());
+                throw new IllegalArgumentException("Settle the mounted Arm and its attachment at " + pos.toShortString());
             }
             if (tile != null && !NativeVehicleStructure.supportsTile(tile)) {
                 throw new IllegalArgumentException("Unsupported or retained vehicle data at " + pos.toShortString());
@@ -76,13 +80,22 @@ final class NativeVehicleScan {
                     + " at " + pos.toShortString() + ". " + invalid.getMessage(), invalid);
             }
             cells.add(cell);
+            if (tile instanceof NativeGearEntity gear && gear.controller()) {
+                for (var at : NativeCarriedArmOwnership.nativePayloadCells(gear)) {
+                    exclusivelyOwned.add(at);
+                    if (visited.add(at)) pending.add(at);
+                }
+                for (var at : NativeVehicleArms.columnLinks(cell)) {
+                    if (!requireLoaded(world, at).getBlockState(at).isAir() && visited.add(at)) pending.add(at);
+                }
+            }
             for (var part : NativeVehicleStructure.requiredParts(pos, state, raw)) {
                 if (visited.add(part)) pending.add(part);
             }
             for (var part : NativeVehicleCanopies.links(cell, true)) {
                 if (visited.add(part)) pending.add(part);
             }
-            if (NativeVehicleCanopies.helper(cell)) continue;
+            if (NativeVehicleCanopies.helper(cell) || exclusivelyOwned.contains(pos)) continue;
             for (var side : Direction.values()) {
                 if (!NativeVehicleStructure.connectingFace(state, side)) continue;
                 var other = pos.relative(side);

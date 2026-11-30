@@ -111,10 +111,12 @@ public final class NativeVehicleTransfer {
             if (!mayPark(world, player, craft) || escrowed(craft)) {
                 throw new IllegalArgumentException("Only the owner can park a settled, empty vehicle");
             }
-            if (!craft.resources().armsReadyToPark()) throw new IllegalArgumentException("Deploy and settle all carried Arms before parking");
+            if (!craft.resources().armsReadyToPark()) throw new IllegalArgumentException("Settle all carried Arms before parking");
             var pos = anchor(craft);
             int turn = quarter(craft.getYRot());
-            var placed = NativeVehicleStructure.translate(craft.snapshot(), pos, rotation(turn));
+            var placed = NativeVehicleArms.parking(
+                NativeVehicleStructure.translate(craft.snapshot(), pos, rotation(turn), world.registryAccess()), world.registryAccess());
+            NativeVehicleArms.requireClearParking(world, placed);
             NativeVehicleCanopies.requireClearParking(world, placed);
             submit(world, player, pos, craft.owner(), emptyDestination(world, placed), placed,
                 recipe(true, turn, craft.pilotSeat(), craft.facing(), craft));
@@ -176,7 +178,7 @@ public final class NativeVehicleTransfer {
 
     private static void split(ServerLevel world, ServerPlayer player, NativeGroundVehicle craft, BlockPos root,
                               CompoundTag entity, BlockPos head, Rotation rotation) {
-        var projection = NativeVehicleStructure.translate(craft.snapshot(), root, rotation);
+        var projection = NativeVehicleStructure.translate(craft.snapshot(), root, rotation, world.registryAccess());
         var held = projection.cells().stream().map(cell -> cell.pos).toList();
         // The existing controller anchor is the unchanged terrain witness. No additional block is needed.
         var witness = new NativeTransferSnapshot(List.of(
@@ -243,7 +245,7 @@ public final class NativeVehicleTransfer {
             new NativeCellTransactions.Request(root, owner, before, after, held, data));
         if (op == null) throw new IllegalArgumentException("Vehicle transfer is waiting for journal capacity or recovery");
         int schema = data.getInt("Schema");
-        if (schema >= 2 || data.getBoolean("Parking")) {
+        if (schema == 2 || schema == 3 || data.getBoolean("Parking")) {
             PENDING_ACTORS.computeIfAbsent(world, unused -> new HashSet<>()).add(data.getCompound("Entity").getUUID("UUID"));
         }
         var message = schema == 3 ? "Preparing vehicle separation"
@@ -297,7 +299,7 @@ public final class NativeVehicleTransfer {
 
     private static CompoundTag recipe(boolean parking, int turn, BlockPos pilot, Direction facing, NativeGroundVehicle craft) {
         var encoded = new CompoundTag();
-        encoded.putInt("Schema", 1);
+        encoded.putInt("Schema", 4);
         encoded.putBoolean("Parking", parking);
         encoded.putInt("Quarter", turn);
         encoded.putLong("Pilot", pilot.asLong());
@@ -397,8 +399,9 @@ public final class NativeVehicleTransfer {
             if (schema == 2) return decodeCoupling(registries, header, before, after, held, encoded);
             if (schema == 3) return decodeSplit(registries, header, before, after, held, encoded);
         }
+        int schema = encoded.getInt("Schema");
         if (!encoded.getAllKeys().equals(RECIPE_FIELDS) || !encoded.contains("Schema", Tag.TAG_INT)
-            || encoded.getInt("Schema") != 1 || !encoded.contains("Parking", Tag.TAG_BYTE)
+            || schema != 1 && schema != 4 || !encoded.contains("Parking", Tag.TAG_BYTE)
             || encoded.getByte("Parking") < 0 || encoded.getByte("Parking") > 1 || !encoded.contains("Pilot", Tag.TAG_LONG)
             || !encoded.contains("Facing", Tag.TAG_INT) || !encoded.contains("Quarter", Tag.TAG_INT)
             || !encoded.contains("Entity", Tag.TAG_COMPOUND)) {
@@ -436,11 +439,18 @@ public final class NativeVehicleTransfer {
         for (var cell : empty.cells()) if (!cell.state.isAir() || cell.hasTile()) {
             throw new IllegalArgumentException("Vehicle parking and assembly require an empty counterpart");
         }
-        var hull = NativeVehicleStructure.translate(occupied, BlockPos.ZERO.subtract(header.root()), Rotation.NONE);
-        var local = NativeVehicleStructure.translate(hull, BlockPos.ZERO, rotation(Math.floorMod(-turn, 4)));
-        NativeVehicleStructure.validate(local, pilot, direction, registries);
-        var controller = local.cells().stream().filter(cell -> cell.pos.equals(BlockPos.ZERO)).findFirst().orElseThrow().tile();
         var body = original.getCompound("Vehicle");
+        var saved = NativeGroundVehicle.readSavedVehicle(original, registries);
+        var local = saved.snapshot();
+        if (!parking || schema == 1) {
+            var source = schema == 4 ? NativeVehicleArms.capture(occupied, registries) : occupied;
+            var hull = NativeVehicleStructure.translate(source, BlockPos.ZERO.subtract(header.root()), Rotation.NONE, registries);
+            var assembled = NativeVehicleStructure.translate(hull, BlockPos.ZERO, rotation(Math.floorMod(-turn, 4)), registries);
+            if (!assembled.write().equals(local.write())) {
+                throw new IllegalArgumentException("Vehicle assembly changes its block ownership receipt");
+            }
+        }
+        var controller = local.cells().stream().filter(cell -> cell.pos.equals(BlockPos.ZERO)).findFirst().orElseThrow().tile();
         if (!controller.hasUUID("VehicleOwner") || !controller.getUUID("VehicleOwner").equals(header.owner())
             || !body.hasUUID("Owner") || !body.getUUID("Owner").equals(header.owner())
             || !body.contains("Pilot", Tag.TAG_LONG) || body.getLong("Pilot") != pilot.asLong()
@@ -448,10 +458,11 @@ public final class NativeVehicleTransfer {
             || !body.getCompound("Blocks").equals(local.write())) {
             throw new IllegalArgumentException("Vehicle entity hull and exclusive block owner differ");
         }
-        NativeGroundVehicle.readSavedVehicle(original, registries);
-        var reproduced = NativeVehicleStructure.translate(local, header.root(), rotation);
-        for (int i = 0; i < reproduced.cells().size(); i++) if (!reproduced.cells().get(i).identical(occupied.cells().get(i))) {
-            throw new IllegalArgumentException("Vehicle terrain receipt is not a reversible hull");
+        if (parking || schema == 1) {
+            var reproduced = NativeVehicleStructure.translate(local, header.root(), rotation, registries);
+            if (schema == 4) reproduced = NativeVehicleArms.parking(reproduced, registries);
+            if (!reproduced.write().equals(occupied.write()))
+                throw new IllegalArgumentException("Vehicle terrain receipt is not a reversible hull");
         }
         return new Receipt(parking, new ActorReceipt(original, position), null, null, null, occupied, held);
     }
@@ -524,7 +535,7 @@ public final class NativeVehicleTransfer {
                 || !saved.seatAssignments().isEmpty()) {
             throw new IllegalArgumentException("Separation requires a settled vehicle owned by the player");
         }
-        var projected = NativeVehicleStructure.translate(saved.snapshot(), root, rotation);
+        var projected = NativeVehicleStructure.translate(saved.snapshot(), root, rotation, registries);
         var positions = new HashSet<>(projected.cells().stream().map(cell -> cell.pos).toList());
         var witness = before.cells().getFirst();
         if (before.cells().size() != 1 || after.cells().size() != 1 || !witness.identical(after.cells().getFirst())
@@ -535,7 +546,7 @@ public final class NativeVehicleTransfer {
         var sections = NativeVehicleCouplings.separate(saved.snapshot(), head);
         var controller = NativeVehicleCouplings.detachedController(sections);
         if (controller == null) throw new IllegalArgumentException("The detached section has no Vehicle Controller");
-        var detached = NativeVehicleStructure.translate(sections.detached(), BlockPos.ZERO.subtract(controller), Rotation.NONE);
+        var detached = NativeVehicleStructure.translate(sections.detached(), BlockPos.ZERO.subtract(controller), Rotation.NONE, registries);
         var pilot = NativeVehicleCouplings.pilot(detached);
         var detachedAnchor = root.offset(controller.rotate(rotation));
         var detachedId = UUID.nameUUIDFromBytes(("vandorlabs:rigid_split/" + header.operation())
@@ -638,7 +649,10 @@ public final class NativeVehicleTransfer {
                 var section = new HashSet<>(receipt.occupied.cells().stream().map(cell -> cell.pos).toList());
                 NativeVehicleScan.requireBoundary(world, receipt.occupied, section);
             }
-            if (receipt.placesTerrain) NativeVehicleCanopies.requireClearParking(world, receipt.occupied);
+            if (receipt.placesTerrain) {
+                NativeVehicleCanopies.requireClearParking(world, receipt.occupied);
+                NativeVehicleArms.requireClearParking(world, receipt.occupied);
+            }
             var volume = NativeVehicleScan.bounds(receipt.occupied).inflate(.125, 0, .125);
             if (!world.getEntities(craft, volume).isEmpty()) {
                 throw new IllegalArgumentException("Clear players and other entities from the vehicle hull");

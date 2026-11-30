@@ -151,14 +151,17 @@ public class NativeGearEntity extends BlockEntity implements NativeChannelMember
         return initialized&&controller()&&canTransferResources()&&angleAdjustment==null
                 &&progress==(target?1:0)&&(payload==null||payload.materialized())&&!NativeGearJournal.busy(this);
     }
-    /** Capture only complete, supported native columns with no second block owner. */
+    /** A parked arm is eligible once its native journal and saved topology have settled. */
     public boolean canCarryWithVehicle() {
         var root = controllerEntity();
-        return root != null && root.columns.contains(BlockPos.ZERO)
-            && !root.settings.pushBlocks() && !root.settings.carryLoad() && root.payload == null
-            && !root.hasStoredSections() && !root.ownsCaptured() && root.doorPassages.isEmpty() && root.progress == 1 && root.target
-            && root.resourceEndpointAvailable() && !root.blocked && !inert
-            && !root.rebuild && (root.settings.trigger() == 0 || root.signalKnown);
+        if (root == null || root.inert || inert || !root.controller() || !root.canTransferResources()
+            || !root.initialized || root.rebuild || root.angleAdjustment != null || !root.doorPassages.isEmpty()
+            || !root.completeMembers() || !root.columns.contains(BlockPos.ZERO)
+            || root.settings.pushBlocks() || root.settings.carryLoad()) return false;
+        return root.progress == (root.target ? 1 : 0) && !root.blocked
+            && (root.settings.trigger() == 0 || root.signalKnown)
+            && NativeGearJournal.readyToPrepare(root) == NativeGearJournal.Status.READY
+            && !NativeGearJournal.busy(root);
     }
 
     /** Updates only the detached carried pose. This instance has no physical-world authority. */
