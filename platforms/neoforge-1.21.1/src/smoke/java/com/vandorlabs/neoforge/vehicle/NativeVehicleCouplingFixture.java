@@ -57,6 +57,7 @@ public final class NativeVehicleCouplingFixture {
     private static int splitStage;
     private static NativeGroundVehicle primary, secondary;
     private static Vec3 startPrimary, startSecondary;
+    private static float splitSpeed;
     private static ServerLevel crashWorld;
 
     public static String phase() { return System.getProperty("vandorlabs.vehicleCouplerChecks", ""); }
@@ -326,6 +327,8 @@ public final class NativeVehicleCouplingFixture {
 
     private static void movingSplitTick(ServerLevel world) {
         var owned = splitVehicles(world);
+        if (splitStage == 2 && owned.size() == 1 && owned.getFirst() == initial && NativeVehicleTransfer.escrowed(initial))
+            splitSpeed = initial.driveSpeed();
         if (owned.isEmpty() || owned.stream().anyMatch(craft -> !craft.admitted() || NativeVehicleTransfer.escrowed(craft))) return;
         if (splitStage == 0) {
             require(owned.size() == 1 && controllers(owned.getFirst()) == 1, "the open head assembles only the lead hull");
@@ -356,7 +359,8 @@ public final class NativeVehicleCouplingFixture {
         if (splitStage == 2 && owned.size() == 2) {
             primary = owned.stream().filter(craft -> controllers(craft) == 1).findFirst().orElseThrow();
             secondary = owned.stream().filter(craft -> controllers(craft) == 2).findFirst().orElseThrow();
-            require(initial.isRemoved() && startPrimary != null, "release replaced the original while Taxi motion was active");
+            require(initial.isRemoved() && startPrimary != null && splitSpeed > .025,
+                    "release escrow captured the original with active Taxi speed: " + splitSpeed);
             require(primary.position().distanceToSqr(Vec3.atBottomCenterOf(ROOT)) > .0025
                     && !NativeVehicleCouplings.attached(primary.snapshot(), HEAD), "lead hull retained its non-grid release pose");
             require(secondary.pilotSeat().equals(new BlockPos(1,0,0)) && secondary.bodyCount() == 2

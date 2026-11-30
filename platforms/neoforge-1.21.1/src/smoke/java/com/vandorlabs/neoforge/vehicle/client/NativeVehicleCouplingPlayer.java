@@ -107,13 +107,14 @@ public final class NativeVehicleCouplingPlayer {
         if (stage == 3 && message.equals("Drive and release the Coupler")) stage = 4;
         if (stage == 4 && player.getVehicle() instanceof NativeGroundVehicle craft) {
             mc.options.keyUp.setDown(craft.isPilot(player));
-            if (craft.driveSpeed() > .045 && useControl(mc, craft)) {
-                mc.options.keyUp.setDown(false);
-                stage = 5;
-            }
+            if (craft.driveSpeed() > .045 && useControl(mc, craft)) stage = 5;
             return;
         }
-        if (stage == 5 && message.equals("Drive the detached consist")) stage = 6;
+        if (stage == 5) {
+            if (message.equals("Preparing vehicle separation") || !(player.getVehicle() instanceof NativeGroundVehicle))
+                mc.options.keyUp.setDown(false);
+            if (message.equals("Drive the detached consist")) stage = 6;
+        }
         if (stage != 6) return;
         if (player.getVehicle() instanceof NativeGroundVehicle craft) {
             mc.options.keyUp.setDown(craft.isPilot(player));
