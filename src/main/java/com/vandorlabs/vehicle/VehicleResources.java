@@ -32,6 +32,8 @@ public final class VehicleResources {
     private long tick=Long.MIN_VALUE;
     private final List<ResourcePortTile> ports=new ArrayList<>();
     private final List<TileEntityConstructor> observers=new ArrayList<>();
+    private final List<TileEntityConstructor> armObservers=new ArrayList<>();
+    private final VehicleObserverSignals observerSignals=new VehicleObserverSignals();
     private final List<GearTileEntity> arms=new ArrayList<>();
     private final List<TileEntityModuleRack> racks=new ArrayList<>();
     private final List<TileEntityAPU> apus=new ArrayList<>();
@@ -157,6 +159,10 @@ public final class VehicleResources {
         java.util.function.Consumer<BlockPos> controlUpdates=view.controlUpdates;
         view.controlUpdates=changed::add;
         try{
+            armObservers.clear();
+            for(GearTileEntity arm:arms)if(arm.payload()!=null&&arm.isOperational()&&live(arm))
+                for(TileEntityConstructor observer:arm.payload().vehicleObservers(arm))if(live(observer))armObservers.add(observer);
+            observerSignals.update(craft.world,observers,armObservers);
             for(ResourcePortTile port:ports)if(live(port))port.update();
             for(int i=0,size=direct.size();i<Math.min(size,DIRECT_ATTEMPTS);i++){
                 Route route=direct.get(nextRoute);nextRoute=(nextRoute+1)%size;
@@ -169,7 +175,10 @@ public final class VehicleResources {
             }
             // Carried APUs and racks act as connected power in every vehicle mode: APUs first, then Battery Modules.
             for(TileEntityAPU apu:apus)if(live(apu))apu.vehicleTick();
-            if(!racks.isEmpty()||!apus.isEmpty())supplyObserversFromRacks(view);
+            if(!racks.isEmpty()||!apus.isEmpty()){
+                supplyObserversFromReserve(observers);
+                supplyObserversFromReserve(armObservers);
+            }
             if(!apus.isEmpty()&&!racks.isEmpty())rechargeRacks();
             for(TileEntityConstructor observer:observers)if(live(observer))observer.sampleCarriedObserver();
             for(GearTileEntity arm:arms)
@@ -182,7 +191,7 @@ public final class VehicleResources {
     void flushChanges(Set<BlockPos> dirty,boolean force){
         if(indexed==craft.view&&(force||tick%SYNC_INTERVAL==0)){dirty.addAll(changed);changed.clear();}
     }
-    void close(){changed.clear();indexed=null;ports.clear();observers.clear();arms.clear();racks.clear();apus.clear();channels.clear();direct.clear();powerRoutes.clear();fluidRoutes.clear();}
+    void close(){observerSignals.close();changed.clear();indexed=null;ports.clear();observers.clear();armObservers.clear();arms.clear();racks.clear();apus.clear();channels.clear();direct.clear();powerRoutes.clear();fluidRoutes.clear();}
 
     private void index(VehicleWorld view){
         if(indexed!=view)changed.clear();
@@ -213,14 +222,14 @@ public final class VehicleResources {
         indexChannels(view,FLUID);
     }
 
-    /** In Flight, Module Rack Battery Modules cover whatever this tick's wired supply left unmet.
+    /** On the hull and in Arm payloads, the reserve covers demand that wired supply left unmet.
      * Wired routes run first, so a powered Fluxduct keeps the rack's charge in reserve. A rack
      * only pays for a full tick of observer demand; partial charge stays in the module.
      */
-    private void supplyObserversFromRacks(VehicleWorld view){
-        for(TileEntityConstructor observer:observers){
+    private void supplyObserversFromReserve(List<TileEntityConstructor> receivers){
+        for(TileEntityConstructor observer:receivers){
             if(!live(observer))continue;
-            IEnergyStorage inlet=endpoint(view.getTileEntity(observer.observerPowerPort()),EnumFacing.DOWN,CapabilityEnergy.ENERGY);
+            IEnergyStorage inlet=endpoint(observer.getWorld().getTileEntity(observer.observerPowerPort()),EnumFacing.DOWN,CapabilityEnergy.ENERGY);
             if(inlet==null||!inlet.canReceive())continue;
             int wanted=Math.max(0,inlet.receiveEnergy(com.vandorlabs.navigation.ObserverPower.RF_PER_TICK,true)),available=0;
             if(wanted<=0)continue;

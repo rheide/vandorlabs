@@ -228,14 +228,16 @@ public final class ArmPayload {
         return result;
     }
 
+    public List<TileEntityConstructor> vehicleObservers(GearTileEntity arm){
+        if(materialized||hasOwnershipJournal()||coreEndpointAlignment==null||arm.payload()!=this)return Collections.emptyList();
+        try{return navigationObservers(arm);}
+        catch(RuntimeException|LinkageError unavailable){arm.quarantinePayload();return Collections.emptyList();}
+    }
+
     /** The hull's resource tick also samples the observers which the Arm now owns. */
     public void sampleVehicleObservers(GearTileEntity arm){
-        if(materialized||hasOwnershipJournal()||coreEndpointAlignment==null||arm.payload()!=this)return;
-        List<TileEntityConstructor> observers;
-        try{observers=navigationObservers(arm);}
-        catch(RuntimeException|LinkageError unavailable){arm.quarantinePayload();return;}
         List<BlockPos> changed=Collections.emptyList();
-        for(TileEntityConstructor observer:observers){
+        for(TileEntityConstructor observer:vehicleObservers(arm)){
             if(!VehicleResources.live(observer)||!observer.sampleCarriedObserver())continue;
             if(changed.isEmpty())changed=new ArrayList<>();
             changed.add(observer.getPos());
@@ -282,7 +284,7 @@ public final class ArmPayload {
         return next;
     }
 
-    private static final String[] OBSERVER_STATUS={"CarriedObserverPowered","CarriedObserverScanning"};
+    private static final String[] OBSERVER_STATUS={"CarriedObserverPowered","CarriedObserverScanning","NavigationScreenOn"};
 
     /** Prove the incoming payload differs only in observer telemetry before touching the live view. */
     ArmPayload observerVisualUpdate(GearTileEntity arm,NBTTagCompound incoming){
@@ -312,8 +314,9 @@ public final class ArmPayload {
             if(!(cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockConstructorCore)
                     ||!com.vandorlabs.navigation.ObserverScale.observer(((com.vandorlabs.blocks.BlockConstructorCore)cell.state.getBlock()).design))continue;
             NBTTagCompound original=old.getCompoundTagAt(i).getCompoundTag("Tile"), next=incoming.getCompoundTagAt(i).getCompoundTag("Tile");
-            if(Objects.equals(original.getTag(OBSERVER_STATUS[0]),next.getTag(OBSERVER_STATUS[0]))
-                    &&Objects.equals(original.getTag(OBSERVER_STATUS[1]),next.getTag(OBSERVER_STATUS[1])))continue;
+            boolean changed=false;
+            for(String flag:OBSERVER_STATUS)changed|=!Objects.equals(original.getTag(flag),next.getTag(flag));
+            if(!changed)continue;
             NBTTagCompound status=new NBTTagCompound();
             for(String flag:OBSERVER_STATUS){
                 if(!next.hasKey(flag,1)||next.getByte(flag)<0||next.getByte(flag)>1)return false;

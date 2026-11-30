@@ -200,11 +200,12 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
     public boolean observerScanning(){return world!=null&&(NavigationVehicle.physicalWorld(world).isRemote
             ?observerScanningVisual:observerPowered()&&screenOn()&&activity!=1&&observerPower.powered(world.getTotalWorldTime()));}
 
-    private boolean carriedObserverStatePresent;
+    private boolean carriedObserverStatePresent,carriedObserverScreenOn;
     public boolean sampleCarriedObserver(){
         boolean powered=observerPowered(),scanning=observerScanning();
-        if(powered==observerPowerVisual&&scanning==observerScanningVisual)return false;
-        observerPowerVisual=powered;observerScanningVisual=scanning;carriedObserverStatePresent=true;publish();
+        if(powered==observerPowerVisual&&scanning==observerScanningVisual&&screenOn()==carriedObserverScreenOn)return false;
+        observerPowerVisual=powered;observerScanningVisual=scanning;carriedObserverScreenOn=screenOn();
+        carriedObserverStatePresent=true;publish();
         return true;
     }
     private <T>T machineCapability(net.minecraftforge.common.capabilities.Capability<T> cap,BlockPos at,EnumFacing side){
@@ -563,6 +564,7 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
         if(carriedObserverStatePresent){
             tag.setBoolean("CarriedObserverPowered",observerPowerVisual);
             tag.setBoolean("CarriedObserverScanning",observerScanningVisual);
+            writeScreenState(tag);
         }
         return tag;
     }
@@ -575,6 +577,8 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
         carriedObserverStatePresent=tag.hasKey("CarriedObserverPowered",1);
         observerPowerVisual=tag.getBoolean("CarriedObserverPowered");
         observerScanningVisual=tag.getBoolean("CarriedObserverScanning");
+        if(tag.hasKey("NavigationScreenOn",1))readScreenState(tag);
+        carriedObserverScreenOn=screenOn();
     }
     @Override public NBTTagCompound getUpdateTag(){NBTTagCompound tag=writeToNBT(new NBTTagCompound());tag.getCompoundTag("Synthesis").removeTag("Ingredient");if(!getStackInSlot(0).isEmpty())tag.setTag("InsertedToken",com.vandorlabs.navigation.NavigationChip.summary(getStackInSlot(0)).writeToNBT(new NBTTagCompound()));tag.setInteger("SynthesisConnections",synthesisConnections);tag.setBoolean("SynthesisWorking",working());if(observer()){tag.setBoolean("ObserverPowered",observerPowered());tag.setBoolean("ObserverScanning",observerScanning());}tag.setBoolean("CoreRenderReady",renderAppearance);tag.setUniqueId("CoreRenderIdentity",renderIdentity());if(renderEpoch!=null){tag.setUniqueId("CoreRenderEpoch",renderEpoch);tag.setLong("CoreRenderOwner",renderOwner.toLong());tag.setInteger("CoreRenderCell",renderCell);}return tag;}
     @Override public void handleUpdateTag(NBTTagCompound tag){readFromNBT(tag);synthesisRuntime.visualWorking(tag.getBoolean("SynthesisWorking"));observerPowerVisual=tag.getBoolean("ObserverPowered");observerScanningVisual=tag.getBoolean("ObserverScanning");renderPacket(tag);}

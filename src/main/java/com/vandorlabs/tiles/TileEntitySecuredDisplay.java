@@ -27,7 +27,14 @@ public abstract class TileEntitySecuredDisplay extends TileEntityTokenSlot {
     public String surfaceLabel(int slot){return "Displays";}
     public int surfaceChoice(int slot){return screenSettings().texture;}
     public boolean nativeArtwork(){return false;}
-    protected final boolean authoritative(){return world!=null&&!(world instanceof com.vandorlabs.vehicle.VehicleWorld?((com.vandorlabs.vehicle.VehicleWorld)world).parent:world).isRemote;}
+    protected final boolean authoritative(){
+        if(world instanceof com.vandorlabs.vehicle.VehicleWorld){
+            net.minecraft.world.World parent=((com.vandorlabs.vehicle.VehicleWorld)world).parent;
+            return parent instanceof com.vandorlabs.vehicle.VehicleWorld
+                ?com.vandorlabs.vehicle.VehicleResources.live(this):!parent.isRemote;
+        }
+        return world!=null&&!world.isRemote;
+    }
     public final NavigationScreenSettings screenSettings(){return settings;}
     public final boolean screenOn(){return screenOn;}
     public final boolean credentialPresent(){return !isEmpty()&&matches();}
@@ -69,6 +76,8 @@ public abstract class TileEntitySecuredDisplay extends TileEntityTokenSlot {
         for(TileEntitySecuredDisplay tile:members)if(tile.screenOn!=active){tile.screenOn=active;tile.publish();}
     }
     protected final void publish(){markDirty();if(world!=null&&!world.isRemote)world.notifyBlockUpdate(pos,world.getBlockState(pos),world.getBlockState(pos),2);}
-    @Override public NBTTagCompound writeToNBT(NBTTagCompound tag){super.writeToNBT(tag);settings.write(tag);tag.setBoolean("NavigationScreenOn",screenOn);return tag;}
-    @Override public void readFromNBT(NBTTagCompound tag){super.readFromNBT(tag);NavigationScreenSettings saved=NavigationScreenSettings.read(tag);settings=new NavigationScreenSettings(saved.texture,saved.animated,saved.speed,saved.redstone,false);any=true;allowed=127;behavior=0;screenOn=tag.getBoolean("NavigationScreenOn");}
+    protected final void writeScreenState(NBTTagCompound tag){tag.setBoolean("NavigationScreenOn",screenOn);}
+    protected final void readScreenState(NBTTagCompound tag){screenOn=tag.getBoolean("NavigationScreenOn");}
+    @Override public NBTTagCompound writeToNBT(NBTTagCompound tag){super.writeToNBT(tag);settings.write(tag);writeScreenState(tag);return tag;}
+    @Override public void readFromNBT(NBTTagCompound tag){super.readFromNBT(tag);NavigationScreenSettings saved=NavigationScreenSettings.read(tag);settings=new NavigationScreenSettings(saved.texture,saved.animated,saved.speed,saved.redstone,false);any=true;allowed=127;behavior=0;readScreenState(tag);}
 }

@@ -166,6 +166,8 @@ public final class VehicleSignals {
         for(TileEntity tile:craft.view.tiles.values()){
             if(tile instanceof TileEntityConstructor&&((TileEntityConstructor)tile).maxwell()&&craft.structure.isActive(tile.getPos()))
                 maxwellEngines.add((TileEntityConstructor)tile);
+            // Observer receivers follow the installed hull or Arm ownership in VehicleResources.
+            if(tile instanceof TileEntityConstructor&&((TileEntityConstructor)tile).observer())continue;
             if(!vehicleAdapterActive(tile))continue;
             for(StorageChannelOutput storage:StorageChannelOutput.all(tile))
                 if(!storage.transmittedChannels().isEmpty()){add(wanted,storage);storageOutputs.add(storage);}
