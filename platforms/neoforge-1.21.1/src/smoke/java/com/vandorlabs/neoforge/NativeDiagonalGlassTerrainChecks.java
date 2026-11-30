@@ -79,6 +79,14 @@ public final class NativeDiagonalGlassTerrainChecks {
             need(pane.configurePanelGlass(appearance, item.playback, false, 0), "fixture glass");
             need(pane.configureVehicleDisplay(item.instrument), "fixture instrument");
         }
+        for(int layout : new int[]{TextureLayoutMode.TILE,TextureLayoutMode.FIT}){
+            var pos=ROOT.offset(layout+2,2,0);
+            level.setBlockAndUpdate(pos,VandorLabsBootstrap.PROGRAMMABLE_DIAGONAL_WALL.get().defaultBlockState());
+            var wall=(NativeWallEntity)level.getBlockEntity(pos);
+            var original=wall.appearance();
+            var housing=new com.vandorlabs.ui.ProgrammableBlockDialog.State(display,layout,false,original.housing().faces(),-1);
+            wall.configure(new com.vandorlabs.neoforge.shape.ProgrammableShapeEntity.Appearance(housing,original.sideTexture(),original.stairs()),wall.wallSettings(),wall.frameSettings());
+        }
         player.setGameMode(GameType.SPECTATOR);
         player.connection.teleport(10.4, 84.4, 0.9, 0, 11);
         level.setBlock(MARK, Blocks.EMERALD_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
@@ -150,6 +158,13 @@ public final class NativeDiagonalGlassTerrainChecks {
         }
 
         private static void measure(Minecraft client) {
+            for(int layout : new int[]{TextureLayoutMode.TILE,TextureLayoutMode.FIT}){
+                var wall=(NativeWallEntity)client.level.getBlockEntity(ROOT.offset(layout+2,2,0));
+                var model=client.getBlockRenderer().getBlockModel(wall.getBlockState());
+                var quads=model.getQuads(wall.getBlockState(),null,RandomSource.create(0),wall.getModelData(),RenderType.cutout());
+                need(wall.wallAppearance().chunkBody() && wall.appearance().housing().layout==layout && !quads.isEmpty(),
+                        "installed custom-layout diagonal wall emits its terrain mesh");
+            }
             for (var wall : CASES) verify(client, wall, !baseline() && wall.baked());
         }
 

@@ -89,7 +89,7 @@ public class NativeWallEntity extends ProgrammableShapeEntity {
     public long modelDataRevision(){return modelRevision;}
     public final long topologyRevision(){return topologyRevision;}
     public final AABB renderBounds(){return renderBounds;}
-    private boolean chunkBody(){if(isGlass())return false;var state=getBlockState();return !(state.getBlock() instanceof NativeDiagonalWallBlock)||settings().layout==0&&com.vandorlabs.render.DiagonalChunkPolicy.contained(worldPosition.getX(),worldPosition.getY(),worldPosition.getZ(),state.getValue(NativeDiagonalWallBlock.FACING).get3DDataValue(),state.getValue(NativeDiagonalWallBlock.INVERTED),walls.halfHeight,walls.fullWidth);}
+    private boolean chunkBody(){if(isGlass())return false;var state=getBlockState();return !(state.getBlock() instanceof NativeDiagonalWallBlock)||com.vandorlabs.render.DiagonalChunkPolicy.contained(worldPosition.getX(),worldPosition.getY(),worldPosition.getZ(),state.getValue(NativeDiagonalWallBlock.FACING).get3DDataValue(),state.getValue(NativeDiagonalWallBlock.INVERTED),walls.halfHeight,walls.fullWidth);}
     private BlockPos glassSectionOffset(){
         if(!glassTerrainReady||vehicleDisplay!=0||containedFluids().occupied(0)||containedFluids().occupied(1)
                 ||intrinsicContainedLight()!=0||!(geometry instanceof NativeDiagonalWallGeometry.Geometry diagonal))return null;
