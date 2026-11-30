@@ -18,6 +18,14 @@ public class NativeProgrammableDoorEntity extends BlockEntity implements com.van
         public Visual(NativeDoorSettings settings,BlockState state,com.vandorlabs.render.SpaceDoorControlPanel.Side side,boolean large,boolean recovery){this(settings,state,side,large,recovery,NativeDoorCredentialService.EMPTY);}
     }
     public static final ModelProperty<NativeDoorSettings> SETTINGS=new ModelProperty<>();
+    public static final ModelProperty<Object> TERRAIN=new ModelProperty<>();
+    private volatile Object terrain;
+    public final void terrain(Object snapshot){
+        if(terrain==snapshot)return;
+        terrain=snapshot;requestModelDataUpdate();
+        if(level!=null&&level.isClientSide&&!isRemoved()&&level.hasChunkAt(worldPosition))
+            level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
+    }
     public static final ModelProperty<Visual> VISUAL=new ModelProperty<>();
     private volatile Visual visual;
     private final NativeDoorCredentialService credentials;
@@ -87,7 +95,7 @@ public class NativeProgrammableDoorEntity extends BlockEntity implements com.van
     public final boolean channelSignal(){return channelSignal;}
     public final boolean securityToggled(){return securityToggled;}
     public final boolean legacyMotionPending(){return legacyMotionPending;}
-    @Override public ModelData getModelData(){var snapshot=visual;return ModelData.builder().with(SETTINGS,snapshot.settings()).with(VISUAL,snapshot).with(NativeFluidRenderSnapshot.DATA,fluidRender).build();}
+    @Override public ModelData getModelData(){var snapshot=visual;var b=ModelData.builder().with(SETTINGS,snapshot.settings()).with(VISUAL,snapshot).with(NativeFluidRenderSnapshot.DATA,fluidRender);var shape=terrain;if(shape!=null)b.with(TERRAIN,shape);return b.build();}
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries){
         super.loadAdditional(tag,registries);removalDrop=net.minecraft.world.item.ItemStack.EMPTY;creativeRecoveryDrop=net.minecraft.world.item.ItemStack.EMPTY;waterGushDirty=true;waterOutlets=tag.getInt("DoorWaterOutlets")&255;fluids.read(tag,registries);NativeFluidWorld.queue(this);placementRecovery=tag.getBoolean("DoorPlacementRecovery");retained=tag.copy();for(String key:java.util.List.of("id","x","y","z","components","NeoForgeData","neoforge:attachments"))retained.remove(key);
         CompoundTag settingsTag=tag;

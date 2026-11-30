@@ -14,11 +14,12 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 /** Door body/pane backend. Bake owns static meshes; live motion never rebuilds them. */
 public final class NativeDoorMesh {
     private static final int BUDGET=16*1024*1024,MAX_MESH=1024*1024;
+    private final net.minecraft.client.renderer.texture.TextureAtlasSprite[] sprites;
     private final int[] source;private final boolean[] shade;private final boolean panel,lit,unlit;
-    private NativeDoorMesh(int[] source,boolean[] shade,boolean panel){this.source=source;this.shade=shade;this.panel=panel;boolean lit=false,unlit=false;for(boolean value:shade){lit|=value;unlit|=!value;}this.lit=lit;this.unlit=unlit;}
+    private NativeDoorMesh(int[] source,boolean[] shade,boolean panel,net.minecraft.client.renderer.texture.TextureAtlasSprite[] sprites){this.sprites=sprites;this.source=source;this.shade=shade;this.panel=panel;boolean lit=false,unlit=false;for(boolean value:shade){lit|=value;unlit|=!value;}this.lit=lit;this.unlit=unlit;}
     public boolean hasDiffuse(boolean value){return value?lit:unlit;}
     public int vertices(){return source.length/8;}
-    public int retainedBytes(){return 96+source.length*4+shade.length;}
+    public int retainedBytes(){return 96+source.length*4+shade.length*9;}
     /** Drop this generation-local byte-bounded cache on resource reload. */
     public static final class Bake {
         private final com.google.common.cache.Cache<BakedModel,NativeDoorMesh> meshes=com.google.common.cache.CacheBuilder.newBuilder().maximumWeight(BUDGET).weigher((BakedModel key,NativeDoorMesh mesh)->mesh.retainedBytes()+64).build();
@@ -35,10 +36,28 @@ public final class NativeDoorMesh {
     public static NativeDoorMesh prepareMappedQuads(List<BakedQuad> quads,boolean panel){return prepareQuads(quads,panel,false);}
     private static NativeDoorMesh prepareQuads(List<BakedQuad> quads,boolean panel,boolean content){
         if((long)quads.size()*128>MAX_MESH)throw new IllegalArgumentException("Door single-model byte budget");
-        int[] source=new int[quads.size()*32];boolean[] shade=new boolean[quads.size()];int at=0,q=0;
-        for(var quad:quads){int[] data=quad.getVertices();if(data.length!=32)throw new IllegalArgumentException("Native Door vertex format");System.arraycopy(data,0,source,at,32);shade[q++]=quad.isShade();
+        int[] source=new int[quads.size()*32];boolean[] shade=new boolean[quads.size()];var sprites=new net.minecraft.client.renderer.texture.TextureAtlasSprite[quads.size()];int at=0,q=0;
+        for(var quad:quads){int[] data=quad.getVertices();if(data.length!=32)throw new IllegalArgumentException("Native Door vertex format");System.arraycopy(data,0,source,at,32);sprites[q]=quad.getSprite();shade[q++]=quad.isShade();
             if(content&&quad.getSprite().contents() instanceof NativeDoorSpriteSource.Contents descriptor){float u0=quad.getSprite().getU0(),v0=quad.getSprite().getV0();for(int v=0;v<4;v++){int i=at+v*8;source[i+4]=Float.floatToRawIntBits(u0+(Float.intBitsToFloat(source[i+4])-u0)*descriptor.usedU());source[i+5]=Float.floatToRawIntBits(v0+(Float.intBitsToFloat(source[i+5])-v0)*descriptor.usedV());}}at+=32;
-        }return new NativeDoorMesh(source,shade,panel);
+        }return new NativeDoorMesh(source,shade,panel,sprites);
+    }
+    /** World-free terrain vertices use the same transformed coordinates and atlas UVs as the moving mesh. */
+    void terrain(List<BakedQuad> quads,Direction face,double depth,double[] move,double size,double offset){
+        int[] transformed=source.clone();
+        DoorMeshTransform.write(source,8,transformed,panel,false,face.get3DDataValue(),0,0,0,depth,0,
+            move[0],move[1],move[2],move[3],move[4],size,offset);
+        double angle=Math.toRadians(move[4]),cos=Math.cos(angle),sin=Math.sin(angle);
+        for(int q=0;q<shade.length;q++){
+            int[] vertices=Arrays.copyOfRange(transformed,q*32,q*32+32);
+            int packed=source[q*32+7];
+            double nx=(byte)packed/127.,ny=(byte)(packed>>>8)/127.,nz=(byte)(packed>>>16)/127.;
+            double rx=cos*nx+sin*nz,rz=-sin*nx+cos*nz;
+            double x=face==Direction.NORTH?-rx:face==Direction.EAST?rz:face==Direction.WEST?-rz:rx;
+            double z=face==Direction.NORTH?-rz:face==Direction.EAST?-rx:face==Direction.WEST?rx:rz;
+            int normal=((byte)Math.round(x*127)&255)|(((byte)Math.round(ny*127)&255)<<8)|(((byte)Math.round(z*127)&255)<<16);
+            for(int i=0;i<32;i+=8){vertices[i+6]=0;vertices[i+7]=normal;}
+            quads.add(new BakedQuad(vertices,-1,Direction.getNearest((float)x,(float)ny,(float)z),sprites[q],shade[q],false));
+        }
     }
     /** Numeric control pad uses the same exact six-face source as TESlidingDoor. */
     public static NativeDoorMesh numericPad(net.minecraft.client.renderer.texture.TextureAtlasSprite buttons,net.minecraft.client.renderer.texture.TextureAtlasSprite wall,boolean sliding,boolean farEdge,com.vandorlabs.render.SpaceDoorControlPanel.Side side){

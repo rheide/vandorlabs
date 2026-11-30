@@ -23,6 +23,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 @EventBusSubscriber(modid="vandorlabs")
 public final class LargeDoorWorldClientFixture {
  public static final BlockPos POS=new BlockPos(0,95,0);private static int canonicalDrops;private static boolean completed;
+ static final BlockPos TERRAIN=POS.offset(5,5,5);
  public static boolean enabled(){return System.getProperty("vandorlabs.transmitterPhase","").startsWith("large-door-world-client");}
  public static boolean joinedOnly(){return "large-door-world-client-joined".equals(System.getProperty("vandorlabs.transmitterPhase",""));}
  public static boolean horizontalOnly(){return "large-door-world-client-horizontal".equals(System.getProperty("vandorlabs.transmitterPhase",""));}
@@ -98,6 +99,10 @@ public final class LargeDoorWorldClientFixture {
      if(member.stageGlass(new NativeDoorGlass(material,0,1,com.vandorlabs.render.TextureLayoutMode.TILE)))member.publish();
      need(member.settings().door().design==15&&member.settings().glass().material==material&&member.settings().glass().layout==com.vandorlabs.render.TextureLayoutMode.TILE,"joined member has the glass design and Tile glass");}
     System.out.println("[vandorlabs][large-door-world-client] joined glass tile");
+   }
+   case 22->{
+      LargeDoorJoinChecks.prepareTerrain(world,TERRAIN);
+      pose(player,TERRAIN.getX()+1.5,TERRAIN.getY(),TERRAIN.getZ()+4,new Vec3(TERRAIN.getX()+1.5,TERRAIN.getY()+1.5,TERRAIN.getZ()+.5));
    }
    case 20,21->{
     int layout=operation==20?0:1;

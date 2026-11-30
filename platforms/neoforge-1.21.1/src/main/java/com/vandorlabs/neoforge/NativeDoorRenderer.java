@@ -111,16 +111,33 @@ public final class NativeDoorRenderer implements BlockEntityRenderer<NativeProgr
  public static NativeReaderRenderer.Bake currentReaderBake(){var current=active;return current==null?null:current.bake.readers;}
  private static final com.google.common.cache.Cache<Object,Prepared> PENDING=com.google.common.cache.CacheBuilder.newBuilder().weakKeys().maximumSize(2).build();private static volatile Prepared active;
  static void prepare(Object bakery,Map<ModelResourceLocation,BakedModel> models,Function<Material,TextureAtlasSprite> textures,NativeFlatWallModel.Bake materials){if(!BuiltInRegistries.BLOCK.containsKey(ResourceLocation.fromNamespaceAndPath("vandorlabs",NativeDoorSettings.ORDINARY_ID))&&!BuiltInRegistries.BLOCK.containsKey(ResourceLocation.fromNamespaceAndPath("vandorlabs",NativeDoorSettings.LARGE_ID))&&!"true".equals(System.getenv("VANDOR_DOOR_RENDER_CHECK"))&&!"true".equals(System.getenv("VANDOR_LARGE_DOOR_RENDER_CHECK")))return;PENDING.put(bakery,new Prepared(GENERATION.incrementAndGet(),new Bake(id->models.get(ModelResourceLocation.standalone(ResourceLocation.parse(id))),textures,materials)));}
- @SubscribeEvent public static synchronized void completed(ModelEvent.BakingCompleted event){var prepared=PENDING.getIfPresent(event.getModelBakery());PENDING.invalidate(event.getModelBakery());if(prepared!=null&&(active==null||prepared.generation>active.generation))active=prepared;}
+ @SubscribeEvent public static synchronized void completed(ModelEvent.BakingCompleted event){var prepared=PENDING.getIfPresent(event.getModelBakery());PENDING.invalidate(event.getModelBakery());if(prepared!=null&&(active==null||prepared.generation>active.generation)){NativeDoorTerrain.clear();active=prepared;}}
  private static final VisualClock CLOCK=new VisualClock();private static final Map<Object,LinkedHashMap<BlockPos,DoorAnimation>> ANIMATIONS=new WeakHashMap<>();
  static float pose(Object world,BlockPos pos,boolean open,double time,boolean large){var map=ANIMATIONS.computeIfAbsent(world,ignored->new LinkedHashMap<>(32,.75F,true));var animation=map.get(pos);double duration=large?12:9;if(animation==null||animation.duration()!=duration){animation=new DoorAnimation(duration);map.put(pos.immutable(),animation);if(map.size()>1024)map.remove(map.keySet().iterator().next());}return (float)animation.sample(open,time);}
- public static void clear(Object world){ANIMATIONS.remove(world);NativeReaderVisualClock.clear(world);LARGE_FALLBACKS.keySet().removeIf(tile->tile.getLevel()==world);}
+ public static boolean terrainVisible(NativeProgrammableDoorEntity tile){return NativeDoorTerrain.visible(tile);}
+ public static void clear(Object world){NativeDoorTerrain.clear();ANIMATIONS.remove(world);NativeReaderVisualClock.clear(world);LARGE_FALLBACKS.keySet().removeIf(tile->tile.getLevel()==world);}
  @EventBusSubscriber(modid="vandorlabs",value=Dist.CLIENT)
  public static final class Lifecycle {
   @SubscribeEvent public static void unload(net.neoforged.neoforge.event.level.LevelEvent.Unload event){if(event.getLevel().isClientSide())clear(event.getLevel());}
  }
+ private static final double[] NO_MOTION=new double[5];
  private static final ThreadLocal<double[]> POSE=ThreadLocal.withInitial(()->new double[5]);
- @Override public void render(NativeProgrammableDoorEntity tile,float partial,PoseStack poses,MultiBufferSource buffers,int light,int overlay){var current=active;if(current==null||tile.getLevel()==null)return;var bake=current.bake;if(tile instanceof NativeLargeDoorEntity large){renderLarge(bake,large,poses,buffers,light,overlay);return;}var visual=tile.doorVisual();if(visual.large()||visual.state().getValue(NativeProgrammableDoorBlock.HALF)!=DoubleBlockHalf.LOWER)return;double time=CLOCK.sample(System.nanoTime(),Minecraft.getInstance().isPaused());float progress=pose(tile.getLevel(),tile.getBlockPos(),visual.state().getValue(NativeProgrammableDoorBlock.OPEN),time,false);renderAt(bake,visual,tile.getLevel(),tile.getBlockPos(),progress,time,poses,buffers,light,overlay);}
+ @Override public void render(NativeProgrammableDoorEntity tile,float partial,PoseStack poses,MultiBufferSource buffers,int light,int overlay){var current=active;if(current==null||tile.getLevel()==null)return;var bake=current.bake;if(tile instanceof NativeLargeDoorEntity large){renderLarge(bake,large,poses,buffers,light,overlay);return;}var visual=tile.doorVisual();if(visual.large()||visual.state().getValue(NativeProgrammableDoorBlock.HALF)!=DoubleBlockHalf.LOWER)return;double time=CLOCK.sample(System.nanoTime(),Minecraft.getInstance().isPaused());float progress=pose(tile.getLevel(),tile.getBlockPos(),NativeDoorTerrain.animationTarget(tile,visual,visual.state().getValue(NativeProgrammableDoorBlock.OPEN)),time,false);var cfg=visual.settings();var state=visual.state();
+  boolean eligible=!visual.recovery()&&cfg.securityMode()==0&&cfg.panelMode()!=2
+      &&progress==(state.getValue(NativeProgrammableDoorBlock.OPEN)?1:0);
+  var draw=bake.draw(visual);var face=state.getValue(NativeProgrammableDoorBlock.FACING);
+  var motion=POSE.get();DoorRenderPose.write(cfg.door().sliding,cfg.door().framed,state.getValue(NativeProgrammableDoorBlock.PAIRED),
+      state.getValue(NativeProgrammableDoorBlock.HINGE)==DoorHingeSide.LEFT,cfg.door().direction,progress,1,motion);
+  double depth=SpaceDoorData.positionOffset(cfg.door().sliding,cfg.door().framed,cfg.door().hinges,cfg.depth());
+  boolean covered=NativeDoorTerrain.covered(tile,visual,eligible,()->{
+      var quads=new ArrayList<net.minecraft.client.renderer.block.model.BakedQuad>();
+      draw.fixed.mesh.terrain(quads,face,depth,NO_MOTION,1,0);draw.leaf.mesh.terrain(quads,face,depth,motion,1,0);
+      return List.copyOf(quads);
+  });
+  if(!covered){emit(draw.fixed,poses.last(),buffers,face,depth,light,overlay,null,1);emit(draw.leaf,poses.last(),buffers,face,depth,light,overlay,motion,1);}
+  if(draw.pane!=null)emit(draw.pane,poses.last(),buffers,face,depth,light,overlay,motion,1);
+  panels(bake,draw,visual,tile.getLevel(),tile.getBlockPos(),face,depth,time,visual.side(),1,poses,buffers,light,overlay);
+ }
  static void renderAt(Bake bake,NativeProgrammableDoorEntity.Visual visual,Object world,BlockPos owner,float progress,double time,PoseStack poses,MultiBufferSource buffers,int light,int overlay){var cfg=visual.settings();var state=visual.state();Direction face=state.getValue(NativeProgrammableDoorBlock.FACING);boolean paired=state.getValue(NativeProgrammableDoorBlock.PAIRED),right=state.getValue(NativeProgrammableDoorBlock.HINGE)==DoorHingeSide.LEFT;var draw=bake.draw(visual);var motion=POSE.get();DoorRenderPose.write(cfg.door().sliding,cfg.door().framed,paired,right,cfg.door().direction,progress,1,motion);double depth=SpaceDoorData.positionOffset(cfg.door().sliding,cfg.door().framed,cfg.door().hinges,cfg.depth());emit(draw.fixed,poses.last(),buffers,face,depth,light,overlay,null,1);emit(draw.leaf,poses.last(),buffers,face,depth,light,overlay,motion,1);if(draw.pane!=null)emit(draw.pane,poses.last(),buffers,face,depth,light,overlay,motion,1);panels(bake,draw,visual,world,owner,face,depth,time,visual.side(),1,poses,buffers,light,overlay);}
  static void renderLargeAt(Bake bake,NativeProgrammableDoorEntity.Visual visual,Object world,BlockPos owner,float progress,double time,PoseStack poses,MultiBufferSource buffers,int light,int overlay){
   renderLargeAt(bake,visual,world,owner,progress,time,poses,buffers,light,overlay,false);
@@ -129,21 +146,48 @@ public final class NativeDoorRenderer implements BlockEntityRenderer<NativeProgr
   renderLargeAt(bake,visual,world,owner,progress,time,poses,buffers,light,overlay,horizontal,1,1);
  }
  static void renderLargeAt(Bake bake,NativeProgrammableDoorEntity.Visual visual,Object world,BlockPos owner,float progress,double time,PoseStack poses,MultiBufferSource buffers,int light,int overlay,boolean horizontal,int columns,int rows){
-  var cfg=visual.settings();Direction facing=visual.state().getValue(NativeProgrammableDoorBlock.FACING);double size=1.5,depth=SpaceDoorData.positionOffset(cfg.door().sliding,cfg.door().framed,cfg.door().hinges,cfg.depth());poses.pushPose();try{poses.mulPose(FACING[facing.get3DDataValue()]);if(horizontal){poses.translate(0,1,0);poses.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90));}for(int hand=0;hand<2;hand++){boolean right=hand!=0;var draw=bake.draw(visual,right,columns,rows);var motion=POSE.get();DoorRenderPose.write(cfg.door().sliding,cfg.door().framed,true,right,cfg.door().direction,progress,size,motion);poses.pushPose();try{poses.translate(hand*size,0,0);emit(draw.fixed,poses.last(),buffers,Direction.SOUTH,depth,light,overlay,null,size);if(draw.leaf.panels!=null)emitSplit(draw.leaf,cfg,progress,size,poses.last(),buffers,depth,light,overlay);else{lastLeafAcross=columns;emit(draw.leaf,poses.last(),buffers,Direction.SOUTH,depth,light,overlay,motion,size,columns);}if(draw.pane!=null){if(draw.pane.panels!=null)emitSplit(draw.pane,cfg,progress,size,poses.last(),buffers,depth,light,overlay);else emit(draw.pane,poses.last(),buffers,Direction.SOUTH,depth,light,overlay,motion,size,columns);}var side=draw.pad==null?SpaceDoorControlPanel.Side.NONE:right?SpaceDoorControlPanel.Side.RIGHT:SpaceDoorControlPanel.Side.LEFT;panels(bake,draw,visual,world,owner,Direction.SOUTH,depth,time,side,size,poses,buffers,light,overlay);}finally{poses.popPose();}}}finally{poses.popPose();}
+  renderLargeAt(bake,visual,world,owner,progress,time,poses,buffers,light,overlay,horizontal,columns,rows,true);
+ }
+ private static void renderLargeAt(Bake bake,NativeProgrammableDoorEntity.Visual visual,Object world,BlockPos owner,float progress,double time,PoseStack poses,MultiBufferSource buffers,int light,int overlay,boolean horizontal,int columns,int rows,boolean body){
+  var cfg=visual.settings();Direction facing=visual.state().getValue(NativeProgrammableDoorBlock.FACING);double size=1.5,depth=SpaceDoorData.positionOffset(cfg.door().sliding,cfg.door().framed,cfg.door().hinges,cfg.depth());poses.pushPose();try{poses.mulPose(FACING[facing.get3DDataValue()]);if(horizontal){poses.translate(0,1,0);poses.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90));}for(int hand=0;hand<2;hand++){boolean right=hand!=0;var draw=bake.draw(visual,right,columns,rows);var motion=POSE.get();DoorRenderPose.write(cfg.door().sliding,cfg.door().framed,true,right,cfg.door().direction,progress,size,motion);poses.pushPose();try{poses.translate(hand*size,0,0);if(body){emit(draw.fixed,poses.last(),buffers,Direction.SOUTH,depth,light,overlay,null,size);if(draw.leaf.panels!=null)emitSplit(draw.leaf,cfg,progress,size,poses.last(),buffers,depth,light,overlay);else{lastLeafAcross=columns;emit(draw.leaf,poses.last(),buffers,Direction.SOUTH,depth,light,overlay,motion,size,columns);}}if(draw.pane!=null){if(draw.pane.panels!=null)emitSplit(draw.pane,cfg,progress,size,poses.last(),buffers,depth,light,overlay);else emit(draw.pane,poses.last(),buffers,Direction.SOUTH,depth,light,overlay,motion,size,columns);}var side=draw.pad==null?SpaceDoorControlPanel.Side.NONE:right?SpaceDoorControlPanel.Side.RIGHT:SpaceDoorControlPanel.Side.LEFT;panels(bake,draw,visual,world,owner,Direction.SOUTH,depth,time,side,size,poses,buffers,light,overlay);}finally{poses.popPose();}}}finally{poses.popPose();}
  }
  private static void emitSplit(Part part,NativeDoorSettings cfg,double progress,double size,PoseStack.Pose pose,MultiBufferSource buffers,double depth,int light,int overlay){var split=DoorPanelSplit.forDirection(cfg.door().direction);double travel=DoorPanelSplit.travel(progress,cfg.door().framed,size);float opacity=part.pane&&cfg.glass().material!=NativeDoorGlass.ORIGINAL?GlassRenderPolicy.opacity(cfg.glass().material,cfg.glass().tint):1;RenderType layer=part.pane?(part.opaque?Layers.OPAQUE_PANE:Layers.PANE):NativePanelPlaybackRenderer.frameRenderType();for(int panel=0;panel<part.panels.length;panel++){var mesh=part.panels[panel];if(mesh.hasDiffuse(false))mesh.emit(pose,buffers.getBuffer(layer),Direction.SOUTH,depth,light,overlay,size*split.shiftX(panel,travel),size*split.shiftY(panel,travel),0,0,0,size,0,opacity,false);}}
  private record Fallback(NativeDoorSettings settings,net.minecraft.world.level.block.state.BlockState state,com.vandorlabs.neoforge.credentials.NativeDoorCredentialService.Projection readers,boolean recovery,NativeProgrammableDoorEntity.Visual visual){}
  private static final Map<NativeLargeDoorEntity,Fallback> LARGE_FALLBACKS=new WeakHashMap<>();
  private static NativeProgrammableDoorEntity.Visual largeFallback(NativeLargeDoorEntity tile){var settings=tile.settings();var state=tile.getBlockState().setValue(NativeProgrammableDoorBlock.PAIRED,true).setValue(NativeProgrammableDoorBlock.HINGE,DoorHingeSide.RIGHT).setValue(NativeProgrammableDoorBlock.HALF,DoubleBlockHalf.LOWER);var readers=tile.readerProjection();boolean recovery=tile.placementRecovery();var old=LARGE_FALLBACKS.get(tile);if(old!=null&&old.settings==settings&&old.state==state&&old.readers==readers&&old.recovery==recovery)return old.visual;var side=settings.door().panel?(settings.door().sliding?SpaceDoorControlPanel.Side.RIGHT:SpaceDoorControlPanel.Side.LEFT):SpaceDoorControlPanel.Side.NONE;var visual=new NativeProgrammableDoorEntity.Visual(settings,state,side,true,recovery,readers);LARGE_FALLBACKS.put(tile,new Fallback(settings,state,readers,recovery,visual));if(LARGE_FALLBACKS.size()>1024)LARGE_FALLBACKS.remove(LARGE_FALLBACKS.keySet().iterator().next());return visual;}
  private static void renderLarge(Bake bake,NativeLargeDoorEntity tile,PoseStack poses,MultiBufferSource buffers,int light,int overlay){
-  if(!tile.rendersAssembly())return;
+  if(!tile.rendersAssembly()){NativeDoorTerrain.retire(tile);return;}
   var projection=tile.largeVisual();
   var geometry=projection==null?null:projection.geometry();
   var visual=geometry==null?largeFallback(tile):projection.shared();
   double time=CLOCK.sample(System.nanoTime(),Minecraft.getInstance().isPaused());
-  float progress=pose(tile.getLevel(),tile.getBlockPos(),visual.state().getValue(NativeProgrammableDoorBlock.OPEN),time,true);
+  float progress=pose(tile.getLevel(),tile.getBlockPos(),NativeDoorTerrain.animationTarget(tile,visual,visual.state().getValue(NativeProgrammableDoorBlock.OPEN)),time,true);
+  var cfg=visual.settings();
+  boolean eligible=geometry!=null&&geometry.columns()==1&&geometry.rows()==1&&!tile.joinEnabled()&&!tile.isHorizontal()
+      &&!visual.recovery()&&cfg.securityMode()==0&&cfg.panelMode()!=2
+      &&progress==(visual.state().getValue(NativeProgrammableDoorBlock.OPEN)?1:0);
+  boolean covered=NativeDoorTerrain.covered(tile,visual,eligible,()->{
+      var quads=new ArrayList<net.minecraft.client.renderer.block.model.BakedQuad>();double size=1.5;
+      Direction facing=visual.state().getValue(NativeProgrammableDoorBlock.FACING);
+      double depth=SpaceDoorData.positionOffset(cfg.door().sliding,cfg.door().framed,cfg.door().hinges,cfg.depth());
+      for(int hand=0;hand<2;hand++){
+          boolean right=hand!=0;var draw=bake.draw(visual,right,1,1);double offset=hand*size;
+          draw.fixed.mesh.terrain(quads,facing,depth,NO_MOTION,size,offset);
+          if(draw.leaf.panels==null){
+              double[] motion=new double[5];
+              DoorRenderPose.write(cfg.door().sliding,cfg.door().framed,true,right,cfg.door().direction,progress,size,motion);
+              draw.leaf.mesh.terrain(quads,facing,depth,motion,size,offset);
+          }else{
+              var split=DoorPanelSplit.forDirection(cfg.door().direction);
+              double travel=DoorPanelSplit.travel(progress,cfg.door().framed,size);
+              for(int panel=0;panel<draw.leaf.panels.length;panel++)
+                  draw.leaf.panels[panel].terrain(quads,facing,depth,new double[]{size*split.shiftX(panel,travel),size*split.shiftY(panel,travel),0,0,0},size,offset);
+          }
+      }
+      return List.copyOf(quads);
+  });
   if(geometry==null||geometry.columns()==1&&geometry.rows()==1){
-   renderLargeAt(bake,visual,tile.getLevel(),tile.getBlockPos(),progress,time,poses,buffers,light,overlay,tile.isHorizontal());
+   renderLargeAt(bake,visual,tile.getLevel(),tile.getBlockPos(),progress,time,poses,buffers,light,overlay,tile.isHorizontal(),1,1,!covered);
    return;
   }
   var box=LargeDoorJoin.project(AABB::new,geometry.key().face().get2DDataValue(),tile.isHorizontal(),geometry.columns(),geometry.rows(),0,0,0,1,1,1);

@@ -112,6 +112,15 @@ public final class LargeDoorJoinChecks {
         level.getServer().halt(false);
     }
 
+    static void prepareTerrain(ServerLevel level,BlockPos origin){
+        var actor=new Actor(level);
+        actor.setGameMode(GameType.CREATIVE);
+        for(int x=0;x<3;x++)level.setBlockAndUpdate(cell(origin,false,x,-1),Blocks.STONE.defaultBlockState());
+        var tile=place(actor,origin,false,null);
+        need(!tile.joinEnabled(),"independent terrain fixture");
+        level.setBlockAndUpdate(origin.offset(1,-1,3),Blocks.STONE.defaultBlockState());
+    }
+
     static void prepareClient(ServerLevel level,BlockPos origin){
         var actor=new Actor(level);
         actor.setGameMode(GameType.CREATIVE);

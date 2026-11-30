@@ -22,6 +22,7 @@ public final class DoorWorldClientChecks {
  private static int stage,ticks,wait,frames,checks;private static String capture;private static volatile boolean captured;private static java.lang.reflect.Field rendererField;private static Object savedRenderers;
  private static void need(boolean yes,String why){checks++;if(!yes)throw new IllegalStateException("Canonical Door client stage="+stage+": "+why);}
  private static void call(Minecraft mc,String name){try{var method=Minecraft.class.getDeclaredMethod(name);method.setAccessible(true);method.invoke(mc);}catch(ReflectiveOperationException error){throw new IllegalStateException("Actual Minecraft input "+name,error);}}
+ private static boolean sawDynamic;
  private static void mode(int operation){PacketDistributor.sendToServer(new DoorWorldClientFixture.Mode(operation));wait=ticks;}
  private static NativeProgrammableDoorEntity tile(Minecraft mc){return mc.level.getBlockEntity(DoorWorldClientFixture.POS) instanceof NativeProgrammableDoorEntity tile?tile:null;}
  private static boolean actor(Minecraft mc,GameType type,Item item){return mc.gameMode.getPlayerMode()==type&&mc.player.getInventory().selected==0&&(item==Items.AIR?mc.player.getMainHandItem().isEmpty():mc.player.getMainHandItem().is(item))&&mc.player.getOffhandItem().isEmpty();}
@@ -33,7 +34,21 @@ public final class DoorWorldClientChecks {
   need(++ticks<2400,"timeout mode="+mc.gameMode.getPlayerMode()+" slot="+mc.player.getInventory().selected+" held="+mc.player.getMainHandItem()+" pos="+mc.player.position()+" pitch="+mc.player.getXRot()+" hit="+mc.hitResult+" screen="+mc.screen);var tile=tile(mc);
   switch(stage){
    case 0->{if(ticks<80||!actor(mc,GameType.SURVIVAL,NativeDoorRegistrations.ITEM.get())||mc.player.getMainHandItem().getCount()!=2||mc.player.getZ()>-2.9)return;if(!(mc.hitResult instanceof BlockHitResult hit)||!hit.getBlockPos().equals(DoorWorldClientFixture.POS.below())||hit.getDirection()!=net.minecraft.core.Direction.UP)return;var model=mc.getItemRenderer().getModel(mc.player.getMainHandItem(),mc.level,mc.player,0);need(model instanceof NativeDoorItemModel.Selected selected&&selected.modelId().contains("rotating"),"bare canonical icon follows measured rotating item policy");call(mc,"startUseItem");stage=1;wait=ticks;}
-   case 1->{if(tile==null||mc.level.getBlockEntity(DoorWorldClientFixture.POS.above())==null||mc.player.getMainHandItem().getCount()!=1||ticks<wait+20)return;need(tile.getType()==NativeDoorRegistrations.ENTITY.get()&&tile.settings().door().sliding&&mc.level.getBlockState(DoorWorldClientFixture.POS).getRenderShape()==net.minecraft.world.level.block.RenderShape.MODEL,"actual canonical type/prototype/fluid chunk bridge");need(mc.getBlockEntityRenderDispatcher().getRenderer(tile) instanceof NativeDoorRenderer,"actual production BER binding");mode(0);stage=2;}
+   case 1->{if(tile==null||mc.level.getBlockEntity(DoorWorldClientFixture.POS.above())==null||mc.player.getMainHandItem().getCount()!=1||ticks<wait+20)return;need(tile.getType()==NativeDoorRegistrations.ENTITY.get()&&tile.settings().door().sliding&&mc.level.getBlockState(DoorWorldClientFixture.POS).getRenderShape()==net.minecraft.world.level.block.RenderShape.MODEL,"actual canonical type/prototype/fluid chunk bridge");need(mc.getBlockEntityRenderDispatcher().getRenderer(tile) instanceof NativeDoorRenderer,"actual production BER binding");if(DoorWorldClientFixture.POS.getY()%16!=15){
+     if(!NativeDoorRenderer.terrainVisible(tile)){need(ticks<wait+240,"resting door reached actual uploaded terrain");return;}
+     need(tile.getModelData().get(NativeProgrammableDoorEntity.TERRAIN)!=null,"section contains actual door geometry");
+   }else need(!NativeDoorRenderer.terrainVisible(tile),"upper door crossing section stays dynamic");
+   if(DoorWorldClientFixture.POS.getY()%16==15){mode(0);stage=2;}else{mode(7);stage=21;}}
+   case 21,22->{boolean open=stage==21;
+     if(tile==null||tile.getBlockState().getValue(NativeProgrammableDoorBlock.OPEN)!=open)return;
+     if(!NativeDoorRenderer.terrainVisible(tile))sawDynamic=true;
+     need(ticks<wait+300,"door returns to terrain after animated "+(open?"opening":"closing"));
+     if(ticks<wait+15||!sawDynamic)return;
+     // Open leaves may leave the section and legitimately keep the block entity renderer.
+     if(!open&&!NativeDoorRenderer.terrainVisible(tile))return;
+     sawDynamic=false;
+     if(open){mode(8);stage=22;}else{mode(0);stage=2;}
+   }
    case 2->{if(!actor(mc,GameType.SURVIVAL,VandorLabsBootstrap.CONFIGURIZER.get())||ticks<wait+20)return;if(NativeDoorSelection.update(1)==null)return;call(mc,"startUseItem");stage=3;}
    case 3->{if(!(mc.screen instanceof NativeDoorScreen screen))return;need(screen.getMenu().getType()==NativeDoorRegistrations.MENU.get(),"actual canonical dedicated screen/menu binding");tab(screen,3);click(screen,SpaceDoorDialog.SECURITY);need(screen.edit().securityMode()==2,"source Stay Inserted option");var p=screen.panel();need(screen.mouseClicked(p.controlsX+144,p.top+144,0)&&screen.edit().allowed()==2,"real non-consuming company picker");stage=4;wait=ticks;}
    case 4->{if(tile.settings().securityMode()!=2||tile.settings().securityAllowed()!=2||ticks<wait+20)return;need(mc.player.getInventory().countItem(NativeCredentialItems.ACCESS_CARD.get())==1,"UI company sample retains inventory");click((NativeDoorScreen)mc.screen,1);mode(1);stage=5;}

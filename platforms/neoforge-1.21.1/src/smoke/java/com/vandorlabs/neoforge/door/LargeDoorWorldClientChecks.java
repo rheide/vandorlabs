@@ -137,7 +137,14 @@ public final class LargeDoorWorldClientChecks {
     capture(layout==0?"joined-art-stretch.png":"joined-art-tiled.png");stage++;
    }
    case 61->{if(!captured)return;mode(21);stage=62;}
-   case 63->{if(!captured)return;mc.level.disconnect();mc.disconnect();stage=30;}
+   case 63->{if(!captured)return;mode(22);wait=ticks;stage=64;}
+   case 64->{
+    var at=LargeDoorWorldClientFixture.TERRAIN;
+    if(!(mc.level.getBlockEntity(at) instanceof NativeLargeDoorEntity single)||!NativeDoorRenderer.terrainVisible(single))return;
+    need(!single.joinEnabled(),"independent Large Door publishes its resting mesh");
+    capture("independent-terrain.png");stage=65;
+   }
+   case 65->{if(!captured)return;mc.level.disconnect();mc.disconnect();stage=30;}
    case 40->{
     var front=net.minecraft.core.Direction.from2DDataValue(horizontal);
     if(ticks<wait+20||!actor(mc,GameType.SURVIVAL,LargeDoorWorldClientFixture.item()))return;
