@@ -16,6 +16,7 @@ def main():
     modes.add_argument('--normal-terrain', action='store_true')
     modes.add_argument('--engine-menu', action='store_true')
     modes.add_argument('--dual-maxwell', action='store_true')
+    modes.add_argument('--thrusters', action='store_true')
     args = parser.parse_args()
     properties = ['vandorlabs.vehicleFlightChecks=true']
     if args.restart:
@@ -26,6 +27,9 @@ def main():
     elif args.dual_maxwell:
         output = run_connected_player('dual-maxwell', args.xvfb, ['vandorlabs.dualMaxwellChecks=true'])
         print('Native dual Maxwell throttle and Flight envelope passed: ' + str(output), flush=True)
+    elif args.thrusters:
+        output = run_connected_player('vehicle-flight', args.xvfb, properties + ['vandorlabs.vehicleFlightThrusters=true'])
+        print('Native joined thruster Flight and low approach passed: ' + str(output), flush=True)
     elif args.engine_menu:
         if args.xvfb:
             os.environ.setdefault('ALSOFT_DRIVERS', 'null')

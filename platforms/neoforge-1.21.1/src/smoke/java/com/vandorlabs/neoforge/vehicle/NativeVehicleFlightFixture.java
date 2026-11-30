@@ -56,6 +56,9 @@ public final class NativeVehicleFlightFixture {
     private static double expectedRoll, rollStart, rollEnd;
     private static double lastRouteX, lastRouteZ, peakSpeed;
     private static boolean reachedTarget;
+    private static boolean aheadReady;
+    private static float priorPitch, priorBank;
+    public static final String THRUSTER_PASS = "Thruster Flight check passed";
 
     private static int wheelWallZ, wheelWait;
     private static double lastWheelZ;
@@ -67,6 +70,8 @@ public final class NativeVehicleFlightFixture {
     public static String restartPhase() { return System.getProperty("vandorlabs.vehicleFlightRestart", ""); }
     public static String impact() { return System.getProperty("vandorlabs.vehicleFlightImpact", ""); }
     public static boolean normalTerrain() { return Boolean.getBoolean("vandorlabs.vehicleFlightNormalTerrain"); }
+
+    public static boolean thrustersOnly() { return Boolean.getBoolean("vandorlabs.vehicleFlightThrusters"); }
 
     private static int initialFuel() {
         return impact().isEmpty() && restartPhase().isEmpty() && !NativeVehicleEngineMenuFixture.enabled() ? 32 : 20;
@@ -103,7 +108,7 @@ public final class NativeVehicleFlightFixture {
         var panelPos = pilot.south(3).above();
         var core = root.east(3);
         var top = Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
-        for (int x = -5; x <= 12; x++) for (int z = -14; z <= 80; z++) {
+        for (int x = -5; x <= 12; x++) for (int z = -14; z <= (thrustersOnly() ? 52 : 80); z++) {
             world.setBlockAndUpdate(root.offset(x, -2, z), Blocks.STONE.defaultBlockState());
             for (int y = -1; y <= 6; y++) {
                 var at = root.offset(x, y, z);
@@ -141,13 +146,23 @@ public final class NativeVehicleFlightFixture {
         config.putInt("PrimarySurfaceTexture", NativeVehicleStatus.SURFACE);
         monitor.loadWithComponents(config, world.registryAccess());
         monitor.setChanged();
-        var maxwell = NativeBuilderBindings.CORES.get(MaxwellEngine.DESIGN);
-        world.setBlockAndUpdate(core, maxwell.defaultBlockState().setValue(NativeBuilderCoreBlock.FACING, Direction.NORTH));
-        var layout = NativeBuilderFormation.layout(maxwell.design, 3, Direction.NORTH.get3DDataValue(), 0, 0);
-        for (int x = 0; x < layout.width; x++) for (int y = 0; y < layout.height; y++) for (int z = 0; z < layout.depth; z++) {
-            var at = core.offset(layout.x(x, z), y, layout.z(x, z));
-            if (!at.equals(core) && layout.frame(x, y, z)) {
-                world.setBlock(at, NativeBuilderFormation.matter().defaultBlockState(), Block.UPDATE_ALL);
+        if (thrustersOnly()) {
+            var engine = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("vandorlabs:impulse_engine"));
+            for (int x = 3; x <= 4; x++) {
+                for (int y = 0; y <= 1; y++) {
+                    world.setBlockAndUpdate(root.offset(x, y, 2), Blocks.STONE.defaultBlockState());
+                    world.setBlockAndUpdate(root.offset(x, y, 3), engine.defaultBlockState());
+                }
+            }
+        } else {
+            var maxwell = NativeBuilderBindings.CORES.get(MaxwellEngine.DESIGN);
+            world.setBlockAndUpdate(core, maxwell.defaultBlockState().setValue(NativeBuilderCoreBlock.FACING, Direction.NORTH));
+            var layout = NativeBuilderFormation.layout(maxwell.design, 3, Direction.NORTH.get3DDataValue(), 0, 0);
+            for (int x = 0; x < layout.width; x++) for (int y = 0; y < layout.height; y++) for (int z = 0; z < layout.depth; z++) {
+                var at = core.offset(layout.x(x, z), y, layout.z(x, z));
+                if (!at.equals(core) && layout.frame(x, y, z)) {
+                    world.setBlock(at, NativeBuilderFormation.matter().defaultBlockState(), Block.UPDATE_ALL);
+                }
             }
         }
         player.setGameMode(GameType.SURVIVAL);
@@ -172,6 +187,12 @@ public final class NativeVehicleFlightFixture {
                 + (craft == null ? "" : " hit=" + craft.hit(actor) + " grounded=" + craft.onGround() + " mode=" + craft.mode()));
         switch (stage) {
             case FORM -> {
+                if (thrustersOnly()) {
+                    if (ticks < 15) return;
+                    NativeVehicleTransfer.assemble(actor, root);
+                    stage = Stage.ASSEMBLE;
+                    return;
+                }
                 var engine = (NativeBuilderEntity)world.getBlockEntity(root.east(3));
                 if (!engine.formed()) {
                     if (engine.available() && engine.synthesisReady()) {
@@ -196,8 +217,15 @@ public final class NativeVehicleFlightFixture {
                 if (found.size() != 1 || !found.getFirst().admitted() || NativeVehicleTransfer.escrowed(found.getFirst())) return;
                 craft = found.getFirst();
                 var telemetry = craft.flightReadout();
-                require(telemetry.drives() == 1 && telemetry.fuel() == initialFuel() && telemetry.ceiling() > 1000
-                        && craft.statusPanels().size() == 1, "formed Maxwell and Vehicle Status carried");
+                if (thrustersOnly()) {
+                    double expected = 4 * FlightTuning.THRUSTER_FLIGHT_THRUST * FlightEnvelope.joinedEfficiency(2);
+                    require(telemetry.drives() == 0 && telemetry.ceiling() == FlightTuning.THRUSTER_ONLY_CEILING
+                            && Math.abs(telemetry.thrust() - expected) < 1e-9, "joined thruster group supplies its weighted Flight thrust");
+                } else {
+                    require(telemetry.drives() == 1 && telemetry.fuel() == initialFuel() && telemetry.ceiling() > 1000,
+                            "formed Maxwell carried at the measured takeoff weight");
+                }
+                require(craft.statusPanels().size() == 1, "carried Vehicle Status");
                 expectedRoll = FlightEnvelope.runwayLength(telemetry.effectiveMass(), telemetry.thrust());
                 if (NativeVehicleEngineMenuFixture.enabled()) NativeVehicleEngineMenuFixture.prepare(actor, craft);
                 stage = Stage.BOARD;
@@ -221,6 +249,10 @@ public final class NativeVehicleFlightFixture {
                 stage = Stage.LOW;
             }
             case LOW -> {
+                if (thrustersOnly()) {
+                    tickThrusterFlight(world);
+                    return;
+                }
                 if (!impact().isEmpty()) {
                     if (++airborneTicks < 9) return;
                     var box = craft.getBoundingBox();
@@ -351,6 +383,43 @@ public final class NativeVehicleFlightFixture {
                 System.out.println("[vandorlabs][vehicle-flight-player] server PASS formed Maxwell runway high transit no route chunk loads reentry fuel-loss landing");
             }
         }
+    }
+
+    private static void tickThrusterFlight(net.minecraft.server.level.ServerLevel world) {
+        require(craft.mode() == NativeGroundVehicle.FLIGHT && actor.getVehicle() == craft && !craft.highFlight(),
+                "thruster craft remains in powered physical Flight");
+        int tick = ++airborneTicks;
+        if (tick == 28) {
+            require(Math.abs(craft.driveSpeed() - FlightTuning.APPROACH_SPEED) < .055,
+                    "low level Flight slows to approach speed, measured " + craft.driveSpeed());
+            priorPitch = craft.hullPitch();
+            priorBank = craft.hullBank();
+            craft.input(actor, NativeVehicleInput.BACK | NativeVehicleInput.LEFT);
+            craft.input(actor, 0);
+        }
+        if (tick == 29) {
+            float pitchDelta = craft.hullPitch() - priorPitch;
+            float bankDelta = Math.abs(craft.hullBank() - priorBank);
+            require(pitchDelta > .25F && pitchDelta < 1.5F && bankDelta > .5F && bankDelta < 1.8F,
+                    "a press and release in one server tick applies a fine elevator and roll tap");
+            var save = craft.saveWithoutId(new CompoundTag());
+            var pose = NativeGroundVehicle.readSavedVehicle(save, world.registryAccess());
+            require(pose.bank() == craft.hullBank() && pose.pitch() == craft.hullPitch(), "bank and pitch survive saved vehicle decoding");
+        }
+        var chunk = craft.chunkPosition();
+        if (world.getChunkSource().getChunkNow(chunk.x, chunk.z + 3) != null) aheadReady = true;
+        if (tick == 54) {
+            require(aheadReady, "physical Flight keeps terrain ready three chunks along the heading");
+            craft.setPos(craft.getX(), 310, craft.getZ());
+            craft.setOldPosAndRot();
+        }
+        if (tick <= 54 || craft.flightAltitude() < 314 || craft.getDeltaMovement().y > .03) return;
+        require(craft.flightAltitude() <= FlightTuning.THRUSTER_ONLY_CEILING
+                && craft.driveSpeed() <= FlightTuning.THRUSTER_ONLY_MAX_SPEED + 1e-6, "thruster-only altitude and speed limits");
+        landed = true;
+        actor.sendSystemMessage(net.minecraft.network.chat.Component.literal(THRUSTER_PASS));
+        System.out.println("[vandorlabs][vehicle-flight-player] server PASS joined thrusters, preloaded heading, low approach, fine taps and physical ceiling "
+                + craft.flightAltitude());
     }
 
     private static void wheelPillar(net.minecraft.server.level.ServerLevel world, net.minecraft.world.level.block.state.BlockState state) {

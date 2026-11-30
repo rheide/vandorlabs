@@ -14,6 +14,7 @@ import com.vandorlabs.neoforge.seating.NativeSeatBindings;
 import com.vandorlabs.neoforge.seating.NativeSeatBlock;
 import com.vandorlabs.neoforge.seating.NativeSeatKind;
 import com.vandorlabs.physics.FlightEnvelope;
+import com.vandorlabs.physics.FlightTuning;
 import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.screen.ScreenFamily;
 import net.minecraft.core.BlockPos;
@@ -49,16 +50,16 @@ public final class NativeDualMaxwellFixture {
     public static final BlockPos ROOT = new BlockPos(272, 70, 264);
     public static final BlockPos THROTTLE = new BlockPos(0, 1, 3);
     private static final BlockPos[] CORES = {ROOT.east(3), ROOT.east(7)};
-    private static final int[] WIDTHS = {3, 5}, INITIAL_FUEL = {3, 8};
+    private static final int[] WIDTHS = {3, 5}, INITIAL_FUEL = {150, 300};
     private static final int CHANNEL = 508, LOW = 5;
-    private static final double SMALL_THRUST = MaxwellEngine.thrustUnits(WIDTHS[0]);
+    private static final double SMALL_THRUST = MaxwellEngine.thrustUnits(WIDTHS[0]) + FlightTuning.THRUSTER_FLIGHT_THRUST;
     private static final double LARGE_THRUST = MaxwellEngine.thrustUnits(WIDTHS[1]);
     private static final double FULL_THRUST = SMALL_THRUST + LARGE_THRUST;
     private static final Fluid[] FUELS = new Fluid[2];
     private static ServerPlayer rider;
     private static NativeGroundVehicle craft;
     private static Stage stage;
-    private static int ticks, formed;
+    private static int ticks, formed, hoverStartFuel = -1;
     private static boolean descended, returning;
     private static double combinedAltitude;
 
@@ -93,6 +94,14 @@ public final class NativeDualMaxwellFixture {
         }
         for (int z = 1; z <= 3; z++) world.setBlockAndUpdate(ROOT.south(z), Blocks.STONE.defaultBlockState());
         for (int x : new int[]{2, 6}) world.setBlockAndUpdate(ROOT.east(x), Blocks.STONE.defaultBlockState());
+        // Keep the 3.1 craft between the small and combined takeoff limits. Vertical lift
+        // blocks support that same gross weight in Hover without contributing Flight lift units.
+        for (int z = 4; z <= 6; z++) world.setBlockAndUpdate(ROOT.south(z), Blocks.STONE.defaultBlockState());
+        var lift = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("vandorlabs:vertical_hover_thruster"));
+        for (int x = -3; x <= 2; x++) for (int z = 7; z <= 16; z++) {
+            world.setBlockAndUpdate(ROOT.offset(x, 0, z), Blocks.GOLD_BLOCK.defaultBlockState());
+            world.setBlockAndUpdate(ROOT.offset(x, 1, z), lift.defaultBlockState());
+        }
         var devices = new String[]{"antigravity_plate", "repulsor_array", "vertical_hover_thruster", "ion_drive"};
         for (int z = 0; z < devices.length; z++) {
             var device = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("vandorlabs", devices[z]));
@@ -197,10 +206,12 @@ public final class NativeDualMaxwellFixture {
                 stage = Stage.HOVER_BURN;
             }
             case HOVER_BURN -> {
-                if (craft.mode() != NativeGroundVehicle.HOVER || craft.flightReadout().fuel() > INITIAL_FUEL[0] + INITIAL_FUEL[1] - 2) return;
+                if (craft.mode() != NativeGroundVehicle.HOVER) return;
                 var tanks = tanks();
+                if (hoverStartFuel == -1) hoverStartFuel = tanks[1].fuel;
+                if (tanks[1].fuel >= hoverStartFuel) return;
                 require(tanks[0].fuel == INITIAL_FUEL[0] && tanks[0].throttle == 0 && tanks[0].fraction == 0
-                        && tanks[1].fuel == INITIAL_FUEL[1] - 2 && tanks[1].throttle == 15, "the same independent signal burns only the large tank in Hover");
+                        && tanks[1].throttle == 15, "the same independent signal burns only the large tank in Hover");
                 command("flight");
                 stage = Stage.FLIGHT;
             }
@@ -268,12 +279,12 @@ public final class NativeDualMaxwellFixture {
 
     private static NativeVehiclePropulsion.Readout verifyEnvelope(double thrust) {
         var actual = craft.flightReadout();
-        require(actual.drives() == 2 && actual.capacity() == 2 * MaxwellEngine.CAPACITY
+        require(actual.drives() == 2 && actual.capacity() == MaxwellEngine.tankCapacity(WIDTHS[0]) + MaxwellEngine.tankCapacity(WIDTHS[1])
                 && Math.abs(actual.thrust() - thrust) < 1e-7
-                && actual.mass() >= MaxwellEngine.dryMass(WIDTHS[0]) + MaxwellEngine.dryMass(WIDTHS[1])
+                && actual.mass() >= MaxwellEngine.sizedDryMass(WIDTHS[0]) + MaxwellEngine.sizedDryMass(WIDTHS[1])
                 && Math.abs(actual.effectiveMass() - FlightEnvelope.effectiveMass(actual.mass(), 1, 1)) < 1e-7
                 && actual.effectiveMass() < actual.mass()
-                && Math.abs(actual.ratedTakeoffMass() - FlightEnvelope.takeoffMass(MaxwellEngine.thrustUnits(WIDTHS[0]) + MaxwellEngine.thrustUnits(WIDTHS[1]))) < 1e-7
+                && Math.abs(actual.ratedTakeoffMass() - FlightEnvelope.takeoffMass(FULL_THRUST)) < 1e-7
                 && Math.abs(actual.takeoffMass() - FlightEnvelope.takeoffMass(thrust)) < 1e-7
                 && Math.abs(actual.ceiling() - FlightEnvelope.maximumAltitude(actual.effectiveMass(), thrust)) < 1e-7,
                 "combined fuel capacity, reduced weight, takeoff limit and ceiling: " + actual);

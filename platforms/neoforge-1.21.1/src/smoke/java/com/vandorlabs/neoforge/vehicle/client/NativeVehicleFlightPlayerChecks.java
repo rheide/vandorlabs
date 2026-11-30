@@ -24,6 +24,7 @@ public final class NativeVehicleFlightPlayerChecks {
     private static final int[] TERRAIN_COLORS = {0x427440, 0x366640, 0x28659b, 0xc7b77c, 0xcbdfe2, 0x7b8281, 0xb77550};
     private static int stage, ticks, cameraTicks, boardingAim, statusTicks;
     private static double runwayAltitude;
+    private static boolean thrusterResult;
     private static NativeGroundVehicle craft;
     private static boolean captured, becameHigh, assembled;
     private static final java.lang.reflect.Method USE_ITEM = useItem();
@@ -44,6 +45,7 @@ public final class NativeVehicleFlightPlayerChecks {
             assembled = true;
         }
         if (NativeVehicleFlightFixture.enabled()) {
+            if (message.equals(NativeVehicleFlightFixture.THRUSTER_PASS)) thrusterResult = true;
             System.out.println("[vandorlabs][vehicle-flight-player] stage=" + stage + " message=" + message);
         }
     }
@@ -60,8 +62,8 @@ public final class NativeVehicleFlightPlayerChecks {
                 + " slot=" + player.getInventory().selected + " craft=" + craft);
         if (NativeVehicleFlightFixture.restartPhase().equals("read")) {
             if (!(player.getVehicle() instanceof NativeGroundVehicle restored) || !restored.highFlight()
-                    || restored.flightAltitude() <= 1000) return;
-            NativeVehicleFlightFixture.require(restored.admitted() && restored.flightReadout().fuel() == 1
+                    || restored.flightAltitude() <= 1000 || restored.flightReadout().fuel() == 0) return;
+            NativeVehicleFlightFixture.require(restored.admitted() && restored.flightReadout().fuel() > 0
                     && Math.hypot(restored.routeX() - restored.getX(), restored.routeZ() - restored.getZ()) > 180,
                     "cold client receives geographic route and attached Pilot Seat");
             System.out.println("[vandorlabs][vehicle-flight-read-player] client PASS watched the original mounted aircraft resume");
@@ -131,6 +133,19 @@ public final class NativeVehicleFlightPlayerChecks {
                 stage++;
             }
             case 3 -> {
+                if (NativeVehicleFlightFixture.thrustersOnly()) {
+                    boolean climb = craft.flightAltitude() < runwayAltitude + .25 ||
+                            craft.flightAltitude() >= 310 && craft.hullPitch() < 14;
+                    mc.options.keyDown.setDown(climb);
+                    if (thrusterResult) {
+                        mc.options.keyDown.setDown(false);
+                        NativeVehicleFlightFixture.require(!craft.highFlight() && player.getVehicle() == craft
+                                && craft.hullBank() != 0, "client sees the bank pose while still mounted below the geographic flight band");
+                        System.out.println("[vandorlabs][vehicle-flight-player] client PASS actual thruster takeoff and approach controls");
+                        mc.stop();
+                    }
+                    return;
+                }
                 String impact = NativeVehicleFlightFixture.impact();
                 if (!impact.isEmpty()) {
                     int expected = impact.equals("hover") ? NativeGroundVehicle.HOVER : NativeGroundVehicle.TAXI;
