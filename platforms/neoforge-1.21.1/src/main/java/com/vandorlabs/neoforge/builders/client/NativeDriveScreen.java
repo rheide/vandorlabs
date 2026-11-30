@@ -134,9 +134,7 @@ public final class NativeDriveScreen extends AbstractContainerScreen<NativeDrive
                 }
                 default -> {
                     Button.OnPress onPress=ignored->maxwellAction(c.id,1);
-                    var button=addRenderableWidget(c.id==DriveDialog.ACTIVATION
-                            ? new com.vandorlabs.neoforge.client.NativeActivationButton(c.x,c.y,c.width,c.height,Component.literal(c.label),onPress)
-                            : com.vandorlabs.neoforge.client.NativeDialogWidgets.button(c,onPress));
+                    var button=addRenderableWidget(com.vandorlabs.neoforge.client.NativeDialogWidgets.button(c,onPress));
                     if(c.id==DriveDialog.MODEL||c.id==DriveDialog.SOUND||c.id==DriveDialog.ACTIVATION||c.id==DriveDialog.SIGNAL)
                         previous.put(button,direction->maxwellAction(c.id,direction));
                 }

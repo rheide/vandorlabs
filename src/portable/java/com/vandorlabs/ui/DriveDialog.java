@@ -26,7 +26,7 @@ public final class DriveDialog {
         if (receiving) {
             page.add(RECEIVE_LABEL,LABEL,p.listX,y+CHANNEL_LABEL,p.width-24,9,"Receive channels",true);
             page.add(CHANNELS,FIELD,p.listX,y+CHANNEL_FIELD,p.width-24,18,channels,true);
-            page.add(ACTIVATION,BUTTON,p.listX,y+rowY(p.height,true,0),p.width-24,h,
+            page.add(ACTIVATION,DialogControl.Kind.ACTIVATION,p.listX,y+rowY(p.height,true,0),p.width-24,h,
                     "Activation: "+RedstoneActivation.label(activation,"Disabled"),true);
             page.add(SIGNAL,BUTTON,p.listX,y+rowY(p.height,true,1),p.width-24,h,analog?"Signal: Analog":"Signal: Digital",true);
         } else {

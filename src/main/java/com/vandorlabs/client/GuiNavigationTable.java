@@ -93,7 +93,6 @@ public class GuiNavigationTable extends GuiMaterialPicker {
             }
             GuiButton button=ForgeDialogWidgets.button(c);
             if(c.kind==DialogControl.Kind.SLIDER)button=soundSlider(c.id,button);
-            if(c.id==DriveDialog.ACTIVATION){button=RedstoneActivationButton.from(button,activation());button.displayString=c.label;}
             buttonList.add(button);
         }
         channels.setText(draft);
