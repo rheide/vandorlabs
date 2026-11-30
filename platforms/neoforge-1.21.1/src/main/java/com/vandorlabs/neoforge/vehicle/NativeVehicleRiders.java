@@ -52,16 +52,17 @@ final class NativeVehicleRiders {
                 waiting.remove();
                 continue;
             }
-            if (world.getGameTime() % 4 != 0) continue;
-            // The anchored hull stays in the departure columns, but the crew can change altitude
-            // substantially before a disconnected passenger returns.
-            var search = player.getBoundingBox().inflate(64, FlightEnvelope.MAX_ALTITUDE, 64);
-            for (var craft : world.getEntitiesOfClass(NativeGroundVehicle.class, search)) {
-                if (!craft.resumeFlightSeat(player)) continue;
-                waiting.remove();
-                break;
-            }
+            if (world.getGameTime() % 4 == 0 && restoreNearbySeat(player)) waiting.remove();
         }
+    }
+
+    static boolean restoreNearbySeat(ServerPlayer player) {
+        // The anchored hull stays in the departure columns while its altitude can change substantially.
+        var search = player.getBoundingBox().inflate(64, FlightEnvelope.MAX_ALTITUDE, 64);
+        for (var craft : player.serverLevel().getEntitiesOfClass(NativeGroundVehicle.class, search)) {
+            if (craft.resumeFlightSeat(player)) return true;
+        }
+        return false;
     }
 
     private NativeVehicleRiders() {}

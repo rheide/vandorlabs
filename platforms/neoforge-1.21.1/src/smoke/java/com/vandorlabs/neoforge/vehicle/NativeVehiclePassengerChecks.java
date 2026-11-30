@@ -88,7 +88,9 @@ final class NativeVehiclePassengerChecks {
         passenger.stopRiding();
         require(!craft.hasExactlyOnePlayerPassenger(), "disconnecting one rider leaves the high-flight entity in world storage");
         passenger.disconnected = false;
-        require(craft.resumeFlightSeat(passenger) && !craft.isPilot(passenger), "reconnect resumes the same passenger role");
+        passenger.setPos(passenger.position().add(0, 512, 0));
+        require(NativeVehicleRiders.restoreNearbySeat(passenger) && passenger.getVehicle() == craft && !craft.isPilot(passenger),
+                "reconnect at a previous cruise altitude resumes the same passenger role");
     }
 
     static void saved(NativeGroundVehicle craft, ServerPlayer pilot, CompoundTag entityTag, NativeGroundVehicle.SavedVehicle saved) {
