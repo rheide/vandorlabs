@@ -205,6 +205,45 @@ public class NativeGearEntity extends BlockEntity implements NativeChannelMember
         for(BlockPos pos:members){var tile=NativeGearFormation.at(level,pos);if(tile!=this){tile.owner=worldPosition;tile.assembly=null;tile.trackDescriptor=null;tile.wheelRoots=Set.of();tile.members=List.of();tile.columns=List.of(BlockPos.ZERO);tile.doorPassages=Set.of();tile.settings=settings;tile.mount=mount;tile.rebuild=false;tile.initialized=true;tile.sync();}var state=level.getBlockState(pos);if(state.hasProperty(NativeGearBlock.ASSEMBLED)&&!state.getValue(NativeGearBlock.ASSEMBLED))level.setBlock(pos,state.setValue(NativeGearBlock.ASSEMBLED,true),Block.UPDATE_CLIENTS);}
         sync();if(settings.resourceTransfer()!=com.vandorlabs.gear.core.ArmResource.DISABLED)invalidateResourceInputs();}
     private static List<BlockPos> restoredMembers(BlockPos root,Direction mount,GearTopology.Assembly assembly,List<BlockPos> columns){if(assembly==null)return List.of();var result=new LinkedHashSet<BlockPos>();for(var column:columns)for(int i=0;i<assembly.columnHeight();i++)result.add(root.offset(column).relative(mount,i));if(assembly.kind()!=GearTopology.FootKind.NONE)for(var foot:assembly.feet())result.add(root.offset(NativeGearOrientation.vector(mount,new BlockPos(foot.x,foot.y,foot.z))));return List.copyOf(result);}
+    boolean interiorSection(BlockPos pos) {
+        if (assembly == null) return false;
+        for (var column : columns) {
+            var start = worldPosition.offset(column);
+            for (int step = 1; step < assembly.columnHeight() - 1; step++) {
+                if (start.relative(mount, step).equals(pos)) return true;
+            }
+        }
+        return false;
+    }
+
+    void noteDoorSection(BlockPos pos, boolean seated) {
+        if (!authority() || !controller() || !interiorSection(pos)) return;
+        var passages = new HashSet<>(doorPassages);
+        if (seated ? passages.add(pos) : passages.remove(pos)) updateDoorPassages(passages);
+    }
+
+    private void updateDoorPassages(Set<BlockPos> next) {
+        doorPassages = Set.copyOf(next);
+        members = restoredMembers(worldPosition, mount, assembly, columns).stream().filter(pos -> !doorPassages.contains(pos)).toList();
+        sync();
+    }
+
+    private void reconcileSeatedDoors() {
+        if (!controller()) return;
+        var passages = new HashSet<>(doorPassages);
+        for (var column : columns) for (int step = 1; step < assembly.columnHeight() - 1; step++) {
+            var pos = worldPosition.offset(column).relative(mount, step);
+            if (!NativeGearFormation.loaded(level, pos)) continue;
+            if (level.getBlockEntity(pos) instanceof com.vandorlabs.neoforge.door.NativeLargeDoorEntity door
+                    && door.holdsArmSection(this)) passages.add(pos);
+            else {
+                var section = NativeGearFormation.at(level, pos);
+                if (section != null && worldPosition.equals(section.owner())) passages.remove(pos);
+            }
+        }
+        if (!passages.equals(doorPassages)) updateDoorPassages(passages);
+    }
+
     private Set<BlockPos> readDoorPassages(CompoundTag tag, GearTopology.Assembly geometry,
                                          Direction direction, List<BlockPos> offsets) {
         if (!tag.contains("GearDoorPassages")) return Set.of();
@@ -245,7 +284,7 @@ public class NativeGearEntity extends BlockEntity implements NativeChannelMember
         if(!clear)throw new IllegalArgumentException("Clear the visible landing gear position first");
         install(scan);
     }
-    private void rebuild(){if(!authority())return;var existing=controllerEntity();if(existing!=null&&existing!=this&&existing.hasStoredSections()){existing.requestRebuild();initialized=true;rebuild=false;return;}if(storedSections!=null){members=restoredMembers(worldPosition,mount,assembly,columns).stream().filter(pos -> !doorPassages.contains(pos)).toList();initialized=true;rebuild=!cachedMembersIntact();if(rebuild)error="Load every arm section before extending";return;}var scan=NativeGearFormation.scan(this);if(!scan.valid()){error=scan.error();initialized=true;rebuild=scan.pending();if(controller()&&progress!=1){blocked=true;sync();}return;}var root=NativeGearFormation.at(level,scan.root());if(root==null)return;if(root!=this){root.rebuild=true;NativeRedstoneChannels.queueRegistration(root);initialized=true;rebuild=false;return;}if(assembly!=null&&progress!=1&&(assembly.columnHeight()!=scan.assembly().columnHeight()||assembly.kind()!=scan.assembly().kind()||!members.equals(scan.members())||!columns.equals(scan.columns()))){error="Return the arm to rest before changing its assembly";rebuild=false;initialized=true;return;}try{install(scan);}catch(IllegalArgumentException refused){error=Objects.toString(refused.getMessage(),"Arm formation refused");rebuild=false;initialized=true;}}
+    private void rebuild(){if(!authority())return;reconcileSeatedDoors();var existing=controllerEntity();if(existing!=null&&existing!=this&&existing.hasStoredSections()){existing.requestRebuild();initialized=true;rebuild=false;return;}if(storedSections!=null){members=restoredMembers(worldPosition,mount,assembly,columns).stream().filter(pos -> !doorPassages.contains(pos)).toList();initialized=true;rebuild=!cachedMembersIntact();if(rebuild)error="Load every arm section before extending";return;}var scan=NativeGearFormation.scan(this);if(!scan.valid()){error=scan.error();initialized=true;rebuild=scan.pending();if(controller()&&progress!=1){blocked=true;sync();}return;}var root=NativeGearFormation.at(level,scan.root());if(root==null)return;if(root!=this){root.rebuild=true;NativeRedstoneChannels.queueRegistration(root);initialized=true;rebuild=false;return;}if(assembly!=null&&progress!=1&&(assembly.columnHeight()!=scan.assembly().columnHeight()||assembly.kind()!=scan.assembly().kind()||!members.equals(scan.members())||!columns.equals(scan.columns()))){error="Return the arm to rest before changing its assembly";rebuild=false;initialized=true;return;}try{install(scan);}catch(IllegalArgumentException refused){error=Objects.toString(refused.getMessage(),"Arm formation refused");rebuild=false;initialized=true;}}
     /** Pure journal after-image: no live ownership, channels or neighbouring tiles are changed here. */
     CompoundTag landingAfter(GearTopology.FootKind kind,List<GearTopology.Cell> feet,int facing,Set<GearTopology.Cell> roots,HolderLookup.Provider registries){if(!controller()||inert||progress!=0||assembly.kind()!=GearTopology.FootKind.NONE||payload!=null||storedSections!=null||definition().kind!=NativeGearDefinition.Kind.ROTATING)throw new IllegalArgumentException("Active arm is not ready to adopt feet");var topology=GearTopology.validate(assembly.columnHeight(),kind,feet);if(!topology.isValid())throw new IllegalArgumentException(topology.error());var tag=saveWithFullMetadata(registries);var choices=footFacingExplicit?settings:settings.withFootFacing(facing);choices.writeSaved(tag);if(!footFacingExplicit)tag.remove("ArmFootFacing");tag.putInt("GearFootFacing",choices.footFacing());tag.putString("GearKind",kind.name());tag.putBoolean("GearOperational",true);tag.putBoolean("GearSignalKnown",false);tag.putBoolean("GearBlocked",false);tag.putString("GearError","");tag.putInt("GearRevision",Math.addExact(revision,1));var list=new ListTag();for(var foot:topology.assembly().feet())list.add(new IntArrayTag(new int[]{foot.x,foot.y,foot.z}));tag.put("GearFeet",list);tag.remove("GearWheelRoots");if(!roots.isEmpty()){var rootList=new ListTag();roots.stream().sorted(java.util.Comparator.comparingInt((GearTopology.Cell cell)->cell.x).thenComparingInt(cell->cell.y).thenComparingInt(cell->cell.z)).forEach(cell->rootList.add(new IntArrayTag(new int[]{cell.x,cell.y,cell.z})));tag.put("GearWheelRoots",rootList);}NativeGearSnapshot.stage(registries,new NativeGearSnapshot.Cell(worldPosition,getBlockState(),tag),true);return tag;}
     void journalLanding(CompoundTag after,net.minecraft.server.level.ServerPlayer actor){if(!authority()||!after.hasUUID("NativeGearIdentity")||!identity.equals(after.getUUID("NativeGearIdentity")))throw new IllegalStateException("Landing journal root identity changed");var installed=after.copy();installed.putInt("GearRevision",Math.addExact(Math.max(revision,installed.getInt("GearRevision")),1));loadWithComponents(installed,level.registryAccess());if(inert||!controller()||assembly.kind()==GearTopology.FootKind.NONE||progress!=0)throw new IllegalStateException("Landing journal after-image refused");authorize(actor);setChanged();level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);}

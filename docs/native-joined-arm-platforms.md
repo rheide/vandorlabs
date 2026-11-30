@@ -30,6 +30,23 @@ For a rotating platform, place matching Rotating Arm columns in a straight row a
 
 Every formed landing-foot assembly exposes a separate **Foot** direction. This changes the foot's facing without changing **Fold**. Square Plates keep the same outline when rotated. To construct landing feet and their Large footprints, see [Modular landing gear](modular-landing-gear.md).
 
+## Pass through a Large Door
+
+Build a column up to the aperture of an open Large Door, then continue the
+same Arm type and mounting direction on the other side. The doorway counts
+toward the column's eight-section span and keeps its own blocks. A joined
+Large Door stays open while any Arm or captured attachment occupies its
+opening.
+
+To place a horizontal Large Door across an Extender you already built,
+retract the Extender fully. Mount the door on its three wall supports so
+the opening crosses an interior Extender section the retracted Arm clears.
+The door keeps that section in its cell and restores it when you remove the
+door. Retract the Extender before closing or removing the door.
+
+An Extender touching an unclaimed Programmable Surface carries the connected
+layer. Open the door before moving a full-width Surface through the aperture.
+
 ## Controls and editing
 
 Use the **Redstone** tab to select Manual, Powered or Unpowered activation and its receive channels. Right-click an option to choose its previous value; left-click chooses the next. Sliders and channels are acknowledged by the server. The dialog stays open during motion and enables endpoint controls when the mechanism settles. Unsupported changes while moving retain the previous configuration.

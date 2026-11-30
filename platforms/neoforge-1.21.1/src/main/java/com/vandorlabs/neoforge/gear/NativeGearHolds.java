@@ -61,7 +61,10 @@ public final class NativeGearHolds {
     static Scope mutate(UUID id){var previous=MUTATION.get();if(previous!=null&&!previous.equals(id))throw new IllegalStateException("Nested foreign arm mutation");MUTATION.set(id);return new Scope(previous);}
     static final class Scope implements AutoCloseable {private final UUID previous;Scope(UUID previous){this.previous=previous;}public void close(){if(previous==null)MUTATION.remove();else MUTATION.set(previous);}}
     public static boolean retainedOwner(Level level,BlockPos pos){if(!(level instanceof ServerLevel)||exactWrite(level,pos)||!NativeGearBindings.enabled())return false;var tile=NativeGearFormation.at(level,pos);if(tile==null)return false;var root=tile.controllerEntity();return tile.ownsCaptured()||root!=null&&root.hasStoredSections();}
-    public static boolean replacementBlocked(Level level,BlockPos pos,BlockState next){return retainedOwner(level,pos)&&level.getBlockState(pos).getBlock()!=next.getBlock();}
+    public static boolean replacementBlocked(Level level, BlockPos pos, BlockState next) {
+        return retainedOwner(level, pos) && level.getBlockState(pos).getBlock() != next.getBlock()
+                && !NativeGearSeatedSection.allowReplacement(level, pos, next);
+    }
     @SubscribeEvent public static void breaking(BlockEvent.BreakEvent event){if(event.getLevel() instanceof Level level&&retainedOwner(level,event.getPos())){event.setCanceled(true);event.getPlayer().displayClientMessage(net.minecraft.network.chat.Component.literal("Return the attachment to a native endpoint before removing this arm."),true);}}
     @SubscribeEvent public static void explosion(ExplosionEvent.Detonate event){if(NativeGearBindings.enabled())event.getAffectedBlocks().removeIf(pos->retainedOwner(event.getLevel(),pos));}
     @SubscribeEvent public static void unload(LevelEvent.Unload event){holds=holds.stream().filter(h->h.world.get()!=null&&h.world.get()!=event.getLevel()).toList();}

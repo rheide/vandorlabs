@@ -69,8 +69,19 @@ public final class NativeLargeDoorItem extends BlockItem {
   if(partner!=null){BlockPos middle=anchor.relative(width).relative(NativeLargeDoorLifecycle.rows(face,horizontal));
    face=partner.getBlockState().getValue(NativeLargeDoorBlock.FACING);width=face.getCounterClockWise();
    anchor=middle.relative(width,-1).relative(NativeLargeDoorLifecycle.rows(face,horizontal),-1);center=anchor.relative(width);}
-  if(player==null||stack.isEmpty()||!context.canPlace()||!NativeLargeDoorLifecycle.loaded(level,center)||level.isOutsideBuildHeight(anchor)||level.isOutsideBuildHeight(NativeLargeDoorLifecycle.cell(anchor,face,horizontal,2,2)))return InteractionResult.FAIL;
-  for(int x=0;x<3;x++)for(int y=0;y<3;y++){BlockPos cell=NativeLargeDoorLifecycle.cell(anchor,face,horizontal,x,y);if(!NativeLargeDoorLifecycle.loaded(level,cell)||!level.getBlockState(cell).canBeReplaced(context)||level.getBlockState(cell).hasBlockEntity()||level.getBlockEntity(cell)!=null||com.vandorlabs.neoforge.ramp.NativeRampHeldOwners.blocked(level,cell)||!level.mayInteract(player,cell)||!player.mayUseItemAt(cell,context.getClickedFace(),stack))return InteractionResult.FAIL;}
+  var normal = horizontal ? Direction.Axis.Y : face.getAxis();
+  if (player == null || stack.isEmpty() || !NativeLargeDoorLifecycle.loaded(level, center)
+          || !context.canPlace() && !com.vandorlabs.neoforge.gear.NativeGearSeatedSection.canSeat(level, center, normal)
+          || level.isOutsideBuildHeight(anchor) || level.isOutsideBuildHeight(NativeLargeDoorLifecycle.cell(anchor, face, horizontal, 2, 2)))
+   return InteractionResult.FAIL;
+  for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) {
+   var cell = NativeLargeDoorLifecycle.cell(anchor, face, horizontal, x, y);
+   if (!NativeLargeDoorLifecycle.loaded(level, cell) || com.vandorlabs.neoforge.ramp.NativeRampHeldOwners.blocked(level, cell)
+           || !level.mayInteract(player, cell) || !player.mayUseItemAt(cell, context.getClickedFace(), stack)) return InteractionResult.FAIL;
+   var previous = level.getBlockState(cell);
+   if ((!previous.canBeReplaced(context) || previous.hasBlockEntity() || level.getBlockEntity(cell) != null)
+           && !com.vandorlabs.neoforge.gear.NativeGearSeatedSection.canSeat(level, cell, normal)) return InteractionResult.FAIL;
+  }
   CompoundTag configured=null,recovery=null;var custom=stack.get(DataComponents.CUSTOM_DATA);if(custom!=null){var tag=custom.copyTag();if(tag.contains("SpaceDoorSettings",Tag.TAG_COMPOUND))configured=tag.getCompound("SpaceDoorSettings");if(tag.contains(com.vandorlabs.neoforge.credentials.NativeDoorCredentialService.RECOVERY_KEY)){if(!tag.contains(com.vandorlabs.neoforge.credentials.NativeDoorCredentialService.RECOVERY_KEY,Tag.TAG_COMPOUND))return InteractionResult.FAIL;recovery=tag.getCompound(com.vandorlabs.neoforge.credentials.NativeDoorCredentialService.RECOVERY_KEY);if(!com.vandorlabs.neoforge.credentials.NativeDoorCredentialService.validOpaqueRecovery(recovery,level.registryAccess()))return InteractionResult.FAIL;}}var hit=com.vandorlabs.neoforge.placement.NativePlacementHit.hit(context);int depth=horizontal?PanelDepthPolicy.fromHit((float)hit.y):PanelDepthPolicy.fromHit(face.get3DDataValue(),(float)hit.x,(float)hit.z);NativeDoorSettings settings;try{settings=NativeLargeDoorPlacement.choices(configured,depth);}catch(IllegalArgumentException malformed){return InteractionResult.FAIL;}var support=NativeLargeDoorLifecycle.supportDoor(level,anchor,face,horizontal);
   if(support==null||!support.joinEnabled()){
    var row=NativeLargeDoorLifecycle.rows(face,horizontal);

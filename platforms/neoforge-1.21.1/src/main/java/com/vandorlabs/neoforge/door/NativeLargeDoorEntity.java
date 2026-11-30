@@ -5,6 +5,7 @@ import com.vandorlabs.render.SpaceDoorControlPanel;
 import net.minecraft.world.level.block.state.properties.*;
 import net.neoforged.neoforge.client.model.data.*;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 /** Large roles and immutable geometry/fluid/model projections; production registration is deferred. */
@@ -60,13 +61,44 @@ public class NativeLargeDoorEntity extends NativeProgrammableDoorEntity {
     public final boolean isAnchor(){return assigned&&column==0&&row==0;}
     public final int column(){return column;}public final int row(){return row;}
     public final BlockPos anchorPos(){return level==null||!(getBlockState().getBlock() instanceof NativeLargeDoorBlock)?worldPosition:NativeLargeDoorLifecycle.cell(worldPosition,getBlockState().getValue(NativeLargeDoorBlock.FACING),horizontal,-column,-row);}
+    private static final String SEATED_ARM = "NativeSeatedArm";
+    private com.vandorlabs.neoforge.gear.NativeGearSeatedSection seatedArm;
+    private Tag retainedSeatedArm;
+    final com.vandorlabs.neoforge.gear.NativeGearSeatedSection seatedArm() { return seatedArm; }
+    final boolean retainedSeatedArm() { return retainedSeatedArm != null; }
+    final void seatArm(com.vandorlabs.neoforge.gear.NativeGearSeatedSection section) {
+        seatedArm = section;
+        retainedSeatedArm = null;
+        setChanged();
+    }
+    public final boolean holdsArmSection(com.vandorlabs.neoforge.gear.NativeGearEntity arm) {
+        return seatedArm != null && seatedArm.belongsTo(arm);
+    }
     private void writeRole(CompoundTag tag){tag.putBoolean("LargeDoorAssigned",assigned);tag.putInt("LargeDoorColumn",column);tag.putInt("LargeDoorRow",row);if(horizontal)tag.putBoolean("LargeDoorHorizontal",true);if(joinEnabled())tag.putBoolean(com.vandorlabs.render.LargeDoorJoin.TAG,true);else tag.remove(com.vandorlabs.render.LargeDoorJoin.TAG);}
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries){
         // Released Large parts all use the rotating block prototype when the motion schema is absent.
         // Normalize locally before publishing; followers deliberately never enter the channel-registration hook.
         if(!tag.contains("SpaceDoorSchema")&&getBlockState().getBlock() instanceof NativeLargeDoorBlock){tag=tag.copy();tag.putBoolean("SpaceDoorSliding",false);tag.putInt("SpaceDoorSchema",2);}
+        seatedArm = null;
+        retainedSeatedArm = null;
+        if (tag.contains(SEATED_ARM)) {
+            var receipt = tag.get(SEATED_ARM);
+            try {
+                if (!(receipt instanceof CompoundTag section)) throw new IllegalArgumentException("Invalid seated arm receipt");
+                seatedArm = com.vandorlabs.neoforge.gear.NativeGearSeatedSection.read(registries, worldPosition, section);
+            } catch (RuntimeException unavailable) {
+                retainedSeatedArm = receipt.copy();
+            }
+            tag = tag.copy();
+            tag.remove(SEATED_ARM);
+        }
         join=tag.getBoolean(com.vandorlabs.render.LargeDoorJoin.TAG);horizontal=tag.getBoolean("LargeDoorHorizontal");assigned=tag.getBoolean("LargeDoorAssigned");column=tag.getInt("LargeDoorColumn");row=tag.getInt("LargeDoorRow");if(column<0||column>2||row<0||row>2)assigned=false;super.loadAdditional(tag,registries);NativeLargeDoorTargets.add(this);NativeLargeDoorJoins.invalidate(this);}
-    @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registries){super.saveAdditional(tag,registries);writeRole(tag);}
+    @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        writeRole(tag);
+        if (seatedArm != null) tag.put(SEATED_ARM, seatedArm.save());
+        else if (retainedSeatedArm != null) tag.put(SEATED_ARM, retainedSeatedArm.copy());
+    }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries){var tag=super.getUpdateTag(registries);writeRole(tag);return tag;}
     private void publishProjection(NativeDoorSettings settings,BlockState raw,BlockPos anchor,NativeLargeDoorGeometry.Snapshot geometry){
         publishProjection(settings,raw,anchor,geometry,column,row);

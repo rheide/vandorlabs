@@ -2,6 +2,7 @@ package com.vandorlabs.neoforge.door;
 import com.vandorlabs.neoforge.gear.NativeGearTargets;
 import com.vandorlabs.render.LargeDoorJoin;
 import net.minecraft.core.*;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,6 +16,8 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 public final class NativeLargeDoorLifecycle {
     private NativeLargeDoorLifecycle(){}
     private record Removal(Level level,BlockPos anchor){}private static final ThreadLocal<Removal> REMOVING=new ThreadLocal<>();
+    private record Restoring(Level level, BlockPos pos) {}
+    private static final ThreadLocal<Restoring> RESTORING = new ThreadLocal<>();
     static Direction rows(Direction face,boolean horizontal){return horizontal?face:Direction.UP;}
     static BlockPos cell(BlockPos anchor,Direction face,boolean horizontal,int column,int row){
         return anchor.relative(face.getCounterClockWise(),column).relative(rows(face,horizontal),row);
@@ -82,6 +85,42 @@ public final class NativeLargeDoorLifecycle {
                 &&NativeLargeDoorJoins.mutable(level,support);
     }
     public static boolean removing(Level level){return REMOVING.get()!=null&&REMOVING.get().level()==level;}
+    static boolean restoring(Level level, BlockPos pos) {
+        var scope = RESTORING.get();
+        return scope != null && scope.level() == level && scope.pos().equals(pos);
+    }
+
+    static boolean removePart(Level level, BlockPos pos, NativeLargeDoorEntity part) {
+        if (part.retainedSeatedArm()) return false;
+        var section = part.seatedArm();
+        if (section == null || !(level instanceof ServerLevel world)) return level.removeBlock(pos, false);
+        var prior = RESTORING.get();
+        RESTORING.set(new Restoring(level, pos));
+        try {
+            if (!level.setBlock(pos, section.state(), Block.UPDATE_ALL)) return false;
+            section.restoreTile(world);
+            return true;
+        } finally {
+            if (prior == null) RESTORING.remove(); else RESTORING.set(prior);
+        }
+    }
+
+    static void restoreDisplaced(Level level, BlockPos pos, BlockState old, NativeLargeDoorEntity part) {
+        if (!(level instanceof ServerLevel world) || restoring(level, pos) || NativeLargeDoorPlacement.mutating(level, pos)) return;
+        if (part.retainedSeatedArm()) {
+            // Invalid future receipts stay on their original door tile with their exact bytes.
+            if (!level.setBlock(pos, old, Block.UPDATE_ALL) && level.getBlockState(pos) != old)
+                throw new IllegalStateException("Retained seated Arm door could not be restored");
+            part.clearRemoved();
+            level.setBlockEntity(part);
+        } else if (part.seatedArm() != null) {
+            var section = part.seatedArm();
+            if (level.getBlockState(pos) != section.state() && !level.setBlock(pos, section.state(), Block.UPDATE_ALL))
+                throw new IllegalStateException("Seated Extender section could not be restored");
+            section.restoreTile(world);
+        }
+    }
+
     public static void removed(Level level,BlockPos pos,BlockState state,NativeLargeDoorBlock block){
         if(NativeLargeDoorPlacement.mutating(level,pos))return;
         var raw=level.getBlockEntity(pos);
@@ -104,7 +143,7 @@ public final class NativeLargeDoorLifecycle {
                 BlockPos at=cell(anchor,face,horizontal,x,y);
                 if(at.equals(pos)||!loaded(level,at))continue;
                 if(level.getBlockState(at).is(block)&&level.getBlockEntity(at) instanceof NativeLargeDoorEntity part&&part.anchorPos().equals(anchor))
-                    level.removeBlock(at,false);
+                    removePart(level, at, part);
             }
         } finally {
             if(previous==null)REMOVING.remove();else REMOVING.set(previous);
@@ -147,10 +186,28 @@ public final class NativeLargeDoorLifecycle {
         return false;
     }
 
+    private static boolean retainsArmReceipt(Level level, NativeLargeDoorEntity root) {
+        var anchor = root.getBlockPos();
+        var face = root.getBlockState().getValue(NativeLargeDoorBlock.FACING);
+        for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) {
+            var pos = cell(anchor, face, root.isHorizontal(), x, y);
+            if (loaded(level, pos) && level.getBlockEntity(pos) instanceof NativeLargeDoorEntity part
+                    && part.retainedSeatedArm()) return true;
+        }
+        return false;
+    }
+
     @SubscribeEvent public static void breaking(BlockEvent.BreakEvent event) {
-        if (!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level)
+        if (!(event.getLevel() instanceof ServerLevel level)
                 || !(event.getState().getBlock() instanceof NativeLargeDoorBlock)) return;
         var door = root(level, event.getPos());
+        if (door == null ? level.getBlockEntity(event.getPos()) instanceof NativeLargeDoorEntity part && part.retainedSeatedArm()
+                : retainsArmReceipt(level, door)) {
+            event.setCanceled(true);
+            event.getPlayer().displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    "This Large Door retains an unavailable Extender section"), true);
+            return;
+        }
         if (door != null && armPassesThrough(level, NativeLargeDoorJoins.group(door))) {
             event.setCanceled(true);
             event.getPlayer().displayClientMessage(net.minecraft.network.chat.Component.literal(
