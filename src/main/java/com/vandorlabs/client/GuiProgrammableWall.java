@@ -187,7 +187,8 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
     }
 
     private void initWallPane(com.vandorlabs.ui.ProgrammableDialogLayout panel,List<DialogControl> controls,int listWidth){
-        if(!framePage&&!redstonePage)controls=WallVariantDialog.textureJoin(panel,controls,tile.textureJoin());
+        if(!framePage&&!redstonePage&&tile.getBlockType()!=com.vandorlabs.blocks.ModBlocks.PROGRAMMABLE_STORAGE)
+            controls=WallVariantDialog.textureJoin(panel,controls,tile.textureJoin());
         for(DialogControl control:controls)if(!redstonePage||control.tab||control.id==ProgrammableBlockDialog.DONE)
             buttonList.add(ForgeDialogWidgets.button(control));
         if(redstonePage)return;
