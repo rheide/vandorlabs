@@ -1,6 +1,6 @@
 # Card / Chip Programmer in NeoForge
 
-The experimental NeoForge 1.21.1 build supports company Access Cards, Master Data Chips, Journal Chips and Copy. Vehicle Chip operations remain deferred. The original registry identity is `vandorlabs:data_chip_programmer`.
+The experimental NeoForge 1.21.1 build supports company Access Cards, Master Data Chips, Journal Chips and Vehicle Chips. To prepare a blank Vehicle Chip, insert a Data Chip into Input, leave Output empty, select Vehicle and choose Program. A company Master is optional. Mount the result on a parked Vehicle Controller to record the vehicle. To duplicate a written design, use Copy with the written chip as source and a blank Data Chip as target. The original registry identity is `vandorlabs:data_chip_programmer`.
 
 ## Build the console
 

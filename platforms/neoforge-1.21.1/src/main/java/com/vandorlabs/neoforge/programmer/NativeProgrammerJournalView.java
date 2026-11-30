@@ -18,7 +18,6 @@ public final class NativeProgrammerJournalView {
     private NativeProgrammerJournalView(JournalText journal,NativeProgrammerDraft contents,int page,boolean enchanting){this.enchanting=enchanting;this.journal=Objects.requireNonNull(journal);this.contents=contents;this.page=Math.max(0,Math.min(journal.pages.size()-1,page));overlay=new JournalOverlay.Contents(true,false,0,"",journal.title,journal.source,journal.pages.get(this.page).lines,this.page,journal.pages.size());}
     private static NativeProgrammerJournalView of(String source,NativeProgrammerDraft contents){return new NativeProgrammerJournalView(JournalText.layout(contents.title(),source,contents.entries()),contents,0,false);}
     public static NativeProgrammerJournalView prepare(ItemStack input,ItemStack output,NativeProgrammerDraft draft){
-        if(draft.vehicle()||NativeChipJournal.vehicle(input)||NativeChipJournal.vehicle(output))return null;
         if(input.is(NativeCredentialItems.DATA_CHIP.get())&&draft.journal())return of("Input",draft);
         var text=NativeChipJournal.textData(output);if(text==null)return null;
         var prepared=NativeChipJournal.viewText(text,"Output");var raw=text.getList("JournalPages",Tag.TAG_STRING);var pages=new ArrayList<String>(8);for(int entry=0;entry<8;entry++)pages.add(raw.getString(entry));
