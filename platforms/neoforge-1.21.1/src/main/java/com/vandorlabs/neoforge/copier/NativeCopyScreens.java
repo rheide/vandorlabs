@@ -16,7 +16,8 @@ import net.minecraft.server.level.ServerLevel;
 /** Exact translation of closed, stationary Screen neighborhoods with no item or signal output authority. */
 final class NativeCopyScreens {
     static void requireStatic(NativeScreenEntity screen,CompoundTag raw){
-        if(!NativeScreenOwnership.installable(raw)||raw.contains("ChipDisplayPage")
+        if(!NativeScreenOwnership.screenStorageInstallable(raw,true)
+            ||!screen.storedChip().isEmpty()&&!com.vandorlabs.screen.ScreenChipMount.integrated(screen.family())
             ||opaque(raw,"ForgeCaps")||opaque(raw,"NeoForgeData")||opaque(raw,"neoforge:attachments")||opaque(raw,"components")
             ||!raw.getCompound("ForgeData").getAllKeys().equals(Set.of(TransmissionSettings.SETTINGS))
             ||!raw.getCompound("ForgeData").getCompound(TransmissionSettings.SETTINGS).getAllKeys().equals(Set.of("main"))

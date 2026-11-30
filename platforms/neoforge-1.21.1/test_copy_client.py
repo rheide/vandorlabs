@@ -14,12 +14,15 @@ def main():
     parser.add_argument('--xvfb', action='store_true')
     parser.add_argument('--navigation-table', action='store_true')
     parser.add_argument('--joined-navigation-table', action='store_true')
+    parser.add_argument('--journal-console', action='store_true')
     parser.add_argument('--with-jei', action='store_true', help='Check the installed JEI catalog and search')
     options = parser.parse_args()
     if options.xvfb and os.name == 'nt':
         parser.error('--xvfb requires Linux')
 
     properties = ['vandorlabs.copyPlayerCheck=true']
+    if options.journal_console:
+        properties.append('vandorlabs.copyPlayerJournal=true')
     gradle = []
     markers = []
     if options.navigation_table or options.joined_navigation_table:

@@ -76,6 +76,8 @@ public class NativeScreenEntity extends BlockEntity implements NativeScreenContr
  public final NativeScreenChipView chipView(){return chipService.view();}
  public final NativeScreenChipView chipDisplay(NativeScreenChipView contents){return chipService.display(contents);}
  public final int chipPage(){return chipService.page();}
+ /** Contents of this section's own reader, without consulting neighboring mounts. */
+ public final net.minecraft.world.item.ItemStack storedChip(){return chipService.navigationChip();}
  final NativeScreenChipService chips(){return chipService;}
  void chipChanged(){changed(false);}
  private void notifyWorld(){if(level==null)return;setChanged();level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);if(!level.isClientSide){NativeScreenLight.publish(this);int output=localOutput();if(output!=notifiedOutput){notifiedOutput=output;notifyLocalOutput();}}}

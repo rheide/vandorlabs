@@ -37,6 +37,18 @@ public final class NativeCopyScreenRecoveryChecks {
     private static ServerPlayer actor;
     private static NativeCopyControllerEntity copy;
     private static boolean started,crashing;
+    private static final ScreenFamily FAMILY = Boolean.getBoolean("vandorlabs.copyScreenJournal") ? ScreenFamily.CONSOLE : ScreenFamily.SCREEN;
+    private static ItemStack journal() {
+        var chip = com.vandorlabs.neoforge.credentials.NativeCredentialItems.dataChip(2);
+        com.vandorlabs.neoforge.screen.NativeChipJournal.write(chip,true,"Flight log",new String[]{"Outbound crew manifest"});
+        return chip;
+    }
+    private static void checkJournal(BlockPos section, boolean inSupply) {
+        if (FAMILY != ScreenFamily.CONSOLE) return;
+        var paid = ((ChestBlockEntity)world.getBlockEntity(SUPPLY)).getItem(2);
+        require(ItemStack.matches(screen(section).storedChip(),journal())
+            && ItemStack.matches(paid,inSupply ? journal() : ItemStack.EMPTY),"exact embedded journal and material ownership");
+    }
     private static int ticks;
 
     private static String phase(){return System.getProperty("vandorlabs.copyScreenRecovery","");}
@@ -56,6 +68,7 @@ public final class NativeCopyScreenRecoveryChecks {
                 copy=(NativeCopyControllerEntity)world.getBlockEntity(ROOT);
                 require(copy!=null&&!copy.inert()&&!copy.busy()&&!NativeTransferHolds.active(world),
                     "cold startup retires its recovery lease before gameplay");
+                checkJournal(SOURCE,true);
                 require(emptyOutput()&&supplyCount()==3,"partial output-only save rolls back without double refund");
                 require(world.getBlockState(UNRELATED).is(Blocks.GOLD_BLOCK),"unrelated newer block in saved output chunk survives");
                 NativeRedstoneChannels.flush(world);
@@ -68,15 +81,21 @@ public final class NativeCopyScreenRecoveryChecks {
             for(int x=1;x<=2;x++)for(var pos:List.of(ROOT.east(x),ROOT.west(x)))
                 world.setBlockAndUpdate(pos,NativeSurfaceBindings.BLOCK.defaultBlockState());
             for(var pos:List.of(SOURCE,SOURCE.east())){
-                var block=NativeScreenRegistrations.BLOCKS.get(ScreenFamily.SCREEN).get();
+                var block=NativeScreenRegistrations.BLOCKS.get(FAMILY).get();
                 world.setBlockAndUpdate(pos,block.defaultBlockState().setValue(NativeScreenBlock.FACING,Direction.NORTH));
                 var screen=screen(pos);
                 var raw=screen.saveWithFullMetadata(world.registryAccess());
                 raw.putIntArray("RedstoneChannels",SOURCE_BANK.toArray());
+                if (FAMILY == ScreenFamily.CONSOLE && pos.equals(SOURCE)) {
+                    var reader = new net.minecraft.nbt.CompoundTag();
+                    reader.put("InsertedToken",com.vandorlabs.neoforge.credentials.NativeCredentialItems.writeStack(journal(),world.registryAccess()));
+                    raw.put("ScreenChipReader",reader);
+                    ((ChestBlockEntity)world.getBlockEntity(SUPPLY)).setItem(2,journal());
+                }
                 screen.loadWithComponents(raw,world.registryAccess());
             }
             ((ChestBlockEntity)world.getBlockEntity(SUPPLY)).setItem(0,
-                new ItemStack(NativeScreenRegistrations.ITEMS.get(ScreenFamily.SCREEN).get(),3));
+                new ItemStack(NativeScreenRegistrations.ITEMS.get(FAMILY).get(),3));
             toggle(SOURCE_BANK);
             toggle(OUTPUT_BANK);
             NativeRedstoneChannels.flush(world);
@@ -97,6 +116,8 @@ public final class NativeCopyScreenRecoveryChecks {
                 return;
             }
             if(!phase().equals("read")||copy.busy()||!receives(OUTPUT,OUTPUT_BANK,15))return;
+            checkJournal(SOURCE,false);
+            checkJournal(OUTPUT,false);
             require(receives(SOURCE,SOURCE_BANK,15)&&supplyCount()==1,"cold retry charges just two items; source bank remains exact");
             require(world.getEntitiesOfClass(ItemEntity.class,new AABB(ROOT).inflate(10)).isEmpty(),"zero duplicate items after cold retry");
             toggle(OUTPUT_BANK);
@@ -112,6 +133,7 @@ public final class NativeCopyScreenRecoveryChecks {
         if(!target.pos.equals(OUTPUT))return;
         require(screen(OUTPUT)!=null&&screen(OUTPUT.east())==null&&supplyCount()==1,
             "one output physically installed in memory after full survival withdrawal");
+        checkJournal(OUTPUT,false);
         NativeRedstoneChannels.flush(world);
         require(NativeCellTransactions.reservedBy(world,header,OUTPUT)&&screen(OUTPUT).getRedstoneChannels().equals(OUTPUT_BANK)
             &&screen(OUTPUT).screenSettings().channelLevel()==0,"exact armed output bank withheld from receiver network");

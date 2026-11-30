@@ -47,6 +47,7 @@ public final class NativeCopyScreenChecks {
     private static NativeCopyControllerEntity copy;
     private static ChestBlockEntity supply;
     private static int ticks,stage,writes,artwork,profile;
+    private static ItemStack installedChip = ItemStack.EMPTY;
     private static final int SHIFT=37;
     private static int sourceLevel,targetLevel;
     private static NativeChannelMember emitter;
@@ -70,6 +71,7 @@ public final class NativeCopyScreenChecks {
 
     private static void setup(){
         family=PROFILES.get(profile);
+        installedChip = ItemStack.EMPTY;
         root=new BlockPos(15,100,8+profile*24);
         boolean diagonal=family==ScreenFamily.DIAGONAL;
         groupStep=diagonal?joinStep(2):new BlockPos(1,0,0);
@@ -145,7 +147,9 @@ public final class NativeCopyScreenChecks {
                 require(!input.inert(),"credential fixture is a supported native owner");
                 var before=input.saveWithFullMetadata(world.registryAccess());
                 require(before.getCompound("ScreenChipReader").contains("InsertedToken"),"physical token captured");
-                refuse("contains credentials");
+                boolean integrated = com.vandorlabs.screen.ScreenChipMount.integrated(family);
+                if (integrated) refuse("Missing material");
+                else refuse("contains credentials");
                 require(before.equals(input.saveWithFullMetadata(world.registryAccess())),"refusal leaves physical token exact");
                 input.loadWithComponents(clean,world.registryAccess());
 
@@ -163,6 +167,15 @@ public final class NativeCopyScreenChecks {
                 supply.getItem(0).setCount(1);
                 refuse("Missing material",1);
                 supply.getItem(0).setCount(3);
+                if (integrated) {
+                    // Keep both artwork selections identical so the joined layout is unchanged.
+                    credential.putInt("PrimarySurfaceTexture", artwork);
+                    input.loadWithComponents(credential, world.registryAccess());
+                    installedChip = chip.copy();
+                    supply.setItem(2, NativeCredentialItems.dataChip(2));
+                    refuse("Missing material");
+                    supply.setItem(2, chip.copy());
+                }
                 NativeCopyService.fault=(header,cell)->{
                     if(!(world.getBlockEntity(outputPos) instanceof NativeScreenEntity output))return;
                     NativeRedstoneChannels.flush(world);
@@ -187,6 +200,8 @@ public final class NativeCopyScreenChecks {
                 require(writes==1&&copy.status().equals("Copy rolled back")&&world.getBlockState(outputPos).isAir()
                     &&world.getBlockState(outputPos.offset(groupStep)).isAir(),"caught rollback cleared outputs");
                 require(supply.getItem(0).getCount()==3&&privateMaterialRemains(),"all exact materials refunded");
+                require(ItemStack.matches(supply.getItem(2), installedChip)
+                        && ItemStack.matches(receiver(inputPos).storedChip(), installedChip), "exact journal and supply refunded");
                 require(world.getEntitiesOfClass(ItemEntity.class,new AABB(root).inflate(10)).isEmpty(),"rollback produced no item drops");
                 copy.request(actor);
                 stage=2;
@@ -202,6 +217,8 @@ public final class NativeCopyScreenChecks {
                         &&screen.getBlockState()==state()&&screen.family()==family
                         &&(!family.secondary||screen.screenSettings().secondarySurface()==artwork),"exact face, artwork and frame fit");
                 }
+                require(supply.getItem(2).isEmpty() && ItemStack.matches(output.storedChip(), installedChip)
+                        && ItemStack.matches(receiver(inputPos).storedChip(), installedChip), "one paid private chip at each physical reader");
                 require(supply.getItem(0).getCount()==1&&privateMaterialRemains(),"pay two plain items and retain configured item");
                 require(NativeScreenGroups.editMembers((NativeScreenEntity)world.getBlockEntity(inputPos)).size()==groupSize(),"source join remains intact");
                 require(receiver(inputPos).getRedstoneChannels().equals(sourceBank())&&receiver(inputPos).screenSettings().channelLevel()==6,

@@ -96,8 +96,12 @@ public final class NativeCopyPlayerChecks {
                     stage = 8;
                     return;
                 }
-                if (screen == null || !tile.status().equals("Copy complete")
-                    || !mc.level.getBlockState(NativeCopyPlayerFixture.OUTPUT.above()).is(Blocks.STONE)) return;
+                if (screen == null || !tile.status().equals("Copy complete")) return;
+                if (NativeCopyPlayerFixture.journal()) {
+                    var output = NativeCopyPlayerFixture.console(mc.level,NativeCopyPlayerFixture.OUTPUT.above());
+                    if (output == null || output.chipView() == null || output.chipView().journal == null) return;
+                    require(output.chipView().journal.title.equals("Flight log"), "new Console publishes copied journal");
+                } else if (!mc.level.getBlockState(NativeCopyPlayerFixture.OUTPUT.above()).is(Blocks.STONE)) return;
                 require(!tile.busy() && tile.error().isEmpty(), "completed Copy clears busy and error");
                 System.out.println("[vandorlabs][copy-player] client PASS publicCatalog/ordinary/Configurizer/previousCycle/height/copy");
                 stage = 7;

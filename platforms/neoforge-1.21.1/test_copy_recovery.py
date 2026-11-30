@@ -11,7 +11,9 @@ from native_test_artifacts import artifact_directory, retain_artifacts
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--screens', action='store_true')
+    parser.add_argument('--journal-console', action='store_true')
     options = parser.parse_args()
+    options.screens = options.screens or options.journal_console
     family = 'copy-screen-recovery' if options.screens else 'copy-runtime'
     phase = 'copyScreenRecovery' if options.screens else 'copyPhase'
     prefix = 'copy-screen-recovery-' if options.screens else 'copy-recovery-'
@@ -20,6 +22,8 @@ def main():
     fixture_world(saved,0)
     common=dict(os.environ,JAVA_HOME=str(jdk_home(21)))
     properties=os.environ.get('JAVA_TOOL_OPTIONS','')+' -Dvandorlabs.copyRuntimeChecks=true'
+    if options.journal_console:
+        properties += ' -Dvandorlabs.copyScreenJournal=true'
     if options.screens:
         properties += ' -Dvandorlabs.copyScreensCheck=true'
     env=dict(common,JAVA_TOOL_OPTIONS=properties+f' -Dvandorlabs.{phase}=crash')

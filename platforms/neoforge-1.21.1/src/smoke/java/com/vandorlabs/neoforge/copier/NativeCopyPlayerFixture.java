@@ -34,6 +34,10 @@ public final class NativeCopyPlayerFixture {
     private static ServerPlayer player;
     private static int stage, tablePublications;
     private static ItemStack chip, wrongChip, module, wrongModule;
+    static boolean journal() { return Boolean.getBoolean("vandorlabs.copyPlayerJournal"); }
+    static com.vandorlabs.neoforge.screen.NativeScreenEntity console(net.minecraft.world.level.Level world, BlockPos pos) {
+        return world.getBlockEntity(pos) instanceof com.vandorlabs.neoforge.screen.NativeScreenEntity console ? console : null;
+    }
     static boolean navigation() { return Boolean.getBoolean("vandorlabs.copyPlayerNavigationCheck"); }
     static boolean joinedNavigation() { return Boolean.getBoolean("vandorlabs.copyPlayerJoinedNavigationCheck"); }
     static BlockPos outputReader() { return joinedNavigation() ? OUTPUT.west().above() : OUTPUT.above(); }
@@ -87,6 +91,18 @@ public final class NativeCopyPlayerFixture {
                     && ItemStack.matches(bay.storedModule(), module), "separate physical module staged before injected failure");
                 if (++tablePublications == 1) throw new IllegalStateException("Expected installed Navigation Table rollback");
             };
+        } else if (journal()) {
+            var consoleBlock = com.vandorlabs.neoforge.screen.NativeScreenRegistrations.BLOCKS.get(com.vandorlabs.screen.ScreenFamily.CONSOLE).get();
+            world.setBlockAndUpdate(INPUT.above(),consoleBlock.defaultBlockState());
+            var source = console(world, INPUT.above());
+            var data = source.saveWithFullMetadata(world.registryAccess());
+            chip = com.vandorlabs.neoforge.credentials.NativeCredentialItems.dataChip(2);
+            com.vandorlabs.neoforge.screen.NativeChipJournal.write(chip,true,"Flight log",new String[]{"First flight"});
+            var reader = new net.minecraft.nbt.CompoundTag();
+            reader.put("InsertedToken",com.vandorlabs.neoforge.credentials.NativeCredentialItems.writeStack(chip,world.registryAccess()));
+            data.put("ScreenChipReader",reader);
+            data.putInt("PrimarySurfaceTexture",-4);
+            source.loadWithComponents(data,world.registryAccess());
         } else world.setBlockAndUpdate(INPUT.above(), Blocks.STONE.defaultBlockState());
         world.setBlockAndUpdate(SUPPLY, Blocks.CHEST.defaultBlockState());
         var supply = (ChestBlockEntity) world.getBlockEntity(SUPPLY);
@@ -98,6 +114,9 @@ public final class NativeCopyPlayerFixture {
                 supply.setItem(3, module.copy());
                 supply.setItem(4, wrongModule.copy());
             }
+        } else if (journal()) {
+            supply.setItem(0,new ItemStack(world.getBlockState(INPUT.above()).getBlock(),2));
+            supply.setItem(1,chip.copy());
         } else supply.setItem(0, new ItemStack(Items.STONE, 2));
         actor.setGameMode(GameType.SURVIVAL);
         actor.getInventory().clearContent();
@@ -140,6 +159,12 @@ public final class NativeCopyPlayerFixture {
                 assertNavigationOutput(world);
                 System.out.println("[vandorlabs][copy-player] Navigation Table PASS adjacentRefusal/actualRollback/exactPhysicalChip");
                 NativeCopyService.fault = null;
+            } else if (journal()) {
+                var supply = (ChestBlockEntity)world.getBlockEntity(SUPPLY);
+                    require(ItemStack.matches(console(world,INPUT.above()).storedChip(),chip)
+                            && ItemStack.matches(console(world,OUTPUT.above()).storedChip(),chip)
+                            && supply.getItem(1).isEmpty() && supply.getItem(0).getCount()==1,
+                            "one complete journal at each Console and exact Survival cost");
             } else {
                 require(world.getBlockState(INPUT.above()).is(Blocks.STONE) && world.getBlockState(OUTPUT.above()).is(Blocks.STONE),
                     "input remains and physical output was installed");

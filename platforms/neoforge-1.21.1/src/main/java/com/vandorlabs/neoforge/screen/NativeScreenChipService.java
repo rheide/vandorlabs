@@ -54,8 +54,16 @@ final class NativeScreenChipService {
   else if(reader!=null){if(reader.occupied())tag.put("ScreenChipReader",reader.write(registries));else if(tag.getCompound("ScreenChipReader").contains("InsertedToken"))tag.remove("ScreenChipReader");}
   if(owner.screenSettings().primarySurface()==-4||owner.screenSettings().secondarySurface()==-4)tag.putInt(PAGE,page);else tag.remove(PAGE);
  }
- private boolean installed(ServerPlayer player){return owner.getLevel() instanceof ServerLevel level&&level.getServer().isSameThread()&&NativeRedstoneChannels.open(level)&&!owner.inert()&&!owner.isRemoved()&&player.serverLevel()==level&&level.hasChunkAt(owner.getBlockPos())&&level.getBlockEntity(owner.getBlockPos())==owner;}
- private boolean usable(ServerPlayer player){return owner.getLevel() instanceof ServerLevel level&&level.getServer().isSameThread()&&NativeRedstoneChannels.open(level)&&!owner.inert()&&!owner.isRemoved()&&player.serverLevel()==level&&level.hasChunkAt(owner.getBlockPos())&&level.getBlockEntity(owner.getBlockPos())==owner&&NativeConfigurationAccess.canEditDialog(player,owner);}
+ private boolean installed(ServerPlayer player) {
+  if (!(owner.getLevel() instanceof ServerLevel level) || !level.getServer().isSameThread()) return false;
+  var pos = owner.getBlockPos();
+  return NativeRedstoneChannels.open(level) && !owner.inert() && !owner.isRemoved() && player.serverLevel() == level
+      && level.hasChunkAt(pos) && level.getBlockEntity(pos) == owner
+      && !com.vandorlabs.neoforge.transfer.NativeTransferHolds.reserved(level, pos);
+ }
+ private boolean usable(ServerPlayer player) {
+  return installed(player) && NativeConfigurationAccess.canEditDialog(player, owner);
+ }
  boolean interact(ServerPlayer player,InteractionHand hand){if(!usable(player)||!ScreenChipMount.integrated(owner.family()))return false;if(reader==null){reader=new NativeEmbeddedChipReader(host);reader.read(new CompoundTag(),owner.getLevel().registryAccess());}return reader.interact(player,hand);}
  boolean navigate(ServerPlayer player,NativeScreenEntity authorizedClicked,NativeScreenChipView contents,int delta){if(!installed(player)||authorizedClicked==null||authorizedClicked.getLevel()!=owner.getLevel()||authorizedClicked.inert()||authorizedClicked.isRemoved()||!owner.getLevel().hasChunkAt(authorizedClicked.getBlockPos())||owner.getLevel().getBlockEntity(authorizedClicked.getBlockPos())!=authorizedClicked||!NativeConfigurationAccess.canEditDialog(player,authorizedClicked)||contents==null||contents.journal==null||(delta!=-1&&delta!=1))return false;display(contents);int current=Math.max(0,Math.min(contents.journal.pages.size()-1,page));page=Math.max(0,Math.min(contents.journal.pages.size()-1,current+delta));cached=null;owner.chipChanged();return true;}
 }

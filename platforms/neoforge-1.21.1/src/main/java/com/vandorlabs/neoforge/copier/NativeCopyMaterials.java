@@ -54,6 +54,10 @@ public final class NativeCopyMaterials {
             }
             if(raw!=null){for(String key:List.of("ForgeCaps","neoforge:attachments"))if(raw.contains(key)&&!(raw.get(key) instanceof CompoundTag data&&data.isEmpty()))throw new IllegalArgumentException("Unknown stored ownership needs an exact material adapter");}
             add(needs,material,count,tile instanceof com.vandorlabs.neoforge.screen.NativeScreenEntity||tile instanceof com.vandorlabs.neoforge.builders.NativeBuilderEntity);
+            if (tile instanceof com.vandorlabs.neoforge.screen.NativeScreenEntity screen) {
+                var chip = screen.storedChip();
+                add(needs, chip, chip.getCount(), true);
+            }
             if(tile instanceof com.vandorlabs.neoforge.navigation.NativeNavigationTableEntity table){
                 var chip=table.storedChip();
                 add(needs,chip,chip.getCount(),true);
