@@ -25,6 +25,7 @@ import java.util.*;
 public final class VehicleResources {
     private static final int POWER=0, FLUID=1, ITEM=2;
     private static final int RF_PER_TICK=1000, MB_PER_TICK=100, ITEM_PER_TICK=8;
+    private static final int SERVO_MB_PER_TICK=40;
     private static final int DIRECT_ATTEMPTS=128, CHANNEL_ATTEMPTS=384, SYNC_INTERVAL=10;
     private final EntityGroundVehicle craft;
     private VehicleWorld indexed;
@@ -166,7 +167,8 @@ public final class VehicleResources {
             for(ResourcePortTile port:ports)if(live(port))port.update();
             for(int i=0,size=direct.size();i<Math.min(size,DIRECT_ATTEMPTS);i++){
                 Route route=direct.get(nextRoute);nextRoute=(nextRoute+1)%size;
-                for(int kind=0;kind<3;kind++)transfer(view,route.source,route.target,kind);
+                if(route.servo!=null)transfer(view,route.source,route.target,FLUID,route.servo);
+                else for(int kind=0;kind<3;kind++)transfer(view,route.source,route.target,kind);
             }
             int work=CHANNEL_ATTEMPTS;
             for(int i=0,size=channels.size();i<size&&work>0;i++){
@@ -203,7 +205,10 @@ public final class VehicleResources {
             // The installed topology can settle after a reload without another tile revision.
             if(tile instanceof GearTileEntity)arms.add((GearTileEntity)tile);
             if(tile instanceof TileEntityModuleRack)racks.add((TileEntityModuleRack)tile);
-            if(tile instanceof TileEntityAPU&&view.structure.isActive(tile.getPos()))apus.add((TileEntityAPU)tile);
+            if(tile instanceof TileEntityAPU&&view.structure.isActive(tile.getPos())){
+                TileEntityAPU apu=(TileEntityAPU)tile;
+                apus.add(apu);indexApuFluiduct(view,apu);
+            }
             if(tile instanceof TileEntityConstructor){
                 TileEntityConstructor core=(TileEntityConstructor)tile;
                 if(core.observer())observers.add(core);
@@ -220,6 +225,22 @@ public final class VehicleResources {
         }
         indexChannels(view,POWER);
         indexChannels(view,FLUID);
+    }
+
+    private void indexApuFluiduct(VehicleWorld view,TileEntityAPU apu){
+        EnumFacing inlet=apu.inletFace();
+        BlockPos ductPos=apu.getPos().offset(inlet);
+        TileEntity duct=view.getTileEntity(ductPos);
+        if(!TransferNetworkCompat.copyableThermal(duct)||!sameSection(view,apu.getPos(),ductPos))return;
+        VehicleStructure.Cell cell=view.structure.at(ductPos);
+        TransferNetworkCompat.Lane lane=TransferNetworkCompat.lane(duct,cell,false);
+        if(lane==null||!lane.emits(inlet.getOpposite()))return;
+        for(EnumFacing side:EnumFacing.VALUES){
+            BlockPos supply=ductPos.offset(side);
+            if(!(view.getTileEntity(supply) instanceof TileEntityHexTank)||!sameSection(view,ductPos,supply))continue;
+            TransferNetworkCompat.FluidServo servo=TransferNetworkCompat.fluidServo(duct,cell,side);
+            if(servo!=null)direct.add(new Route(new Face(supply,side.getOpposite()),new Face(apu.getPos(),inlet),servo));
+        }
     }
 
     /** On the hull and in Arm payloads, the reserve covers demand that wired supply left unmet.
@@ -334,7 +355,9 @@ public final class VehicleResources {
     }
     private static final class Route{
         final Face source,target;
-        Route(Face source,Face target){this.source=source;this.target=target;}
+        final TransferNetworkCompat.FluidServo servo;
+        Route(Face source,Face target){this(source,target,null);}
+        Route(Face source,Face target,TransferNetworkCompat.FluidServo servo){this.source=source;this.target=target;this.servo=servo;}
     }
     private final class Channel{
         final int kind;final List<Face> source,target;int firstSource,firstTarget;
@@ -389,8 +412,11 @@ public final class VehicleResources {
         }
     }
     private static boolean fluidSink(TileEntity tile){return tile instanceof TileEntityConstructor||tile instanceof TileEntityConstructorPart
-                ||tile instanceof ResourcePortTile||tile instanceof GearTileEntity;}
+                ||tile instanceof ResourcePortTile||tile instanceof GearTileEntity||tile instanceof TileEntityAPU;}
     private static boolean transfer(VehicleWorld view,Face from,Face to,int kind){
+        return transfer(view,from,to,kind,null);
+    }
+    private static boolean transfer(VehicleWorld view,Face from,Face to,int kind,TransferNetworkCompat.FluidServo servo){
         if(from.pos.equals(to.pos))return false;
         TileEntity source=view.getTileEntity(from.pos),target=view.getTileEntity(to.pos);
         if(source==null||target==null)return false;
@@ -400,7 +426,7 @@ public final class VehicleResources {
         if(kind==ITEM&&!(source instanceof GearTileEntity||target instanceof GearTileEntity))return false;
         try{
             if(kind==POWER)return power(source,from.side,target,to.side);
-            if(kind==FLUID)return fluid(source,from.side,target,to.side);
+            if(kind==FLUID)return fluid(source,from.side,target,to.side,servo);
             return items(source,from.side,target,to.side);
         }catch(RuntimeException|LinkageError unsupported){
             VehicleCompatibility.warn(source.getBlockType(),"carried resource transfer",unsupported);
@@ -422,14 +448,15 @@ public final class VehicleResources {
         saved(source);if(delivered>0)saved(target);
         return delivered>0;
     }
-    private static boolean fluid(TileEntity source,EnumFacing from,TileEntity target,EnumFacing to){
+    private static boolean fluid(TileEntity source,EnumFacing from,TileEntity target,EnumFacing to,TransferNetworkCompat.FluidServo servo){
         IFluidHandler sink=endpoint(target,to,CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY);
         if(sink==null)return false;
         IFluidHandler supply=endpoint(source,from,CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY);
         if(supply==null||supply==sink)return false;
-        FluidStack offered=supply.drain(MB_PER_TICK,false);
-        if(offered==null||offered.amount<=0)return false;
-        FluidStack request=offered.copy();request.amount=Math.min(MB_PER_TICK,Math.min(offered.amount,sink.fill(offered.copy(),false)));
+        int limit=servo==null?MB_PER_TICK:SERVO_MB_PER_TICK;
+        FluidStack offered=supply.drain(limit,false);
+        if(offered==null||offered.amount<=0||servo!=null&&!servo.allows(offered))return false;
+        FluidStack request=offered.copy();request.amount=Math.min(limit,Math.min(offered.amount,sink.fill(offered.copy(),false)));
         if(request.amount<=0)return false;
         FluidStack sent=supply.drain(request,true);
         if(sent==null||sent.amount<=0)return false;

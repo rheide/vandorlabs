@@ -120,6 +120,82 @@ public final class TransferNetworkCompat {
     private static MekanismAccess mekanismAccess(TileEntity tile)throws ReflectiveOperationException{
         if(mek==null)mek=new MekanismAccess(tile.getClass().getClassLoader());return mek;
     }
+
+    /** A local extraction face. Native attachments with installed filter entries stay on the parked grid. */
+    static final class FluidServo {
+        private final TileEntity duct;
+        private final int side;
+        private final Object attachment;
+        private final FluidStack contents,connection;
+        private final MethodHandle installed;
+
+        FluidServo(TileEntity duct,int side,Object attachment,NBTTagCompound fluid,MethodHandle installed){
+            this.duct=duct;this.side=side;this.attachment=attachment;this.installed=installed;
+            contents=FluidStack.loadFluidStackFromNBT(fluid);
+            connection=FluidStack.loadFluidStackFromNBT(fluid.getCompoundTag("ConnFluid"));
+        }
+
+        boolean allows(FluidStack offered){
+            if(!VehicleResources.live(duct)||contents!=null&&!contents.isFluidEqual(offered)
+                    ||connection!=null&&!connection.isFluidEqual(offered))return false;
+            try{
+                if(invoke(installed,duct,side)!=attachment)return false;
+                Object mode=invoke(servoAccess.control,attachment);
+                boolean enabled=(boolean)invoke(servoAccess.ignoresRedstone,mode)
+                    ||(boolean)invoke(servoAccess.redstoneState,mode)==(boolean)invoke(servoAccess.actualPower,attachment);
+                return enabled&&servoAccess.passes(attachment,offered);
+            }catch(ReflectiveOperationException failure){
+                throw new IllegalArgumentException("Cannot evaluate the carried Thermal Fluiduct Servo",failure);
+            }
+        }
+    }
+
+    private static final class ServoAccess {
+        final Class<?> servo;
+        final MethodHandle control,ignoresRedstone,redstoneState,actualPower,filter;
+
+        ServoAccess(ClassLoader loader)throws ReflectiveOperationException {
+            servo=Class.forName("cofh.thermaldynamics.duct.attachments.servo.ServoFluid",false,loader);
+            Class<?> mode=Class.forName("cofh.api.tileentity.IRedstoneControl$ControlMode",false,loader);
+            MethodHandles.Lookup lookup=MethodHandles.publicLookup();
+            control=lookup.findVirtual(servo,"getControl",MethodType.methodType(mode));
+            ignoresRedstone=lookup.findVirtual(mode,"isDisabled",MethodType.methodType(boolean.class));
+            redstoneState=lookup.findVirtual(mode,"getState",MethodType.methodType(boolean.class));
+            actualPower=lookup.findVirtual(servo,"getPowerState",MethodType.methodType(boolean.class));
+            filter=lookup.findVirtual(servo,"fluidPassesFiltering",MethodType.methodType(boolean.class,FluidStack.class));
+        }
+
+        boolean passes(Object attachment,FluidStack offered)throws ReflectiveOperationException {
+            try{return (boolean)filter.invoke(attachment,offered);}
+            catch(RuntimeException|LinkageError failed){throw new InvocationTargetException(failed);}
+            catch(Error failed){throw failed;}
+            catch(Throwable failed){throw new InvocationTargetException(failed);}
+        }
+    }
+
+    private static ServoAccess servoAccess;
+    static FluidServo fluidServo(TileEntity tile,VehicleStructure.Cell cell,EnumFacing side){
+        if(!type(tile).startsWith("cofh.thermaldynamics.duct.tiles.TileDuctFluid"))return null;
+        NBTTagCompound data=cell.tileData();
+        NBTTagList parts=data.getTagList("Attachments",10);
+        for(int i=0;i<parts.tagCount();i++){
+            NBTTagCompound part=parts.getCompoundTagAt(i);
+            if(part.getInteger("side")!=side.getIndex())continue;
+            if(!part.getString("id").equals("thermaldynamics:servo_fluid")||!part.hasKey("Inventory",9)
+                    ||!((NBTTagList)part.getTag("Inventory")).hasNoTags())return null;
+            try{
+                ThermalAccess access=thermalAccess(tile);
+                Object live=invoke(access.attachment,tile,side.getIndex());
+                if(servoAccess==null)servoAccess=new ServoAccess(tile.getClass().getClassLoader());
+                return live!=null&&live.getClass()==servoAccess.servo
+                    ?new FluidServo(tile,side.getIndex(),live,data.getCompoundTag("Fluid"),access.attachment):null;
+            }catch(ReflectiveOperationException|LinkageError failure){
+                VehicleCompatibility.warn(tile.getBlockType(),"carried Thermal Fluiduct Servo",failure);
+                return null;
+            }
+        }
+        return null;
+    }
     private static Object invoke(MethodHandle method,Object target)throws ReflectiveOperationException{
         try{return method.invoke(target);}catch(RuntimeException|LinkageError failure){throw new InvocationTargetException(failure);}
         catch(Error failure){throw failure;}catch(Throwable failure){throw new InvocationTargetException(failure);}

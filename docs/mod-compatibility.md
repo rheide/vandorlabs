@@ -8,6 +8,8 @@
 
 Carried Thermal Dynamics Fluiducts show their connected arms and installed attachment shapes in Forge vehicle mode, including on vehicles saved before this visual fix. The duct's saved blocked faces stay closed.
 
+In Forge vehicle mode one Thermal Fluiduct can feed an APU's Fluid Port In from an adjacent Hexagonal Fuel Tank through an enabled Fluid Servo. The Servo's filter inventory must be empty, and its redstone mode and filter still apply.
+
 **Turntables.** A floor-mounted Turntable uses the same rotation adapters as vehicle parking for supported building blocks, including Industrial Renewal catwalks, gates and hatches. The scan must include the whole assembly. Captured machinery pauses, and transfer networks that require a complete vehicle cannot be scanned. Wall-mounted Turntables also require a valid sideways orientation when restoring. [Turntable guide](turntables.md)
 
 ### More NeoForge building materials
