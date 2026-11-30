@@ -4,6 +4,7 @@ import com.vandorlabs.gear.core.*;
 import com.vandorlabs.neoforge.door.NativeLargeDoorLifecycle;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import net.minecraft.core.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -37,10 +38,42 @@ public final class NativeGearJoined {
     }
     public static Set<BlockPos> platform(NativeGearEntity owner){return platform(owner,Function.identity());}
     /** mapPosition maps canonical construction cells to the current exact native endpoint. */
-    public static Set<BlockPos> platform(NativeGearEntity owner,Function<BlockPos,BlockPos> mapPosition){
-        if(owner.columns().size()<2)throw new IllegalArgumentException("Enable compatible neighbouring arms first");var supports=new ArrayList<JoinedPlatform.Cell>();int minX=Integer.MAX_VALUE,minZ=minX,maxX=Integer.MIN_VALUE,maxZ=maxX;for(var column:owner.columns()){var local=NativeGearOrientation.inverse(owner.mount(),column);supports.add(new JoinedPlatform.Cell(local.getX(),local.getZ()));minX=Math.min(minX,local.getX());minZ=Math.min(minZ,local.getZ());maxX=Math.max(maxX,local.getX());maxZ=Math.max(maxZ,local.getZ());}
-        var occupied=new LinkedHashSet<JoinedPlatform.Cell>();int y=-owner.assembly().columnHeight();for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++){var construction=owner.getBlockPos().offset(NativeGearOrientation.vector(owner.mount(),new BlockPos(x,y,z)));var at=Objects.requireNonNull(mapPosition.apply(construction));if(!NativeGearFormation.loaded(owner.getLevel(),at))throw new IllegalArgumentException("Load the entire joined platform");var state=owner.getLevel().getBlockState(at);if(!state.isAir()&&!NativeLargeDoorLifecycle.isOpenPassage(owner.getLevel(),at,state)&&(!owner.members().contains(at)||owner.sections()!=null&&owner.sections().at(at)!=null))occupied.add(new JoinedPlatform.Cell(x,z));}
-        if(occupied.isEmpty())return Set.of();var result=new ArrayList<BlockPos>();for(var cell:JoinedPlatform.connected(supports,occupied))result.add(mapPosition.apply(owner.getBlockPos().offset(NativeGearOrientation.vector(owner.mount(),new BlockPos(cell.u,y,cell.v)))));Collections.sort(result);return Collections.unmodifiableSet(new LinkedHashSet<>(result));
+    public static Set<BlockPos> platform(NativeGearEntity owner, Function<BlockPos, BlockPos> mapPosition) {
+        return platform(owner, mapPosition, at -> {
+            if (!NativeGearFormation.loaded(owner.getLevel(), at)) throw new IllegalArgumentException("Load the entire joined platform");
+            var state = owner.getLevel().getBlockState(at);
+            return !state.isAir() && !NativeLargeDoorLifecycle.isOpenPassage(owner.getLevel(), at, state)
+                && (!owner.members().contains(at) || owner.sections() != null && owner.sections().at(at) != null);
+        });
+    }
+
+    static Set<BlockPos> platform(NativeGearEntity owner, Function<BlockPos, BlockPos> mapPosition,
+                                  Predicate<BlockPos> occupiedAt) {
+        if (owner.columns().size() < 2) throw new IllegalArgumentException("Enable compatible neighbouring arms first");
+        var supports = new ArrayList<JoinedPlatform.Cell>();
+        int minX = Integer.MAX_VALUE, minZ = minX, maxX = Integer.MIN_VALUE, maxZ = maxX;
+        for (var column : owner.columns()) {
+            var local = NativeGearOrientation.inverse(owner.mount(), column);
+            supports.add(new JoinedPlatform.Cell(local.getX(), local.getZ()));
+            minX = Math.min(minX, local.getX());
+            minZ = Math.min(minZ, local.getZ());
+            maxX = Math.max(maxX, local.getX());
+            maxZ = Math.max(maxZ, local.getZ());
+        }
+        var occupied = new LinkedHashSet<JoinedPlatform.Cell>();
+        int y = -owner.assembly().columnHeight();
+        for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++) {
+            var construction = owner.getBlockPos().offset(NativeGearOrientation.vector(owner.mount(), new BlockPos(x, y, z)));
+            if (occupiedAt.test(Objects.requireNonNull(mapPosition.apply(construction)))) occupied.add(new JoinedPlatform.Cell(x, z));
+        }
+        if (occupied.isEmpty()) return Set.of();
+        var result = new ArrayList<BlockPos>();
+        for (var cell : JoinedPlatform.connected(supports, occupied)) {
+            var construction = NativeGearOrientation.vector(owner.mount(), new BlockPos(cell.u, y, cell.v));
+            result.add(mapPosition.apply(owner.getBlockPos().offset(construction)));
+        }
+        Collections.sort(result);
+        return Collections.unmodifiableSet(new LinkedHashSet<>(result));
     }
     public static boolean canCarry(NativeGearEntity owner){return owner.definition().kind==NativeGearDefinition.Kind.EXTENDER&&owner.mount().getAxis()==Direction.Axis.Y;}
     /** Face contacts outside a platform's own layer never pull neighbouring walls or ground into the move. */

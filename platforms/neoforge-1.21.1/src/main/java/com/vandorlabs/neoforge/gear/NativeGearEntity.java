@@ -157,7 +157,7 @@ public class NativeGearEntity extends BlockEntity implements NativeChannelMember
         if (root == null || root.inert || inert || !root.controller() || !root.canTransferResources()
             || !root.initialized || root.rebuild || root.angleAdjustment != null || !root.doorPassages.isEmpty()
             || !root.completeMembers() || !root.columns.contains(BlockPos.ZERO)
-            || root.settings.pushBlocks() || root.settings.carryLoad()) return false;
+            || root.settings.pushBlocks() || root.settings.carryLoad() && root.payload == null) return false;
         return root.progress == (root.target ? 1 : 0) && !root.blocked
             && (root.settings.trigger() == 0 || root.signalKnown)
             && NativeGearJournal.readyToPrepare(root) == NativeGearJournal.Status.READY

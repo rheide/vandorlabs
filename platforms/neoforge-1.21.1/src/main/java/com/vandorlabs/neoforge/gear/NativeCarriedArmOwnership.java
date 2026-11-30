@@ -3,13 +3,20 @@ package com.vandorlabs.neoforge.gear;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.TntBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -30,6 +37,15 @@ public final class NativeCarriedArmOwnership {
             throw new IllegalArgumentException("Invalid native carried Arm owner");
         }
         return gear;
+    }
+
+    /** Stage a terrain cell known to belong to a native Arm recipe. */
+    public static BlockEntity stagePayload(ServerLevel world, NativeRawCell raw) {
+        requirePayloadState(raw.state);
+        var cell = new NativeGearSnapshot.Cell(raw.pos, raw.state, raw.tile());
+        var tile = NativeGearSnapshot.stage(world.registryAccess(), cell, false);
+        if (tile != null) tile.setLevel(world);
+        return tile;
     }
 
     public static List<BlockPos> nativePayloadCells(NativeGearEntity gear) {
@@ -61,6 +77,21 @@ public final class NativeCarriedArmOwnership {
         }
     }
 
+    public static Set<BlockPos> joinedPlatform(NativeGearEntity gear, Predicate<BlockPos> occupied) {
+        var frame = NativeGearPayload.frame(gear, gear.progress());
+        try {
+            return NativeGearJoined.platform(gear, at -> NativeGearPayloadService.nativeCell(gear, at, frame), occupied);
+        } catch (IllegalArgumentException fractional) {
+            return Set.of();
+        }
+    }
+
+    private static void requirePayloadState(BlockState state) {
+        if (state.getBlock() instanceof FallingBlock || state.getBlock() instanceof TntBlock
+            || !state.getFluidState().isEmpty() || state.getDestroySpeed(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) < 0)
+            throw new IllegalArgumentException("Unsupported dynamic Arm attachment");
+    }
+
     public static CompoundTag capture(NativeGearEntity gear, List<NativeRawCell> selected, HolderLookup.Provider registries) {
         var prior = gear.payload();
         if (prior != null && !prior.materialized()) throw new IllegalArgumentException("Arm already owns a captured attachment");
@@ -72,6 +103,7 @@ public final class NativeCarriedArmOwnership {
         var cells = new ArrayList<NativeGearSnapshot.Cell>(selected.size());
         var shapes = new ArrayList<List<AABB>>(selected.size());
         for (var raw : selected) {
+            requirePayloadState(raw.state);
             var tile = raw.tile();
             if (tile != null && (!tile.contains("x") || tile.getInt("x") != raw.pos.getX()
                 || !tile.contains("y") || tile.getInt("y") != raw.pos.getY()

@@ -46,6 +46,7 @@ final class NativeVehicleScan {
         var pending = new ArrayDeque<BlockPos>();
         var cells = new ArrayList<NativeRawCell>();
         var exclusivelyOwned = new HashSet<BlockPos>();
+        var readyArms = new HashSet<BlockPos>();
         long tileBytes = 0;
         visited.add(start);
         pending.add(start);
@@ -56,14 +57,17 @@ final class NativeVehicleScan {
             }
             var chunk = requireLoaded(world, pos);
             var state = chunk.getBlockState(pos);
-            if (state.isAir() && exclusivelyOwned.contains(pos)) continue;
-            NativeVehicleStructure.requireSupported(state);
+            boolean armPayload = exclusivelyOwned.contains(pos);
+            if (state.isAir() && armPayload) continue;
+            if (!armPayload) NativeVehicleStructure.requireSupported(state);
             if (state.getDestroySpeed(world, pos) < 0) throw new IllegalArgumentException("The hull contains an immovable block at " + pos.toShortString());
             var tile = world.getBlockEntity(pos);
-            if (tile instanceof NativeGearEntity gear && !gear.canCarryWithVehicle()) {
-                throw new IllegalArgumentException("Settle the mounted Arm and its attachment at " + pos.toShortString());
+            if (tile instanceof NativeGearEntity gear) {
+                var armRoot = gear.owner();
+                if (gear.inert() || armRoot == null || readyArms.add(armRoot) && !gear.canCarryWithVehicle())
+                    throw new IllegalArgumentException("Settle the mounted Arm and its attachment at " + pos.toShortString());
             }
-            if (tile != null && !NativeVehicleStructure.supportsTile(tile)) {
+            if (tile != null && !armPayload && !NativeVehicleStructure.supportsTile(tile)) {
                 throw new IllegalArgumentException("Unsupported or retained vehicle data at " + pos.toShortString());
             }
             requireStorageAccess(world, pos, state, tile, owner, actor);
@@ -74,7 +78,8 @@ final class NativeVehicleScan {
             }
             var cell = new NativeRawCell(pos, state, raw, NativeVehicleStructure.LIMITS.tileBytes());
             try {
-                NativeVehicleStructure.stage(cell, world);
+                if (armPayload) NativeCarriedArmOwnership.stagePayload(world, cell);
+                else NativeVehicleStructure.stage(cell, world);
             } catch (IllegalArgumentException invalid) {
                 throw new IllegalArgumentException("Cannot carry " + state.getBlock().getName().getString()
                     + " at " + pos.toShortString() + ". " + invalid.getMessage(), invalid);
@@ -83,7 +88,7 @@ final class NativeVehicleScan {
             if (tile instanceof NativeGearEntity gear && gear.controller()) {
                 for (var at : NativeCarriedArmOwnership.nativePayloadCells(gear)) {
                     exclusivelyOwned.add(at);
-                    if (visited.add(at)) pending.add(at);
+                    if (visited.add(at)) pending.addFirst(at);
                 }
                 for (var at : NativeVehicleArms.columnLinks(cell)) {
                     if (!requireLoaded(world, at).getBlockState(at).isAir() && visited.add(at)) pending.add(at);

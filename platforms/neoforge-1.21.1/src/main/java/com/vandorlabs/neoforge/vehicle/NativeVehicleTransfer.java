@@ -4,6 +4,8 @@ import com.vandorlabs.neoforge.NativeConfigurationAccess;
 import com.vandorlabs.neoforge.builders.NativeBuilderProtection;
 import com.vandorlabs.neoforge.builders.NativeBuilderTransfer;
 import com.vandorlabs.neoforge.coupler.NativeCouplerBlock;
+import com.vandorlabs.neoforge.gear.NativeCarriedArmOwnership;
+import com.vandorlabs.neoforge.gear.NativeGearJournal;
 import com.vandorlabs.neoforge.navigation.observer.NativeObserverProtection;
 import com.vandorlabs.neoforge.ramp.NativeRampHeldOwners;
 import com.vandorlabs.neoforge.redstone.NativeRedstoneChannels;
@@ -376,6 +378,7 @@ public final class NativeVehicleTransfer {
         final NativeTransferSnapshot occupied;
         final Set<BlockPos> held;
         NativeVehicleArticulatedSplit articulated;
+        Set<BlockPos> nativeArmPayload = Set.of();
         NativeEntityCheckpoint checkpoint;
         boolean checkpointRollback;
         final Map<UUID, NativeGroundVehicle> staged = new HashMap<>();
@@ -393,6 +396,11 @@ public final class NativeVehicleTransfer {
             this.held = held;
             actors = detached != null ? List.of(original, coupled, detached)
                 : coupled != null ? List.of(original, coupled) : List.of(original);
+        }
+
+        Receipt withArmPayloads(HolderLookup.Provider registries) {
+            nativeArmPayload = NativeVehicleArms.nativePayloadPositions(occupied, registries);
+            return this;
         }
 
         List<ActorReceipt> expected(boolean rollback) {
@@ -512,7 +520,7 @@ public final class NativeVehicleTransfer {
             if (!reproduced.write().equals(occupied.write()))
                 throw new IllegalArgumentException("Vehicle terrain receipt is not a reversible hull");
         }
-        return new Receipt(parking, new ActorReceipt(original, position), null, null, null, occupied, held);
+        return new Receipt(parking, new ActorReceipt(original, position), null, null, null, occupied, held).withArmPayloads(registries);
     }
 
     private static Receipt decodeCoupling(HolderLookup.Provider registries, NativeCellTransactions.Header header,
@@ -563,7 +571,7 @@ public final class NativeVehicleTransfer {
         if (!attach && plan.terrain().cells().stream().anyMatch(cell -> cell.state.is(NativeVehicleBindings.CONTROLLER)))
             throw new IllegalArgumentException("A controlled section must separate as its own vehicle");
         return new Receipt(!attach, new ActorReceipt(old, root), new ActorReceipt(next, root), null,
-                root.offset(head.rotate(rotation)), occupied, held);
+                root.offset(head.rotate(rotation)), occupied, held).withArmPayloads(registries);
     }
 
     private static Receipt decodeSplit(HolderLookup.Provider registries, NativeCellTransactions.Header header,
@@ -770,7 +778,7 @@ public final class NativeVehicleTransfer {
                 }
                 return;
             }
-            if (com.vandorlabs.neoforge.gear.NativeGearJournal.intersectsTransfer(world, receipt.held)) {
+            if (NativeGearJournal.intersectsTransfer(world, receipt.held)) {
                 throw new IllegalArgumentException("Wait for the stationary Arm ownership transfer to finish");
             }
             if (!receipt.placesTerrain) {
@@ -800,7 +808,8 @@ public final class NativeVehicleTransfer {
         }
 
         @Override public BlockEntity stage(ServerLevel world, NativeCellTransactions.Header header, NativeRawCell cell, Receipt receipt) {
-            return NativeVehicleStructure.stage(cell, world);
+            return receipt.nativeArmPayload.contains(cell.pos)
+                ? NativeCarriedArmOwnership.stagePayload(world, cell) : NativeVehicleStructure.stage(cell, world);
         }
 
         @Override public boolean same(CompoundTag expected, CompoundTag actual) { return sameTile(expected, actual); }

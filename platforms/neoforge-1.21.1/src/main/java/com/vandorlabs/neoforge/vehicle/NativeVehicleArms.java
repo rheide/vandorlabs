@@ -125,14 +125,13 @@ final class NativeVehicleArms {
             }
             var payload = arm.payload();
             if (payload != null) {
-                if (payload.materialized() || !payloadOwners.add(payload.id()))
-                    throw new IllegalArgumentException("A carried Arm attachment has two owners");
+                if (payload.materialized() || arm.mode() == GearMotion.Mode.STATIC || !payloadOwners.add(payload.id()))
+                    throw new IllegalArgumentException("Invalid or duplicate carried Arm attachment owner");
                 owned += payload.size();
             }
             if (owned > NativeVehicleStructure.LIMITS.cells())
                 throw new IllegalArgumentException("Vehicle Arm ownership exceeds the hull cell limit");
-            if (!NativeGearEntity.savedOwnerOffset(raw).equals(BlockPos.ZERO) || settings.carryLoad()
-                || settings.pushBlocks() || !raw.getString("GearKind").equals(GearTopology.FootKind.NONE.name())
+            if (!NativeGearEntity.savedOwnerOffset(raw).equals(BlockPos.ZERO) || settings.pushBlocks() || !raw.getString("GearKind").equals(GearTopology.FootKind.NONE.name())
                 || columns.isEmpty() || columns.size() > 64 || columns.size() > 1 && !settings.join()
                 || height < 1 || height > GearTopology.MAX_COLUMN_HEIGHT
                 || raw.sizeInBytes() > NativeVehicleStructure.LIMITS.tileBytes() - DYNAMIC_BYTES
@@ -172,18 +171,37 @@ final class NativeVehicleArms {
         var raw = cell.tile();
         if (!raw.getBoolean("GearController")) return List.of(cell.pos.offset(NativeGearEntity.savedOwnerOffset(raw)));
         var mount = Direction.valueOf(raw.getString("ArmMountDirection"));
+        var columns = raw.getList("GearColumns", Tag.TAG_INT_ARRAY);
+        int height = raw.getInt("GearHeight");
+        if (columns.isEmpty() || columns.size() > 64 || height < 1 || height > GearTopology.MAX_COLUMN_HEIGHT)
+            throw new IllegalArgumentException("Invalid carried Arm column dimensions");
         var links = new ArrayList<BlockPos>();
-        for (var column : raw.getList("GearColumns", Tag.TAG_INT_ARRAY)) {
+        for (var column : columns) {
             var xyz = ((IntArrayTag) column).getAsIntArray();
-            if (xyz.length != 3) throw new IllegalArgumentException("Invalid carried Arm column");
+            if (xyz.length != 3 || Math.abs((long) xyz[0]) > 64 || Math.abs((long) xyz[1]) > 64 || Math.abs((long) xyz[2]) > 64)
+                throw new IllegalArgumentException("Invalid carried Arm column");
             var top = cell.pos.offset(xyz[0], xyz[1], xyz[2]);
             links.add(top.relative(mount.getOpposite()));
-            for (int i = 0; i < raw.getInt("GearHeight"); i++) {
+            for (int i = 0; i < height; i++) {
                 var at = top.relative(mount, i);
                 if (!at.equals(cell.pos)) links.add(at);
             }
         }
         return links;
+    }
+
+    static Set<BlockPos> nativePayloadPositions(NativeTransferSnapshot physical, HolderLookup.Provider registries) {
+        var positions = new HashSet<BlockPos>();
+        for (var cell : physical.cells()) if (block(cell.state)) {
+            var raw = cell.tile();
+            if (raw.getBoolean("GearController") && raw.contains(NativeCarriedArmOwnership.PAYLOAD)) {
+                var arm = NativeCarriedArmOwnership.detached(cell, registries);
+                for (var at : NativeCarriedArmOwnership.nativePayloadCells(arm)) {
+                    if (!positions.add(at)) throw new IllegalArgumentException("Two native Arms share a payload cell");
+                }
+            }
+        }
+        return Set.copyOf(positions);
     }
 
     static NativeTransferSnapshot capture(NativeTransferSnapshot physical, HolderLookup.Provider registries) {
@@ -220,24 +238,27 @@ final class NativeVehicleArms {
     }
 
     private static Set<BlockPos> discover(NativeGearEntity arm, Map<BlockPos, NativeRawCell> hull) {
-        var supports = NativeCarriedArmOwnership.endpointSupportCells(arm);
-        var selected = new LinkedHashSet<BlockPos>();
         var own = new HashSet<>(arm.members());
-        for (var at : supports) {
+        java.util.function.Predicate<BlockPos> occupied = at -> {
             var row = hull.get(at);
-            if (row != null && !own.contains(at) && !block(row.state)
-                && !row.state.is(NativeVehicleBindings.CONTROLLER) && !NativeCarriedSeat.root(row.state)) selected.add(at);
-        }
-        // A dock still connected to the fixed hull stays a fixed hull cell.
-        selected.removeIf(at -> {
+            return row != null && !own.contains(at) && !block(row.state)
+                && !row.state.is(NativeVehicleBindings.CONTROLLER) && !NativeCarriedSeat.root(row.state);
+        };
+        var candidate = arm.columns().size() > 1
+            ? NativeCarriedArmOwnership.joinedPlatform(arm, occupied)
+            : Set.copyOf(NativeCarriedArmOwnership.endpointSupportCells(arm).stream().filter(occupied).toList());
+        var selected = new LinkedHashSet<BlockPos>();
+        for (var at : candidate) {
+            boolean fixed = false;
             for (var face : Direction.values()) {
                 var next = at.relative(face);
                 var peer = hull.get(next);
-                if (peer != null && !own.contains(next) && !supports.contains(next)
-                    && NativeVehicleStructure.touches(hull.get(at).state, peer.state, face)) return true;
+                if (peer != null && !own.contains(next) && !candidate.contains(next)
+                    && NativeVehicleStructure.touches(hull.get(at).state, peer.state, face)) fixed = true;
             }
-            return false;
-        });
+            if (fixed) return Set.of();
+            selected.add(at);
+        }
         return selected;
     }
 

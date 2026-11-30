@@ -58,7 +58,7 @@ final class NativeVehicleDesignWriter {
         for (var cell : hull.local().cells()) if (NativeVehicleArms.block(cell.state)) {
             var tag = cell.tile();
             if (tag.contains("NativeGearPayload") || tag.contains("NativeGearStoredSections"))
-                throw new IllegalArgumentException("Return Arm attachments and hidden sections to native blocks before writing a Vehicle Chip");
+                throw new IllegalArgumentException("Unload the Arm attachments and restore hidden sections before writing a Vehicle Chip");
         }
         for (var cell : hull.physical().cells()) permission(world, player, cell.pos);
         var result = original.copy();
