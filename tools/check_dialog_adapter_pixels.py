@@ -11,6 +11,7 @@ REGIONS = {
     "idle tab": (2, 26, 94, 54), "selected tab": (94, 26, 182, 54),
     "Done": (240, 201, 426, 239), "wide button": (4, 56, 270, 90),
     "input": (4, 90, 153, 116), "slider": (4, 116, 181, 145),
+    "activation selector": (199, 108, 325, 140),
     "header logo": (365, 0, 426, 27),
 }
 
@@ -37,7 +38,7 @@ def compare(forge, neo):
         actual, expected = footprint(b), footprint(a)
         if expected.getbbox() is None or ImageChops.difference(actual, expected).getbbox():
             raise AssertionError(f"{name}: Forge bounds {expected.getbbox()}, NeoForge bounds {actual.getbbox()}, region {region}")
-        if name in ("header logo", "idle tab", "selected tab", "Done"):
+        if name in ("header logo", "idle tab", "selected tab", "Done", "activation selector"):
             error = max(high for _, high in ImageChops.difference(a,b).getextrema())
             if error > 4:
                 raise AssertionError(f"{name}: color mismatch {error} at matched geometry")

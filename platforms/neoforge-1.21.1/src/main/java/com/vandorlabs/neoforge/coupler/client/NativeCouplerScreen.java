@@ -45,8 +45,7 @@ public final class NativeCouplerScreen extends AbstractContainerScreen<NativeCou
                 font, ChannelList.MAX_TEXT_LENGTH));
         channels.setResponder(text -> send());
         var activation = CouplerDialog.polarity(leftPos, topPos, inverted);
-        polarity = addRenderableWidget(new NativeActivationButton(activation.x, activation.y, activation.width,
-                activation.height, Component.literal(activation.label), ignored -> changePolarity()));
+        polarity = addRenderableWidget(NativeDialogWidgets.button(activation, ignored -> changePolarity()));
         joint = addRenderableWidget(NativeDialogWidgets.button(CouplerDialog.joint(leftPos, topPos, articulated, true),
                 ignored -> changeJoint()));
         latch = addRenderableWidget(NativeDialogWidgets.button(CouplerDialog.latch(leftPos, topPos, menu.owner.engaged()), ignored -> {

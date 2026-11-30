@@ -22,7 +22,7 @@ public final class PropulsionDialog {
             if(connected)b.add(3,BUTTON,p.controlsX,p.top+(programmable?112:88),154,20,"Join: "+(join?"On":"Off"),true);
         }else{
             b.add(channels(p,draft));
-            b.add(16,BUTTON,p.listX,p.top+96,p.width-24,20,"Activation: "+RedstoneActivation.label(inverted?2:1),true);
+            b.add(16,ACTIVATION,p.listX,p.top+96,p.width-24,20,"Activation: "+RedstoneActivation.label(inverted?2:1),true);
             b.add(5,BUTTON,p.listX,p.top+120,p.width-24,20,analog?"Brightness: Signal":"Brightness: On/Off",true);
             b.add(6,BUTTON,p.listX,p.top+144,p.width-24,20,"Particles at level: "+threshold,true);
         }

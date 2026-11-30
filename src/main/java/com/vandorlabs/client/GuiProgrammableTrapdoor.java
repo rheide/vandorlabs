@@ -60,9 +60,8 @@ public final class GuiProgrammableTrapdoor extends GuiMaterialPicker {
                 tile.canOffsetClosedLeaf(),facing.getName(),groupOpening<0?tile.groupOpening():groupOpening,hingeSide,rotationFlipped,channelText,parsedChannel()>=0);
         for(com.vandorlabs.ui.DialogControl c:resolved.controls()){
             if(c.kind==com.vandorlabs.ui.DialogControl.Kind.LABEL){channelLabel=c;continue;}
-            if(c.tab||c.kind==com.vandorlabs.ui.DialogControl.Kind.BUTTON){
+            if(c.isButton()){
                 GuiButton button=ForgeDialogWidgets.button(c);
-                if(c.id==3)button=RedstoneActivationButton.from(button,trigger);
                 if(c.id==4)done=button;
                 buttonList.add(button);
             }

@@ -33,7 +33,7 @@ public final class TrapdoorDialog {
         }else{
             b.add(CAPTION,LABEL,p.listX,p.top+54,p.width-24,9,"Receive channels",true);
             b.add(channels(p,channelText));
-            b.add(3,BUTTON,p.listX,p.top+96,p.width-24,20,"Activation: "+RedstoneActivation.label(c.trigger),true);
+            b.add(3,ACTIVATION,p.listX,p.top+96,p.width-24,20,"Activation: "+RedstoneActivation.label(c.trigger),true);
         }
         b.add(4,BUTTON,p.controlsX,p.doneY,154,20,"Done",valid);
         return b.build();

@@ -52,6 +52,20 @@ TransmitterScreen GuiTransmitterItem WirelessDialog
 """.splitlines()
 
 
+# These adapters use the shared widget factories for every interactive rectangle. Reject
+# reintroducing a local button/field or repositioning one after it has been bound.
+FACTORY_ONLY = {
+    'GuiAPU', 'NativeApuScreen', 'GuiProgrammableArmor', 'NativeArmorScreen',
+    'GuiProgrammableTrapdoor', 'NativeTrapdoorScreen', 'GuiSegmentedDoor',
+    'NativeSegmentedScreen', 'GuiCoupler', 'NativeCouplerScreen', 'NativePropulsionScreen',
+}
+LOCAL_WIDGET = re.compile(
+    r'\bnew\s+(?:[\w.]+\.)?(?:GuiButton\w*|GuiTextField|GuiSlider|EditBox|'
+    r'Native\w*Button|NativeIntegerSlider|DialogControl)\s*\(|'
+    r'\.(?:bounds|setX|setY|setPosition|setSize|setWidth|setHeight)\s*\('
+)
+
+
 def sources(directory):
     return {path.stem: path for path in (ROOT / directory).rglob('*.java')}
 
@@ -76,6 +90,11 @@ def check():
         for path in (native[modern], forge[source]):
             if not re.search(usage, java_code(path)):
                 raise ValueError(f'{path.name} is missing its {layout} binding')
+    for name in sorted(FACTORY_ONLY):
+        path = native.get(name) or forge[name]
+        local = LOCAL_WIDGET.search(java_code(path))
+        if local:
+            raise ValueError(f'{name} bypasses its widget adapter at {local.group()!r}')
     inventory = {name for name, path in native.items()
                  if re.search(r'\bextends\s+(?:[\w.]+\.)?AbstractContainerScreen\s*<', java_code(path))}
     if bound != inventory:

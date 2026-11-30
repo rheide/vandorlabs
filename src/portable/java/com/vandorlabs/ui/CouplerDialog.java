@@ -17,7 +17,7 @@ public final class CouplerDialog {
         return new DialogControl(CHANNELS,FIELD,x+12,y+72,STATUS_WIDTH,18,value,true);
     }
     public static DialogControl polarity(int x,int y,boolean inverted) {
-        return new DialogControl(POLARITY,BUTTON,x+12,y+102,STATUS_WIDTH,20,polarityLabel(inverted),true);
+        return new DialogControl(POLARITY,ACTIVATION,x+12,y+102,STATUS_WIDTH,20,polarityLabel(inverted),true);
     }
     public static DialogControl joint(int x,int y,boolean articulation,boolean manualLatch) {
         return new DialogControl(JOINT,BUTTON,x+12,y+126,manualLatch?116:STATUS_WIDTH,20,jointLabel(articulation),true);

@@ -20,7 +20,7 @@ public final class SegmentedDoorDialog {
         if(page==1){
             b.add(CHANNELS,FIELD,p.listX,p.top+68,p.width-24,18,channels,true);
             b.add(CAPTION,LABEL,p.listX,p.top+56,p.width-24,9,"Channels",true);
-            b.add(2,BUTTON,p.listX,p.top+96,154,20,"Activation: "+RedstoneActivation.label(Math.max(0,d.activation)),true);
+            b.add(2,ACTIVATION,p.listX,p.top+96,154,20,"Activation: "+RedstoneActivation.label(Math.max(0,d.activation)),true);
             b.add(1,BUTTON,p.listX,p.top+120,154,20,"Local Redstone: "+(local?"On":"Off"),true);
             b.add(HELP,LABEL,p.listX,p.top+152,Math.max(80,p.listWidth),50,"Configure any section with Shift-right-click or the Configurizer. Redstone activation disables manual opening and closing.",true);
         }else{

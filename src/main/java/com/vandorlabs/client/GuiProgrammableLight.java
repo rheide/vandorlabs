@@ -71,9 +71,9 @@ public final class GuiProgrammableLight extends GuiContainer {
         housingList=new HousingTextureList(picker.x,picker.y,picker.width,housing,8,null,include).visibleRows(picker.height/HousingTextureList.ROW_HEIGHT)
                 .custom(value->{housing=value;tile.setHousingTexture(value);send();});
         }
-        for(com.vandorlabs.ui.DialogControl c:page.controls())if(c.tab||c.kind==com.vandorlabs.ui.DialogControl.Kind.BUTTON){
+        for(com.vandorlabs.ui.DialogControl c:page.controls())if(c.isButton()){
             GuiButton button=ForgeDialogWidgets.button(c);
-            buttonList.add(c.id==102?RedstoneActivationButton.from(button,signalBrightness?3:trigger):button);
+            buttonList.add(button);
         }
     }
     private String brightnessLabel(){return signalBrightness?"Brightness: Signal + offset":"Brightness: Slider";}

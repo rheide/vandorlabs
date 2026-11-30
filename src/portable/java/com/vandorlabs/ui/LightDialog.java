@@ -19,7 +19,7 @@ public final class LightDialog {
         if(page==3){
             b.add(CAPTION,LABEL,p.listX,p.top+54,p.width-24,9,"Receive channels",true);
             b.add(channels(p,draft));
-            b.add(102,BUTTON,p.listX,p.top+96,p.width-24,20,"Activation: "+RedstoneActivation.label(numeric?3:activation),true);
+            b.add(102,ACTIVATION,p.listX,p.top+96,p.width-24,20,"Activation: "+RedstoneActivation.label(numeric?3:activation),true);
         }else{
             b.add(PICK,PICKER,p.listX,p.top+54,p.listWidth,p.rows(true)*ProgrammableDialogLayout.ROW_HEIGHT,"",true);
             b.add(101,BUTTON,p.controlsX,p.top+54,154,20,"Join: "+onOff,true);

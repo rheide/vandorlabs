@@ -20,7 +20,7 @@ public final class CanopyDialog {
             b.add(LABEL_ID,LABEL,p.listX,p.top+54,p.width-24,9,"Receive channels",true);
             b.add(10,FIELD,p.listX,p.top+68,p.width-24,18,draft,true);
             int mode=!d.redstone?0:d.activateOnPower?1:2;
-            b.add(7,BUTTON,p.listX,p.top+96,p.width-24,20,"Activation: "+RedstoneActivation.label(mode),true);
+            b.add(7,ACTIVATION,p.listX,p.top+96,p.width-24,20,"Activation: "+RedstoneActivation.label(mode),true);
         }else{
             int rows=Math.max(2,(p.height-88)/ProgrammableDialogLayout.ROW_HEIGHT);
             b.add(MATERIAL,PICKER,p.listX,p.top+54,p.listWidth,rows*ProgrammableDialogLayout.ROW_HEIGHT,"",true);

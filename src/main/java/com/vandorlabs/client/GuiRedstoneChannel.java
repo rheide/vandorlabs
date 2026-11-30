@@ -129,7 +129,6 @@ public class GuiRedstoneChannel extends GuiContainer {
                 case FIELD:case LABEL:break;
                 default:
                     GuiButton b=ForgeDialogWidgets.button(c);
-                    if(c.id==16)b=RedstoneActivationButton.from(b,redstoneInverted?2:1);
                     if(c.id==2)particleButton=b;
                     buttonList.add(b);
             }

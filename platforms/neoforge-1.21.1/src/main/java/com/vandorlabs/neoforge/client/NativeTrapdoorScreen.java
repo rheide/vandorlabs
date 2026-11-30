@@ -59,7 +59,7 @@ public final class NativeTrapdoorScreen extends AbstractContainerScreen<NativeTr
                 case FIELD -> addRenderableWidget(channels);
                 default -> {
                     Button.OnPress press=b->action(control.id,1);
-                    Button button=control.id==3?new NativeActivationButton(control.x,control.y,control.width,control.height,Component.literal(control.label),press):NativeDialogWidgets.button(control,press);
+                    Button button=NativeDialogWidgets.button(control,press);
                     buttons.put(control.id,button);addRenderableWidget(button);
                 }
             }

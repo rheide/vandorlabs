@@ -23,6 +23,7 @@ public final class DialogWidgetPlacement {
         page.add(3, DialogControl.Kind.BUTTON, panel.left+9, panel.top+66, 241, 17, "Wide", true);
         page.add(4, DialogControl.Kind.FIELD, panel.left+9, panel.top+90, 123, 18, "7, 19", true);
         page.add(5, DialogControl.Kind.SLIDER, panel.left+9, panel.top+115, 151, 18, "Level: 5", true);
+        page.add(6, DialogControl.Kind.ACTIVATION, panel.left+201, panel.top+109, 111, 20, "Activation: Manual", true);
         return page.build();
     }
 

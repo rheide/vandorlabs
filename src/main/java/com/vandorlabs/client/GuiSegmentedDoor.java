@@ -39,7 +39,7 @@ public final class GuiSegmentedDoor extends GuiMaterialPicker {
                 case LABEL:break;
                 default:
                     GuiButton button=ForgeDialogWidgets.button(c);
-                    buttonList.add(c.id==2?RedstoneActivationButton.from(button,Math.max(0,settings.activation)):button);
+                    buttonList.add(button);
             }
         }
     }

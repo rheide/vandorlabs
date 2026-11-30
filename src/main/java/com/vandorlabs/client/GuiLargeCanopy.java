@@ -55,7 +55,6 @@ public final class GuiLargeCanopy extends GuiMaterialPicker {
                 case LABEL:channelLabelX=c.x;channelLabelY=c.y;break;
                 default:
                     GuiButton button=ForgeDialogWidgets.button(c);
-                    if(c.id==7)button=RedstoneActivationButton.from(button,!draft.redstone?0:draft.activateOnPower?1:2);
                     buttonList.add(button);
             }
         }

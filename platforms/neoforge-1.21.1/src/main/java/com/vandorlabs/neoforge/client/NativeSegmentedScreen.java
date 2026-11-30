@@ -62,7 +62,7 @@ public final class NativeSegmentedScreen extends AbstractContainerScreen<NativeS
     case LABEL -> {}
     default -> {
      Button.OnPress press=b->action(c.id,1);
-     Button button=c.id==2?new NativeActivationButton(c.x,c.y,c.width,c.height,Component.literal(c.label),press):NativeDialogWidgets.button(c,press);
+     Button button=NativeDialogWidgets.button(c,press);
      buttons.put(c.id,button);addRenderableWidget(button);
     }
    }

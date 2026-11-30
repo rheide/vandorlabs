@@ -35,7 +35,7 @@ public final class GuiCoupler extends GuiContainer {
         channels=ForgeDialogWidgets.field(CouplerDialog.channels(guiLeft,guiTop,value),fontRenderer,ChannelList.MAX_TEXT_LENGTH);
         buttonList.clear();
         buttonList.add(ForgeDialogWidgets.button(CouplerDialog.tab(guiLeft,guiTop)));
-        buttonList.add(RedstoneActivationButton.from(ForgeDialogWidgets.button(CouplerDialog.polarity(guiLeft,guiTop,inverted)),inverted?2:1));
+        buttonList.add(ForgeDialogWidgets.button(CouplerDialog.polarity(guiLeft,guiTop,inverted)));
         buttonList.add(ForgeDialogWidgets.button(CouplerDialog.joint(guiLeft,guiTop,articulation,false)));
         buttonList.add(ForgeDialogWidgets.button(CouplerDialog.done(guiLeft,guiTop)));
     }

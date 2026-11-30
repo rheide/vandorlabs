@@ -12,6 +12,7 @@ public final class NativeDialogWidgets {
     public static Button button(DialogControl c,Button.OnPress action) {
         Component label=Component.literal(c.label);
         Button b=c.tab?new NativeDialogTabButton(c.x,c.y,c.width,c.height,label,action)
+                :c.kind==DialogControl.Kind.ACTIVATION?new NativeActivationButton(c.x,c.y,c.width,c.height,label,action)
                 :new NativeDialogButton(c.x,c.y,c.width,c.height,label,action);
         b.active=c.enabled;
         return b;

@@ -32,7 +32,9 @@ public final class ForgeDialogWidgets {
     }
     public static GuiButton button(DialogControl c) {
         GuiButton b=c.tab?new DialogTabButton(c.id,c.x,c.y,c.width,c.height,c.label)
-                :new Button(c);
+                :c.kind==DialogControl.Kind.ACTIVATION?new RedstoneActivationButton(c.id,c.x,c.y,c.width,0):new Button(c);
+        b.height=c.height;
+        b.displayString=c.label;
         b.enabled=c.enabled;
         return b;
     }
