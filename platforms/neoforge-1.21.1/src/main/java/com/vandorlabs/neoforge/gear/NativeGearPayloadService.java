@@ -1,6 +1,9 @@
 package com.vandorlabs.neoforge.gear;
 
 import com.vandorlabs.neoforge.door.NativeLargeDoorLifecycle;
+import com.vandorlabs.neoforge.surface.NativeSurfaceBlock;
+import com.vandorlabs.neoforge.surface.NativeSurfaceEntity;
+import com.vandorlabs.neoforge.surface.NativeSurfaceLayout;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.server.level.*;
@@ -19,8 +22,26 @@ final class NativeGearPayloadService {
         BlockPos source=tip(owner);if(source==null)return true;if(!NativeGearFormation.loaded(level,source)){owner.journalWaiting("Load the complete attachment first");return false;}var state=level.getBlockState(source);
         var selected=owner.columns().size()>1?NativeGearJoined.selected(owner,cell->nativeCell(owner,cell)):state.isAir()||NativeLargeDoorLifecycle.isOpenPassage(level,source,state)||ownSection(owner,level,source)?Set.<BlockPos>of():Set.of(source);
         if(selected.isEmpty()){if(owner.sections()!=null)return restoreEmpty(owner,level);if(payload!=null)owner.journalPayload(null);owner.journalWaiting("");return true;}
-        NativeGearPushing.preflight(owner);return capture(owner,level,selected);
+        NativeGearPushing.preflight(owner);return capture(owner,level,surfaceLayers(level, selected));
         }catch(RuntimeException failure){var reason=Objects.toString(failure.getMessage(),"Attachment preparation failed");if(owner.canPushBlocks()&&owner.settings().pushBlocks())owner.pushFailure(reason);else owner.journalFailure(reason);return false;}}
+    private static Set<BlockPos> surfaceLayers(ServerLevel world, Set<BlockPos> selected) {
+        var expanded = new LinkedHashSet<>(selected);
+        var surfaces = new HashSet<BlockPos>();
+        for (var cell : selected) {
+            if (!(world.getBlockState(cell).getBlock() instanceof NativeSurfaceBlock) || surfaces.contains(cell)) continue;
+            var layer = NativeSurfaceLayout.connected(world, cell, at -> true, false);
+            for (var at : layer) {
+                if (!(world.getBlockEntity(at) instanceof NativeSurfaceEntity tile) || !tile.unclaimed())
+                    throw new IllegalArgumentException("Release the Surface from its controller before moving it");
+            }
+            surfaces.addAll(layer);
+            expanded.addAll(layer);
+            if (expanded.size() > NativeGearPayloadView.MAX_CELLS)
+                throw new IllegalArgumentException("Arm attachment exceeds 8192 blocks");
+        }
+        return expanded;
+    }
+
     private static BlockPos nativeCell(NativeGearEntity owner,BlockPos construction){
         return nativeCell(owner,construction,NativeGearPayload.frame(owner,owner.progress()));
     }

@@ -5,6 +5,9 @@ import com.vandorlabs.neoforge.door.NativeLargeDoorBlock;
 import com.vandorlabs.neoforge.door.NativeLargeDoorEntity;
 import com.vandorlabs.neoforge.door.NativeLargeDoorLifecycle;
 import com.vandorlabs.render.LargeDoorJoin;
+import com.vandorlabs.neoforge.surface.NativeSurfaceBindings;
+import com.vandorlabs.neoforge.surface.NativeSurfaceBlock;
+import com.vandorlabs.neoforge.surface.NativeSurfaceEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -38,6 +41,14 @@ public final class NativeVerticalDoorArmFixture {
     private static boolean crossed, completed;
 
     public static boolean enabled() { return Boolean.getBoolean("vandorlabs.verticalDoorArmChecks"); }
+    public static boolean wide() { return Boolean.getBoolean("vandorlabs.verticalDoorArmWideSurface"); }
+
+    public static java.util.List<BlockPos> payloadCells(BlockPos tip) {
+        if (!wide()) return java.util.List.of(tip, tip.south());
+        var cells = new java.util.ArrayList<BlockPos>();
+        for (int y = -1; y <= 1; y++) for (int z = 0; z < 3; z++) cells.add(tip.offset(0, y, z));
+        return cells;
+    }
 
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (!enabled() || !(event.getEntity() instanceof ServerPlayer actor)) return;
@@ -88,7 +99,14 @@ public final class NativeVerticalDoorArmFixture {
             var line = ROOT.south(column);
             world.setBlockAndUpdate(line.west(), Blocks.STONE.defaultBlockState());
             for (int step : new int[]{0, 1, 3, 4}) place(line.east(step - 1), Direction.EAST);
-            world.setBlockAndUpdate(END.south(column), Blocks.DIAMOND_BLOCK.defaultBlockState());
+        }
+        for (var cell : payloadCells(END)) {
+            world.setBlockAndUpdate(cell, wide() ? NativeSurfaceBindings.BLOCK.defaultBlockState()
+                    .setValue(NativeSurfaceBlock.FACING, Direction.EAST) : Blocks.DIAMOND_BLOCK.defaultBlockState());
+            if (wide()) {
+                var surface = (NativeSurfaceEntity) world.getBlockEntity(cell);
+                surface.getPersistentData().putInt("ClearanceSurfaceRow", cell.getY() - END.getY() + 1);
+            }
         }
         require(arm.isEmpty(), "ordinary placement consumes the eight arm sections");
         actor.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
@@ -131,27 +149,34 @@ public final class NativeVerticalDoorArmFixture {
         require(arm != null && !arm.blocked(), "stroke clearance, arm=" + (arm == null ? null : arm.error()));
         if (arm.payload() == null) return;
         if (!arm.payload().materialized()) {
+            require(arm.payload().size() == (wide() ? 9 : 2), "captures the complete connected payload layer");
             var aperture = new AABB(CROSSING).minmax(new AABB(CROSSING.south()));
             crossed |= arm.payload().boxes(arm, arm.progress()).stream().anyMatch(aperture::intersects);
             return;
         }
         if (NativeGearJournal.busy(arm)) return;
         if (stage == 1 && arm.progress() == 0) {
-            require(crossed && payloadAt(ROOT.east()) && !payloadAt(END), "retraction carried both native payload cells through");
+            require(crossed && payloadAt(ROOT.east()) && !payloadAt(END), "retraction carried the complete native payload layer through");
             crossed = false;
             clickArm();
             stage = 2;
         } else if (stage == 2 && arm.progress() == 1) {
-            require(crossed && payloadAt(END) && !payloadAt(ROOT.east()), "extension carried both native payload cells back through");
+            require(crossed && payloadAt(END) && !payloadAt(ROOT.east()), "extension carried the complete native payload layer back through");
             completed = true;
-            System.out.println("[vandorlabs][vertical-door-arm-player] server PASS joined columns/open and break guards/exact gap record/both strokes");
+            System.out.println("[vandorlabs][vertical-door-arm-player] server PASS joined columns/open and break guards/exact gap record/both strokes on "
+                    + (wide() ? "3x3 Programmable Surface" : "two-block attachment"));
             player.displayClientMessage(Component.literal(DONE), true);
         }
     }
 
     private static boolean payloadAt(BlockPos at) {
-        return player.level().getBlockState(at).is(Blocks.DIAMOND_BLOCK)
-                && player.level().getBlockState(at.south()).is(Blocks.DIAMOND_BLOCK);
+        for (var cell : payloadCells(at)) {
+            if (wide()) {
+                if (!(player.level().getBlockEntity(cell) instanceof NativeSurfaceEntity tile) || tile.inert()
+                        || tile.getPersistentData().getInt("ClearanceSurfaceRow") != cell.getY() - at.getY() + 1) return false;
+            } else if (!player.level().getBlockState(cell).is(Blocks.DIAMOND_BLOCK)) return false;
+        }
+        return true;
     }
 
     private static void clickArm() {

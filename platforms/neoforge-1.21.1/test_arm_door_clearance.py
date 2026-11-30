@@ -9,8 +9,12 @@ from native_test_artifacts import retain_artifacts
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--xvfb', action='store_true')
+    parser.add_argument('--wide-surface', action='store_true', help='carry a complete 3x3 programmable Surface')
     args = parser.parse_args()
-    out = run_connected_player('vertical-door-arm', args.xvfb, ['vandorlabs.verticalDoorArmChecks=true'])
+    properties = ['vandorlabs.verticalDoorArmChecks=true']
+    if args.wide_surface:
+        properties.append('vandorlabs.verticalDoorArmWideSurface=true')
+    out = run_connected_player('vertical-door-arm', args.xvfb, properties)
     print(f'Native vertical Large Door and Arm clearance passed: {out}', flush=True)
 
 

@@ -35,8 +35,9 @@ public final class NativeVerticalDoorArmPlayer {
         var door = game.level.getBlockState(CROSSING);
         var peer = game.level.getBlockState(CROSSING.south());
         if (!(door.getBlock() instanceof NativeLargeDoorBlock) || !(peer.getBlock() instanceof NativeLargeDoorBlock)
-                || !door.getValue(NativeLargeDoorBlock.OPEN) || !peer.getValue(NativeLargeDoorBlock.OPEN)
-                || !game.level.getBlockState(END).is(Blocks.DIAMOND_BLOCK) || !game.level.getBlockState(END.south()).is(Blocks.DIAMOND_BLOCK)) return;
+                || !door.getValue(NativeLargeDoorBlock.OPEN) || !peer.getValue(NativeLargeDoorBlock.OPEN)) return;
+        var material = wide() ? com.vandorlabs.neoforge.surface.NativeSurfaceBindings.BLOCK : Blocks.DIAMOND_BLOCK;
+        if (payloadCells(END).stream().anyMatch(cell -> !game.level.getBlockState(cell).is(material))) return;
         finished = true;
         System.out.println("[vandorlabs][vertical-door-arm-player] client PASS visible joined doorway and returned payload");
         game.stop();

@@ -28,6 +28,7 @@ public final class NativeSurfaceEntity extends BlockEntity {
     public long discoveryScans,visualPackets,serialized;
     public NativeSurfaceEntity(BlockEntityType<?> type,BlockPos pos,BlockState state){super(type,pos,state);publish();}
     public boolean inert(){return inert;}
+    public boolean unclaimed(){return owner==null;}
     public String activeArtwork(){return on;}
     public String inactiveArtwork(){return off;}
     public int layoutMode(){return mode;}

@@ -56,7 +56,12 @@ public class NativeLargeDoorBlock extends BaseEntityBlock implements SimpleWater
     @Override protected com.mojang.serialization.MapCodec<? extends BaseEntityBlock> codec(){return com.mojang.serialization.MapCodec.unit(this);}
     @Override protected RenderShape getRenderShape(BlockState state){return RenderShape.MODEL;}
     @Override protected VoxelShape getShape(BlockState state,BlockGetter getter,BlockPos pos,CollisionContext context){return getter instanceof Level level?largeShape(level,pos,false):Shapes.empty();}
-    @Override protected VoxelShape getCollisionShape(BlockState state,BlockGetter getter,BlockPos pos,CollisionContext context){return getter instanceof Level level?largeShape(level,pos,true):Shapes.empty();}
+    @Override protected VoxelShape getCollisionShape(BlockState state, BlockGetter getter, BlockPos pos, CollisionContext context) {
+        if (!(getter instanceof Level level)) return Shapes.empty();
+        if (com.vandorlabs.neoforge.gear.NativeGearTargets.allowsOpenDoorPassage(level)
+                && NativeLargeDoorLifecycle.isOpenPassage(level, pos, state)) return Shapes.empty();
+        return largeShape(level, pos, true);
+    }
     @Override protected void tick(BlockState state,net.minecraft.server.level.ServerLevel world,BlockPos pos,net.minecraft.util.RandomSource random){
         NativeLargeDoorLifecycle.check(world,pos,this,true);
     }
