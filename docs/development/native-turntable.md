@@ -29,9 +29,10 @@ Use Restore after riders clear the placement volume.
 The scan finds a complete loaded square from the controller's horizontal
 front and extends the prism out of the Surface's textured face. Both
 versions use the same prism, grid quarter-turn and rotated collision geometry. Capture admits
-ordinary vanilla solid blocks, selected shaped blocks, Signs and closed vanilla Barrels. A Barrel retains each stack in its original slot through rotation and restore. Open a barrel with ungenerated loot before scanning it. Upward- and downward-facing pads also accept configured full
+ordinary vanilla solid blocks, clear, stained and tinted full vanilla glass,
+selected shaped blocks, Signs and closed vanilla Barrels. A Barrel retains each stack in its original slot through rotation and restore. Open a barrel with ungenerated loot before scanning it. Upward- and downward-facing pads also accept configured full
 Programmable Blocks, with their exact saved settings and rotated facing. Unsubstantiated tile layouts and occupied volumes are refused before
-mutation. Sideways quarter turns currently accept plain blocks and pillar
+mutation. Sideways quarter turns support plain blocks, full vanilla glass and pillar
 axes. Sign text and other admitted tile fields stay in the exact raw
 snapshot; native tile factories prove a round trip before publication.
 

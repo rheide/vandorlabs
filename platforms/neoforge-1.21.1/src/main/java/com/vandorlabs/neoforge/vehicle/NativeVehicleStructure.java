@@ -24,6 +24,7 @@ import com.vandorlabs.neoforge.coupler.NativeCouplerEntity;
 import com.vandorlabs.neoforge.storage.NativeStorageEntity;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
+import com.vandorlabs.neoforge.transfer.NativeVanillaGlass;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -181,7 +182,7 @@ public final class NativeVehicleStructure {
         var identity = BuiltInRegistries.BLOCK.getKey(block);
         boolean plainVanilla = identity.getNamespace().equals("minecraft") && (
             block.getClass() == Block.class || state.is(Blocks.REDSTONE_BLOCK) || block instanceof RotatedPillarBlock || block instanceof SlabBlock
-            || block instanceof StairBlock || block instanceof HalfTransparentBlock || block instanceof StainedGlassBlock
+            || block instanceof StairBlock || NativeVanillaGlass.supports(state) || block instanceof HalfTransparentBlock
             || block instanceof SignBlock || block instanceof CeilingHangingSignBlock || block instanceof WallHangingSignBlock
             || block instanceof ChestBlock || block instanceof BarrelBlock);
         boolean nativeBlock = state.is(NativeVehicleBindings.CONTROLLER) || block instanceof NativeSideWheel

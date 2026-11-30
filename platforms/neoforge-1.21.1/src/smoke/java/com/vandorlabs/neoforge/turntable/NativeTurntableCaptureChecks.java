@@ -46,6 +46,13 @@ public final class NativeTurntableCaptureChecks {
                     "exact before image " + normal);
             need(plan.atHeading(1).matches(world, Objects::equals), "one-cell quarter turn " + normal);
             need(((NativeSurfaceEntity) world.getBlockEntity(SEED)).claimedOwner() == null, "read-only Surface scan");
+            for (var glass : new net.minecraft.world.level.block.Block[]{Blocks.GLASS, Blocks.RED_STAINED_GLASS, Blocks.TINTED_GLASS}) {
+                world.setBlock(source, glass.defaultBlockState(), Block.UPDATE_ALL);
+                var captured = NativeTurntableCapture.prepare(world, controller, identity, facing, 2, actor);
+                for (int turn = 1; turn <= 3; turn++) {
+                    need(captured.atHeading(turn).matches(world, Objects::equals), "full vanilla " + glass + " has no orientation field on " + normal);
+                }
+            }
             world.setBlock(source, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         }
 

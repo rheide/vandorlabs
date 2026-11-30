@@ -206,6 +206,11 @@ public final class NativeTurntablePlayerChecks {
         if (NativeTurntablePlayerFixture.optional() && !foreign[0]) {
             throw new AssertionError("Expected emitted Industrial Renewal Hatch artwork");
         }
+        if (NativeTurntablePlayerFixture.vanillaGlass()) {
+            com.vandorlabs.neoforge.transfer.client.NativeVanillaGlassMaterialProof.verify(buffers ->
+                    turntable.render(root, 0, new PoseStack(), buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY));
+            System.out.println("[vandorlabs][turntable-player] captured vanilla glass materials PASS");
+        }
         System.out.println("[vandorlabs][turntable-player] captured geometry PASS vertices=" + vertices[0]);
     }
 

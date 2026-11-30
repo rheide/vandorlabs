@@ -11,6 +11,7 @@ import com.vandorlabs.neoforge.transfer.NativeRawCell;
 import com.vandorlabs.neoforge.transfer.NativeSurfacePrism;
 import com.vandorlabs.neoforge.transfer.NativeTransferHolds;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
+import com.vandorlabs.neoforge.transfer.NativeVanillaGlass;
 import com.vandorlabs.turntable.TurntableGeometry;
 import com.vandorlabs.turntable.TurntableSettings;
 import java.util.ArrayList;
@@ -204,7 +205,7 @@ public record NativeTurntableCapture(NativeSurfaceLayout surface, NativeSurfaceP
                     surface.geometry.face, heading * 90);
             return state.setValue(RotatedPillarBlock.AXIS, Direction.getNearest(vector[0], vector[1], vector[2]).getAxis());
         }
-        if (state.isAir() || state.getBlock().getClass() == net.minecraft.world.level.block.Block.class
+        if (state.isAir() || NativeVanillaGlass.supports(state) || state.getBlock().getClass() == net.minecraft.world.level.block.Block.class
                 || optionalBuilding(state) && statelessFullBlock(state)) return state;
         throw new IllegalArgumentException("No native sideways orientation for the captured block");
     }
@@ -215,6 +216,7 @@ public record NativeTurntableCapture(NativeSurfaceLayout surface, NativeSurfaceP
     }
 
     static void requireSupported(BlockState state, Direction normal) {
+        if (NativeVanillaGlass.supports(state)) return;
         if (state.is(VandorLabsBootstrap.PROGRAMMABLE_BLOCK.get()) && normal.getAxis() == Direction.Axis.Y) return;
         var block = state.getBlock();
         var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block);

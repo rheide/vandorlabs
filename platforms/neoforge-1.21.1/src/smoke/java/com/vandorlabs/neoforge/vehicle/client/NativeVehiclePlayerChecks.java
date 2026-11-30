@@ -100,6 +100,13 @@ public final class NativeVehiclePlayerChecks {
                 if(found.size()!=1 || !found.get(0).admitted())return;
                 craft=found.get(0);
                 NativeVehiclePlayerFixture.require(craft.visual()!=null && NativeVehiclePlayerFixture.matchesCells(craft.visual().cells().size()),"complete carried hull on client");
+                if (NativeVehiclePlayerFixture.vanillaGlass()) {
+                    var renderer = mc.getEntityRenderDispatcher().getRenderer(craft);
+                    com.vandorlabs.neoforge.transfer.client.NativeVanillaGlassMaterialProof.verify(buffers ->
+                            renderer.render(craft, craft.getYRot(), 0, new com.mojang.blaze3d.vertex.PoseStack(), buffers,
+                                    net.minecraft.client.renderer.LightTexture.FULL_BRIGHT));
+                    System.out.println("[vandorlabs][vehicle-player] carried vanilla glass material PASS");
+                }
                 p.getInventory().selected=0;next();
             }
             case 5 -> {

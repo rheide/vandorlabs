@@ -93,9 +93,16 @@ public final class NativeVehiclePlayerFixture {
 
     public static int canopyColumns() { return rearPilot() ? 3 : 2; }
 
+    public static boolean vanillaGlass() { return Boolean.getBoolean("vandorlabs.vehicleVanillaGlass"); }
+
+    private static java.util.Map<BlockPos, net.minecraft.world.level.block.Block> glassHull() {
+        return java.util.Map.of(new BlockPos(2, 0, 0), Blocks.GLASS, new BlockPos(2, 0, 1), Blocks.RED_STAINED_GLASS,
+                new BlockPos(2, 1, 1), Blocks.TINTED_GLASS);
+    }
+
     public static boolean matchesCells(int count) {
         if (canopies()) return canopyOpen() ? count >= 11 && count <= 15 : count == 26;
-        return count == (taxiAxles() ? 33 : autonavigation() ? 12 : advancedSeat() ? 11 : 9);
+        return count == (taxiAxles() ? 33 : autonavigation() || vanillaGlass() ? 12 : advancedSeat() ? 11 : 9);
     }
 
     public static boolean advancedSeat() { return Boolean.getBoolean("vandorlabs.vehicleAdvancedSeat"); }
@@ -131,6 +138,7 @@ public final class NativeVehiclePlayerFixture {
             require(chair != null && chair.configureCopied(chair.settings(), 3, null), "configure authored height on installed Advanced Pilot Chair");
         }
         require(level.getBlockEntity(ROOT) instanceof NativeVehicleControllerEntity tile && player.getUUID().equals(tile.ownerId()),"placed Controller records owner");
+        if (vanillaGlass()) glassHull().forEach((offset, block) -> level.setBlockAndUpdate(ROOT.offset(offset), block.defaultBlockState()));
         if (canopies()) {
             level.setBlockAndUpdate(ROOT.east(2), Blocks.STONE.defaultBlockState());
             if (rearPilot()) {
@@ -245,6 +253,9 @@ public final class NativeVehiclePlayerFixture {
                 require(matchesCells(craft.snapshot().cells().size()), "complete deck, controller and Pilot Seat");
                 if (canopies()) verifyCarried();
                 if (advancedSeat()) verifyAdvanced();
+                if (vanillaGlass()) glassHull().forEach((offset, block) -> require(world.isEmptyBlock(ROOT.offset(offset))
+                        && craft.snapshot().cells().stream().anyMatch(cell -> cell.pos.equals(offset) && cell.state.is(block)),
+                        "exact vanilla glass left its original cell and entered the craft"));
                 previousYaw = craft.getYRot();
             }
             return;
@@ -299,6 +310,13 @@ public final class NativeVehiclePlayerFixture {
                                 && seat.getBlockState().getValue(NativeSeatBlock.FACING) == Direction.EAST
                                 && ((NativeSeatBlock) seat.getBlockState().getBlock()).complete(world, at),
                                 "rotated parking restores all four Advanced Pilot Chair cells and configured height");
+                    }
+                    if (vanillaGlass()) {
+                        if (NativeTransferHolds.reserved(world, pos)) return;
+                        var rotation = net.minecraft.world.level.block.Rotation.values()[Math.floorMod(Math.round(craft.getYRot() / 90), 4)];
+                        for (var entry : glassHull().entrySet()) require(world.getBlockState(pos.offset(entry.getKey().rotate(rotation)))
+                                .is(entry.getValue()), "one rotated and restored vanilla glass state");
+                        System.out.println("[vandorlabs][vehicle-player] exact parked glass states PASS");
                     }
                     finished=true;
                     System.out.println("[vandorlabs][vehicle-player] server PASS saved-owner assembly board drive brake park");

@@ -24,6 +24,7 @@ Mount a Card Slot on the Controller, configure its accepted company, and insert 
 ## Construction limits
 
 Keep the vehicle and its boundary in loaded chunks. The native scanner accepts one Controller and one complete Pilot Seat. Its limit is 2,048 cells and 32 blocks from the Controller on each axis. A storage block or machine must have a supported transfer adapter before it can move with the hull. Scanning reports an unsupported block before assembly.
+Full vanilla glass can move with the hull in its clear, stained or tinted form.
 
 Use a regular Pilot Seat to fly this version. The Advanced Pilot Chair and Cockpit
 operate as stationary seating. Vehicle Status and Redstone control surfaces work

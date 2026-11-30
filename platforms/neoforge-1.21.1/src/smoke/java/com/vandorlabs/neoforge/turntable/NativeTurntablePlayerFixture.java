@@ -50,6 +50,12 @@ public final class NativeTurntablePlayerFixture {
     private static final java.util.UUID ITEM_RIDER = new java.util.UUID(0, 4931);
     static final String ITEM_DONE = "Turntable item fixture complete";
 
+    static boolean vanillaGlass() { return Boolean.getBoolean("vandorlabs.turntableVanillaGlass"); }
+
+    private static java.util.Map<BlockPos, Block> glassCells() {
+        return java.util.Map.of(CUBE.above(), Blocks.GLASS, TARGET, Blocks.RED_STAINED_GLASS, TARGET.above(), Blocks.TINTED_GLASS);
+    }
+
     static String itemPhase() { return System.getProperty("vandorlabs.turntableItemRiders", ""); }
 
     static Vec3 itemFeet(boolean turned) {
@@ -96,6 +102,7 @@ public final class NativeTurntablePlayerFixture {
         ((SignBlockEntity) world.getBlockEntity(SOURCE)).updateText(
                 line -> line.setMessage(0, Component.literal("Turntable player sign")), true);
         if (optional()) world.setBlock(TARGET, NativeOptionalTransferSamples.hatch().original(), Block.UPDATE_KNOWN_SHAPE);
+        if (vanillaGlass()) glassCells().forEach((pos, material) -> world.setBlockAndUpdate(pos, material.defaultBlockState()));
     }
 
     @SubscribeEvent public static void joined(PlayerEvent.PlayerLoggedInEvent event) {
@@ -197,6 +204,14 @@ public final class NativeTurntablePlayerFixture {
                 var barrel=(net.minecraft.world.level.block.entity.BarrelBlockEntity)world.getBlockEntity(TARGET.above());
                 if(barrel==null||!barrel.getItem(12).is(net.minecraft.world.item.Items.IRON_INGOT)
                         ||barrel.getItem(12).getCount()!=23)throw new AssertionError("Rotated barrel lost cargo");
+                if (vanillaGlass()) {
+                    var turnedGlass = java.util.Map.of(ROTATED_CUBE.above(), Blocks.GLASS,
+                            CUBE, Blocks.RED_STAINED_GLASS, CUBE.above(), Blocks.TINTED_GLASS);
+                    turnedGlass.forEach((pos, glass) -> {
+                        if (!world.getBlockState(pos).is(glass)) throw new AssertionError("Rotated vanilla glass state lost at " + pos);
+                    });
+                    System.out.println("[vandorlabs][turntable-player] exact restored vanilla glass states PASS");
+                }
                 reported = true;
                 System.out.println("[vandorlabs][turntable-player] server PASS exact owners, channel banks, scan, rotation, reversal and restore");
             }
