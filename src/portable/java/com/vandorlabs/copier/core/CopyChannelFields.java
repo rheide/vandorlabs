@@ -7,7 +7,7 @@ import com.vandorlabs.redstone.*;
 public final class CopyChannelFields {
     public interface Tag extends HousingTags,ControlLatchData.Tag,com.vandorlabs.screen.ScreenArtworkMigration.Tag {}
     private static final String[] SCALARS={"RedstoneChannel","SpaceDoorChannel","Channel"};
-    private static final String[] ARRAYS={"RedstoneChannels","CanopyChannels","LatchedChannels"};
+    private static final String[] ARRAYS={"RedstoneChannels","CanopyChannels","LatchedChannels","NavigationChannels"};
     private static final String[] STRINGS={"GearChannels","ScanChannels","RotationChannels","DirectionChannels","RestoreChannels","CopyChannels"};
     public static void shift(Tag tag,int delta){
         ChannelRange.requireIncrement(delta);if(delta==0)return;

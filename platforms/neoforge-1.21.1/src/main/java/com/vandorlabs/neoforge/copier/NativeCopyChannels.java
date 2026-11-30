@@ -17,7 +17,7 @@ final class NativeCopyChannels {
             var bank = raw.getCompound("ForgeData").getCompound(com.vandorlabs.redstone.TransmissionSettings.SETTINGS).getCompound("main");
             if (bank.contains("Channels",Tag.TAG_INT_ARRAY)) shiftBank(bank,"Channels",delta);
         }
-        if(source.state.getBlock() instanceof com.vandorlabs.neoforge.navigation.observer.NativeObserverCoreBlock)shiftBank(raw,"TransmittedChannels",delta);if(source.state.getBlock() instanceof com.vandorlabs.neoforge.builders.NativeBuilderCoreBlock)shiftBank(raw,"Channels",delta);if(source.state.getBlock() instanceof com.vandorlabs.neoforge.navigation.NativeNavigationTableBlock){shiftBank(raw,"NavigationChannels",delta);}return new NativeRawCell(source.pos,source.state,raw,2*1024*1024);}
+        if(source.state.getBlock() instanceof com.vandorlabs.neoforge.navigation.observer.NativeObserverCoreBlock)shiftBank(raw,"TransmittedChannels",delta);if(source.state.getBlock() instanceof com.vandorlabs.neoforge.builders.NativeBuilderCoreBlock)shiftBank(raw,"Channels",delta);return new NativeRawCell(source.pos,source.state,raw,2*1024*1024);}
     private static void shiftBank(CompoundTag raw,String key,int delta){
         var channels=raw.getIntArray(key);
         for(int i=0;i<channels.length;i++)channels[i]=ChannelRange.shift(channels[i],delta);
