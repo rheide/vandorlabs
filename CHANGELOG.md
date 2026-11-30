@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Forge Iris doors seal at the center when viewed from an angle. Opening a shutter computes collision only for its current position.
+- Updated all four- through eight-blade MCTrek finishes and added Observation Window. Saved Plain doors use Pressure Seal and saved Industrial doors use Hazard Shutter.
+
 ## 3.1.0
 
 - On Forge, a vehicle refresh keeps the latest onboard screen, Arm and door settings when multiple vehicle snapshots arrive together.

@@ -92,7 +92,7 @@ On Forge, choose **Iris (Inset)** for an opening with four straight, solid diago
 
 For other opening styles, choose **Frame → Corners → Diagonal** to use the same straight corner cuts. **Square** is the default. On a joined Large Door, the corners belong to the outer frame.
 
-**Doors → Iris** offers Plain, Windowed and Industrial finishes in gunmetal and dark cyan. Windowed plates have physical cutouts. An Iris door using a regular door finish keeps that artwork across its closed leaves.
+**Doors → Iris** offers Windowed, Hazard Shutter, Pressure Seal, Sensor Interlock and Observation Window finishes. Windowed plates have physical cutouts. An Iris door using a regular door finish keeps that artwork across its closed leaves.
 
 ![Iris on a paired Programmable Door and a Large Programmable Door: closed, opening and open](images/gallery/version-3.1/door-iris.png)
 

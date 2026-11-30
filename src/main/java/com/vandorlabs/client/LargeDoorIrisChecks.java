@@ -36,7 +36,7 @@ final class LargeDoorIrisChecks {
     private static BufferedImage closed;
     private static double movingDifference;
     private static BufferedImage squareOpening;
-    private static final String[] BLADE_SKINS={"hazard_shutter","pressure_seal","sensor_interlock"};
+    private static final String[] BLADE_SKINS={"hazard_shutter","pressure_seal","sensor_interlock","observation_window"};
 
     private LargeDoorIrisChecks(){}
 
@@ -159,7 +159,7 @@ final class LargeDoorIrisChecks {
             BufferedImage custom=shot(mc,output,"diagonal-silver-frame");
             require(difference(squareOpening,custom)>.3,"custom silver diagonal frame is visible");
         }
-        if(stage>=9&&stage<12){
+        if(stage>=9&&stage<9+BLADE_SKINS.length){
             if(ticks<40)return false;
             if(stage>9)shot(mc,output,"skin-"+BLADE_SKINS[stage-10]);
             final int style=stage-9;
@@ -167,15 +167,53 @@ final class LargeDoorIrisChecks {
                 WorldServer world=player(mc).getServerWorld();
                 com.vandorlabs.tiles.TileEntitySpaceDoor door=(com.vandorlabs.tiles.TileEntitySpaceDoor)world.getTileEntity(RESTING);
                 door.configure(2,1,true,SpaceDoorData.IRIS,true,true,false,0,false);
-                door.setIrisBlades(4+2*style);
-                door.setFaceTexture(com.vandorlabs.tiles.ScreenHousingTextures.screenIndex("iris_doors/iris_blade_"+BLADE_SKINS[style]));
+                door.setIrisBlades(new int[]{4,6,8,5}[style]);
+                door.setFaceTexture(java.util.Arrays.asList(com.vandorlabs.tiles.ScreenHousingTextures.IDS).indexOf("iris_blade_"+BLADE_SKINS[style]));
                 ((com.vandorlabs.blocks.BlockVandorDoor)world.getBlockState(RESTING).getBlock()).toggleDoor(world,RESTING,false);
             });
             stage++;return false;
         }
-        if(stage==12){if(ticks<40)return false;shot(mc,output,"skin-"+BLADE_SKINS[2]);}
+        if(stage==13){
+            if(ticks<40)return false;
+            shot(mc,output,"skin-observation_window");
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                WorldServer world=player(mc).getServerWorld();
+                com.vandorlabs.tiles.TileEntitySpaceDoor door=(com.vandorlabs.tiles.TileEntitySpaceDoor)world.getTileEntity(RESTING);
+                door.setFaceTexture(java.util.Arrays.asList(com.vandorlabs.tiles.ScreenHousingTextures.IDS).indexOf("iris_blade_pressure_seal"));
+                door.setIrisBlades(8);
+                // Look along the leaf stack with a contrasting wall immediately behind it.
+                backdrop(world,Blocks.REDSTONE_BLOCK);
+                double angle=Math.toRadians(65),distance=1.4;
+                player(mc).connection.setPlayerLocation(RESTING.getX()+.5-distance*Math.sin(angle),
+                        RESTING.getY()+1-player(mc).getEyeHeight(),RESTING.getZ()+.5-distance*Math.cos(angle),-65,0);
+            });
+            stage++;return false;
+        }
+        if(stage==14){
+            if(ticks<35)return false;
+            closed=shot(mc,output,"angled-seal-red");
+            pending=mc.getIntegratedServer().addScheduledTask(()->backdrop(player(mc).getServerWorld(),Blocks.EMERALD_BLOCK));
+            stage++;return false;
+        }
+        if(stage==15){
+            if(ticks<35)return false;
+            BufferedImage green=shot(mc,output,"angled-seal-green");
+            int leaks=0;
+            for(int y=green.getHeight()/2-6;y<=green.getHeight()/2+6;y++)
+                for(int x=green.getWidth()/2-6;x<=green.getWidth()/2+6;x++){
+                    int a=closed.getRGB(x,y),b=green.getRGB(x,y);
+                    int redLoss=(a>>16&255)-(b>>16&255),greenGain=(b>>8&255)-(a>>8&255);
+                    if(redLoss>18&&greenGain>18)leaks++;
+                }
+            require(leaks==0,"background visible through closed oblique blade tips at "+leaks+" pixels");
+        }
         System.out.println("[vandorlabs] large-door-iris PASS closed blocks, blades turn and retract, open blades park outside the opening");
         return true;
+    }
+
+    private static void backdrop(WorldServer world,Block block){
+        for(BlockPos pos:BlockPos.getAllInBox(RESTING.south().west(),RESTING.south().east(5).up(2)))
+            world.setBlockState(pos,block.getDefaultState(),3);
     }
 
     private static void build(Minecraft mc){
@@ -212,6 +250,13 @@ final class LargeDoorIrisChecks {
         require(oldFull>=0,"original Full shutter slot");
         saved.setInteger("DoorFaceTexture",oldFull);legacy.applyItemSettings(saved);
         require(legacy.fullIris(),"old Full shutter opens through the corners");
+        java.util.List<String> ids=java.util.Arrays.asList(com.vandorlabs.tiles.ScreenHousingTextures.IDS);
+        for(String[] alias:new String[][]{{"plain","pressure_seal"},{"industrial","hazard_shutter"}}){
+            int old=ids.indexOf("iris_blade_"+alias[0]),replacement=ids.indexOf("iris_blade_"+alias[1]);
+            require(old>=0&&replacement>=0&&!com.vandorlabs.tiles.ScreenHousingTextures.visible(old)
+                    &&com.vandorlabs.tiles.ScreenHousingTextures.canonicalChoice(old)==replacement,
+                    "retired Iris artwork resolves to "+alias[1]);
+        }
         for(com.vandorlabs.tiles.TileEntitySpaceDoor timingDoor:new com.vandorlabs.tiles.TileEntitySpaceDoor[]{
                 new com.vandorlabs.tiles.TileEntitySpaceDoor(),new TileEntityLargeProgrammableDoor()}){
             int closing=timingDoor.closingTicks();

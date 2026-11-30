@@ -14,11 +14,11 @@ import java.util.List;
 /** The blades share one material and keep their solid geometry throughout the stroke. */
 final class IrisDoorArtwork {
     private static final ResourceLocation FRAME=texture("shutter_frame");
-    private static final String[] STYLES={"plain","windowed","industrial","hazard_shutter","pressure_seal","sensor_interlock"};
-    private static final ResourceLocation[] SKINS={texture("blade_plain"),texture("blade_windowed"),texture("blade_industrial")};
+    private static final String[] STYLES={"windowed","hazard_shutter","pressure_seal","sensor_interlock","observation_window"};
+    private static final ResourceLocation WINDOWED=texture("blade_windowed");
     private static final ResourceLocation[][] LEAF_SKINS=new ResourceLocation[STYLES.length][5];
     static {
-        for(int style=SKINS.length;style<STYLES.length;style++)
+        for(int style=1;style<STYLES.length;style++)
             for(int count=4;count<=8;count++)
                 LEAF_SKINS[style][count-4]=texture("blade_"+STYLES[style]+"_"+count);
     }
@@ -32,7 +32,7 @@ final class IrisDoorArtwork {
         boolean full=tile.fullIris();
         if(ScreenHousingTextures.irisArtwork(choice)){
             String id=ScreenHousingTextures.IDS[ScreenHousingTextures.canonicalChoice(choice)];
-            for(int i=1;i<STYLES.length;i++)if(id.endsWith(STYLES[i]))style=i;
+            for(int i=1;i<STYLES.length;i++)if(id.endsWith(STYLES[i])){style=i;break;}
         }
         GlStateManager.translate(paired?(right?0:1):.5,1,0);
         double width=(paired?2:1)*halfWidth,height=2*halfHeight,diameter=IrisShutter.diameter(full,width,height);
@@ -50,8 +50,9 @@ final class IrisDoorArtwork {
         // Only split the two draws at their shared seam; moving tips can pass the frame.
         WRITER.left=paired&&right?0:Double.NEGATIVE_INFINITY;WRITER.right=paired&&!right?0:Double.POSITIVE_INFINITY;
         boolean doorArt=!ScreenHousingTextures.irisArtwork(choice);
-        boolean template=style>=SKINS.length;
-        WRITER.begin(doorArt?net.minecraft.client.renderer.texture.TextureMap.LOCATION_BLOCKS_TEXTURE:template?LEAF_SKINS[style][count-4]:SKINS[style]);
+        boolean window=!doorArt&&style==0;
+        boolean template=!doorArt&&!window;
+        WRITER.begin(doorArt?net.minecraft.client.renderer.texture.TextureMap.LOCATION_BLOCKS_TEXTURE:template?LEAF_SKINS[style][count-4]:WINDOWED);
         if(doorArt){
             boolean missingFile=choice>=com.vandorlabs.tiles.FilesystemTextures.ID_BASE&&ScreenHousingTextures.localIndex(choice)==0;
             int base=choice<0||missingFile?ScreenHousingTextures.doorIndex(tile.getDesign(),tile.getDetail()):choice;
@@ -64,15 +65,15 @@ final class IrisDoorArtwork {
         double c=Math.cos(open),s=Math.sin(open);
         // Rotate around the fixed pin in blade space, then place each copy around the ring.
         double pin=IrisShutter.pinAngle(count);
+        double px=16*Math.cos(pin),py=16*Math.sin(pin);
+        double dx=px*(1-c)+py*s,dy=py*(1-c)-px*s;
         for(int leaf=0;leaf<count;leaf++){
             double a=leaf*2*Math.PI/count,ca=Math.cos(a),sa=Math.sin(a);
-            double px=16*Math.cos(pin),py=16*Math.sin(pin);
-            double dx=px*(1-c)+py*s,dy=py*(1-c)-px*s;
-            int key=count*64+(doorArt?32+leaf:0)+(style==1?16:template?17:0);
+            int key=count*64+(doorArt?32+leaf:0)+(window?16:template?17:0);
             Face[] mesh=BLADES.get(key);
-            if(mesh==null){mesh=blade(style==1,count,a,doorArt,template);BLADES.put(key,mesh);}
+            if(mesh==null){mesh=blade(window,count,a,doorArt,template);BLADES.put(key,mesh);}
             WRITER.mesh(mesh,ca*c-sa*s,sa*c+ca*s,ca*dx-sa*dy,sa*dx+ca*dy,
-                    .42+leaf*.022);
+                    1+leaf*.20);
         }
         Tessellator.getInstance().draw();
         GlStateManager.enableCull();GlStateManager.enableLighting();
@@ -94,8 +95,16 @@ final class IrisDoorArtwork {
     }
     private static double[] surface(int col,int row,double z,int count,double yaw,boolean doorArt,boolean template){
         double x=IrisShutter.leafX(col,row,count),y=IrisShutter.leafY(col,row,count);
+        // The tapered tip overlaps its neighbours. Sample just inside the painted metal at the
+        // tip rather than the transparent border of the cutout sheet.
+        double uX=x,uY=y;
+        if(row==0){
+            double heading=IrisShutter.angle(.5,0,count);
+            x=-Math.cos(heading)*.9;y=-Math.sin(heading)*.9;
+            uX=Math.cos(heading)*.45;uY=Math.sin(heading)*.45;
+        }
         // The 1024px leaf sheets use the same physical pivot and scale for every blade count.
-        if(template)return point(x,y,z,(316.5+x*(100.0/3))/1024,(458.5-y*(100.0/3))/1024);
+        if(template)return point(x,y,z,(316.5+uX*(100.0/3))/1024,(458.5-uY*(100.0/3))/1024);
         if(doorArt)return point(x,y,z,.5+(x*Math.cos(yaw)-y*Math.sin(yaw))/32,.5-(x*Math.sin(yaw)+y*Math.cos(yaw))/32);
         return point(x,y,z,col/16D,1-row/8D);
     }
@@ -104,6 +113,25 @@ final class IrisDoorArtwork {
     }
     private static Face[] blade(boolean window,int count,double yaw,boolean doorArt,boolean template){
         List<Face> faces=new ArrayList<>();
+        // On planar artwork UVs are affine in x/y. Only the perimeter needs subdivisions.
+        // The interior fan point sees the entire curved outline at every supported blade count.
+        if(!window){
+            double[] top=surface(11,6,.009,count,yaw,doorArt,template);
+            double[] bottom=surface(11,6,-.009,count,yaw,doorArt,template);
+            double[] a=surface(0,0,.009,count,yaw,doorArt,template);
+            double[] b=surface(0,0,-.009,count,yaw,doorArt,template);
+            for(int i=1;i<=32;i++){
+                int col=Math.min(16,Math.max(0,i-8));
+                int row=Math.min(8,Math.min(i,32-i));
+                double[] nextA=surface(col,row,.009,count,yaw,doorArt,template);
+                double[] nextB=surface(col,row,-.009,count,yaw,doorArt,template);
+                faces.add(new Face(a,nextA,top,top));
+                faces.add(new Face(nextB,b,bottom,bottom));
+                faces.add(new Face(b,nextB,nextA,a));
+                a=nextA;b=nextB;
+            }
+            return faces.toArray(new Face[0]);
+        }
         for(int row=0;row<8;row++)for(int col=0;col<16;col++){
             if(!metal(col,row,window))continue;
             double[][] lo=new double[4][],hi=new double[4][];
@@ -201,7 +229,7 @@ final class IrisDoorArtwork {
                     double[] v=f.vertices[i],p=from[i];
                     double x=v[0],y=v[1];
                     if(faces==RAIL||faces==WALL){x=framePosition(x,xExtent);y=framePosition(y,yExtent);}
-                    p[0]=dx+c*x-s*y;p[1]=dy+s*x+c*y;p[2]=v[2]+dz;p[3]=v[3];p[4]=v[4];
+                    p[0]=dx+c*x-s*y;p[1]=dy+s*x+c*y;p[2]=dz==0?v[2]:.5+v[2]*dz;p[3]=v[3];p[4]=v[4];
                     if(faces==RAIL&&sprite!=null){
                         // Project onto the finished face before clipping either leaf of a joined door.
                         p[3]=.5+x/(2*xExtent);p[4]=.5-y/(2*yExtent);
@@ -209,7 +237,9 @@ final class IrisDoorArtwork {
                         p[4]=(v[2]-.337)/(.663-.337);
                     }
                 }
-                int n=clip(4,0,left,1);n=clip(n,0,right,-1);
+                int n=4;
+                if(left!=Double.NEGATIVE_INFINITY)n=clip(n,0,left,1);
+                if(right!=Double.POSITIVE_INFINITY)n=clip(n,0,right,-1);
                 float nx=(float)(c*f.nx-s*f.ny),ny=(float)(s*f.nx+c*f.ny),nz=(float)f.nz;
                 if(n==4){for(int i=0;i<4;i++)vertex(from[i],nx,ny,nz);}
                 else for(int i=2;i<n;i++){vertex(from[0],nx,ny,nz);vertex(from[i-1],nx,ny,nz);vertex(from[i],nx,ny,nz);vertex(from[i],nx,ny,nz);}
