@@ -171,6 +171,12 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         return clientGauges.getOrDefault(NativeVehiclePropulsion.gaugePosition(core), -1);
     }
 
+    public int maxwellCapacity(BlockPos core) {
+        if (level().isClientSide) return clientEngineCapacities.getOrDefault(core, 0);
+        var tank = propulsion == null ? null : propulsion.tank(core);
+        return tank == null ? 0 : tank.capacity();
+    }
+
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if(level().isClientSide && key.equals(METER_LEVELS) && meters!=null) meters.receive(entityData.get(METER_LEVELS));
@@ -178,12 +184,6 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var data = entityData.get(FLIGHT_READOUT);
         clientReadout = new NativeVehiclePropulsion.Readout(data.getDouble("Mass"), data.getDouble("EffectiveMass"),
                 data.getInt("Drives"), data.getInt("Fuel"), data.getInt("Capacity"), data.getDouble("Thrust"),
-    public int maxwellCapacity(BlockPos core) {
-        if (level().isClientSide) return clientEngineCapacities.getOrDefault(core, 0);
-        var tank = propulsion == null ? null : propulsion.tank(core);
-        return tank == null ? 0 : tank.capacity();
-    }
-
                 data.getDouble("TakeoffMass"), data.getDouble("RatedTakeoffMass"), data.getDouble("Ceiling"), data.getBoolean("CanHover"));
         clientGauges.clear();
         int[] gauges = data.getIntArray("Gauges");
@@ -518,6 +518,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         int riseInput = (motion & NativeVehicleInput.BRAKE) != 0 ? 1 : 0;
         int descentInput = (motion & NativeVehicleInput.DOWN) != 0 ? 1 : 0;
         double mass = propulsion.mass(this);
+        double thrust = propulsion.burn(this, flightPhase == RUNWAY || flightPhase == CRUISE, mass);
         if (flightPhase >= CRUISE) {
             flight(active, forward, strafe, mass, thrust);
             entityData.set(SPEED, (float)speed);
@@ -542,7 +543,6 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         setYRot(Mth.wrapDegrees(yaw));
         if (hover) hoverTarget = Mth.clamp(hoverTarget + (riseInput - descentInput) * .18,
                 level().getMinBuildHeight() + 1, hull.ceiling(this, yaw, 0));
-        double thrust = propulsion.burn(this, flightPhase == RUNWAY || flightPhase == CRUISE, mass);
         Vec3 at = position();
         Vec3 heading = NativeVehicleHull.rotate(new Vec3(facing().getStepX(), 0, facing().getStepZ()), yaw, 0, facing());
         double dx = heading.x * speed, dz = heading.z * speed;
@@ -824,6 +824,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             var appearance = NativeVehicleVisual.read(tag, buffer.registryAccess());
             var states = new LinkedHashMap<BlockPos, BlockState>();
             var engines = new HashSet<BlockPos>();
+            var capacities = new HashMap<BlockPos, Integer>();
             for (var cell : appearance.cells()) {
                 states.put(cell.pos(), cell.state());
                 var block = cell.state().getBlock();
@@ -835,6 +836,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
                 }
             }
             clientEngineCells = Set.copyOf(engines);
+            clientEngineCapacities = Map.copyOf(capacities);
             hull = new NativeVehicleHull(states, null);
             var panels = new java.util.ArrayList<NativeVehicleStatus.Panel>();
             for (var cell : appearance.cells()) panels.addAll(NativeVehicleStatus.panels(cell.pos(), cell.state(), cell.appearance()));
@@ -851,7 +853,6 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     public record SavedVehicle(NativeTransferSnapshot snapshot, BlockPos pilot, Direction facing, UUID owner,
                                int mode, double speed, double hoverTarget, float pitch, int flightPhase, int launchTicks,
-            var capacities = new HashMap<BlockPos, Integer>();
                                NativeVehicleCruise.Route route, UUID pilotAssignment) {}
 
     public static SavedVehicle readSavedVehicle(CompoundTag entityTag, HolderLookup.Provider registries) {
@@ -860,7 +861,6 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
                 || data.getInt("Schema") != SCHEMA || !data.contains("Blocks", Tag.TAG_COMPOUND)
                 || !data.contains("Pilot", Tag.TAG_LONG) || !data.contains("Facing", Tag.TAG_INT)
                 || !data.contains("Mode", Tag.TAG_BYTE) || !data.contains("Speed", Tag.TAG_DOUBLE)
-            clientEngineCapacities = Map.copyOf(capacities);
                 || !data.contains("HoverTarget", Tag.TAG_DOUBLE) || !data.contains("Pitch", Tag.TAG_FLOAT)
                 || data.contains("Owner") && !data.hasUUID("Owner")) {
             throw new IllegalArgumentException("Unsupported native vehicle snapshot");

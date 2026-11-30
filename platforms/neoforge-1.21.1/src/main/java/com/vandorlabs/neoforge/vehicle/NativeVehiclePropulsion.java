@@ -256,6 +256,10 @@ public final class NativeVehiclePropulsion {
         return amount;
     }
 
+    double grossMass(NativeGroundVehicle craft) {
+        return dryMass + craft.resources().fluidMass() + fuel() / 1000D;
+    }
+
     double mass(NativeGroundVehicle craft) {
         return FlightEnvelope.effectiveMass(grossMass(craft), liftUnits);
     }
@@ -275,14 +279,11 @@ public final class NativeVehiclePropulsion {
             double full = MaxwellEngine.thrustUnits(drive.width);
             rated += full;
             available += full * drive.tank.throttle(drive.settings, signal, true) / 15;
+            capacity += drive.tank.capacity();
         }
         return new Readout(mass, effective, drives.size(), fuel, capacity, available,
                 FlightEnvelope.takeoffMass(available), FlightEnvelope.takeoffMass(rated), ceiling(effective, available), canHover(mass));
     }
-    double grossMass(NativeGroundVehicle craft) {
-        return dryMass + craft.resources().fluidMass() + fuel() / 1000D;
-    }
-
 
     private int previewSignal(Drive drive, ServerLevel world, BlockPos origin) {
         int signal = drive.localPower;
@@ -302,7 +303,6 @@ public final class NativeVehiclePropulsion {
                 resources.channelLevel(craft, drive.powerPort, drive.channels)));
     }
 
-            capacity += drive.tank.capacity();
     double thrust(NativeGroundVehicle craft, boolean demand) {
         double total = thrusterThrust();
         for (var drive : drives.values()) {
