@@ -73,6 +73,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private static final EntityDataAccessor<Float> BANK = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> CLEARANCE = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<CompoundTag> FLIGHT_READOUT = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<Float> STEERING = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> SPEED = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.FLOAT);
     static final EntityDataAccessor<BlockPos> CRUISE_ROUTE = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.BLOCK_POS);
 
@@ -136,6 +137,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         data.define(PITCH, 0F);
         data.define(BANK, 0F);
         data.define(SPEED, 0F);
+        data.define(STEERING, 0F);
         data.define(METER_LEVELS,new CompoundTag());
         data.define(ARM_POSES, new CompoundTag());
         data.define(MAXWELL_SETTINGS, new CompoundTag());
@@ -171,6 +173,14 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         return NativeVehicleHull.rotate(direction, yaw, pitch, bank, facing());
     }
     public float driveSpeed() { return entityData.get(SPEED); }
+    public float wheelSteering(BlockPos root) {
+        return hull == null || mode() == HOVER || flightPhase >= CRUISE || hullPitch() != 0 || hullBank() != 0
+                ? 0 : -18 * entityData.get(STEERING) * hull.taxiWheels(facing()).role(root);
+    }
+
+    public Vec3 wheelCentre(BlockPos root) {
+        return hull.taxiWheels(facing()).centre(root);
+    }
     public float groundClearance() { return highFlight() || flightAltitude() >= FlightEnvelope.WORLD_CEILING ? -1 : entityData.get(CLEARANCE); }
     public boolean highFlight() { return cruise.active(); }
     public double flightAltitude() { return cruise.altitude(); }
@@ -575,6 +585,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         double mass = propulsion.mass(this);
         double thrust = propulsion.burn(this, flightPhase == RUNWAY || flightPhase == CRUISE, mass);
         if (flightPhase >= CRUISE) {
+            entityData.set(STEERING, 0F);
             flight(active, forward, strafe, mass, thrust);
             entityData.set(SPEED, (float)speed);
             fallDistance = 0;
@@ -597,11 +608,16 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         speed = approach(speed, targetSpeed, runway ? FlightEnvelope.takeoffAcceleration(mass, thrust)
                 : !active || !hover && braking ? FlightTuning.BRAKE_DECELERATION : forward == 0 ? FlightTuning.COAST_DECELERATION
                 : boost ? FlightTuning.BOOST_ACCELERATION : FlightTuning.DRIVE_ACCELERATION);
-        float turn = hover ? 2.4F * strafe : (float)(strafe * speed * 11 * (1 - .45 * Math.abs(speed) / .28));
-        float yaw = hull.turn(this, getYRot(), turn);
+        float steering = hover ? 0 : (float)approach(entityData.get(STEERING), strafe, .18);
+        entityData.set(STEERING, steering);
+        var wheels = hull.taxiWheels(facing());
+        float turn = hover ? 2.4F * strafe : wheels.turn(steering, speed);
+        Vec3 pivot = !hover && onGround() ? wheels.pivot : Vec3.ZERO;
+        float oldYaw = getYRot(), yaw = hull.turn(this, oldYaw, turn, pivot);
+        Vec3 pivotShift = NativeVehicleHull.pivotShift(facing(), pivot, oldYaw, yaw);
         setYRot(Mth.wrapDegrees(yaw));
         int verticalInput = riseInput - descentInput;
-        Vec3 at = position();
+        Vec3 at = position().add(pivotShift);
         Vec3 heading = NativeVehicleHull.rotate(new Vec3(facing().getStepX(), 0, facing().getStepZ()), yaw, 0, facing());
         double dx = heading.x * speed, dz = heading.z * speed;
         double dy = hover ? hoverRise(yaw, verticalInput) : Math.max(-.5, getDeltaMovement().y - .04);
@@ -628,7 +644,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         setOnGround(supported);
         setPos(at.x + movedX, at.y + movedY, at.z + movedZ);
         setBoundingBox(makeBoundingBox());
-        setDeltaMovement(movedX, supported || movedY != dy ? 0 : movedY, movedZ);
+        setDeltaMovement(movedX + pivotShift.x, supported || movedY != dy ? 0 : movedY, movedZ + pivotShift.z);
         if (runway) {
             if (!supported || speed == 0) {
                 setMode(TAXI, NO_FLIGHT);

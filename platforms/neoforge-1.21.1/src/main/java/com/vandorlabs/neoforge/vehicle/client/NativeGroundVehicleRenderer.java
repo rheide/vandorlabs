@@ -9,6 +9,7 @@ import com.vandorlabs.neoforge.builders.NativeBuilderEntity;
 import com.vandorlabs.neoforge.gear.NativeGearBlock;
 import com.vandorlabs.neoforge.gear.NativeGearEntity;
 import com.vandorlabs.neoforge.gear.client.NativeGearRenderer;
+import com.vandorlabs.neoforge.landing.NativeSideWheel;
 import com.vandorlabs.neoforge.propulsion.NativePropulsionParticles;
 import com.vandorlabs.neoforge.screen.NativeScreenEntity;
 import com.vandorlabs.neoforge.transfer.client.NativeSnapshotPalette;
@@ -166,6 +167,16 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
                     if (cell.arm != null) {
                         NativeGearRenderer.renderCarried(cell.arm, craft.armPose(cell.pos), poses, buffers, cellLight, OverlayTexture.NO_OVERLAY);
                         continue;
+                    }
+                    if (palette.state().getBlock() instanceof NativeSideWheel
+                            && palette.state().getValue(NativeSideWheel.PART) == 0) {
+                        float steering = craft.wheelSteering(cell.pos);
+                        if (steering != 0) {
+                            var centre = craft.wheelCentre(cell.pos);
+                            poses.translate(centre.x, 0, centre.z);
+                            poses.mulPose(Axis.YP.rotationDegrees(steering));
+                            poses.translate(-centre.x, 0, -centre.z);
+                        }
                     }
                     if (palette.fallback()) {
                         client.getBlockRenderer().renderSingleBlock(palette.state(), poses, buffers, cellLight,

@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import com.vandorlabs.neoforge.landing.NativeSideWheel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -37,6 +38,10 @@ final class NativeVehicleHull {
     private final List<Target> targets;
     private final AABB bounds;
     private final double radius;
+    private final Map<BlockPos, NativeTaxiWheels.Wheel> wheels;
+    private final double contactFloor;
+    private Direction measuredFacing;
+    private NativeTaxiWheels taxiWheels;
     private final Supplier<List<AABB>> mechanism;
     private List<AABB> priorMechanism = List.of();
     private List<Group> mechanicalGroups = List.of();
@@ -47,6 +52,8 @@ final class NativeVehicleHull {
         var view = new SnapshotBlocks(Map.copyOf(cells));
         var clusters = new LinkedHashMap<Cluster, List<AABB>>();
         var selection = new ArrayList<Target>();
+        var wheelBounds = new LinkedHashMap<BlockPos, AABB>();
+        double lowest = Double.POSITIVE_INFINITY;
         AABB envelope = null;
         int count = 0;
         for (var cell : cells.entrySet()) {
@@ -65,7 +72,11 @@ final class NativeVehicleHull {
                 if (++count > MAX_SHAPES) throw new IllegalArgumentException("Vehicle collision shape limit");
                 AABB box = part.move(at).move(-.5, 0, -.5);
                 var cluster = new BlockPos(at.getX() >> 2, at.getY() >> 2, at.getZ() >> 2);
-                boolean wheel = state.getBlock() instanceof com.vandorlabs.neoforge.landing.NativeSideWheel;
+                boolean wheel = state.getBlock() instanceof NativeSideWheel;
+                if (state.getBlock() instanceof NativeSideWheel sideWheel) {
+                    wheelBounds.merge(sideWheel.root(at, state), box, AABB::minmax);
+                }
+                lowest = Math.min(lowest, box.minY);
                 clusters.computeIfAbsent(new Cluster(cluster, wheel), key -> new ArrayList<>()).add(box);
             }
         }
@@ -82,6 +93,21 @@ final class NativeVehicleHull {
         targets = List.copyOf(selection);
         bounds = envelope;
         radius = radius(bounds);
+        var contacts = new LinkedHashMap<BlockPos, NativeTaxiWheels.Wheel>();
+        for (var entry : wheelBounds.entrySet()) {
+            var size = ((NativeSideWheel)cells.get(entry.getKey()).getBlock()).size();
+            contacts.put(entry.getKey(), new NativeTaxiWheels.Wheel(entry.getValue(), size));
+        }
+        wheels = java.util.Collections.unmodifiableMap(contacts);
+        contactFloor = lowest;
+    }
+
+    NativeTaxiWheels taxiWheels(Direction facing) {
+        if (measuredFacing != facing) {
+            measuredFacing = facing;
+            taxiWheels = new NativeTaxiWheels(wheels, contactFloor, facing);
+        }
+        return taxiWheels;
     }
 
     private static double radius(AABB bounds) {
@@ -259,16 +285,27 @@ final class NativeVehicleHull {
     }
 
     float turn(NativeGroundVehicle craft, float yaw, float amount) {
+        return turn(craft, yaw, amount, Vec3.ZERO);
+    }
+
+    float turn(NativeGroundVehicle craft, float yaw, float amount, Vec3 pivot) {
         if (amount == 0) return yaw;
-        int steps = Math.max(1, (int)Math.ceil(activeRadius() * Math.abs(Math.toRadians(amount)) / .15));
+        double sweepRadius = activeRadius() + pivot.horizontalDistance();
+        int steps = Math.max(1, (int)Math.ceil(sweepRadius * Math.abs(Math.toRadians(amount)) / .15));
         float accepted = yaw;
         for (int step = 1; step <= steps; step++) {
             float angle = yaw + amount * step / steps;
-            var contacts = contacts(craft, craft.position(), angle, craft.hullPitch(), craft.hullBank(), Vec3.ZERO);
+            var at = craft.position().add(pivotShift(craft.facing(), pivot, yaw, angle));
+            var contacts = contacts(craft, at, angle, craft.hullPitch(), craft.hullBank(), Vec3.ZERO);
             if (contacts == null || blocked(contacts, Vec3.ZERO, 0)) break;
             accepted = angle;
         }
         return accepted;
+    }
+
+    static Vec3 pivotShift(Direction facing, Vec3 pivot, float oldYaw, float newYaw) {
+        if (pivot.equals(Vec3.ZERO) || oldYaw == newYaw) return Vec3.ZERO;
+        return rotate(pivot, oldYaw, 0, facing).subtract(rotate(pivot, newYaw, 0, facing));
     }
 
     double clip(NativeGroundVehicle craft, Vec3 at, float yaw, double amount, Direction.Axis axis) {

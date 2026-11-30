@@ -9,9 +9,13 @@ from native_test_artifacts import retain_artifacts
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--xvfb', action='store_true')
-    parser.add_argument('--emergency', action='store_true', help='Park from the carried Controller as its Creative owner')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--taxi-axles', action='store_true', help='Measure a tricycle turn around its main axle')
+    mode.add_argument('--emergency', action='store_true', help='Park from the carried Controller as its Creative owner')
     args = parser.parse_args()
     properties = ['vandorlabs.vehiclePlayerChecks=true']
+    if args.taxi_axles:
+        properties.append('vandorlabs.vehicleTaxiAxles=true')
     if args.emergency:
         properties.append('vandorlabs.vehicleEmergencyPark=true')
     out = run_connected_player('vehicle', args.xvfb, properties)

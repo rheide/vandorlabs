@@ -71,7 +71,7 @@ public final class NativeVehiclePlayerChecks {
             case 20 -> {
                 if(screen==null||frames<10||screen.getMenu().blocks()==0)return;
                 var measured=screen.getMenu().flightReadout();
-                NativeVehiclePlayerFixture.require(screen.getMenu().blocks()==9 && measured!=null
+                NativeVehiclePlayerFixture.require(screen.getMenu().blocks()==NativeVehiclePlayerFixture.expectedCells() && measured!=null
                         && measured.mass()>0 && measured.drives()==0 && measured.thrust()==0,"server preflight preview");
                 snap(mc,"controller-flight.png");
                 p.closeContainer();p.getInventory().selected=1;stage=2;frames=0;
@@ -89,7 +89,7 @@ public final class NativeVehiclePlayerChecks {
                 var found=mc.level.getEntitiesOfClass(NativeGroundVehicle.class,new AABB(root).inflate(6));
                 if(found.size()!=1 || !found.get(0).admitted())return;
                 craft=found.get(0);
-                NativeVehiclePlayerFixture.require(craft.visual()!=null && craft.visual().cells().size()==9,"complete carried hull on client");
+                NativeVehiclePlayerFixture.require(craft.visual()!=null && craft.visual().cells().size()==NativeVehiclePlayerFixture.expectedCells(),"complete carried hull on client");
                 p.getInventory().selected=0;next();
             }
             case 5 -> {
@@ -106,9 +106,29 @@ public final class NativeVehiclePlayerChecks {
             }
             case 21 -> {
                 if(frames<10)return;
+                if (NativeVehiclePlayerFixture.taxiAxles()) {
+                    mc.options.keyUp.setDown(true);
+                    mc.options.keyLeft.setDown(true);
+                    stage = 41;
+                    return;
+                }
                 snap(mc,"taxi-vehicle.png");
                 mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
                 start=craft.position();mc.options.keyUp.setDown(true);stage=7;frames=0;
+            }
+            case 41 -> {
+                if (Math.abs(craft.wheelSteering(NativeVehiclePlayerFixture.NOSE_WHEEL)) < 12) return;
+                NativeVehiclePlayerFixture.require(craft.wheelSteering(NativeVehiclePlayerFixture.LEFT_MAIN) == 0
+                        && craft.wheelSteering(NativeVehiclePlayerFixture.RIGHT_MAIN) == 0, "client turns only the tricycle nose wheel");
+                snap(mc, "taxi-axles.png");
+                next();
+            }
+            case 42 -> {
+                if (!lastMessage.equals("Taxi axle check passed")) return;
+                mc.options.keyUp.setDown(false);
+                mc.options.keyLeft.setDown(false);
+                System.out.println("[vandorlabs][vehicle-player] client PASS tricycle steering from mounted controls");
+                mc.stop();
             }
             case 7 -> {
                 if(craft.position().subtract(start).horizontalDistanceSqr()<1.7)return;
