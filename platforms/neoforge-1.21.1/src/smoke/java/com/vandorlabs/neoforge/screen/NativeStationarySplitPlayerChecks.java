@@ -4,6 +4,8 @@ import com.vandorlabs.neoforge.VandorLabsBootstrap;
 import com.vandorlabs.neoforge.client.NativeScreenScreen;
 import com.vandorlabs.neoforge.redstone.NativeRedstoneChannels;
 import com.vandorlabs.persistence.FrameSettings;
+import com.vandorlabs.screen.VehicleInstrument;
+import com.vandorlabs.ui.ScreenEditorDialog;
 import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.screen.ScreenFamily;
 import com.vandorlabs.screen.VehicleInstrument;
@@ -256,25 +258,24 @@ public final class NativeStationarySplitPlayerChecks {
 
         private static void configure(NativeScreenScreen editor){
             click(editor,93);
-            need(editor.button(3007).getMessage().getString().endsWith("Off"),"default split state");
-            click(editor,3007);
-            click(editor,3003);
-            click(editor,119);
-            click(editor,3600-TOP);
-            click(editor,3004);
-            click(editor,119);
-            click(editor,3600-BOTTOM);
+            need(editor.button(ScreenEditorDialog.FRAME_TEXTURE)!=null&&editor.button(ScreenEditorDialog.FRAME_FRONT)!=null
+                    &&editor.button(ScreenEditorDialog.SPLIT_DISPLAY)==null,"Frame shows only its own texture and framing options");
+            click(editor,90);
+            need(editor.button(ScreenEditorDialog.SPLIT_DISPLAY).getMessage().getString().endsWith("Off"),"default split state");
+            click(editor,ScreenEditorDialog.SPLIT_DISPLAY);
+            pick(editor,ScreenEditorDialog.SPLIT_TOP,TOP,VehicleInstrument.forChoice(TOP).label+" (Half)");
+            pick(editor,ScreenEditorDialog.SPLIT_BOTTOM,BOTTOM,VehicleInstrument.forChoice(BOTTOM).label+" (Half)");
         }
 
         private static void configureRows(NativeScreenScreen editor){
-            click(editor,93);
-            click(editor,3007);
-            pickRows(editor,3003);
+            displays(editor);
+            click(editor,ScreenEditorDialog.SPLIT_DISPLAY);
+            pickRows(editor,ScreenEditorDialog.SPLIT_TOP);
             click(editor,590);
             editor.rowLabel(0).setValue("Upper toggle");
             editor.rowChannels(0).setValue(Integer.toString(TOP_CHANNEL));
             click(editor,580);
-            pickRows(editor,3004);
+            pickRows(editor,ScreenEditorDialog.SPLIT_BOTTOM);
             click(editor,590);
             editor.rowLabel(0).setValue("Lower");
             editor.rowChannels(0).setValue(Integer.toString(BOTTOM_CHANNEL));
@@ -283,36 +284,45 @@ public final class NativeStationarySplitPlayerChecks {
         }
 
         private static void readRows(NativeScreenScreen editor){
-            click(editor,93);
-            pickRows(editor,3003);
+            displays(editor);
+            pickRows(editor,ScreenEditorDialog.SPLIT_TOP);
             need(editor.rowLabel(0).getValue().equals("Upper toggle")&&editor.rowChannels(0).getValue().equals(Integer.toString(TOP_CHANNEL)),
                     "Top reopens its own row and channel");
             click(editor,580);
-            pickRows(editor,3004);
+            pickRows(editor,ScreenEditorDialog.SPLIT_BOTTOM);
             need(editor.rowLabel(0).getValue().equals("Lower")&&editor.rowChannels(0).getValue().equals(Integer.toString(BOTTOM_CHANNEL)),
                     "Bottom reopens its own row and channel");
             click(editor,580);
         }
 
+        private static void displays(NativeScreenScreen editor){
+            if(editor.page()!=0)click(editor,90);
+        }
+        private static void splitSide(NativeScreenScreen editor,int half){
+            if(editor.button(half).active)click(editor,half);
+        }
+
         private static void pickRows(NativeScreenScreen editor,int half){
-            click(editor,half);
+            pick(editor,half,FrameSettings.SPLIT_REDSTONE,"Redstone (Half)");
+            need(editor.page()==5,"material click opens the selected row editor");
+        }
+
+        private static void pick(NativeScreenScreen editor,int half,int choice,String caption){
+            splitSide(editor,half);
             var picker=editor.activePicker();
-            picker.searchField().setValue("Redstone (Half)");
-            int row=picker.rows().indexOf(FrameSettings.SPLIT_REDSTONE)-picker.scroll();
-            need(row>=0&&row<picker.visible(),"split Redstone appears in the material picker");
-            need(editor.mouseClicked(editor.panel().listX+30,picker.top()+22*row+11,0)&&editor.page()==5,"material click opens the selected row editor");
+            picker.searchField().setValue(caption);
+            int row=picker.rows().indexOf(choice)-picker.scroll();
+            need(row>=0&&row<picker.visible(),caption+" appears in the split artwork list");
+            need(editor.mouseClicked(editor.panel().listX+30,picker.top()+22*row+11,0),"actual "+caption+" choice");
         }
 
         private static void readPicks(NativeScreenScreen editor){
-            click(editor,93);
-            need(editor.button(3007).getMessage().getString().endsWith("On"),"Split remains enabled");
-            click(editor,3003);
-            click(editor,119);
-            need(!editor.button(3600-TOP).active&&editor.button(3600-BOTTOM).active,"Top keeps Fuel and Battery");
-            click(editor,93);
-            click(editor,3004);
-            click(editor,119);
-            need(!editor.button(3600-BOTTOM).active&&editor.button(3600-TOP).active,"Bottom keeps Compass");
+            displays(editor);
+            need(editor.button(ScreenEditorDialog.SPLIT_DISPLAY).getMessage().getString().endsWith("On"),"Split remains enabled");
+            splitSide(editor,ScreenEditorDialog.SPLIT_TOP);
+            need(editor.activePicker().selected()==TOP,"Top keeps Fuel and Battery");
+            splitSide(editor,ScreenEditorDialog.SPLIT_BOTTOM);
+            need(editor.activePicker().selected()==BOTTOM,"Bottom keeps Compass");
         }
 
         private static void click(NativeScreenScreen editor,int id){

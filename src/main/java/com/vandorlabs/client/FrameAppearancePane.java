@@ -3,6 +3,10 @@ package com.vandorlabs.client;
 import com.vandorlabs.tiles.*;
 import com.vandorlabs.blocks.*;
 import com.vandorlabs.network.*;
+import com.vandorlabs.persistence.FrameSettings;
+import com.vandorlabs.ui.DialogControl;
+import com.vandorlabs.ui.ProgrammableDialogLayout;
+import com.vandorlabs.ui.ScreenEditorDialog;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.tileentity.TileEntity;
@@ -32,6 +36,15 @@ public final class FrameAppearancePane {
     private boolean interior(){return owner instanceof TileEntityProgrammableGlass||owner instanceof TileEntitySpaceDoor||owner.getBlockType() instanceof BlockProgrammableWall;}
     private boolean display(){return BlockAnimatedScreenSelector.usesDeviceHousing(owner.getBlockType());}
     public void init(int relativeContentTop,List<GuiButton> hostButtons){displayPage=false;if(page>1&&!standalone)page=0;contentTop=relativeContentTop;buttons=hostButtons;buttons.removeIf(b->b.id>=3000&&b.id<=3009);int left=host.getGuiLeft(),top=host.getGuiTop(),width=host.getXSize(),height=host.getYSize(),controls=left+width-166;
+        if(display()&&!standalone){
+            for(DialogControl control:ScreenEditorDialog.frame(panel(),state()).controls()){
+                if(control.kind==DialogControl.Kind.PICKER)textures=HousingTextureList.forFrames(control.x,control.y,
+                    control.width,appearance.front,control.height/ProgrammableDialogLayout.ROW_HEIGHT,true,appearance.split)
+                    .visibleRows(control.height/ProgrammableDialogLayout.ROW_HEIGHT).keepView(textures);
+                else buttons.add(ForgeDialogWidgets.button(control));
+            }
+            return;
+        }
         int count=(front()?1:0)+(interior()?1:0),index=0,span=(width-24)/count;
         if(standalone)count=1;
         if(count>1){if(front())tab(3000,index++,span,"Front");if(interior())tab(3001,index++,span,"Interior");}
@@ -62,16 +75,16 @@ public final class FrameAppearancePane {
     public void initDisplay(List<GuiButton> hostButtons){
         displayPage=true;buttons=hostButtons;contentTop=54;if(page<2)page=2;
         buttons.removeIf(b->b.id>=3000&&b.id<=3009);
-        int left=host.getGuiLeft(),top=host.getGuiTop(),controls=left+host.getXSize()-166;
-        com.vandorlabs.ui.ProgrammableDialogLayout panel=new com.vandorlabs.ui.ProgrammableDialogLayout(
-                host.width,host.height,host.getXSize(),host.getYSize());
-        for(com.vandorlabs.ui.DialogControl c:com.vandorlabs.ui.ScreenEditorDialog.displayFrame(panel,appearance.displayFit,appearance.split).controls())
+        ProgrammableDialogLayout panel=panel();
+        for(DialogControl c:ScreenEditorDialog.displayFrame(panel,appearance.displayFit,appearance.split).controls())
             buttons.add(ForgeDialogWidgets.button(c));
         textures=null;
         if(appearance.split){
-            for(com.vandorlabs.ui.DialogControl c:com.vandorlabs.ui.ScreenEditorDialog.splitTabs(panel,page!=2).controls())
+            for(DialogControl c:ScreenEditorDialog.splitTabs(panel,page!=2).controls())
                 buttons.add(ForgeDialogWidgets.button(c));
-            textures=HousingTextureList.forCategory("Screens",left+12,top+78,controls-left-31,page==2?appearance.splitTop:appearance.splitBottom,8).visibleRows(Math.max(2,(host.getYSize()-110)/HousingTextureList.ROW_HEIGHT));
+            DialogControl picker=ScreenEditorDialog.splitPicker(panel);
+            int rows=picker.height/ProgrammableDialogLayout.ROW_HEIGHT;
+            textures=HousingTextureList.forCategory("Screens",picker.x,picker.y,picker.width,page==2?appearance.splitTop:appearance.splitBottom,rows).visibleRows(rows);
             if(RedstoneScreenInteractions.supportsSplitVehiclePanel(owner.getBlockType())){
                 textures.vehicleHalf(this::selectSplit);
                 if(splitRedstone!=null)textures.redstoneHalf(()->{
@@ -81,7 +94,16 @@ public final class FrameAppearancePane {
             }
         }
     }
-    private void selectSplit(int choice){if(page==2)appearance.splitTop=choice;else appearance.splitBottom=choice;send();}
+    private ProgrammableDialogLayout panel(){return new ProgrammableDialogLayout(host.width,host.height,host.getXSize(),host.getYSize());}
+    private FrameSettings state(){return new FrameSettings(appearance.front,appearance.interior,appearance.exterior,appearance.artworkVersion,
+        appearance.splitTop,appearance.splitBottom,appearance.tile,appearance.displayFit,appearance.split,appearance.bare);}
+    private void update(FrameSettings state){
+        appearance.front=state.front;appearance.splitTop=state.splitTop;appearance.splitBottom=state.splitBottom;
+        appearance.artworkVersion=state.artworkVersion;
+        appearance.tile=state.tile;appearance.displayFit=state.displayFit;appearance.split=state.split;appearance.bare=state.bare;
+        send();
+    }
+    private void selectSplit(int choice){update(ScreenEditorDialog.split(state(),page!=2,choice));}
     private void refresh(){
         // GuiScreen iterates this list by index while dispatching a click. Moving
         // the replacement button past Done can dispatch that same click twice.
@@ -93,8 +115,34 @@ public final class FrameAppearancePane {
     private void tab(int id,int index,int span,String label){buttons.add(new DialogTabButton(id,host.getGuiLeft()+12+index*span,host.getGuiTop()+contentTop,span-2,18,label));}
     public HousingTextureList picker(){return textures;}
     public void draw(int mouseX,int mouseY){if(textures!=null)textures.draw(net.minecraft.client.Minecraft.getMinecraft().fontRenderer,mouseX,mouseY);}
-    public boolean action(GuiButton button){int id=button.id-3000;if(id<0||id>9||id==2)return false;if(id==9){if(cornersToggle!=null&&button.enabled){cornersToggle.run();refresh();}return true;}if(id<2||id==5||id==6){page=id<2?id:id-3;refresh();return true;}if(id==3)appearance.tile=!appearance.tile;else if(id==4)appearance.displayFit=!appearance.displayFit;else if(id==7)appearance.split=!appearance.split;else if(id==8){if(display()){if(appearance.front<0){appearance.front=ScreenHousingTextures.screenIndex("frames/frames-screen-full/frame_bolted_1254");appearance.bare=false;}else appearance.bare=!appearance.bare;}else if(bareToggle!=null)bareToggle.run();else return false;}else return false;if(id!=8||display())send();refresh();return true;}
-    public boolean click(int x,int y,int button)throws java.io.IOException{if(GuiOptionCycle.rightClick(net.minecraft.client.Minecraft.getMinecraft(),buttons,x,y,button,this::action,3003,3004,3007,3008,3009))return true;if(textures!=null&&textures.click(x,y,button)){if(textures.picked()){if(page==0)appearance.front=textures.selected();else if(page==1)appearance.interior=textures.selected();else if(page==4)appearance.exterior=textures.selected();else if(page==2)appearance.splitTop=textures.selected();else appearance.splitBottom=textures.selected();send();}return true;}return false;}
+    public boolean action(GuiButton button){
+        int id=button.id-3000;
+        if(id<0||id>9||id==2)return false;
+        if((display()||displayPage)&&ScreenEditorDialog.frameAction(button.id)){
+            update(ScreenEditorDialog.toggleFrame(state(),button.id,ScreenHousingTextures.screenIndex("frames/frames-screen-full/frame_bolted_1254")));
+            refresh();return true;
+        }
+        if(id==9){if(cornersToggle!=null&&button.enabled){cornersToggle.run();refresh();}return true;}
+        if(id<2||id==5||id==6){page=id<2?id:id-3;refresh();return true;}
+        if(id==3){appearance.tile=!appearance.tile;send();}
+        else if(id==8&&bareToggle!=null)bareToggle.run();else return false;
+        refresh();return true;
+    }
+    public boolean click(int x,int y,int button)throws java.io.IOException{
+        if(GuiOptionCycle.rightClick(net.minecraft.client.Minecraft.getMinecraft(),buttons,x,y,button,this::action,3003,3004,3007,3008,3009))return true;
+        if(textures==null||!textures.click(x,y,button))return false;
+        if(!textures.picked())return true;
+        int choice=textures.selected();
+        if(displayPage)selectSplit(choice);
+        else if(display()){update(ScreenEditorDialog.front(state(),choice));refresh();}
+        else{
+            if(page==0)appearance.front=choice;
+            else if(page==1)appearance.interior=choice;
+            else if(page==4)appearance.exterior=choice;
+            send();
+        }
+        return true;
+    }
     public boolean wheel(int x,int y,int delta){return textures!=null&&textures.wheel(x,y,delta);}
     public boolean drag(int y){return textures!=null&&textures.drag(y);}
     public void release(){if(textures!=null)textures.release();}
