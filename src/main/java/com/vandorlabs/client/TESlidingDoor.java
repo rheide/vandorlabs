@@ -40,16 +40,16 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
     }
 
     private static final float ANIM_TICKS = 9.0F;
-    static float animationTicks(TileEntitySlidingDoor tile) {
-        return tile instanceof com.vandorlabs.tiles.TileEntityLargeProgrammableDoor?12.0F:ANIM_TICKS;
-    }
     private static final int ANIMS_CAP = 1024;
     private static final Map<World, LinkedHashMap<net.minecraft.util.math.BlockPos, DoorAnimation>>
             ANIMS_BY_WORLD = new WeakHashMap<>();
 
     /** Eased open pose driven by the live blockstate: needs no ticking. */
     private static float animPose(World world, net.minecraft.util.math.BlockPos key,
-            boolean open, double now,float duration) {
+            boolean open, double now,TileEntitySlidingDoor tile) {
+        com.vandorlabs.tiles.TileEntitySpaceDoor configurable=tile instanceof com.vandorlabs.tiles.TileEntitySpaceDoor?(com.vandorlabs.tiles.TileEntitySpaceDoor)tile:null;
+        float duration=configurable==null?ANIM_TICKS:configurable.openingTicks();
+        float closing=configurable==null?ANIM_TICKS:configurable.closingTicks();
         LinkedHashMap<net.minecraft.util.math.BlockPos, DoorAnimation> animations =
                 ANIMS_BY_WORLD.get(world);
         if (animations == null) {
@@ -57,8 +57,8 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
             ANIMS_BY_WORLD.put(world, animations);
         }
         DoorAnimation a = animations.get(key);
-        if (a == null || a.duration()!=duration) {
-            a = new DoorAnimation(duration);
+        if (a == null || a.duration()!=duration||a.closingDuration()!=closing) {
+            a = new DoorAnimation(duration,closing);
             animations.put(key, a);
             if (animations.size() > ANIMS_CAP) {
                 // Access-ordered map: evict the genuinely least-recently used
@@ -92,7 +92,7 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
         IBlockState state=raw.getWorld().getBlockState(raw.getPos());
         if (!(state.getBlock() instanceof com.vandorlabs.blocks.BlockConfigurableSpaceDoor)) return;
         state=state.getBlock().getActualState(state,raw.getWorld(),raw.getPos());
-        float progress=animPose(raw.getWorld(),raw.getPos(),state.getValue(BlockVandorDoor.OPEN),visualTime(),animationTicks(raw));
+        float progress=animPose(raw.getWorld(),raw.getPos(),state.getValue(BlockVandorDoor.OPEN),visualTime(),raw);
         if(DoorChunkBake.covered((com.vandorlabs.tiles.TileEntitySpaceDoor)raw,state,progress))return;
         OpaqueDoorBatch.draw((com.vandorlabs.tiles.TileEntitySpaceDoor)raw,state,progress,x,y,z,buffer);
     }
@@ -125,7 +125,7 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
                 && state.getBlock() instanceof com.vandorlabs.blocks.BlockConfigurableSpaceDoor) {
             if (!upper) {
                 float progress=animPose(te.getWorld(),te.getPos(),state.getValue(BlockVandorDoor.OPEN),
-                        visualTime(),animationTicks(te));
+                        visualTime(),te);
                 if(net.minecraftforge.client.MinecraftForgeClient.getRenderPass()!=1
                         &&DoorChunkBake.covered((com.vandorlabs.tiles.TileEntitySpaceDoor)te,state,progress))return;
                 renderSpaceDoor((com.vandorlabs.tiles.TileEntitySpaceDoor)te,state,facing,progress,x,y,z);
@@ -137,7 +137,7 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
                 net.minecraft.util.math.BlockPos doorKey = te.getPos();
                 float p = animPose(te.getWorld(), doorKey,
                         state.getValue(BlockVandorDoor.OPEN),
-                        visualTime(),animationTicks(te));
+                        visualTime(),te);
                 BlockDetailedDoor placedDoor = (BlockDetailedDoor) state.getBlock();
                 BlockDetailedDoor visualDoor = placedDoor;
                 if (visualDoor instanceof BlockConnectingDetailedDoor) {

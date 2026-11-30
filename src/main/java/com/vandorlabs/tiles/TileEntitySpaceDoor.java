@@ -189,8 +189,13 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
     public int getSlideDirection() { return slideDirection; }
     public static boolean validSlideDirection(int value) { return com.vandorlabs.persistence.SpaceDoorData.validDirection(value,true); }
     private com.vandorlabs.animation.DoorAnimation irisMotion;
+    public int closingTicks(){return this instanceof TileEntityLargeProgrammableDoor?12:9;}
+    public int openingTicks(){
+        if(panelSplit()!=DoorPanelSplit.IRIS)return closingTicks();
+        return fullIris()?closingTicks()*4:closingTicks()*3/2;
+    }
     public int irisStep(boolean open){
-        if(irisMotion==null)irisMotion=new com.vandorlabs.animation.DoorAnimation(this instanceof TileEntityLargeProgrammableDoor?12:9);
+        if(irisMotion==null||irisMotion.duration()!=openingTicks())irisMotion=new com.vandorlabs.animation.DoorAnimation(openingTicks(),closingTicks());
         return (int)Math.round(com.vandorlabs.render.IrisShutter.STEPS*irisMotion.sample(open,world.getTotalWorldTime()));
     }
     public void irisTarget(boolean previous,boolean next){
