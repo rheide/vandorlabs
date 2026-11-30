@@ -9,8 +9,19 @@ import net.minecraft.core.Direction;
 /** Programmer's prepared Input/Output journal, relative to the oriented model minimum origin. */
 public final class NativeProgrammerJournalRenderer {
  private final NativeScreenJournalRenderer canvas;
- public NativeProgrammerJournalRenderer(Font font,NativeFlatWallModel.Bake materials){canvas=new NativeScreenJournalRenderer(font,materials);}
- public void render(NativeProgrammerJournalView view,Direction facing,PoseStack poses,MultiBufferSource buffers){if(view!=null)canvas.render(view.overlay(),JournalOverlay.MIN_HEIGHT,NativeProgrammerJournalFrame.matrix(facing),poses,buffers,0x00F000F0,view.enchanting);}
+ private final NativeProgrammerCatalogRenderer catalog;
+ private final org.joml.Matrix4f frame=new org.joml.Matrix4f();
+ public NativeProgrammerJournalRenderer(Font font,NativeFlatWallModel.Bake materials){
+  canvas=new NativeScreenJournalRenderer(font,materials);
+  catalog=new NativeProgrammerCatalogRenderer(font);
+ }
+ public void render(NativeProgrammerJournalView view,Direction facing,PoseStack poses,MultiBufferSource buffers){
+  if(view==null)return;
+  var local=NativeProgrammerJournalFrame.matrix(facing);
+  canvas.render(view.overlay(),JournalOverlay.MIN_HEIGHT,local,poses,buffers,0x00F000F0,view.enchanting);
+  if(view.catalog!=null&&!view.catalog.designs.isEmpty())
+   catalog.render(view.catalog,view.page,frame.set(poses.last().pose()).mul(local),buffers);
+ }
  public long retainedBytes(){return canvas.retainedBytes();}
  public long builds(){return canvas.builds();}
  public void clear(){canvas.clear();}

@@ -39,7 +39,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemDisplayContext;
 
-final class NativeDriveRenderer {
+public final class NativeDriveRenderer {
     private record Surface(float[][] corners, float[] normal) {}
     private record Artwork(List<String> models, Surface[] surfaces) {}
     private record Material(ResourceLocation location, float usedU, float usedV, NativeMaterialPlayback.Material playback) {}
@@ -103,6 +103,30 @@ final class NativeDriveRenderer {
         bells = newBells;
         baked = Map.copyOf(next);
         MATERIALS.clear();
+    }
+
+    /** Stationary assembled blueprint. The cache contains the same authored geometry as the live drive. */
+    public static void preview(NativeDriveDesign drive, PoseStack poses, MultiBufferSource buffers, int light) {
+        var meshes = baked.get(drive);
+        if (meshes == null) return;
+        poses.pushPose();
+        try {
+            poses.translate(-drive.width / 2D, -drive.height / 2D, -drive.depth / 2D);
+            var target = buffers.getBuffer(NativeBuilderModelCache.LAYER);
+            int overlay = net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
+            if (drive == NativeDriveDesign.LONGBURN) {
+                meshes.get("maxwell_body").emit(poses.last(), target, light, overlay);
+                meshes.get("drive_lights").emitTinted(poses.last(), target, light, overlay, .35F);
+            } else if (drive == NativeDriveDesign.OCULUS) {
+                for (String part : List.of("static", "shutter_upper", "shutter_lower", "field"))
+                    meshes.get("standby/parts/" + part).emit(poses.last(), target, light, overlay);
+            } else {
+                var mesh = meshes.get(drive.computer() ? "off/complete" : "static");
+                if (mesh != null) mesh.emit(poses.last(), target, light, overlay);
+            }
+        } finally {
+            poses.popPose();
+        }
     }
 
     static void render(NativeBuilderEntity tile, PoseStack poses, MultiBufferSource buffers, int light, int overlay, double time) {

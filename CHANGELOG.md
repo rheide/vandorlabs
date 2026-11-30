@@ -32,6 +32,7 @@
 - Slide the installed NeoForge Cockpit’s seat, rider and armrests one block rearward with the button behind the throttle. The Cockpit reserves the rear space until the seat returns.
 - Use the complete Advanced Pilot Chair as the pilot station on a NeoForge vehicle. The authored cushion position and configured height follow the hull through boarding, driving, saving and rotated parking.
 - Use a complete Cockpit as a NeoForge pilot station. Its monitor bank and either settled seat position carry with the hull. Parking restores the Cockpit and any reserved rear clearance.
+- Browse Catalog Chip blueprints on the NeoForge Programmer’s physical screen. The screen previews complete native assemblies and digitized blocks.
 - Operate carried Cockpit Redstone rows and physical throttles from the NeoForge pilot seat. Channel feedback and throttle positions update in the cabin, and active levels survive parking.
 - Add the Programmable Display Arm on Forge and NeoForge: one block with full/half-height screens, an optional input deck, a plate attached to any clicked block face, and independent screen direction, position, yaw, tilt and roll. Preserve configuration in mined items and keep displaced components selectable. See [the guide](docs/display-arm.md).
 - Build Rocket Thrusters, Ion Drives, Plasma Vents, Impulse Engines, Antigravity Plates, Repulsor Arrays and Vertical Hover Thrusters in the Enclosed Gantry on Forge and NeoForge, alongside arms and landing gear. This replaces their crafting-table recipes.

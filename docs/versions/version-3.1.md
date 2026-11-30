@@ -90,6 +90,10 @@ Use the parked Vehicle Controller’s **Design** tab to name a scanned craft and
 
 An Autonavigation Module follows a line of ground markers while a carried craft is in Taxi or Hover. Use **Vehicle Status** to start or stop the route. Configure Waypoint Blocks to stop in Taxi, Hover, or Block and depart in Taxi or Hover on a timer or through a matching redstone channel. **Next >** leaves a stop early. The current leg carries through world saves. See [Autonavigation and waypoints](../vehicle-autopilot.md#neoforge-taxi-and-hover-routes).
 
+## NeoForge Programmer Catalog previews
+
+Click **Previous** or **Next** on the Programmer’s physical screen to browse a Catalog Chip’s stored blueprints. The screen rotates the selected model and shows the learned block on a digitized chip. [Programmer guide](../card-chip-programmer-neoforge.md#program-or-copy)
+
 ## Speed Autopilot
 
 On Forge and NeoForge, install an Autopilot Module in the Module Rack and select **Vehicle Status → Autopilot** on a full screen, half screen or glass pane. In powered Flight, **Lock IAS** captures your current airspeed and **−10** and **+10** adjust the target in kb/h. Toggle **Autopilot** to hold that speed while you steer. See [Module Rack](../module-rack.md#flight-speed-control).
