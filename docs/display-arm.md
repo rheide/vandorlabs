@@ -52,6 +52,8 @@ Craft a Configurizer with shears. Sneak-right-click to cycle the instrument's mo
 | Aim · amber sight | Yaw | Tilt |
 | Depth / Roll · violet dial | Roll | Forward (look up to bring it forward) |
 
+In Position mode, keep holding Use and step toward or away from the screen to adjust depth along its facing. Depth / Roll also lets you adjust depth while standing still.
+
 ## Mounting and screen direction are independent
 
 The plate always stays against the face clicked during placement. Changing the

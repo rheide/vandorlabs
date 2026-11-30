@@ -87,6 +87,7 @@ public final class ItemAlignifier extends Item {
             case 0:
                 x=offset(drag.start.right,delta.dotProduct(new Vec3d(right.getDirectionVec())));
                 y=offset(drag.start.height,delta.y);
+                z=offset(drag.start.forward,delta.dotProduct(new Vec3d(front.getDirectionVec())));
                 break;
             case 1:
                 yaw=MathHelper.clamp(drag.start.yaw+horizontal,-180,180);

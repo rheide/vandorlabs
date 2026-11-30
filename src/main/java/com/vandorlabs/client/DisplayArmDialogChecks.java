@@ -225,6 +225,14 @@ final class DisplayArmDialogChecks {
         player.setHeldItem(EnumHand.MAIN_HAND,new ItemStack(ModItems.ALIGNIFIER));
         player.setPositionAndRotation(DIALOG.getX()-2,DIALOG.getY()+.5-player.getEyeHeight(),DIALOG.getZ()+.5,-90,0);
         require(ModItems.ALIGNIFIER.onItemRightClick(world,player,EnumHand.MAIN_HAND).getType()==EnumActionResult.SUCCESS,"Alignifier grabs a reachable screen");
+        int initialDepth=arm.getArmSettings().forward;
+        EnumFacing forward=arm.getScreenFacing();
+        player.setPosition(player.posX+forward.getFrontOffsetX()*.125,player.posY,player.posZ+forward.getFrontOffsetZ()*.125);
+        ModItems.ALIGNIFIER.onUsingTick(player.getHeldItemMainhand(),player,71999);
+        require(arm.getArmSettings().forward==initialDepth+2,"stepping forward moves the grabbed screen two pixels");
+        player.setPosition(player.posX-forward.getFrontOffsetX()*.25,player.posY,player.posZ-forward.getFrontOffsetZ()*.25);
+        ModItems.ALIGNIFIER.onUsingTick(player.getHeldItemMainhand(),player,71998);
+        require(arm.getArmSettings().forward==initialDepth-2,"stepping back reverses depth during the same drag");
         player.rotationPitch=-15;player.rotationYaw+=8;
         ModItems.ALIGNIFIER.onUsingTick(player.getHeldItemMainhand(),player,71999);
         require(arm.getArmSettings().right!=0 && arm.getArmSettings().height==8,"Position follows both drag axes to the eight pixel stop");
