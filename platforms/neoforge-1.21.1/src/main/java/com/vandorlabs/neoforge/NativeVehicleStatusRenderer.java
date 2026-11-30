@@ -29,7 +29,7 @@ import org.joml.Matrix4f;
 public final class NativeVehicleStatusRenderer {
     private record Face(Matrix4f local, int height) {}
     private record Reading(int mode, int available, int y, int clearance, int speed, int fuel, int capacity,
-                           boolean high, int x, int z, boolean emergency) {}
+                           boolean high, int x, int z, boolean emergency,String flightBlocker) {}
     private static final class Labels {
         final Reading state;
         NativeOverlayCanvas.Mesh full, half;
@@ -127,7 +127,7 @@ public final class NativeVehicleStatusRenderer {
         var player = Minecraft.getInstance().player;
         var reading = new Reading(craft.mode() + 1, craft.statusModes(player), (int)Math.floor(craft.flightAltitude()),
                 Math.round(craft.groundClearance()), Math.round(Math.abs(craft.driveSpeed()) * 20), thrust.fuel(),
-                thrust.capacity(), craft.highFlight(), (int)craft.routeX(), (int)craft.routeZ(), craft.showsEmergencyPark(player));
+                thrust.capacity(), craft.highFlight(), (int)craft.routeX(), (int)craft.routeZ(), craft.showsEmergencyPark(player),craft.flightBlocker(player));
         var labels = readings.get(craft);
         if (labels == null || !labels.state.equals(reading)) {
             labels = new Labels(reading);
@@ -174,7 +174,8 @@ public final class NativeVehicleStatusRenderer {
             } else {
                 text.fitted(elevation, 8, 79, 50, 0xc5daf0);
                 if (reading.mode == VehicleStatusLayout.FLIGHT) text.fitted(speed, 59, 79, 61, 0xc5daf0);
-                text.fitted(location, 8, 89, 112, 0xc5daf0);
+                if(reading.flightBlocker!=null)text.fitted(reading.flightBlocker,8,89,112,0xffd19b);
+                else text.fitted(location, 8, 89, 112, 0xc5daf0);
                 text.fitted(fuel, 8, 99, 112, 0xf2cf8a);
             }
             if (reading.emergency) text.fitted("Emergency Park", 55, layout.footerTop + 2, 64, 0xffe5bb);

@@ -169,11 +169,9 @@ public final class VehicleStatus {
     public static String flightBlocker(EntityGroundVehicle craft,net.minecraft.entity.player.EntityPlayer player){
         if(craft==null||craft.structure==null||craft.flying()||craft.takeoffRoll())return null;
         VehicleFlightReadout readout=craft.flightReadout();
-        if(readout.drives==0&&readout.thrusters==0)return "Flight needs a Maxwell Drive or thrusters";
-        if(readout.thrust<=0)return readout.fuel<=0?"Flight: fuel the Maxwell Drive":"Flight: Maxwell Drive has no throttle";
-        if(readout.effectiveMass<=0)return "Flight: weighing the craft...";
-        if(!readout.canFly())return "Flight: weight "+Math.round(readout.effectiveMass)+" > limit "+(long)Math.floor(readout.takeoffMass());
-        if(player==null||craft.getControllingPassenger()!=player)return "Flight: sit in the Pilot Seat";
+        String blocker=com.vandorlabs.physics.FlightAdmission.blocker(readout.drives!=0||readout.thrusters!=0,readout.thrust,
+                readout.fuel,readout.effectiveMass,player!=null&&craft.getControllingPassenger()==player);
+        if(blocker!=null)return blocker;
         if(craft.autopilot.enabled())return "Flight: turn off Autonav";
         if(craft.hover)return null;
         if(!VehicleSkiTraction.allowed(craft))return "Flight: needs wheels, or skis on ice";

@@ -345,6 +345,16 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
                 && onGround() && Math.abs(speed) < .001 && getDeltaMovement().lengthSqr() < 1e-6;
     }
 
+    public String flightBlocker(Player actor){
+        if(mode()==FLIGHT)return null;
+        var readout=flightReadout();
+        String reason=com.vandorlabs.physics.FlightAdmission.blocker(readout.drives()>0||readout.ratedTakeoffMass()>0,
+                readout.thrust(),readout.fuel(),readout.effectiveMass(),actor!=null&&getFirstPassenger()==actor);
+        if(reason!=null)return reason;
+        boolean grounded=onGround()||level().isClientSide&&groundClearance()>=0&&groundClearance()<.002;
+        return mode()==TAXI&&!grounded?"Flight: settle on the ground":null;
+    }
+
     public int statusModes(Player actor) {
         if (!admitted() || !isAlive() || emergencyOwner != null
                 || !level().isClientSide && NativeVehicleTransfer.escrowed(this)) return 0;
@@ -358,8 +368,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var reading = flightReadout();
         if (mode() != HOVER || groundClearance() >= 0 && groundClearance() <= 3) mask |= 1 << VehicleStatusLayout.TAXI;
         if (reading.canHover()) mask |= 1 << VehicleStatusLayout.HOVER;
-        if ((mode() != TAXI || onGround() || level().isClientSide && groundClearance() >= 0 && groundClearance() < .002)
-                && FlightEnvelope.canFly(reading.effectiveMass(), reading.thrust())) mask |= 1 << VehicleStatusLayout.FLIGHT;
+        if (flightBlocker(actor)==null) mask |= 1 << VehicleStatusLayout.FLIGHT;
         return mask;
     }
 

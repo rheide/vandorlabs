@@ -42,6 +42,9 @@ public final class NativeVehicleScreenRowsPlayerChecks {
                 var found = mc.level.getEntitiesOfClass(NativeGroundVehicle.class, new AABB(NativeVehicleScreenRowsFixture.ROOT).inflate(7));
                 if (found.size() != 1 || !found.getFirst().admitted()) return;
                 craft = found.getFirst();
+                NativeVehicleScreenRowsFixture.require("Flight needs a Maxwell Drive or thrusters".equals(craft.flightBlocker(player))
+                        &&(craft.statusModes(player)&1<<com.vandorlabs.screen.VehicleStatusLayout.FLIGHT)==0,
+                        "the full panel explains the same disabled Flight mode that the server enforces");
                 var reserves=com.vandorlabs.neoforge.vehicle.NativeVehicleReserves.carried(craft);
                 NativeVehicleScreenRowsFixture.require(reserves.racks==1&&reserves.charge==4321&&reserves.batteryCapacity==10000,"public vehicle snapshot shows exact charge");
                 for(var pos:new net.minecraft.core.BlockPos[]{NativeVehicleScreenRowsFixture.FULL,NativeVehicleScreenRowsFixture.HALF}){
@@ -64,7 +67,14 @@ public final class NativeVehicleScreenRowsPlayerChecks {
                 stage++;
             }
             case 1 -> {
-                if (player.getVehicle() != craft || !craft.onGround()) return;
+                if (player.getVehicle() != craft) {
+                    var seat=craft.pilotSeat();
+                    NativeVehicleFlightPlayerChecks.aim(mc, craft.position().add(seat.getX(), seat.getY()+.58, seat.getZ()));
+                    if (ticks%8==0 && (seat.equals(craft.hit(player)) || seat.above().equals(craft.hit(player))))
+                        mc.gameMode.interact(player, craft, InteractionHand.MAIN_HAND);
+                    return;
+                }
+                if (!craft.onGround()) return;
                 if (press(mc, 0, 75, true)) stage++;
             }
             case 2 -> { if ((reading & 15) == 15 && press(mc, 1, 75, true)) stage++; }
