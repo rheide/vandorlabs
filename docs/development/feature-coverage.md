@@ -12,6 +12,14 @@ third-party pipe networks still require native adapters.
 
 The source inventory includes 58 active generated-catalog registrations and explicit manual families. Programmable-only textures, retired entries and internal model templates are excluded from that count. Registry IDs may occur in multiple behavioral families: standalone arms and vehicle landing gear share parts. Counts are source inventory, not a runtime registry dump.
 
+## 3.1 on NeoForge
+
+The [3.1 version guide](../versions/version-3.1.md) covers the flight changes, Maxwell bell models and positional engine sound, APU, Display Arm and Alignifier. Native full- and half-height screens can display connected fuel and battery totals, four flight gauges and two HUD sizes. Flat Glass and straight, full-height Diagonal Glass support those instruments and Vehicle Status. The Synthesis Tower shows the selected design’s RF cost. The Enclosed Gantry builds the seven propulsion block families.
+
+Tile mode repeats artwork once per module of a joined Large Door. A resting ordinary Door or an independent upright Large Door can bake its opaque geometry into the terrain when it fits inside its section. Moving leaves, joined assemblies and geometry crossing a section boundary use the block-entity renderer. Iris Doors are available on Forge 1.12.2.
+
+Grounded, grid-aligned vehicles can attach and release a parked rigid section through matching Couplers. Each section retains its cargo across parking and restart. Moving articulation and multi-controller splits remain open. [Coupler guide](../couplers.md#neoforge-1211)
+
 ## 2.12 parity
 
 NeoForge has every 2.12 corner block (Corner Glass, Diagonal Corner Glass, Corner Wall, Diagonal Corner Wall), the joined Large Door work, horizontal hatches and Sliding Split, Arm resource routing and In/Out artwork, Module Rack charging, the centre observer Power Port, programmable armor and the wide-trapdoor leaf reach. The joined Large Door work covers placement from either wall, edge and face placement, carrying by a joining neighbour, global drawing, full-width rotating leaves, group-sized Tile glass and group-wide dialog edits.

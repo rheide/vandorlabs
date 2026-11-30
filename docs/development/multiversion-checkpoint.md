@@ -25,6 +25,8 @@ Programmable Blocks in any finish form constructor frames. Standalone
 Programmable Matter Blocks migrate to the default Matter finish, and the
 Assembly Press makes Programmable Plates for the armor recipes.
 
+For current Maxwell, APU, Display Arm, instrument, Synthesis Tower, Large Door and grounded Coupler support, see [3.1 on NeoForge](feature-coverage.md#31-on-neoforge).
+
 ## Open non-Vehicle work
 
 - Cockpit. The stationary unit supports seven configurable surfaces and one or

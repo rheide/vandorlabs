@@ -20,13 +20,15 @@ The Production tab shows the RF cost of the selected design on Forge and NeoForg
 
 Build Rocket Thrusters, Ion Drives, Plasma Vents, Impulse Engines, Antigravity Plates, Repulsor Arrays and Vertical Hover Thrusters in the Enclosed Gantry on Forge and NeoForge. Each costs one Programmable Block and 8,000 RF. [Gantry operation](../builders-1.21.md#enclosed-gantry-operation)
 
-## Forge rendering
+## Stationary rendering
 
 Stationary Programmable Walls, Diagonal Glass and resting Programmable Doors can render with the surrounding terrain. Doors switch back to their tile renderer to animate. Glass with a Vehicle Status panel keeps its interactive display.
 
+On NeoForge, resting ordinary Doors and independent upright Large Doors can render in their terrain section. Doors crossing a section boundary retain their block-entity renderer.
+
 ## Display Arm
 
-The Forge [Programmable Display Arm](../display-arm.md) combines full/half-height screens and an optional input deck in one block. Mount its plate on any block face, then set the screen's position and angles independently in the Arm tab.
+On Forge and NeoForge, the [Programmable Display Arm](../display-arm.md) combines full/half-height screens and an optional input deck in one block. Mount its plate on any block face, then set the screen's position and angles independently in the Arm tab.
 
 ## Maxwell Drive thrust
 
