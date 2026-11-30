@@ -38,12 +38,12 @@ The inventory below covers the 30 main native screen classes. All consume the So
 | `NativeTrackScreen` | `GuiTrack` | Source header-free teal shell/title/logo and ordinary-button skin are bound. Track settings are shared; dedicated coordinates and labels remain local. |
 | `NativeLegacyLandingScreen` | `GuiLandingGear` | Source translucent shell/title/logo, notebook and button skin are bound. Dedicated geometry and permitted options still need comparison against the Source landing-gear editor. |
 | `NativeSeatScreen` | `GuiProgrammableChair`, `GuiConnectedSeat`, pilot-height dialog | Source Chair/connected-seat shell/title/logo and ordinary-button skin are bound. Dimensions, preview, button/slider placement, height labels and style lists still need a per-role shared contract. |
-| `NativePlateScreen` | `GuiPressurePlate` | Source teal shell/logo, notebook and button skin are bound. Dedicated sample-grid, channels and role-dependent option geometry remain local. |
+| `NativePlateScreen` | `GuiPressurePlate` | Both consume `PlateDialog` for the adaptive programmable panel, tabs, picker, output and sensitivity choices, inline transmitter anchor, explanatory text and Done control. |
 | `NativePortScreen` | `GuiResourcePort` | Both consume `ResourcePortDialog`: Source 308×280 geometry, viewport scale restoration, three notebook pages, six faces, throughput/channels, option labels/order, reverse cycling and horizontal battery gauge. Native legacy widget IDs remain mapped without changing transport. |
-| `NativeBufferScreen` | `GuiStorageStatus` | Source and native retain adaptive 354×238 limits and the Source body/title/logo. `NativeBufferBindings.open` correctly routes batteries to `NativePortScreen`; the buffer screen is the fuel-tank path. Picker and gauge geometry remain adapter-local. |
-| `NativeRackScreen` | `GuiModuleRack` | Adaptive 348×250 limits, Source translucent `0xEE171B23` shell/logo, notebook tabs and ordinary-button skin match. Route/status and nested editor coordinates remain local. |
+| `NativeBufferScreen` | `GuiStorageStatus` | Both consume `BufferDialog` for adaptive 354×238 limits, the GUI-scale fallback, tabs, material picker, status gauge and shape/texture choices. Batteries open the dedicated Resource Port editor. |
+| `NativeRackScreen` | `GuiModuleRack` | Both consume `ModuleRackDialog` for adaptive 348×250 limits, Housing/Redstone pages and per-module tabs, route hotbar sampler, activation selector, receiving field and status labels. The Power Port control is on Redstone. |
 | `NativeSurfaceScreen` | `GuiProgrammableSurface` | Both consume `SurfaceDialog` and the Source adaptive programmable panel, 18-pixel header/title/logo, Active/Inactive IDs, layout order, Custom picker, Done control and reverse cycling. |
-| `NativeCopyScreen` | `copier.client.GuiCopyController` | Source translucent header-free shell/button skin and absence of a logo are retained. Native 360-pixel width differs from Source's adaptive maximum 400; scan height, channel increment, activation and footer controls remain separately laid out. |
+| `NativeCopyScreen` | `copier.client.GuiCopyController` | Both consume `CopyControllerDialog` for the 400×228 maximum panel, height slider, chip mount visibility, increment and channel fields, activation selector, two-line status panel and footer. |
 | `NativeBuilderScreen` | `GuiSynthesisTower` | Both adapters consume `SynthesisDialog`: 348×306 normal or 312×240 compact, matching translucent shell, flat design rows, notebook tabs and all 43 inventory slots. Native resize preserves slot identities and the open window; full and compact views have focused actual-client coverage. |
 | `NativeInfuserScreen` | `GuiMatterInfuser` | Both adapters consume `InfuserDialog` for the standard mod header, three physical slots, slot frames, progress and sunlight status. Neither uses a vanilla Furnace background or flame gauge. |
 
@@ -63,8 +63,8 @@ Authored notebook tabs are not vanilla buttons. Their idle/hover/selected fills,
 |---|---|---|
 | Control IDs, bounds, labels and state-dependent control definitions | Programmable Block/shape variants, Trigger, Glass/porthole variants, ordinary Doors, mounted binary controls, Duplifier, Gear | Portable `DialogControl` families or equivalent typed controls are consumed by adapters. Their Source family shell, logo, notebook and ordinary-button presentation are now bound. |
 | Generic panel dimensions plus domain options or input policy | Light, Screen editor, Propulsion, Trapdoor, Segmented Door, Canopy | `ProgrammableDialogLayout`, option/domain policies and input cycling are shared in part. The dedicated adapters still construct their own widgets; this is not a shared family editor layout. |
-| Predominantly adapter-local widget geometry | Credential Reader, Wireless/Transmitter, Programmer, Track, legacy Landing Gear, Seat roles, Plate, Buffer, Rack, Copy Controller | Existing domain/runtime sharing does not make their visible coordinates, tabs, labels or option lists common. Extract those Source definitions independently. |
-| Shared dedicated inventory/editor geometry in both adapters | Infuser, Synthesis Tower, Ramp, Resource Port/Battery, Surface | `InfuserDialog`, `SynthesisDialog`, `RampDialog`, `ResourcePortDialog` and `SurfaceDialog` define the Source/native layouts and corresponding options. Synthesis resize retains the same 43 slot identities; Port retains legacy native widget identifiers through its adapter map. |
+| Predominantly adapter-local widget geometry | Credential Reader, Wireless/Transmitter, Programmer, Track, legacy Landing Gear, Seat roles | Existing domain/runtime sharing does not make their visible coordinates, tabs, labels or option lists common. Extract those Source definitions independently. |
+| Shared dedicated inventory/editor geometry in both adapters | Infuser, Synthesis Tower, Ramp, Resource Port/Battery, Surface, Plate, Buffer, Rack, Copy Controller | The portable contracts define the Source/native layouts and corresponding options. Synthesis resize retains the same 43 slot identities. Port retains legacy native widget identifiers through its adapter map. |
 
 ## Remaining concrete scope
 
@@ -81,12 +81,10 @@ viewports, wheel/drag scrolling, reverse layout cycling and independent
 Active/Inactive selection.
 
 Continue extracting dedicated geometry and option definitions for the
-adapter-local families in the table. Preserve Buffer's established dimensions
-and battery-to-Port routing. Compare role-specific Seat layouts, transmission
-subpages, Programmer inventory/journal branches, Rack route editors and Copy
-Controller geometry separately. Keep the Source Light manual track distinct
-from the remaining Forge-style sliders. Shared domain settings alone do not
-establish complete editor-layout parity.
+adapter-local families in the table. Compare role-specific Seat layouts,
+transmission subpages and Programmer inventory and journal branches.
+`InlineTransmissionDialog` shares the anchored range, local-output and
+channel-field geometry. The Source Light track keeps its manual appearance.
 
 ## Extraction and verification order
 
