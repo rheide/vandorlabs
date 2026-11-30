@@ -118,30 +118,41 @@ final class LongCanopyHudRenderer {
         try {
             BufferBuilder buffer = Tessellator.getInstance().getBuffer();
             buffer.begin(GL11.GL_QUADS, BlockSurfaceFormat.get());
-            PilotHudFace.draw((x1,y1,x2,y2,width) -> {
-                stroke(buffer, origin, x, z, scale, x1, y1, x2, y2, width + 2.4, 0, OUTLINE);
-                stroke(buffer, origin, x, z, scale, x1, y1, x2, y2, width, .0003, GREEN);
-            }, pitch, bank, heading, altitude, speed);
+            PilotHudFace.draw((x1,y1,x2,y2,width) -> stroke(buffer, origin, x, z, scale, x1, y1, x2, y2, width + 2.4, OUTLINE),
+                    pitch, bank, heading, altitude, speed);
+            Tessellator.getInstance().draw();
+
+            // Keep one depth silhouette for shader composites, including where the HUD covers sky.
+            // The inner colour remains depth-tested and leaves the keyline's depth intact.
+            GlStateManager.depthMask(false);
+            GlStateManager.enablePolygonOffset();
+            GlStateManager.doPolygonOffset(-1, -1);
+            buffer.begin(GL11.GL_QUADS, BlockSurfaceFormat.get());
+            PilotHudFace.draw((x1,y1,x2,y2,width) -> stroke(buffer, origin, x, z, scale, x1, y1, x2, y2, width, GREEN),
+                    pitch, bank, heading, altitude, speed);
             Tessellator.getInstance().draw();
         } finally {
+            GlStateManager.doPolygonOffset(0, 0);
+            GlStateManager.disablePolygonOffset();
+            GlStateManager.depthMask(true);
             GlStateManager.enableCull();
         }
     }
 
     private static void stroke(BufferBuilder out, Vec3d center, int forwardX, int forwardZ, double size,
-                               double x1, double y1, double x2, double y2, double width, double depth, int color) {
+                               double x1, double y1, double x2, double y2, double width, int color) {
         double perpendicular = .5 * width / Math.hypot(x2 - x1, y2 - y1);
         double nx = (y2 - y1) * perpendicular, ny = (x1 - x2) * perpendicular;
-        vertex(out, center, forwardX, forwardZ, size, x1 + nx, y1 + ny, depth, color);
-        vertex(out, center, forwardX, forwardZ, size, x2 + nx, y2 + ny, depth, color);
-        vertex(out, center, forwardX, forwardZ, size, x2 - nx, y2 - ny, depth, color);
-        vertex(out, center, forwardX, forwardZ, size, x1 - nx, y1 - ny, depth, color);
+        vertex(out, center, forwardX, forwardZ, size, x1 + nx, y1 + ny, color);
+        vertex(out, center, forwardX, forwardZ, size, x2 + nx, y2 + ny, color);
+        vertex(out, center, forwardX, forwardZ, size, x2 - nx, y2 - ny, color);
+        vertex(out, center, forwardX, forwardZ, size, x1 - nx, y1 - ny, color);
     }
 
     private static void vertex(BufferBuilder out, Vec3d center, int forwardX, int forwardZ, double size,
-                               double x, double y, double depth, int color) {
-        out.pos(center.x - forwardZ * size * x - forwardX * depth, center.y - size * y,
-                center.z + forwardX * size * x - forwardZ * depth).color(color >> 16 & 255, color >> 8 & 255, color & 255, 255)
+                               double x, double y, int color) {
+        out.pos(center.x - forwardZ * size * x, center.y - size * y,
+                center.z + forwardX * size * x).color(color >> 16 & 255, color >> 8 & 255, color & 255, 255)
                 .tex(.5, .5).lightmap(240, 240).normal(-forwardX, 0, -forwardZ).endVertex();
     }
 
