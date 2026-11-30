@@ -52,32 +52,37 @@ public final class IrisShutter {
         width=full?width/gcd:1;
         height=full?height/gcd:1;
         long key=((long)width<<36)|((long)height<<4)|(blades-4)<<1|(full?1:0);
-        int[][] existing=MASKS.get(key);
-        if(existing==null){
-            double scale=diameter(full,width,height);
-            int[][] rows=new int[STEPS+1][SIZE];
-            for(int phase=0;phase<=STEPS;phase++){
-                double progress=phase/(double)STEPS,turn=sweep(full)*progress,c=Math.cos(turn),s=Math.sin(turn);
-                for(int blade=0;blade<blades;blade++){
-                    double yaw=2*Math.PI*blade/blades,ca=Math.cos(yaw),sa=Math.sin(yaw);
-                    double pin=pinAngle(blades),rPin=16;
-                    double pinX=rPin*Math.cos(pin),pinY=rPin*Math.sin(pin);
-                    for(int y=0;y<SIZE;y++)for(int x=0;x<SIZE;x++){
-                        double dx=(x-15.5)*width/scale,dy=(y-15.5)*height/scale;
-                        double px=ca*dx+sa*dy-pinX,py=-sa*dx+ca*dy-pinY;
-                        double bx=pinX+c*px+s*py,by=pinY-s*px+c*py;
-                        double bearing=Math.atan2(by,bx);
-                        double r=Math.hypot(bx,by)/16;
-                        double middle=angle(.5,r,blades);
-                        if((!full&&framePixel(x,y))||(r<=1&&Math.cos(bearing-middle)>=Math.cos(angle(1,r,blades)-middle)-1e-8))
-                            rows[phase][y]|=1<<x;
-                    }
-                }
-            }
-            MASKS.put(key,rows);
-            existing=rows;
+        int[][] phases=MASKS.get(key);
+        if(phases==null){
+            phases=new int[STEPS+1][];
+            MASKS.put(key,phases);
         }
-        return existing[step];
+        if(phases[step]==null)phases[step]=mask(full,blades,step,width,height);
+        return phases[step];
+    }
+
+    private static int[] mask(boolean full,int blades,int step,int width,int height){
+        int[] rows=new int[SIZE];
+        if(step==0){java.util.Arrays.fill(rows,-1);return rows;}
+        if(!full)System.arraycopy(FRAME_ROWS,0,rows,0,SIZE);
+        double scale=diameter(full,width,height);
+        double turn=sweep(full)*step/STEPS,c=Math.cos(turn),s=Math.sin(turn);
+        double pin=pinAngle(blades),pinX=16*Math.cos(pin),pinY=16*Math.sin(pin);
+        for(int blade=0;blade<blades;blade++){
+            double yaw=2*Math.PI*blade/blades,ca=Math.cos(yaw),sa=Math.sin(yaw);
+            for(int y=0;y<SIZE;y++)for(int x=0;x<SIZE;x++){
+                if((rows[y]&(1<<x))!=0)continue;
+                double dx=(x-15.5)*width/scale,dy=(y-15.5)*height/scale;
+                double px=ca*dx+sa*dy-pinX,py=-sa*dx+ca*dy-pinY;
+                double bx=pinX+c*px+s*py,by=pinY-s*px+c*py;
+                double squared=bx*bx+by*by;
+                if(squared>256)continue;
+                double r=Math.sqrt(squared)/16,middle=angle(.5,r,blades);
+                if(Math.cos(Math.atan2(by,bx)-middle)>=Math.cos(angle(1,r,blades)-middle)-1e-8)
+                    rows[y]|=1<<x;
+            }
+        }
+        return rows;
     }
     private static int gcd(int a,int b){
         while(b!=0){int remainder=a%b;a=b;b=remainder;}
