@@ -69,11 +69,11 @@ public final class NativeCouplerPlayerChecks {
                 var field = dialog.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
                         .findFirst().orElseThrow();
                 field.setValue(NativeCouplerPlayerFixture.BANK.toString());
-                click(dialog, "Lock when signal is on", 0);
-                click(dialog, "Lock when signal is off", 1);
-                click(dialog, "Joint: Rigid", 0);
-                click(dialog, "Joint: Articulated", 1);
-                click(dialog, "Joint: Rigid", 0);
+                click(dialog, "Activation: Redstone ON", 0);
+                click(dialog, "Activation: Redstone OFF", 1);
+                click(dialog, "Articulation: No", 0);
+                click(dialog, "Articulation: Yes", 1);
+                click(dialog, "Articulation: No", 0);
                 click(dialog, "Engage Coupler", 0);
                 advance();
             }

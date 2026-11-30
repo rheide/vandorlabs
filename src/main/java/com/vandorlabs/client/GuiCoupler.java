@@ -1,22 +1,106 @@
 package com.vandorlabs.client;
 
-import com.vandorlabs.coupler.*;
-
-import net.minecraft.client.gui.*;
+import com.vandorlabs.coupler.ContainerCoupler;
+import com.vandorlabs.coupler.CouplerControl;
+import com.vandorlabs.coupler.MessageCoupler;
+import com.vandorlabs.network.PacketHandler;
+import com.vandorlabs.redstone.ChannelList;
+import com.vandorlabs.ui.CouplerDialog;
+import java.io.IOException;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiTextField;
 import net.minecraft.client.gui.inventory.GuiContainer;
+import net.minecraft.client.renderer.GlStateManager;
+import org.lwjgl.input.Keyboard;
 
-/** Standard compact channel dialog; right click cycles the lock behavior in reverse. */
+/** Channel editor for a placed or carried Coupler. */
 public final class GuiCoupler extends GuiContainer {
-    private final CouplerControl tile;private GuiTextField channels;private boolean inverted,articulation;
-    public GuiCoupler(ContainerCoupler container){super(container);tile=container.control;inverted=tile.inverted();articulation=tile.articulation();xSize=260;ySize=218;}
-    @Override public void initGui(){String value=channels==null?ChannelFields.text(tile.getRedstoneChannels()):channels.getText();super.initGui();org.lwjgl.input.Keyboard.enableRepeatEvents(true);channels=new GuiTextField(0,fontRenderer,guiLeft+12,guiTop+72,xSize-24,18);channels.setMaxStringLength(com.vandorlabs.redstone.ChannelList.MAX_TEXT_LENGTH);channels.setText(value);buttonList.clear();GuiButton tab=new DialogTabButton(100,guiLeft+12,guiTop+32,112,20,"Redstone");tab.enabled=false;buttonList.add(tab);buttonList.add(new RedstoneActivationButton(1,guiLeft+12,guiTop+102,xSize-24,inverted?2:1));buttonList.add(new GuiButton(3,guiLeft+12,guiTop+126,xSize-24,20,"Articulation: "+(articulation?"Yes":"No")));buttonList.add(new GuiButton(2,guiLeft+12,guiTop+188,xSize-24,20,"Done"));}
-    private void save(){com.vandorlabs.redstone.ChannelList list=com.vandorlabs.redstone.ChannelList.parse(channels.getText());channels.setTextColor(list==null?0xff7777:0xe0e0e0);if(list!=null)com.vandorlabs.network.PacketHandler.INSTANCE.sendToServer(new MessageCoupler(inventorySlots.windowId,list.toString(),inverted,articulation));}
-    @Override protected void actionPerformed(GuiButton button){if(button.id==1){inverted=!inverted;save();initGui();}else if(button.id==3){articulation=!articulation;save();initGui();}else if(button.id==2){save();mc.player.closeScreen();}}
-    @Override protected void mouseClicked(int x,int y,int button)throws java.io.IOException{if(button==1)for(GuiButton option:buttonList)if((option.id==1||option.id==3)&&option.mousePressed(mc,x,y)){actionPerformed(option);return;}channels.mouseClicked(x,y,button);super.mouseClicked(x,y,button);}
-    @Override protected void keyTyped(char character,int key)throws java.io.IOException{if(channels.textboxKeyTyped(character,key))save();else super.keyTyped(character,key);}
-    @Override protected void drawGuiContainerBackgroundLayer(float partial,int x,int y){drawRect(guiLeft,guiTop,guiLeft+xSize,guiTop+ySize,0xff19232c);drawRect(guiLeft,guiTop,guiLeft+xSize,guiTop+28,0xff304858);DialogHeader.logo(guiLeft,guiTop,xSize,28);}
-    @Override protected void drawGuiContainerForegroundLayer(int x,int y){fontRenderer.drawString("Vehicle Coupler",12,10,0xffffff);fontRenderer.drawString("Receive channels",12,60,0xffffff);java.util.List<String> status=fontRenderer.listFormattedStringToWidth(tile.status(),xSize-24);for(int i=0;i<Math.min(2,status.size());i++)fontRenderer.drawString(status.get(i),12,152+i*9,0xcdd7e4);}
-    @Override public void drawScreen(int x,int y,float partial){net.minecraft.client.renderer.GlStateManager.disableLighting();net.minecraft.client.renderer.GlStateManager.disableDepth();drawDefaultBackground();super.drawScreen(x,y,partial);net.minecraft.client.renderer.GlStateManager.disableLighting();net.minecraft.client.renderer.GlStateManager.disableDepth();channels.drawTextBox();}
-    @Override public void onGuiClosed(){if(channels!=null)save();org.lwjgl.input.Keyboard.enableRepeatEvents(false);super.onGuiClosed();}
+    private final CouplerControl tile;
+    private GuiTextField channels;
+    private boolean inverted, articulation;
+
+    public GuiCoupler(ContainerCoupler container) {
+        super(container);
+        tile=container.control;
+        inverted=tile.inverted();
+        articulation=tile.articulation();
+        xSize=CouplerDialog.WIDTH;
+        ySize=CouplerDialog.HEIGHT;
+    }
+
+    @Override public void initGui() {
+        String value=channels==null?ChannelFields.text(tile.getRedstoneChannels()):channels.getText();
+        super.initGui();
+        Keyboard.enableRepeatEvents(true);
+        channels=ForgeDialogWidgets.field(CouplerDialog.channels(guiLeft,guiTop,value),fontRenderer,ChannelList.MAX_TEXT_LENGTH);
+        buttonList.clear();
+        buttonList.add(ForgeDialogWidgets.button(CouplerDialog.tab(guiLeft,guiTop)));
+        buttonList.add(RedstoneActivationButton.from(ForgeDialogWidgets.button(CouplerDialog.polarity(guiLeft,guiTop,inverted)),inverted?2:1));
+        buttonList.add(ForgeDialogWidgets.button(CouplerDialog.joint(guiLeft,guiTop,articulation,false)));
+        buttonList.add(ForgeDialogWidgets.button(CouplerDialog.done(guiLeft,guiTop)));
+    }
+
+    private void save() {
+        ChannelList list=ChannelList.parse(channels.getText());
+        channels.setTextColor(list==null?0xff7777:0xe0e0e0);
+        if(list!=null) PacketHandler.INSTANCE.sendToServer(new MessageCoupler(inventorySlots.windowId,list.toString(),inverted,articulation));
+    }
+
+    @Override protected void actionPerformed(GuiButton button) {
+        if(button.id==CouplerDialog.POLARITY) {
+            inverted=!inverted;
+            save();
+            initGui();
+        } else if(button.id==CouplerDialog.JOINT) {
+            articulation=!articulation;
+            save();
+            initGui();
+        } else if(button.id==CouplerDialog.DONE) {
+            save();
+            mc.player.closeScreen();
+        }
+    }
+
+    @Override protected void mouseClicked(int x,int y,int button)throws IOException {
+        if(GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,CouplerDialog.POLARITY,CouplerDialog.JOINT))return;
+        channels.mouseClicked(x,y,button);
+        super.mouseClicked(x,y,button);
+    }
+
+    @Override protected void keyTyped(char character,int key)throws IOException {
+        if(channels.textboxKeyTyped(character,key))save();
+        else super.keyTyped(character,key);
+    }
+
+    @Override protected void drawGuiContainerBackgroundLayer(float partial,int x,int y) {
+        drawRect(guiLeft,guiTop,guiLeft+xSize,guiTop+ySize,CouplerDialog.SHELL.body);
+        drawRect(guiLeft,guiTop,guiLeft+xSize,guiTop+CouplerDialog.SHELL.headerHeight,CouplerDialog.SHELL.header);
+        DialogHeader.logo(guiLeft,guiTop,xSize,CouplerDialog.SHELL.logoHeaderHeight);
+    }
+
+    @Override protected void drawGuiContainerForegroundLayer(int x,int y) {
+        fontRenderer.drawString(CouplerDialog.TITLE,CouplerDialog.SHELL.titleX,CouplerDialog.SHELL.titleY,0xffffff);
+        fontRenderer.drawString(CouplerDialog.CHANNEL_LABEL,CouplerDialog.LABEL_X,CouplerDialog.LABEL_Y,0xffffff);
+        java.util.List<String> status=fontRenderer.listFormattedStringToWidth(tile.status(),CouplerDialog.STATUS_WIDTH);
+        for(int i=0;i<Math.min(2,status.size());i++)fontRenderer.drawString(status.get(i),CouplerDialog.STATUS_X,
+                CouplerDialog.STATUS_Y+i*CouplerDialog.STATUS_HEIGHT,0xcdd7e4);
+    }
+
+    @Override public void drawScreen(int x,int y,float partial) {
+        GlStateManager.disableLighting();
+        GlStateManager.disableDepth();
+        drawDefaultBackground();
+        super.drawScreen(x,y,partial);
+        GlStateManager.disableLighting();
+        GlStateManager.disableDepth();
+        channels.drawTextBox();
+    }
+
+    @Override public void onGuiClosed() {
+        if(channels!=null)save();
+        Keyboard.enableRepeatEvents(false);
+        super.onGuiClosed();
+    }
+
     @Override public boolean doesGuiPauseGame(){return false;}
 }

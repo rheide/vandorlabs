@@ -225,20 +225,21 @@ public final class NativeVehiclePlayerChecks {
                 if (!(mc.screen instanceof com.vandorlabs.neoforge.waypoint.NativeWaypointScreen waypoint)) return;
                 var automatic = waypoint.automaticControl();
                 NativeVehiclePlayerFixture.require(waypoint.mouseClicked(automatic.getX()+5,automatic.getY()+5,0)
-                        && automatic.getMessage().getString().endsWith("disabled"), "ordinary empty-hand Waypoint control");
+                        && automatic.getMessage().getString().endsWith("Off"), "ordinary empty-hand Waypoint control");
                 NativeVehiclePlayerFixture.require(waypoint.mouseClicked(automatic.getX()+5,automatic.getY()+5,1)
-                        && automatic.getMessage().getString().endsWith("enabled"), "reverse automatic departure click");
-                var direct = waypoint.departureControl();
-                NativeVehiclePlayerFixture.require(waypoint.mouseClicked(direct.getX()+5,direct.getY()+5,0),
-                        "select redstone departure");
+                        && automatic.getMessage().getString().endsWith("On"), "reverse automatic departure click");
                 waypoint.delayField().setValue("42");
-                waypoint.channelsField().setValue("87");
                 if (NativeVehiclePlayerFixture.waypointHover()) hoverWaypoint(waypoint, 5, true);
                 if (NativeVehiclePlayerFixture.waypointBlock()) {
                     var stop = waypoint.stopModeControl();
                     NativeVehiclePlayerFixture.require(waypoint.mouseClicked(stop.getX()+5, stop.getY()+5, 1)
-                            && stop.getMessage().getString().endsWith("Block"), "choose the previous Block stop");
+                            && stop.getMessage().getString().endsWith("Park"), "choose the previous Park stop");
                 }
+                openWaypointRedstone(waypoint);
+                var direct = waypoint.departureControl();
+                NativeVehiclePlayerFixture.require(waypoint.mouseClicked(direct.getX()+5,direct.getY()+5,0),
+                        "select redstone departure");
+                waypoint.channelsField().setValue("87");
                 snap(mc, "waypoint-redstone-editor.png");
                 p.closeContainer();
                 p.getInventory().selected = 1;
@@ -255,8 +256,9 @@ public final class NativeVehiclePlayerChecks {
             case 72 -> {
                 if (!(mc.screen instanceof com.vandorlabs.neoforge.waypoint.NativeWaypointScreen waypoint)) return;
                 waypoint.delayField().setValue("24");
-                waypoint.channelsField().setValue("88");
                 if (NativeVehiclePlayerFixture.waypointHover()) hoverWaypoint(waypoint, 3, false);
+                openWaypointRedstone(waypoint);
+                waypoint.channelsField().setValue("88");
                 snap(mc, "waypoint-direct-editor.png");
                 p.closeContainer();
                 p.getInventory().selected = 0;
@@ -500,7 +502,7 @@ public final class NativeVehiclePlayerChecks {
             case 94 -> {
                 if (table == null || !table.getMenu().captured() || table.getMenu().busy()) return;
                 taxiTurnStartYaw = craft.getYRot();
-                NativeTurntablePlayerChecks.click(table, "Target angle:", .333);
+                NativeTurntablePlayerChecks.click(table, "Angle:", .333);
                 NativeTurntablePlayerChecks.click(table, "Turn", .5);
                 stage++;
             }
@@ -633,6 +635,13 @@ public final class NativeVehiclePlayerChecks {
         return true;
     }
     private static void next(){stage++;frames=0;}
+    private static void openWaypointRedstone(com.vandorlabs.neoforge.waypoint.NativeWaypointScreen waypoint){
+        var tab=waypoint.redstoneTabControl();
+        NativeVehiclePlayerFixture.require(waypoint.mouseClicked(tab.getX()+5,tab.getY()+5,0)
+                && waypoint.channelsField()!=null && waypoint.delayField()==null, "select the shared Waypoint redstone page");
+        waypoint.mouseReleased(tab.getX()+5,tab.getY()+5,0);
+    }
+
     private static void hoverWaypoint(com.vandorlabs.neoforge.waypoint.NativeWaypointScreen waypoint, int height,
                                       boolean departHover) {
         var stop = waypoint.stopModeControl();

@@ -108,7 +108,7 @@ public final class NativeTurntablePlayerChecks {
                         || Math.abs(mc.player.getYRot() - 20) > 1) return;
                 if (menu.containerId != window) throw new AssertionError("Native Turntable window dropped its physical identity");
                 checkCapturedRender(mc);
-                click(screen, "Target angle:", .333);
+                click(screen, "Angle:", .333);
                 click(screen, "Turn", .5);
                 stage++;
             }
@@ -165,9 +165,10 @@ public final class NativeTurntablePlayerChecks {
             }
             case 7 -> {
                 if (menu == null || menu.containerId == window || menu.height() != 2) return;
+                click(screen, "Clockwise", .5, 1);
                 click(screen, "Redstone", .5);
-                click(screen, "Disabled", .5, 1);
-                click(screen, "Signal OFF", .5, 1);
+                click(screen, "Scan: Manual", .5, 1);
+                click(screen, "Rotate: Redstone ON", .5, 1);
                 var fields = screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).toList();
                 if (fields.size() != 4) throw new AssertionError("Expected four Turntable channel banks");
                 fields.get(0).setValue("5291");

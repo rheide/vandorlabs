@@ -72,6 +72,11 @@ public final class NativeTurntableMenu extends AbstractContainerMenu {
         return tile == null ? 1 : tile.settings().rpm;
     }
 
+    double angle() {
+        var tile = tile();
+        return tile == null ? 0 : tile.visualAngle();
+    }
+
     public String status() {
         var tile = tile();
         return tile == null ? "" : tile.status();

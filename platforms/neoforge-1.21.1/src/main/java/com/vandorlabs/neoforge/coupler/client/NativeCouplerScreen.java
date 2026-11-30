@@ -1,11 +1,12 @@
 package com.vandorlabs.neoforge.coupler.client;
 
-import com.vandorlabs.neoforge.client.NativeDialogButton;
+import com.vandorlabs.neoforge.client.NativeActivationButton;
+import com.vandorlabs.neoforge.client.NativeDialogWidgets;
 import com.vandorlabs.neoforge.client.NativeDialogVisuals;
 import com.vandorlabs.neoforge.coupler.NativeCouplerBindings;
 import com.vandorlabs.neoforge.coupler.NativeCouplerMenu;
 import com.vandorlabs.redstone.ChannelList;
-import com.vandorlabs.ui.DialogStyle;
+import com.vandorlabs.ui.CouplerDialog;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -30,41 +31,39 @@ public final class NativeCouplerScreen extends AbstractContainerScreen<NativeCou
 
     public NativeCouplerScreen(NativeCouplerMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        imageWidth = 260;
-        imageHeight = 195;
+        imageWidth = CouplerDialog.WIDTH;
+        imageHeight = CouplerDialog.HEIGHT;
         inverted = menu.owner.inverted();
         articulated = menu.owner.articulated();
     }
 
     @Override protected void init() {
         super.init();
-        int x = leftPos + 12, w = imageWidth - 24;
-        channels = addRenderableWidget(new EditBox(font, x, topPos + 45, w, 18, Component.literal("Receive channels")));
-        channels.setMaxLength(ChannelList.MAX_TEXT_LENGTH);
-        channels.setValue(menu.owner.getRedstoneChannels().toString());
-        polarity = addRenderableWidget(NativeDialogButton.builder(polarity(), ignored -> changePolarity())
-                .bounds(x, topPos + 69, w, 20).build());
-        joint = addRenderableWidget(NativeDialogButton.builder(jointLabel(), ignored -> changeJoint())
-                .bounds(x, topPos + 94, w, 20).build());
-        latch = addRenderableWidget(NativeDialogButton.builder(latch(), ignored -> {
+        String value = channels == null ? menu.owner.getRedstoneChannels().toString() : channels.getValue();
+        addRenderableWidget(NativeDialogWidgets.button(CouplerDialog.tab(leftPos, topPos), ignored -> {}));
+        channels = addRenderableWidget(NativeDialogWidgets.field(CouplerDialog.channels(leftPos, topPos, value),
+                font, ChannelList.MAX_TEXT_LENGTH));
+        channels.setResponder(text -> send());
+        var activation = CouplerDialog.polarity(leftPos, topPos, inverted);
+        polarity = addRenderableWidget(new NativeActivationButton(activation.x, activation.y, activation.width,
+                activation.height, Component.literal(activation.label), ignored -> changePolarity()));
+        joint = addRenderableWidget(NativeDialogWidgets.button(CouplerDialog.joint(leftPos, topPos, articulated, true),
+                ignored -> changeJoint()));
+        latch = addRenderableWidget(NativeDialogWidgets.button(CouplerDialog.latch(leftPos, topPos, menu.owner.engaged()), ignored -> {
             if (send() && minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 0);
-        }).bounds(x, topPos + 118, w, 20).build());
-        addRenderableWidget(NativeDialogButton.builder(Component.translatable("gui.done"), ignored -> onClose())
-                .bounds(x, topPos + 162, w, 20).build());
+        }));
+        addRenderableWidget(NativeDialogWidgets.button(CouplerDialog.done(leftPos, topPos), ignored -> onClose()));
     }
 
-    private Component jointLabel() { return Component.literal(articulated ? "Joint: Articulated" : "Joint: Rigid"); }
     private void changeJoint() {
         articulated = !articulated;
         if (!send()) articulated = !articulated;
-        joint.setMessage(jointLabel());
+        joint.setMessage(Component.literal(CouplerDialog.jointLabel(articulated)));
     }
-    private Component polarity() { return Component.literal(inverted ? "Lock when signal is off" : "Lock when signal is on"); }
-    private Component latch() { return Component.literal(menu.owner.engaged() ? "Release Coupler" : "Engage Coupler"); }
     private void changePolarity() {
         inverted = !inverted;
         if (!send()) inverted = !inverted;
-        polarity.setMessage(polarity());
+        polarity.setMessage(Component.literal(CouplerDialog.polarityLabel(inverted)));
     }
     private boolean send() {
         var bank = ChannelList.parse(channels.getValue());
@@ -76,7 +75,7 @@ public final class NativeCouplerScreen extends AbstractContainerScreen<NativeCou
 
     @Override protected void containerTick() {
         super.containerTick();
-        latch.setMessage(latch());
+        latch.setMessage(Component.literal(CouplerDialog.latchLabel(menu.owner.engaged())));
     }
     @Override public boolean mouseClicked(double x, double y, int button) {
         if (button == 1 && joint.isMouseOver(x, y)) {
@@ -91,10 +90,10 @@ public final class NativeCouplerScreen extends AbstractContainerScreen<NativeCou
     }
     @Override public void onClose() { if (send()) super.onClose(); }
     @Override protected void renderBg(GuiGraphics graphics, float partial, int x, int y) {
-        NativeDialogVisuals.panel(graphics, font, title, leftPos, topPos, imageWidth, imageHeight, DialogStyle.LANDING);
-        graphics.drawString(font, "Receive channels", leftPos + 12, topPos + 32, 0xb7cadb, false);
+        NativeDialogVisuals.panel(graphics, font, Component.literal(CouplerDialog.TITLE), leftPos, topPos, imageWidth, imageHeight, CouplerDialog.SHELL);
+        graphics.drawString(font, CouplerDialog.CHANNEL_LABEL, leftPos + CouplerDialog.LABEL_X, topPos + CouplerDialog.LABEL_Y, 0xffffff, false);
         String state = menu.owner.paired() ? "Connected" : menu.owner.engaged() ? "Waiting for an opposing head" : "Released";
-        graphics.drawString(font, state, leftPos + 12, topPos + 147, 0xabcfe8, false);
+        graphics.drawString(font, state, leftPos + CouplerDialog.STATUS_X, topPos + CouplerDialog.STATUS_Y, 0xcdd7e4, false);
     }
     @Override protected void renderLabels(GuiGraphics graphics, int x, int y) {}
     @Override public boolean isPauseScreen() { return false; }
