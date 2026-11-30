@@ -94,7 +94,9 @@ owners. A carried Survey Dish needs an RF source. In high cruise, nearby Navigat
 Tables receive the powered observer at its geographic position along the route. The Maxwell inlet accepts compatible
 fuel from an onboard tank. A settled onboard Arm can pass RF, fluids or items
 between its base and tip. Configure its resource and direction before assembly,
-then use its redstone channel to move it. Transfer resumes at a connected endpoint. Joined bare Arms move together. Each column needs its mounting block on the craft and connects its own base and tip.
+then use its redstone channel to move it. Transfer resumes at a connected endpoint. Joined Arms move together. Each column needs its mounting block on the craft and connects its own base and tip.
+
+An Arm can bring an attached load aboard. For example, retract an Extender carrying a barrel, assemble the vehicle and extend it again from its channel. The barrel follows the socket. Any strut displaced by the retracted load stays with the Arm. Settle the Arm before parking. At a clear block-aligned endpoint the barrel returns to the world with its contents, and exposed struts return to their places.
 
 Onboard screen rows can also toggle a channel, pulse it for one second or set an
 analog level. Configure the rows on the parked screen, then use the controls on
@@ -113,6 +115,6 @@ FE while carried when they store it locally. Unlink the cell and empty its
 card and charging slots before assembly. Cells protected by a security channel
 and the network-based Power Cells must stay in the world.
 
-To assemble two parked sections as one rigid hull, mount matching
+To connect two sections, mount matching
 [Vehicle Couplers](couplers.md#neoforge-1211) with their heads facing each other
-and engage both before scanning with the Vehicle Controller. To drive the sections separately later, give each its own same-owner Vehicle Controller, pilot station and ground support. Stop in Taxi mode at a cardinal heading, center the craft on the grid and dismount everyone. Right-click a locked head with an empty hand to split. A cargo section without its own Controller returns to blocks.
+and engage both before scanning with the Vehicle Controller. Set either head to **Joint: Articulated** for a trailer that pivots as you drive. Leave space around its turning path. Straighten the sections before parking them as blocks. To drive the sections separately later, give each its own same-owner Vehicle Controller, pilot station and ground support. Stop in Taxi mode at a cardinal heading, center the craft on the grid and dismount everyone. Right-click a locked head with an empty hand to split. A cargo section without its own Controller returns to blocks.

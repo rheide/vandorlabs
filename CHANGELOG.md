@@ -2,6 +2,9 @@
 
 ## 3.1.0 (in development)
 
+- Drive NeoForge vehicles with articulated Couplers. Each section follows the turn with its own collision geometry, seats and controls, and its pose survives a world reload.
+- Carry Arm-owned cargo and hidden Extender sections through vehicle assembly, motion and parking. A barrel restored at a grid endpoint retains its contents.
+
 - Carry NeoForge passengers in separate Programmable Chairs and pilot stations. High Flight gives each rider the terrain projection and keeps their assigned seat through reentry.
 
 - Separate a stopped, grid-aligned NeoForge Taxi hull into two independently piloted vehicles through its Couplers. Each section keeps its own cargo.

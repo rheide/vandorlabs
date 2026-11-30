@@ -16,7 +16,9 @@ The Turntable Controller is available by default in 1.21.1. Build a pad from Pro
 
 NeoForge vehicles and floor-mounted Turntables rotate selected decorative blocks from Industrial Renewal Neoforged, Mekanism, SCP Foundation Requisites and SecurityCraft. [Supported families](../mod-compatibility.md)
 
-NeoForge vehicles can carry joined Arm columns. Each mounted column routes resources through its own socket at a settled endpoint. Deploy the Arms and include their mounting blocks before assembly or parking.
+NeoForge vehicles can carry joined Arm columns and attached loads. A retracted Extender keeps any hidden strut with the moving assembly. Parking at a clear grid endpoint restores cargo blocks with their contents. Each mounted column routes resources through its own socket at a settled endpoint. Include the mounting blocks and let the Arms settle before assembly or parking.
+
+Set a NeoForge Coupler to **Joint: Articulated** to let the trailer pivot as you drive. Seats, cargo and instruments follow their own section, and the joint keeps its angle when the world reloads. [Coupler guide](../couplers.md#neoforge-1211)
 
 ## Synthesis Tower
 

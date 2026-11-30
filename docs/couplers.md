@@ -51,7 +51,7 @@
 
 The server saves ownership before either new vehicle can be used. A restart
 during separation recovers either the joined vehicle or the completed pair.
-Forge 1.12.2 also supports moving articulated joints and signal-driven separation.
+A moving articulated section carries its seats and instruments through the turn. Straighten the joints before parking or releasing a cargo section as blocks.
 
 ## Forge 1.12.2
 

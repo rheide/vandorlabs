@@ -18,7 +18,7 @@ The [3.1 version guide](../versions/version-3.1.md) covers the flight changes, M
 
 Tile mode repeats artwork once per module of a joined Large Door. A resting ordinary Door or an independent upright or horizontal Large Door can draw its frame and leaves from the terrain mesh when they fit inside the section. Tinted glazing keeps its own material pass. Stationary diagonal Wall finishes and eligible Diagonal Glass panes also use the terrain mesh. Moving leaves, joined assemblies and geometry crossing a section boundary use the block-entity renderer. Iris Doors are available on Forge 1.12.2.
 
-Grounded, grid-aligned vehicles can attach and release a parked rigid section through matching Couplers. A grounded rigid hull can also separate into two Taxi vehicles with independent pilot stations and durable cargo ownership. Moving articulation remains open. [Coupler guide](../couplers.md#neoforge-1211)
+Grounded, grid-aligned vehicles can attach and release a parked rigid section through matching Couplers. A grounded rigid hull can also separate into two Taxi vehicles with independent pilot stations and durable cargo ownership. An articulated Coupler lets a trailing section turn independently while driving. The joint angle, attached seats and cargo survive a reload. [Coupler guide](../couplers.md#neoforge-1211)
 
 Full-height Screens can pair two instruments or configure four independent Redstone controls on each half, both on a block and aboard a vehicle. Supported canopies have separate Main and Side finish and flight instrument selections.
 
@@ -26,9 +26,9 @@ Full-height Screens can pair two instruments or configure four independent Redst
 
 | Feature | Current NeoForge 1.21.1 limit |
 | --- | --- |
-| Coupled vehicles | Grounded, grid-aligned Taxi hulls can separate into two independently controlled vehicles. Moving articulation remains in Forge. |
+| Coupled vehicles | Stop and dismount to release a joint. Straighten the sections before parking them as world blocks. |
 | Seats | Assembled craft support Programmable Chair passengers and group cruise. Forge-style walking inside a moving cabin and carrying riders directly from parked seats during assembly are pending. |
-| Carried Arms | Complete independent and joined bare columns travel with their hull and retain their resource endpoints. Arm-owned payloads and hidden sections remain pending. |
+| Carried Arms | A moving Arm retains its captured cargo and displaced Extender sections. Settle the Arm before parking. |
 | Turntable riders | An upward disc can turn a stopped, unoccupied Taxi. Riders can cross into an adjacent entity-ticking chunk. A turn is refused if the destination cannot tick the rider. |
 
 The [vehicle guide](../vehicles-1.21.md) describes the supported flight modes, Waypoint stops, mounted controls and Vehicle Chip construction. The [Turntable guide](native-turntable.md) covers capture and restore.
