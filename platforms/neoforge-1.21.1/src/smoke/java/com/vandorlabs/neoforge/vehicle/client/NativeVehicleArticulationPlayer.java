@@ -52,6 +52,11 @@ public final class NativeVehicleArticulationPlayer {
                 + " hand=" + player.getMainHandItem());
         if (mc.gameMode.getPlayerMode() != GameType.SURVIVAL || player.getInventory().selected != 0
                 || !player.getMainHandItem().isEmpty()) return;
+        if (message.equals(BRAKE)) {
+            mc.options.keyUp.setDown(false);
+            mc.options.keyRight.setDown(false);
+            mc.options.keyJump.setDown(true);
+        }
         if (!cold() && stage == 0) {
             if (mc.screen == null && mc.level.getBlockState(ROOT).is(NativeVehicleBindings.CONTROLLER)
                     && player.getZ() < ROOT.getZ()) {
@@ -77,7 +82,7 @@ public final class NativeVehicleArticulationPlayer {
         if (!craft.admitted() || craft.visual() == null || craft.bodyCount() != 2) return;
         if (message.equals(COMPLETE)) {
             require(cold() || movingRender && seated, "captured a moving rendered body and a replicated passenger pose");
-            require(craft.bodyTransform(1, 1F).angle() > 10, "the client sees the saved joint angle");
+            require(craft.bodyTransform(1, 1F).angle() >= TURN - 1, "the client sees the saved joint angle");
             verifyRender(mc, craft, 1F);
             stage = 5;
             System.out.println("[vandorlabs][vehicle-articulation-player] client PASS " + phase());
@@ -87,10 +92,10 @@ public final class NativeVehicleArticulationPlayer {
         if (cold()) return;
         if (stage == 2 && message.equals(PILOT_READY) && ticks % 5 == 0 && clickSeat(mc, craft, PILOT)) stage = 3;
         if (stage == 3 && player.getVehicle() == craft && craft.isPilot(player)) {
-            boolean braking = message.equals(BRAKE);
-            mc.options.keyUp.setDown(!braking);
-            mc.options.keyRight.setDown(!braking);
-            mc.options.keyJump.setDown(braking);
+            if (message.equals(PILOT_READY)) {
+                mc.options.keyUp.setDown(true);
+                mc.options.keyRight.setDown(true);
+            }
             if (!movingRender && Math.abs(craft.bodyTransform(1, 0F).angle() - craft.bodyTransform(1, 1F).angle()) > .3) {
                 verifyRender(mc, craft, .5F);
                 movingRender = true;

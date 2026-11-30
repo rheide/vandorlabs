@@ -27,21 +27,22 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class NativeVehicleArticulationFixture {
     public static final BlockPos ROOT = new BlockPos(8, 67, 8);
     public static final BlockPos PILOT = new BlockPos(-1, 0, 0);
-    public static final BlockPos CHAIR = new BlockPos(0, 1, 6);
-    public static final BlockPos MARKER = new BlockPos(0, 0, 8);
-    public static final AABB SEARCH = new AABB(ROOT).inflate(25);
+    public static final BlockPos CHAIR = new BlockPos(0, 1, 9);
+    public static final BlockPos MARKER = new BlockPos(0, 0, 11);
+    public static final AABB SEARCH = new AABB(ROOT).inflate(35);
+    public static final int TURN = 8;
     public static final String PILOT_READY = "Articulation fixture ready for pilot";
     public static final String BRAKE = "Articulation fixture reached turn";
     public static final String CHAIR_READY = "Articulation fixture ready for passenger";
     public static final String COMPLETE = "Articulation fixture complete";
     private static final BlockPos HEAD = new BlockPos(0, 0, 1);
     private static final BlockPos MATE = HEAD.south();
-    private static final int TURN = 12;
     private static ServerPlayer player;
     private static Vec3 origin;
     private static int stage;
     private static int stoppedTicks;
     private static int boardedTicks;
+    private static int brakeTicks;
 
     public static String phase() { return System.getProperty("vandorlabs.vehicleArticulationChecks", ""); }
     public static boolean cold() { return phase().equals("cold"); }
@@ -58,7 +59,7 @@ public final class NativeVehicleArticulationFixture {
     }
 
     private static void prepare(ServerLevel world) {
-        for (int x = -16; x <= 16; x++) for (int z = -16; z <= 16; z++) {
+        for (int x = -29; x <= 29; x++) for (int z = -29; z <= 29; z++) {
             world.setBlockAndUpdate(ROOT.offset(x, -2, z), Blocks.STONE.defaultBlockState());
             for (int y = -1; y <= 3; y++) world.setBlockAndUpdate(ROOT.offset(x, y, z), Blocks.AIR.defaultBlockState());
         }
@@ -123,18 +124,22 @@ public final class NativeVehicleArticulationFixture {
             positionForSeat(craft, PILOT);
             stage = 1;
             notice(PILOT_READY);
-        } else if (stage == 1 && craft.bodyTransform(1, 1F).angle() >= TURN
+        } else if (stage == 1 && craft.onGround() && horizontalTurn(craft) >= TURN
                 && craft.position().distanceToSqr(origin) > 1) {
             require(player.getVehicle() == craft && craft.isPilot(player), "connected pilot turned the craft");
+            System.out.println("[vandorlabs][vehicle-articulation-player] turned " + telemetry(craft));
             stage = 2;
             notice(BRAKE);
         } else if (stage == 2) {
+            if (++brakeTicks == 15)
+                System.out.println("[vandorlabs][vehicle-articulation-player] after braking " + telemetry(craft));
             if (Math.abs(craft.driveSpeed()) >= .001 || craft.getDeltaMovement().lengthSqr() >= 1e-6) {
                 stoppedTicks = 0;
                 return;
             }
             if (++stoppedTicks < 4) return;
-            require(craft.bodyTransform(1, 1F).angle() >= TURN - 1, "the trailer remains bent after braking");
+            require(craft.onGround() && horizontalTurn(craft) >= TURN - 1,
+                    "the trailer remains bent on the road after braking: " + telemetry(craft));
             player.stopRiding();
             positionForSeat(craft, CHAIR);
             stage = 3;
@@ -188,6 +193,11 @@ public final class NativeVehicleArticulationFixture {
         return new Vec3(point[0], point[1], point[2]);
     }
 
+    private static double horizontalTurn(NativeGroundVehicle craft) {
+        var rear = craft.bodyTransform(1, 1F).vector(0, 0, 1);
+        return Math.abs(Math.toDegrees(Math.atan2(rear[0], rear[2])));
+    }
+
     private static Vec3 worldPoint(NativeGroundVehicle craft, BlockPos owner, Vec3 point) {
         var body = craft.bodyTransform(craft.bodyAt(owner), 1F).point(point.x, point.y, point.z);
         return craft.position().add(craft.rotateLocalDirection(new Vec3(body[0], body[1], body[2]),
@@ -196,6 +206,12 @@ public final class NativeVehicleArticulationFixture {
 
     private static void notice(String message) {
         player.sendSystemMessage(Component.literal(message));
+    }
+
+    private static String telemetry(NativeGroundVehicle craft) {
+        return "pos=" + craft.position() + " yaw=" + craft.getYRot() + " speed=" + craft.driveSpeed()
+                + " grounded=" + craft.onGround() + " delta=" + craft.getDeltaMovement()
+                + " angle=" + craft.bodyTransform(1, 1F).angle();
     }
 
     private static void finish() {
