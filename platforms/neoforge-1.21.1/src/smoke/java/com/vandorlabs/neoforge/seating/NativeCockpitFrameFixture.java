@@ -24,7 +24,7 @@ public final class NativeCockpitFrameFixture {
     static final BlockPos MINE=ROOT.east();
     static final int TOUCH_CHANNEL=8641,CENTER_CHANNEL=8642,DISPLAY_CHANNEL=8643,EXTRA_CHANNEL=8644,THROTTLE_CHANNEL=8645,SPLIT_CHANNEL=8646;
     private static ServerPlayer player;
-    private static boolean sawSignal,sawCenter,sawIndependent,sawThrottle;
+    private static boolean sawSignal,sawCenter,sawIndependent,sawThrottle,sawTransmission,sawDormant;
     static boolean enabled(){return Boolean.getBoolean("vandorlabs.cockpitFrameCheck");}
     static void check(boolean pass,String message){if(!pass)throw new AssertionError("Stationary Cockpit: "+message);}
 
@@ -67,15 +67,24 @@ public final class NativeCockpitFrameFixture {
     }
 
     @SubscribeEvent public static void tick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event){
-        if(!enabled()||player==null||(sawSignal&&sawCenter&&sawIndependent&&sawThrottle))return;
+        if(!enabled()||player==null||(sawSignal&&sawCenter&&sawIndependent&&sawThrottle&&sawTransmission&&sawDormant))return;
         var level=player.serverLevel();
+        if(!sawDormant&&level.getBlockEntity(ROOT) instanceof NativeChairEntity seat
+                &&seat.cockpitTouch().dormantRows(1).size()==3&&seat.cockpitTouch().controls(1).rows().size()==2){
+            var restored=new NativeChairEntity(ROOT,seat.getBlockState());
+            restored.loadWithComponents(seat.saveWithoutMetadata(level.registryAccess()),level.registryAccess());
+            check(!restored.inert()&&restored.cockpitTouch().splitsSurface(1)&&restored.cockpitTouch().dormantRows(1).size()==3
+                &&restored.cockpitTouch().controls(1).rows().size()==2,"edited split and dormant center rows reload independently");
+            sawDormant=true;
+            System.out.println("[vandorlabs][cockpit-frame] split delete and dormant rows PASS");
+        }
         if(!sawIndependent&&level.getBlockEntity(ROOT) instanceof NativeChairEntity owner
             &&owner.cockpitTouch().settings(2).activation()==2&&owner.cockpitTouch().controls(6).rows().size()==1){
             var controls=owner.cockpitTouch();
             int bottom=NativeCockpitTouch.bottomSurface(3);
             var splitRows=controls.controls(bottom).rows();
             check(controls.splitsSurface(3)&&controls.surface(Direction.NORTH,bottom,0)!=null
-                &&splitRows.size()==1&&splitRows.getFirst().channels().contains(SPLIT_CHANNEL)
+                &&splitRows.size()==1&&splitRows.getFirst().channels().isEmpty()
                 &&splitRows.getFirst().label().equals("Lower half"),"split artwork and rows reach the lower half only");
             var display=controls.settings(2);
             var row=controls.controls(6).rows().getFirst();
@@ -104,6 +113,19 @@ public final class NativeCockpitFrameFixture {
         }
         sawCenter|=com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.level(player.serverLevel(),ROOT,CENTER_CHANNEL)==15;
         sawSignal|=com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.level(player.serverLevel(),ROOT,TOUCH_CHANNEL)==10;
+        if(!sawTransmission&&level.getBlockEntity(ROOT) instanceof NativeChairEntity seat
+            &&com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.level(level,ROOT,SPLIT_CHANNEL)==15){
+            var settings=seat.cockpitOptions();
+            check(settings.range()==32&&settings.defaults().contains(SPLIT_CHANNEL)&&settings.local()
+                &&level.getSignal(ROOT,Direction.UP)==15,"blank lower-row targets inherit the shared transmitter and power physical Redstone");
+            var restored=new NativeChairEntity(ROOT,seat.getBlockState());
+            restored.loadWithComponents(seat.saveWithoutMetadata(level.registryAccess()),level.registryAccess());
+            var row=restored.cockpitTouch().controls(NativeCockpitTouch.bottomSurface(3)).rows().getFirst();
+            check(settings.equals(restored.cockpitOptions())&&row.channels().isEmpty()&&row.latchedLevel(SPLIT_CHANNEL)==15,
+                "inherited channels and their changed latch survive saved data round trip");
+            sawTransmission=true;
+            System.out.println("[vandorlabs][cockpit-frame] shared wireless and local transmitter PASS");
+        }
     }
 
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
@@ -119,7 +141,7 @@ public final class NativeCockpitFrameFixture {
             if(stack.is(item))drops+=stack.getCount();
         }
         check(drops==1,"one Cockpit item after teardown from a side");
-        check(sawSignal&&sawCenter&&sawIndependent&&sawThrottle&&com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.level(level,ROOT,TOUCH_CHANNEL)==0,
+        check(sawSignal&&sawCenter&&sawIndependent&&sawThrottle&&sawTransmission&&sawDormant&&com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.level(level,ROOT,TOUCH_CHANNEL)==0,
             "seated touch operated actual shared wireless Redstone and teardown withdrew its source");
         System.out.println("[vandorlabs][cockpit-frame] completed PASS");
         System.out.println("[vandorlabs][cockpit-frame] logout PASS");

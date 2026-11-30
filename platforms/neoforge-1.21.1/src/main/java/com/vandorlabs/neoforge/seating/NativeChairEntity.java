@@ -1,6 +1,8 @@
 package com.vandorlabs.neoforge.seating;
 import com.vandorlabs.neoforge.NativeConfigurationAccess;
 import com.vandorlabs.persistence.*;
+import com.vandorlabs.redstone.ChannelList;
+import com.vandorlabs.neoforge.redstone.NativeRedstoneChannels;
 import java.util.List;
 import net.minecraft.core.*;
 import net.minecraft.core.component.DataComponents;
@@ -13,7 +15,7 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.*;
-/** One lower-cell owner. Pilot vehicle fields remain opaque and dormant in this stationary adapter. */
+/** One lower-cell owner for seating, cockpit controls and their stationary power. */
 public final class NativeChairEntity extends BlockEntity {
     public static final String ITEM_SETTINGS="ChairSettings";public static final ModelProperty<View> VIEW=new ModelProperty<>();
     public static final ModelProperty<Integer> CASING = new ModelProperty<>();
@@ -23,6 +25,7 @@ public final class NativeChairEntity extends BlockEntity {
     }
     private final NativeChairArmrest left,right;
     private int throttleCount=2;
+    private int notifiedCockpitOutput;
     private NativeCockpitOptions cockpitOptions = NativeCockpitOptions.DEFAULT;
     private NativeCockpitPilot cockpitPilot = NativeCockpitPilot.DEFAULT;
     public NativeCockpitPilot cockpitPilot() { return cockpitPilot; }
@@ -38,10 +41,46 @@ public final class NativeChairEntity extends BlockEntity {
     void configureCockpitOptions(NativeCockpitOptions next) {
         if (cockpitOptions.equals(next)) return;
         var old = cockpitOptions;
-        cockpitOptions = next;
-        if (old.range() != next.range()) resumeVehicleChannels();
+        if (level instanceof ServerLevel server && (old.range()!=next.range()||!old.defaults().equals(next.defaults()))) {
+            NativeRedstoneChannels.batch(server,()->{
+                unregisterArmrests();
+                cockpitOptions=next;
+                left.transmissionChanged();
+                right.transmissionChanged();
+                cockpitTouch.transmissionChanged();
+                registerArmrests();
+            });
+        } else cockpitOptions = next;
         if (old.casing() != next.casing()) changed();
         else armrestsChanged();
+        reconcileCockpitOutput();
+    }
+
+    ChannelList controlTargets(ChannelList selected){
+        return kind()==NativeSeatKind.COCKPIT&&selected.isEmpty()?cockpitOptions.defaults():selected;
+    }
+
+    public int cockpitLocalOutput(){
+        if(cockpitTouch==null||!cockpitOptions.local()||inert||heldForTransfer()||level==null)return 0;
+        int rows=cockpitTouch.localOutput(level.getGameTime());
+        return Math.max(rows,Math.max(left.level(),throttleCount==2?right.level():0));
+    }
+
+    void reconcileCockpitOutput(){
+        if(kind()!=NativeSeatKind.COCKPIT||!(level instanceof ServerLevel))return;
+        int output=cockpitLocalOutput();
+        if(output==notifiedCockpitOutput)return;
+        notifiedCockpitOutput=output;
+        var block=getBlockState().getBlock();
+        for(var face:Direction.values()){
+            var neighbor=worldPosition.relative(face);
+            if(!level.hasChunkAt(neighbor))continue;
+            level.neighborChanged(neighbor,block,worldPosition);
+            if(level.getBlockState(neighbor).isRedstoneConductor(level,neighbor))for(var side:Direction.values()){
+                var target=neighbor.relative(side);
+                if(level.hasChunkAt(target))level.neighborChanged(target,block,neighbor);
+            }
+        }
     }
 
     public static final int COCKPIT_THROTTLES = 0, COCKPIT_OPERATE = 2, COCKPIT_LIFT = 6, COCKPIT_SLIDE = 7, COCKPIT_SPLIT = 8, COCKPIT_PARK = 12;
@@ -82,10 +121,11 @@ public final class NativeChairEntity extends BlockEntity {
     }
     public int armrestMin(int index){return armrest(index).min();}
     public int armrestMax(int index){return armrest(index).max();}
-    public com.vandorlabs.redstone.ChannelList armrestChannels(int index){return armrest(index).getRedstoneChannels();}
+    public ChannelList armrestChannels(int index){return armrest(index).selectedChannels();}
     void armrestsChanged(){
         setChanged();publish();
         if(level!=null)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
+        reconcileCockpitOutput();
     }
     boolean heldForTransfer(){
         return level instanceof ServerLevel server

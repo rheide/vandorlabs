@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
 /** Complete formed observer snapshots share the native formation geometry and keep distinct identities. */
 final class NativeCopyObservers {
     private static final Set<String> CORE = Set.of("id","x","y","z","ObserverKey","ConstructorCoreX","ConstructorCoreZ",
-        "ObserverInverted","ObserverWidth","ObserverRadar","TransmittedChannels","TransmissionRange");
+        "ObserverInverted","ObserverWidth","ObserverRadar","ObserverRedstone","TransmittedChannels","TransmissionRange","RedstoneChannels");
 
     static Set<BlockPos> validate(List<NativeRawCell> cells) {
         var owners = new ArrayList<NativeRawCell>();

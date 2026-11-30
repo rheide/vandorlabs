@@ -109,7 +109,7 @@ public final class InlineTransmitterWidget {
         DialogOverlay.prepare();
         try{if(s!=null)for(Placement p:s.buttons.values())if(p.shown){
             p.range.drawButton(mc,event.getMouseX(),event.getMouseY(),event.getRenderPartialTicks());p.local.drawButton(mc,event.getMouseX(),event.getMouseY(),event.getRenderPartialTicks());p.field.drawTextBox();
-            if(p.field.getVisible())mc.fontRenderer.drawString(gui instanceof GuiCockpit?"Default channels":InlineTransmissionDialog.CHANNEL_LABEL,p.anchor.x,p.field.y+InlineTransmissionDialog.CHANNEL_LABEL_OFFSET,0xdae8f0);
+            if(p.field.getVisible())mc.fontRenderer.drawString(gui instanceof GuiCockpit?com.vandorlabs.ui.CockpitDialogLayout.DEFAULT_CHANNELS_LABEL:InlineTransmissionDialog.CHANNEL_LABEL,p.anchor.x,p.field.y+InlineTransmissionDialog.CHANNEL_LABEL_OFFSET,0xdae8f0);
         }}finally{restore(s);}
     }
 }

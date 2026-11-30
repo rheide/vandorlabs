@@ -11,6 +11,7 @@ public final class CockpitDialogLayout {
     public static final int SURFACE_TAB_Y = 74, CONTENT_Y = 100, DONE_WIDTH = 84, DONE_Y = 26;
     public static final int DISPLAYS = 0, TOUCH = 1, THROTTLE = 2, PILOT = 3, CASING = 4, REDSTONE = 5;
     public static final int ARTWORK = 0, RECEIVE = 1, CONTROLS = 2;
+    public static final String DEFAULT_CHANNELS_LABEL = "Default channels";
     public static int buttonOutline(boolean hovered) { return hovered ? 0xff64879d : 0xff3c5363; }
     public static int buttonBody(boolean hovered) { return hovered ? 0xff344e60 : 0xff243642; }
     public static int buttonText(boolean enabled) { return enabled ? 0xffffff : 0x8b969d; }
@@ -101,10 +102,22 @@ public final class CockpitDialogLayout {
         int x = left + 12, y = top + 76, w = width - 24;
         result.add(0, Kind.FIELD, x, y + 12, w, 18, label, editable);
         result.add(1, Kind.FIELD, x, y + 52, w, 18, channels, editable);
+        result.add(100,Kind.LABEL,x,y,w,8,"Label",true);
+        result.add(101,Kind.LABEL,x,y+40,w,8,"Target channels (blank = shared defaults)",true);
         result.add(42, Kind.BUTTON, x, y + 84, w / 2 - 2, 20, "Low: " + low, editable);
         result.add(43, Kind.BUTTON, x + w / 2 + 2, y + 84, w / 2 - 2, 20, "High: " + high, editable);
         result.add(41, Kind.BUTTON, x, Math.min(y + 106, doneY() - 20), w, 20, operation, editable);
+        if(height>=270)result.add(102,Kind.LABEL,x,top+230,w,8,"Off 0 / Medium "+((low+high+1)/2)+" - four positions",true);
         return result.build();
+    }
+
+    public DialogPage redstone() {
+        return new DialogPage.Builder()
+            .add(90,Kind.BUTTON,InlineTransmissionDialog.x(left,width),top+68,InlineTransmissionDialog.width(width),20,"Transmitter...",true)
+            .add(91,Kind.LABEL,left+12,top+54,width-24,8,"Range for all cockpit controls",true)
+            .add(92,Kind.LABEL,left+12,top+144,width-24,8,"Target channels are edited on each control page.",true)
+            .add(93,Kind.LABEL,left+12,top+156,width-24,8,"Blank targets use the shared channel defaults.",true)
+            .build();
     }
 
     public DialogPage pilot(boolean taxi, int activation, String[] banks) {

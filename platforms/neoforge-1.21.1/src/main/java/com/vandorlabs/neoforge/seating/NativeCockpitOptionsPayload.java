@@ -1,6 +1,7 @@
 package com.vandorlabs.neoforge.seating;
 
 import com.vandorlabs.neoforge.screen.NativeScreenMenu;
+import com.vandorlabs.redstone.ChannelList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -15,7 +16,8 @@ public record NativeCockpitOptionsPayload(BlockPos pos, int window, NativeCockpi
         @Override public NativeCockpitOptionsPayload decode(RegistryFriendlyByteBuf buffer) {
             var pos = buffer.readBlockPos();
             int window = buffer.readVarInt();
-            var options = new NativeCockpitOptions(buffer.readInt(), buffer.readUnsignedShort(), buffer.readUtf(64), buffer.readUtf(64));
+            var options = new NativeCockpitOptions(buffer.readInt(), buffer.readUnsignedShort(), buffer.readUtf(64), buffer.readUtf(64),
+                ChannelList.of(buffer.readVarIntArray(ChannelList.MAX_CHANNELS)), buffer.readBoolean());
             if (buffer.isReadable()) throw new IllegalArgumentException("Trailing cockpit options");
             return new NativeCockpitOptionsPayload(pos, window, options);
         }
@@ -27,6 +29,8 @@ public record NativeCockpitOptionsPayload(BlockPos pos, int window, NativeCockpi
             buffer.writeShort(value.options.range());
             buffer.writeUtf(value.options.leftLabel(), 64);
             buffer.writeUtf(value.options.rightLabel(), 64);
+            buffer.writeVarIntArray(value.options.defaults().toArray());
+            buffer.writeBoolean(value.options.local());
         }
     };
 

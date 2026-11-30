@@ -36,6 +36,25 @@ public final class NativeNavigationClientFixture {
             "configurator opens shared pages and synchronizes receiving channel without resetting map material");
     a.serverLevel().setBlock(ACK.east(6),Blocks.STONE.defaultBlockState(),3);
     System.out.println("[vandorlabs][navigation-client] editor PASS Configurizer/tab/receive/Done");
+   }case 5->{
+    power(a.serverLevel(),DISH);
+    a.connection.teleport(DISH.getX()+.5,DISH.getY(),DISH.getZ()-2.5,0,15);
+    a.serverLevel().setBlock(ACK.east(7),Blocks.STONE.defaultBlockState(),3);
+   }case 6->{
+    var observer=(NativeObserverEntity)a.serverLevel().getBlockEntity(DISH);
+    need(a.containerMenu==a.inventoryMenu&&observer.radar()&&observer.redstoneActivation()&&observer.powered()
+            &&!observer.scanning()&&observer.channels().equals(ChannelList.of(79))
+            &&observer.getRedstoneChannels().equals(ChannelList.of(73)),"connected Observer UI edits independent banks and keeps RF-connected Idle");
+    var saved=observer.saveWithoutMetadata(a.registryAccess());
+    var clone=new NativeObserverEntity(DISH,observer.getBlockState());
+    clone.loadWithComponents(saved,a.registryAccess());
+    need(!clone.inert()&&clone.channels().equals(ChannelList.of(79))&&clone.getRedstoneChannels().equals(ChannelList.of(73)),
+            "Observer separate banks survive loading");
+    saved.remove("RedstoneChannels");
+    clone.loadWithComponents(saved,a.registryAccess());
+    need(!clone.inert()&&clone.getRedstoneChannels().equals(ChannelList.of(79)),"existing Observer serves the implicit receiver");
+    a.serverLevel().setBlock(ACK.east(8),Blocks.STONE.defaultBlockState(),3);
+    System.out.println("[vandorlabs][navigation-client] observer editor PASS RF/scan/Redstone/distinct Rx and Tx/saved and legacy banks");
    }default->throw new IllegalArgumentException();}a.serverLevel().setBlock(ACK.east(operation+1),Blocks.STONE.defaultBlockState(),3);stage++;}
  private static void surface(ServerPlayer actor,NativeNavigationTableEntity table){
   var world=actor.serverLevel();
@@ -54,6 +73,6 @@ public final class NativeNavigationClientFixture {
   need(snapshot.equals(NativeNavigationChip.surface(portable,world)),"portable surface chip codec round trip");
   System.out.println("[vandorlabs][navigation-client] surface PASS shared atlas/module/portable chip tiles="+restored.tileCount());
  }
- @SubscribeEvent public static void logout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e){if(enabled()&&actor==e.getEntity()){need(stage==5,"complete player path");System.out.println("[vandorlabs][navigation-client] logout PASS");}}
+ @SubscribeEvent public static void logout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e){if(enabled()&&actor==e.getEntity()){need(stage==7,"complete player path");System.out.println("[vandorlabs][navigation-client] logout PASS");}}
  private NativeNavigationClientFixture(){}
 }

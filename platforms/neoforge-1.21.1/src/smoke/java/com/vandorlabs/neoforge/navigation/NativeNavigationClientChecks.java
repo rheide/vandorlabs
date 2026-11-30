@@ -38,7 +38,41 @@ public final class NativeNavigationClientChecks {
   need(editor.mouseClicked(done.x+5,done.y+5,0),"close the shared Navigation Table editor with Done");
   mode(4);
   next(12);
- }case 12->{if(!ack(m,6))return;m.level.disconnect();m.disconnect();next(9);}default->{}}
+ }case 12->{if(!ack(m,6))return;mode(5);next(13);}case 13->{
+  var pos=NativeNavigationClientFixture.DISH;
+  if(!ack(m,7)||!m.player.getMainHandItem().is(VandorLabsBootstrap.CONFIGURIZER.get())
+          ||m.player.getInventory().selected!=0||m.gameMode.getPlayerMode()!=GameType.SURVIVAL
+          ||m.player.position().distanceToSqr(pos.getX()+.5,pos.getY(),pos.getZ()-2.5)>.01
+          ||!(m.level.getBlockEntity(pos) instanceof com.vandorlabs.neoforge.navigation.observer.NativeObserverEntity observer)
+          ||!observer.scanning())return;
+  m.gameMode.useItemOn(m.player,InteractionHand.MAIN_HAND,new BlockHitResult(
+          new Vec3(pos.getX()+.5,pos.getY()+.5,pos.getZ()),Direction.NORTH,pos,false));
+  next(14);
+ }case 14->{
+  if(!(m.screen instanceof com.vandorlabs.neoforge.navigation.observer.client.NativeObserverScreen editor))return;
+  var layout=new com.vandorlabs.ui.ProgrammableDialogLayout(editor.width,editor.height);
+  var page=com.vandorlabs.ui.ObserverDialog.page(layout,false,true,false,"71");
+  var radar=page.control(com.vandorlabs.ui.ObserverDialog.SCAN);
+  need(editor.mouseClicked(radar.x+5,radar.y+5,0),"ordinary click sets Observer Idle");
+  editor.mouseReleased(radar.x+5,radar.y+5,0);
+  need(editor.mouseClicked(radar.x+5,radar.y+5,1),"reverse click restores Observer Scanning");
+  var tab=page.control(com.vandorlabs.ui.ObserverDialog.REDSTONE);
+  need(editor.mouseClicked(tab.x+5,tab.y+5,0),"open the shared Observer Redstone tab");
+  editor.mouseReleased(tab.x+5,tab.y+5,0);
+  var fields=editor.children().stream().filter(net.minecraft.client.gui.components.EditBox.class::isInstance)
+          .map(net.minecraft.client.gui.components.EditBox.class::cast).toList();
+  need(fields.size()==2&&fields.getFirst().getValue().equals("71"),"separate receiver and transmitter fields");
+  fields.getFirst().setValue("73");
+  fields.getLast().setValue("79");
+  var activation=com.vandorlabs.ui.ObserverDialog.page(layout,true,true,false,"73")
+          .control(com.vandorlabs.ui.ObserverDialog.ACTIVATION);
+  need(editor.mouseClicked(activation.x+5,activation.y+5,0),"select Observer Redstone activation");
+  editor.mouseReleased(activation.x+5,activation.y+5,0);
+  var done=page.control(com.vandorlabs.ui.ObserverDialog.DONE);
+  need(editor.mouseClicked(done.x+5,done.y+5,0),"close the shared Observer editor with Done");
+  mode(6);
+  next(15);
+ }case 15->{if(!ack(m,8))return;m.level.disconnect();m.disconnect();next(9);}default->{}}
  }
  private static void observeRefinement(NativeNavigationTableEntity table){
   var image=NativeNavigationClient.image(table.getBlockPos(),0);

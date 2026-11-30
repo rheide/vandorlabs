@@ -6,6 +6,7 @@ import com.vandorlabs.neoforge.screen.NativeScreenControls;
 import com.vandorlabs.neoforge.screen.NativeScreenSettings;
 import com.vandorlabs.neoforge.screen.NativeScreenSplitRows;
 import com.vandorlabs.neoforge.seating.NativeCarriedSeat;
+import com.vandorlabs.neoforge.seating.NativeCockpitOptions;
 import com.vandorlabs.neoforge.seating.NativeCockpitTouch;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
@@ -44,15 +45,22 @@ final class NativeVehicleMeters {
         final boolean local, splitMain;
         final Surface[] surfaces;
         final NativeVehicleCockpit cockpit;
+        final ChannelList defaultTargets;
 
-        Panel(BlockPos pos, int offset, int range, boolean local, NativeVehicleCockpit cockpit, boolean splitMain, int slots) {
+        Panel(BlockPos pos, int offset, int range, boolean local, NativeVehicleCockpit cockpit, boolean splitMain, int slots,
+                ChannelList defaultTargets) {
             this.pos = pos;
             this.offset = offset;
             this.range = range;
             this.local = local;
             this.cockpit = cockpit;
             this.splitMain = splitMain;
+            this.defaultTargets = defaultTargets;
             surfaces = new Surface[slots];
+        }
+
+        ChannelList targets(NativeScreenControls.Row row) {
+            return row.channels().isEmpty()?defaultTargets:row.channels();
         }
     }
 
@@ -171,7 +179,7 @@ final class NativeVehicleMeters {
         boolean supportsSplit = NativeScreenSplitRows.supports(family, armHalf);
         var panel = new Panel(pos, slotCount, range, transmission.getBoolean("Local"), null,
                 NativeVehicleStatus.splitPanel(family, frames, armHalf),
-                supportsSplit && NativeScreenSplitRows.hasRows(frames) ? NativeScreenSplitRows.SLOTS : 2);
+                supportsSplit && NativeScreenSplitRows.hasRows(frames) ? NativeScreenSplitRows.SLOTS : 2, ChannelList.EMPTY);
         CompoundTag largest = server ? tag.copy() : null;
         for (int slot = 0; slot < panel.surfaces.length; slot++) {
             boolean half = NativeScreenSplitRows.half(slot);
@@ -189,8 +197,8 @@ final class NativeVehicleMeters {
             panel.surfaces[slot] = surface;
             if (largest != null) {
                 var expanded = largest.getCompound(NativeScreenSplitRows.key(slot));
-                var full = rows.rows().stream().map(row -> !row.status() && !row.pulse() ? latchRow(row, 15) : row).toList();
-                preserveDormantCockpitRows(slot, expanded, new NativeScreenControls(true, rows.title(), full)).write(expanded);
+                var full = rows.rows().stream().map(row -> !row.status() && !row.pulse() ? latchRow(row, row.channels(), 15) : row).toList();
+                new NativeScreenControls(true, rows.title(), full).write(expanded);
                 largest.put(NativeScreenSplitRows.key(slot), expanded);
             }
         }
@@ -200,7 +208,8 @@ final class NativeVehicleMeters {
 
     private void addCockpit(BlockPos pos, BlockState state, CompoundTag tag, boolean server) {
         var cockpit = new NativeVehicleCockpit(state, tag);
-        var panel = new Panel(pos, slotCount, com.vandorlabs.neoforge.seating.NativeCockpitOptions.transmissionRange(tag), false, cockpit, false, NativeVehicleCockpit.FIRST_THROTTLE + cockpit.throttleCount);
+        var panel = new Panel(pos,slotCount,NativeCockpitOptions.transmissionRange(tag),NativeCockpitOptions.transmissionLocal(tag),
+            cockpit,false,NativeVehicleCockpit.FIRST_THROTTLE+cockpit.throttleCount,NativeCockpitOptions.transmissionDefaults(tag));
         var largest = server ? tag.copy() : null;
         for (int slot = 0; slot < panel.surfaces.length; slot++) {
             if (NativeVehicleCockpit.throttle(slot)) {
@@ -208,7 +217,7 @@ final class NativeVehicleMeters {
                 var surface = new Surface("", null);
                 surface.controls.add(new Control(panel, slot, 0, row));
                 panel.surfaces[slot] = surface;
-                if (largest != null) NativeVehicleCockpit.writeThrottle(largest, slot, latchRow(row, 15));
+                if (largest != null) NativeVehicleCockpit.writeThrottle(largest, slot, latchRow(row,panel.targets(row),15));
                 continue;
             }
             if (!NativeCockpitTouch.present(cockpit.splits,slot)) continue;
@@ -225,7 +234,7 @@ final class NativeVehicleMeters {
             if (largest != null) {
                 String key = NativeCockpitTouch.cockpitRowKey(slot);
                 var expanded = largest.getCompound(key);
-                var full = rows.rows().stream().map(row -> !row.status() && !row.pulse() ? latchRow(row, 15) : row).toList();
+                var full = rows.rows().stream().map(row -> !row.status() && !row.pulse() ? latchRow(row,panel.targets(row),15) : row).toList();
                 preserveDormantCockpitRows(slot, expanded, new NativeScreenControls(true, rows.title(), full)).write(expanded);
                 largest.put(key, expanded);
             }
@@ -310,24 +319,25 @@ final class NativeVehicleMeters {
         if (surface == null || click.row < 0 || click.row >= surface.controls.size()) return;
         var control = surface.controls.get(click.row);
         var row = control.row;
-        boolean throttle = panel.cockpit != null && NativeVehicleCockpit.throttle(click.surface);
-        if (row.status() || row.channels().isEmpty() && !throttle) return;
+        var targets=panel.targets(row);
+        if (row.status() || targets.isEmpty() && panel.cockpit==null) return;
         if (row.pulse()) {
             cancelTimer(control);
             replace(control, pulseRow(row, now + PULSE_TICKS));
             schedule(control);
         } else if (row.slider() && click.segment >= 0) {
-            replace(control, latchRow(row, SignalControlData.levelForStep(click.segment, row.min(), row.max())));
+            replace(control, latchRow(row,targets,SignalControlData.levelForStep(click.segment,row.min(),row.max())));
         } else if (!row.slider()) {
-            replace(control, latchRow(row, row.latched().containsAll(row.channels()) ? 0 : 15));
+            boolean on=targets.isEmpty()?row.active():row.latched().containsAll(targets);
+            replace(control,latchRow(row,targets,on?0:15));
         }
     }
 
-    private static NativeScreenControls.Row latchRow(NativeScreenControls.Row row, int next) {
+    private static NativeScreenControls.Row latchRow(NativeScreenControls.Row row,ChannelList targets,int next) {
         var levels = new HashMap<Integer, Integer>();
-        for (int i = 0; i < row.channels().size(); i++) levels.put(row.channels().get(i), next);
+        for (int i=0;i<targets.size();i++) levels.put(targets.get(i),next);
         return new NativeScreenControls.Row(row.label(), row.channels(), row.slider(), false, row.min(), row.max(),
-                row.slider() ? next : 0, levels, next == 0 ? ChannelList.EMPTY : row.channels(), next != 0, 0, false);
+                row.slider()?next:0,levels,next==0?ChannelList.EMPTY:targets,next!=0,0,false);
     }
 
     private static NativeScreenControls.Row pulseRow(NativeScreenControls.Row row, long until) {
@@ -361,9 +371,10 @@ final class NativeVehicleMeters {
 
     private void publish(Control control) {
         var row = control.row;
+        var targets=control.panel.targets(row);
         int display = 0;
-        for (int i = 0; i < row.channels().size(); i++) {
-            int channel = row.channels().get(i);
+        for (int i = 0; i < targets.size(); i++) {
+            int channel = targets.get(i);
             int signal = control.output(channel);
             display = Math.max(display, signal);
             if (signal > 0) channels.computeIfAbsent(channel, unused -> new HashMap<>()).put(control, signal);
@@ -372,7 +383,8 @@ final class NativeVehicleMeters {
                 if (owners != null && owners.remove(control) != null && owners.isEmpty()) channels.remove(channel);
             }
         }
-        if (control.panel.cockpit != null && NativeVehicleCockpit.throttle(control.surface)) display = row.level();
+        if(control.panel.cockpit!=null&&(targets.isEmpty()||NativeVehicleCockpit.throttle(control.surface)))
+            display=row.slider()?row.level():row.pulse()?row.pulseUntil()>0?15:0:row.active()?15:0;
         presentation(control, display);
         if (!control.panel.local) return;
         int output = 0;
@@ -412,7 +424,7 @@ final class NativeVehicleMeters {
             for (int i = 0; i < count; i++) {
                 var input = inputs.get(cursor++);
                 if (cursor == inputs.size()) cursor = 0;
-                presentation(input, resources.channelLevel(craft, input.panel.pos, input.row.channels()));
+                presentation(input, resources.channelLevel(craft, input.panel.pos, input.panel.targets(input.row)));
             }
         }
         boolean dirty = presentationDirty;

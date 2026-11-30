@@ -180,7 +180,6 @@ public final class NativeCockpitFrameClient {
                 choose(editor,"Redstone controls",NativeCockpitSurfaceEdit.REDSTONE);
                 control(editor,NativeCockpitScreen.ADD_ROW,0);
                 editor.labelField().setValue("Lower half");
-                editor.channelField().setValue(Integer.toString(SPLIT_CHANNEL));
                 selectSurface(editor,0,CockpitDialogLayout.CONTROLS);
                 for(int row=0;row<3;row++)control(editor,NativeCockpitScreen.ADD_ROW,0);
                 check(!editor.button(NativeCockpitScreen.ADD_ROW).active,"authored three-row touch capacity");
@@ -192,6 +191,20 @@ public final class NativeCockpitFrameClient {
                 check(!editor.button(NativeCockpitScreen.ADD_ROW).active,"six center rows");
                 editor.labelField().setValue("Last");
                 editor.channelField().setValue(Integer.toString(CENTER_CHANNEL));
+                selectSurface(editor,1,CockpitDialogLayout.ARTWORK);
+                control(editor,35,0);
+                control(editor,402,0);
+                control(editor,NativeCockpitScreen.REMOVE_ROW,0);
+                stage=82;
+            }
+            case 82 -> {
+                if(!(game.screen instanceof NativeCockpitScreen editor)
+                    ||owner.cockpitTouch().dormantRows(1).size()!=3||owner.cockpitTouch().controls(1).rows().size()!=2)return;
+                check(owner.cockpitTouch().dormantRows(1).getLast().label().equals("Last"),
+                    "deleting a visible row preserves the original hidden full-height rows");
+                control(editor,NativeCockpitScreen.ADD_ROW,0);
+                selectSurface(editor,1,CockpitDialogLayout.ARTWORK);
+                control(editor,35,0);
                 selectSurface(editor,2,CockpitDialogLayout.ARTWORK);
                 choose(editor,"Black",NativeCockpitSurfaceEdit.BLACK);
                 control(editor,401,0);
@@ -206,6 +219,14 @@ public final class NativeCockpitFrameClient {
                 control(editor,NativeCockpitScreen.ROW_KIND,1);
                 check(editor.button(NativeCockpitScreen.ROW_KIND).getMessage().getString().equals("Control: Channel status"),
                     "reverse cycle reaches the read-only meter");
+                control(editor,205,0);
+                var transmission=editor.transmitter();
+                transmission.channelField().setValue(Integer.toString(SPLIT_CHANNEL));
+                var range=transmission.rangeControl();
+                editor.mouseClicked(range.getX()+range.getWidth()*.5,range.getY()+3,0);
+                editor.mouseReleased(range.getX()+range.getWidth()*.5,range.getY()+3,0);
+                var local=transmission.localControl();
+                editor.mouseClicked(local.getX()+3,local.getY()+3,1);
                 control(editor,NativeCockpitScreen.DONE,0);
                 select(game,3);
                 wait=ticks;stage=22;
@@ -342,6 +363,30 @@ public final class NativeCockpitFrameClient {
             }
             case 59 -> {
                 if(screenshot!=null)return;
+                var face=owner.cockpitTouch().surface(Direction.NORTH,NativeCockpitTouch.bottomSurface(3),0);
+                aim(game,Vec3.atLowerCornerOf(ROOT).add(face.topLeft()).add(face.right().scale(.5)).add(face.down().scale(.5)));
+                wait=ticks;stage=79;
+            }
+            case 79 -> {
+                if(ticks<wait+8)return;
+                var eye=player.getEyePosition();
+                var end=eye.add(player.getViewVector(1).scale(player.blockInteractionRange()));
+                var hit=game.level.clip(new ClipContext(eye,end,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,player));
+                var panel=owner.cockpitTouch().pick(hit.getBlockPos(),eye,end);
+                check(panel!=null&&panel.slot()==NativeCockpitTouch.bottomSurface(3)&&panel.row()==0,"seated click resolves to the lower split monitor");
+                game.gameMode.useItemOn(player,InteractionHand.MAIN_HAND,hit);
+                stage++;
+            }
+            case 80 -> {
+                if(!owner.cockpitTouch().controls(NativeCockpitTouch.bottomSurface(3)).rows().getFirst().active(game.level.getGameTime()))return;
+                var eye=player.getEyePosition();
+                var end=eye.add(player.getViewVector(1).scale(player.blockInteractionRange()));
+                var hit=game.level.clip(new ClipContext(eye,end,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,player));
+                game.gameMode.useItemOn(player,InteractionHand.MAIN_HAND,hit);
+                stage++;
+            }
+            case 81 -> {
+                if(owner.cockpitTouch().controls(NativeCockpitTouch.bottomSurface(3)).rows().getFirst().active(game.level.getGameTime()))return;
                 var face=NativeCockpitTouch.face(Direction.NORTH,2,0);
                 aim(game,Vec3.atLowerCornerOf(ROOT).add(face.topLeft()).add(face.right().scale(.5)).add(face.down().scale(.5)));
                 wait=ticks;stage=67;
@@ -372,7 +417,7 @@ public final class NativeCockpitFrameClient {
             }
             case 61 -> {
                 if(owner.armrestLevel(NativeCockpitThrottle.LEFT)!=5)return;
-                check(owner.armrestLevel(NativeCockpitThrottle.RIGHT)==0,"physical Cockpit detents are independent");
+                check(owner.armrestLevel(NativeCockpitThrottle.RIGHT)==5,"unassigned throttles receive their shared default channel");
                 select(game,2);
                 aimThrottle(game,owner);
                 wait=ticks;stage++;

@@ -79,10 +79,11 @@ final class NativeVehicleCockpit {
         int level = Math.clamp(data.getInt("Level"), 0, 15);
         var channels = data.contains("RedstoneChannels", Tag.TAG_INT_ARRAY)
                 ? ChannelList.of(data.getIntArray("RedstoneChannels")) : ChannelList.of(data.getInt("Channel"));
+        var targets=channels.isEmpty()?com.vandorlabs.neoforge.seating.NativeCockpitOptions.transmissionDefaults(tag):channels;
         var levels = new HashMap<Integer, Integer>();
-        int[] keys = data.contains("LevelChannels", Tag.TAG_INT_ARRAY) ? data.getIntArray("LevelChannels") : channels.toArray();
+        int[] keys = data.contains("LevelChannels", Tag.TAG_INT_ARRAY) ? data.getIntArray("LevelChannels") : targets.toArray();
         int[] values = data.getIntArray("Levels");
-        for (int i = 0; i < keys.length; i++) if (channels.contains(keys[i])) {
+        for (int i = 0; i < keys.length; i++) if (targets.contains(keys[i])) {
             levels.put(keys[i], i < values.length ? Math.clamp(values[i], 0, 15) : level);
         }
         return new NativeScreenControls.Row("", channels, true, false, min, max, level, levels, ChannelList.EMPTY, false, 0);
@@ -98,10 +99,10 @@ final class NativeVehicleCockpit {
         data.putInt("Min", row.min());
         data.putInt("Max", row.max());
         data.putInt("Level", row.level());
-        int[] channels = row.channels().toArray();
+        int[] channels = (row.channels().isEmpty()?com.vandorlabs.neoforge.seating.NativeCockpitOptions.transmissionDefaults(tag):row.channels()).toArray();
         int[] values = new int[channels.length];
         for (int i = 0; i < channels.length; i++) values[i] = row.latchedLevel(channels[i]);
-        data.putIntArray("RedstoneChannels", channels);
+        data.putIntArray("RedstoneChannels",row.channels().toArray());
         data.putIntArray("LevelChannels", channels);
         data.putIntArray("Levels", values);
         if (index == controls.size()) controls.add(data);

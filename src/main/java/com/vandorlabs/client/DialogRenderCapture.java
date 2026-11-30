@@ -17,7 +17,10 @@ final class DialogRenderCapture {
         try(TurntableRenderState saved=new TurntableRenderState()){
             frame.bindFramebuffer(true);GlStateManager.loadIdentity();GlStateManager.depthMask(true);GlStateManager.clearColor(0,0,0,1);GlStateManager.clear(16640);
             GlStateManager.setActiveTexture(net.minecraft.client.renderer.OpenGlHelper.defaultTexUnit);GlStateManager.enableTexture2D();GlStateManager.disableLighting();GlStateManager.disableDepth();GlStateManager.disableCull();GlStateManager.disableBlend();GlStateManager.enableAlpha();GlStateManager.alphaFunc(GL11.GL_GREATER,.1F);GlStateManager.color(1,1,1,1);mc.entityRenderer.disableLightmap();
-            gui.drawScreen(-1,-1,0);GL11.glFinish();return ScreenShotHelper.createScreenshot(width,height,frame);
+            if(gui instanceof GuiCockpit)InlineTransmitterWidget.beforeDraw(new net.minecraftforge.client.event.GuiScreenEvent.DrawScreenEvent.Pre(gui,-1,-1,0));
+            gui.drawScreen(-1,-1,0);
+            if(gui instanceof GuiCockpit)InlineTransmitterWidget.afterDraw(new net.minecraftforge.client.event.GuiScreenEvent.DrawScreenEvent.Post(gui,-1,-1,0));
+            GL11.glFinish();return ScreenShotHelper.createScreenshot(width,height,frame);
         }finally{
             GlStateManager.popMatrix();GlStateManager.matrixMode(GL11.GL_PROJECTION);GlStateManager.popMatrix();GlStateManager.matrixMode(GL11.GL_MODELVIEW);frame.deleteFramebuffer();mc.getFramebuffer().bindFramebuffer(true);
         }

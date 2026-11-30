@@ -4,6 +4,7 @@ import com.vandorlabs.ui.DialogControl;
 import com.vandorlabs.ui.DialogPage;
 import com.vandorlabs.ui.DriveDialog;
 import com.vandorlabs.ui.NavigationTableDialog;
+import com.vandorlabs.ui.ObserverDialog;
 import com.vandorlabs.container.ContainerTokenSlot;
 import com.vandorlabs.drives.DriveSettings;
 import com.vandorlabs.navigation.NavigationScreenSettings;
@@ -36,19 +37,21 @@ public class GuiNavigationTable extends GuiMaterialPicker {
         if(maxwell && inventorySlots instanceof com.vandorlabs.container.ContainerMaxwellDrive){
             bindMaxwell(text);return;
         }
-        if(tile instanceof TileEntityNavigationTable){bindNavigationTable(text);return;}
-        textures=observer||choices.length==0||enginePane()||redstonePane()?null:HousingTextureList.forDisplay(panel.listX,panel.top+58,panel.listWidth,texture,(panel.height-72)/12,tile.nativeArtwork()).keepView(textures).custom(value->{choose(value);save();});
-        for(int i=0;i<=redstoneTab();i++){GuiButton tab=panel.fullTab(20+i,i,redstoneTab()+1,i==redstoneTab()?"Redstone":observer?"Observer":i==choices.length?"Engine":tile.surfaceLabel(i));tab.enabled=i!=surface;buttonList.add(tab);}
-        int[] controls=observer&&!redstonePane()?new int[0]:redstonePane()?(maxwell?new int[]{1,9}:drive?new int[]{1,16,9}:new int[]{1}):enginePane()?(maxwell&&inventorySlots instanceof com.vandorlabs.container.ContainerMaxwellDrive?new int[]{94,95,99,96,97,98,93}:new int[0]):new int[]{3,4};
+        if(observer||tile instanceof TileEntityNavigationTable){
+            bindNavigationPage(observer?ObserverDialog.page(panel.shared(),redstonePane(),observerScanEnabled,redstone,text)
+                    :NavigationTableDialog.page(panel.shared(),redstonePane(),text,true,animated,speed),text);
+            return;
+        }
+        textures=choices.length==0||enginePane()||redstonePane()?null:HousingTextureList.forDisplay(panel.listX,panel.top+58,panel.listWidth,texture,(panel.height-72)/12,tile.nativeArtwork()).keepView(textures).custom(value->{choose(value);save();});
+        for(int i=0;i<=redstoneTab();i++){GuiButton tab=panel.fullTab(20+i,i,redstoneTab()+1,i==redstoneTab()?"Redstone":i==choices.length?"Engine":tile.surfaceLabel(i));tab.enabled=i!=surface;buttonList.add(tab);}
+        int[] controls=redstonePane()?(maxwell?new int[]{1,9}:drive?new int[]{1,16,9}:new int[]{1}):enginePane()?(maxwell&&inventorySlots instanceof com.vandorlabs.container.ContainerMaxwellDrive?new int[]{94,95,99,96,97,98,93}:new int[0]):new int[]{3,4};
         for(int id:controls){GuiButton button=redstonePane()?new net.minecraftforge.fml.client.config.GuiButtonExt(id,guiLeft+12,guiTop+controlY(id),xSize-24,20,""):panel.control(id,controlY(id),"");
             if(id==95||id==99){int half=button.width/2;if(id==99)button.x+=half+1;button.width=half-1;}
             if(id>=96&&id<=98)button=soundSlider(id,button);if(id==1||id==16)button=RedstoneActivationButton.from(button,id==16?"Engine":"Activation",id==16?(engine.inverted?2:1):activation());button.height=com.vandorlabs.ui.DriveDialog.height(panel.height);buttonList.add(button);}
-        if(redstonePane()&&observer)buttonList.add(new net.minecraftforge.fml.client.config.GuiButtonExt(90,guiLeft+12,guiTop+126,xSize-24,20,"Transmitter..."));
-        if(observer&&!redstonePane())buttonList.add(new net.minecraftforge.fml.client.config.GuiButtonExt(92,guiLeft+12,guiTop+62,xSize-24,20,""));
         channels=new GuiTextField(6,fontRenderer,guiLeft+12,panel.top+channelY(),xSize-24,18);ChannelFields.configure(channels);channels.setText(text);channels.setVisible(redstonePane());channels.setFocused(false);buttonList.add(panel.done(7));labels();
     }
-    private void bindNavigationTable(String draft){
-        navigationPage=NavigationTableDialog.page(panel.shared(),redstonePane(),draft,true,animated,speed);
+    private void bindNavigationPage(DialogPage page,String draft){
+        navigationPage=page;
         if(channels==null){channels=new GuiTextField(NavigationTableDialog.RECEIVING,fontRenderer,0,0,0,0);ChannelFields.configure(channels);}
         channels.setText(draft);channels.setVisible(false);channels.setFocused(false);
         HousingTextureList previous=textures;
@@ -103,7 +106,7 @@ public class GuiNavigationTable extends GuiMaterialPicker {
     int filterY(){return panel.height<280?184:210;}
     private void labels(){
         if(maxwellPage!=null){initGui();return;}
-        for(GuiButton b:buttonList)switch(b.id){case 92:b.displayString=observerScanEnabled?"Mode: Scanning":"Mode: Idle";break;case 1:
+        for(GuiButton b:buttonList)switch(b.id){case 92:b.displayString=ObserverDialog.scanLabel(observerScanEnabled);break;case 1:
             RedstoneActivationButton activation=(RedstoneActivationButton)b;
             if(maxwell)activation.setMode(activation(),"Disabled");
             else activation.setMode(activation());
@@ -146,9 +149,10 @@ public class GuiNavigationTable extends GuiMaterialPicker {
     }
     @Override protected void drawGuiContainerBackgroundLayer(float partial,int x,int y){drawRect(guiLeft,guiTop,guiLeft+xSize,guiTop+ySize,0xff19232c);drawRect(guiLeft,guiTop,guiLeft+xSize,guiTop+26,0xff304858);DialogHeader.logo(guiLeft,guiTop,xSize,26);if(textures!=null)textures.draw(fontRenderer,x,y);else if(observer&&!redstonePane()){
             TileEntityConstructor observer=(TileEntityConstructor)tile;
-            int statusY=guiTop+100;
-            if(observer.observerPowered())fontRenderer.drawString("RF connected · "+(observer.activity()==2?"Scanning":"Idle"),guiLeft+12,statusY,0xabcfe8);
-            else for(String line:new String[]{"Silent dish awaits","Bring power beneath its base","Maps wake with the dawn"}){fontRenderer.drawString(line,guiLeft+12,statusY,0xffbf83);statusY+=12;}
+            DialogControl status=navigationPage.control(ObserverDialog.STATUS);
+            int statusY=status.y;
+            if(observer.observerPowered())fontRenderer.drawString(ObserverDialog.powerLabel(observer.activity()==2),status.x,statusY,0xabcfe8);
+            else for(String line:ObserverDialog.UNPOWERED){fontRenderer.drawString(line,status.x,statusY,0xffbf83);statusY+=12;}
         }else if(!enginePane()&&!redstonePane())fontRenderer.drawString("No screen surfaces",panel.listX,panel.top+38,0xabcfe8);}
     @Override protected void drawGuiContainerForegroundLayer(int x,int y){fontRenderer.drawString(tile.getBlockType().getLocalizedName(),12,10,0xffffff);if(maxwellPage!=null){
         TileEntityConstructor drive=(TileEntityConstructor)tile;
@@ -158,8 +162,15 @@ public class GuiNavigationTable extends GuiMaterialPicker {
             fontRenderer.drawSplitString(text,c.x-guiLeft,c.y-guiTop,c.width,c.id==DriveDialog.RECEIVE_LABEL?0xffffff:0xabcfe8);
         }
         return;
-    }if(navigationPage!=null){for(DialogControl control:navigationPage.controls())if(control.kind==DialogControl.Kind.LABEL)fontRenderer.drawString(control.label,control.x-guiLeft,control.y-guiTop,0xffffff);return;}
-    if(redstonePane()){fontRenderer.drawString("Receive channels",12,channelLabelY(),0xffffff);}if(observer&&!redstonePane())fontRenderer.drawString("Scanning radius: "+com.vandorlabs.navigation.NavigationSources.radius((TileEntityConstructor)tile)+" blocks",12,150,0xabcfe8);if(enginePane()){if(maxwell){
+    }if(navigationPage!=null){
+        for(DialogControl control:navigationPage.controls())if(control.kind==DialogControl.Kind.LABEL&&control.id!=ObserverDialog.STATUS){
+            boolean radius=observer&&control.id==ObserverDialog.RADIUS;
+            String label=radius?ObserverDialog.radiusLabel(com.vandorlabs.navigation.NavigationSources.radius((TileEntityConstructor)tile)):control.label;
+            fontRenderer.drawString(label,control.x-guiLeft,control.y-guiTop,radius?0xabcfe8:0xffffff);
+        }
+        return;
+    }
+    if(redstonePane()){fontRenderer.drawString("Receive channels",12,channelLabelY(),0xffffff);}if(enginePane()){if(maxwell){
             TileEntityConstructor engine=(TileEntityConstructor)tile;
             fontRenderer.drawString("Fuel  "+engine.maxwellFuel()+" / "+engine.maxwellCapacity()+" mB",12,93,0xabcfe8);
             fontRenderer.drawString(engine.maxwellActiveLevel()==15?"Afterburner":engine.maxwellActiveLevel()>0?"Burning":"Idle",12,110,0xabcfe8);

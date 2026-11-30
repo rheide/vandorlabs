@@ -3,6 +3,7 @@ package com.vandorlabs.neoforge.copier;
 import com.vandorlabs.copier.core.CopyChannelFields;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
 import com.vandorlabs.neoforge.seating.NativeCarriedSeat;
+import com.vandorlabs.neoforge.seating.NativeCockpitOptions;
 import com.vandorlabs.neoforge.seating.NativeCockpitTouch;
 import com.vandorlabs.redstone.ChannelRange;
 import java.util.List;
@@ -13,7 +14,9 @@ final class NativeCopyChannels {
     static NativeRawCell increment(NativeRawCell source,int delta){ChannelRange.requireIncrement(delta);if(delta==0||!source.hasTile()||!net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(source.state.getBlock()).getNamespace().equals("vandorlabs"))return source;var raw=source.tile();tile(raw,delta,0);
         if (NativeCarriedSeat.pilot(source.state))
             NativeCockpitTouch.shiftCopiedChannels(raw, NativeCarriedSeat.cockpit(source.state), delta);
-        if (source.state.getBlock() instanceof com.vandorlabs.neoforge.screen.NativeScreenBlock) {
+        if (NativeCarriedSeat.cockpit(source.state) && raw.contains(NativeCockpitOptions.DEFAULTS, Tag.TAG_INT_ARRAY))
+            shiftBank(raw,NativeCockpitOptions.DEFAULTS,delta);
+        if (NativeCarriedSeat.cockpit(source.state) || source.state.getBlock() instanceof com.vandorlabs.neoforge.screen.NativeScreenBlock) {
             var bank = raw.getCompound("ForgeData").getCompound(com.vandorlabs.redstone.TransmissionSettings.SETTINGS).getCompound("main");
             if (bank.contains("Channels",Tag.TAG_INT_ARRAY)) shiftBank(bank,"Channels",delta);
         }

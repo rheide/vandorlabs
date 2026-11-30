@@ -54,6 +54,7 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
     private final NativeScreenControlService service;
     private final Surface[] surfaces;
     private final NativeScreenControls[] data;
+    private final NativeScreenControls[] dormant = new NativeScreenControls[3];
     private final Receiver[] receivers;
     private final NativeCockpitSurfaceEdit[] settings;
     private boolean loaded;
@@ -117,6 +118,11 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
         return limit == rows.rows().size() ? rows : new NativeScreenControls(rows.enabled(),rows.title(),rows.rows().subList(0,limit));
     }
 
+    public List<NativeScreenControls.Row> dormantRows(int slot) {
+        if(slot<1||slot>3||dormant[slot-1]==null)return List.of();
+        return dormant[slot-1].rows();
+    }
+
     boolean toggleSplit(int top) {
         if (surfaces != COCKPIT || top < 1 || top > 3 || !(owner.getLevel() instanceof ServerLevel world)
                 || !NativeRedstoneChannels.open(world) || !isChannelMemberActive() || service.editing()) return false;
@@ -124,6 +130,8 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
         NativeRedstoneChannels.batch(world, () -> {
             NativeRedstoneChannels.unregister(receivers[bottom]);
             splits ^= 1 << (top - 1);
+            if (splitsSurface(top)) separateRows(top);
+            else restoreRows(top);
             service.savedChanged();
             if (present(bottom)) NativeRedstoneChannels.queueRegistration(receivers[bottom]);
         });
@@ -131,8 +139,30 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
         publish();
         return true;
     }
+
+    private void separateRows(int slot){
+        var bank=data[slot];
+        if(bank.rows().size()<=3)return;
+        dormant[slot-1]=new NativeScreenControls(false,bank.title(),bank.rows().subList(3,bank.rows().size()));
+        data[slot]=new NativeScreenControls(bank.enabled(),bank.title(),bank.rows().subList(0,3));
+    }
+
+    private void restoreRows(int slot){
+        var hidden=dormant[slot-1];
+        if(hidden==null)return;
+        var bank=data[slot];
+        var all=new java.util.ArrayList<>(bank.rows());
+        all.addAll(hidden.rows());
+        data[slot]=new NativeScreenControls(bank.enabled(),bank.title(),all);
+        dormant[slot-1]=null;
+    }
+
+    private static String dormantKey(int slot){return "CockpitDormantRows"+slot;}
     @Override public boolean supportsRowSlot(int slot){return slot>=0&&slot<surfaces.length;}
     @Override public int rowTransmissionRange(){return owner.kind() == NativeSeatKind.COCKPIT ? owner.cockpitOptions().range() : TransmissionSettings.DEFAULT_RANGE;}
+    @Override public ChannelList rowChannels(ChannelList selected){return owner.controlTargets(selected);}
+    @Override public boolean unwiredRows(){return owner.kind()==NativeSeatKind.COCKPIT;}
+    @Override public void reconcileControlOutput(){owner.reconcileCockpitOutput();}
     @Override public BlockEntity channelBlockEntity(){return owner;}
     @Override public ChannelList getRedstoneChannels(){return ChannelList.EMPTY;}
     @Override public void setChannelLevel(int ignored){}
@@ -145,8 +175,25 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
     }
 
     private void publish(){
-        if(owner.getLevel() instanceof ServerLevel)
+        if(owner.getLevel() instanceof ServerLevel){
             owner.getLevel().sendBlockUpdated(owner.getBlockPos(),owner.getBlockState(),owner.getBlockState(),2);
+            owner.reconcileCockpitOutput();
+        }
+    }
+
+    void transmissionChanged(){service.savedChanged();}
+
+    int localOutput(long now){
+        int result=0;
+        for(int slot=0;slot<surfaces.length;slot++){
+            if(!present(slot)||!redstone(slot)||!active(slot))continue;
+            var rows=data[slot].rows();
+            for(int index=0;index<Math.min(rows.size(),editorCapacity(slot));index++){
+                var row=rows.get(index);
+                if(!row.status())result=Math.max(result,row.slider()?row.level():row.active(now)?15:0);
+            }
+        }
+        return result;
     }
 
     void finishLoading(){
@@ -190,9 +237,17 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
                 com.vandorlabs.copier.core.CopyChannelFields.shiftBank(
                         new com.vandorlabs.neoforge.ModernHousingTags(raw.getCompound(configKey)), "Channels", delta);
             String rowKey = cockpit ? cockpitRowKey(slot) : "NativeSeatRows_" + faces[slot].id;
-            for (var row : raw.getCompound(rowKey).getList("Rows", Tag.TAG_COMPOUND))
-                com.vandorlabs.copier.core.CopyChannelFields.shift(
-                        new com.vandorlabs.neoforge.ModernHousingTags((CompoundTag)row), delta);
+            shiftRowChannels(raw.getCompound(rowKey),delta);
+            if(cockpit&&slot>=1&&slot<=3)shiftRowChannels(raw.getCompound(dormantKey(slot)),delta);
+        }
+    }
+
+    private static void shiftRowChannels(CompoundTag bank,int delta){
+        for(var row:bank.getList("Rows",Tag.TAG_COMPOUND)){
+            var fields=new com.vandorlabs.neoforge.ModernHousingTags((CompoundTag)row);
+            com.vandorlabs.copier.core.CopyChannelFields.shift(fields,delta);
+            com.vandorlabs.copier.core.CopyChannelFields.shiftBank(fields,"LevelChannels",delta);
+            com.vandorlabs.copier.core.CopyChannelFields.shiftBank(fields,"LatchedChannels",delta);
         }
     }
 
@@ -236,6 +291,7 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
             if (surfaces == COCKPIT) {
                 if (tag.contains(SPLIT) && (!tag.contains(SPLIT,Tag.TAG_INT) || tag.getInt(SPLIT) != splitFlags(tag))) return false;
                 splits = splitFlags(tag);
+                java.util.Arrays.fill(dormant,null);
             }
             for(int slot=0;slot<surfaces.length;slot++){
                 settings[slot]=defaults(slot);
@@ -265,6 +321,15 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
                 var bank=NativeScreenControls.read(raw,rowCapacity(slot));
                 data[slot]=new NativeScreenControls(redstone(slot),bank.title(),bank.rows());
             }
+            if(surfaces==COCKPIT)for(int slot=1;slot<=3;slot++){
+                String key=dormantKey(slot);
+                if(tag.contains(key)){
+                    var hidden=tag.getCompound(key);
+                    if(!splitsSurface(slot)||data[slot].rows().size()>3||!tag.contains(key,Tag.TAG_COMPOUND)
+                        ||hidden.getList("Rows",Tag.TAG_COMPOUND).size()>3||!NativeScreenControls.validConfiguration(hidden))return false;
+                    dormant[slot-1]=NativeScreenControls.read(hidden,3);
+                }else if(splitsSurface(slot))separateRows(slot);
+            }
         }catch(IllegalArgumentException malformed){return false;}
         if(!fromClientUpdate)service.savedChanged();
         return true;
@@ -274,6 +339,16 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
         if (surfaces == COCKPIT) {
             if (splits != 0) tag.putInt(SPLIT, splits);
             else tag.remove(SPLIT);
+            for(int slot=1;slot<=3;slot++){
+                var hidden=dormant[slot-1];
+                if(hidden==null)tag.remove(dormantKey(slot));
+                else if(item)tag.put(dormantKey(slot),hidden.configuration());
+                else{
+                    var saved=tag.getCompound(dormantKey(slot)).copy();
+                    hidden.write(saved);
+                    tag.put(dormantKey(slot),saved);
+                }
+            }
         }
         for(int slot=0;slot<surfaces.length;slot++){
             var config=settings[slot];
@@ -303,19 +378,12 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
     public boolean configure(int slot,NativeScreenRowEdit edit){
         finishLoading();
         if (!supportsRowSlot(slot) || !present(slot) || edit.rows().size() > editorCapacity(slot)) return false;
-        if (slot < AUTHORED_SURFACES && splitsSurface(slot) && data[slot].rows().size() > 3) {
-            var complete = new java.util.ArrayList<>(edit.rows());
-            // Preserve all authored extras when the monitor returns to its full-height layout.
-            var before = data[slot].rows();
-            while (complete.size() < 3) complete.add(new NativeScreenRowEdit.Row("",ChannelList.EMPTY,false,false,5,15));
-            for (int row = 3; row < before.size(); row++) {
-                var previous = before.get(row);
-                complete.add(new NativeScreenRowEdit.Row(previous.label(),previous.channels(),previous.slider(),
-                    previous.pulse(),previous.min(),previous.max(),previous.status()));
-            }
-            edit = new NativeScreenRowEdit(edit.title(),complete);
-        }
-        return service.configure(slot,edit,redstone(slot));
+        var previous=settings[slot];
+        if(surfaces==COCKPIT)settings[slot]=new NativeCockpitSurfaceEdit(NativeCockpitSurfaceEdit.REDSTONE,
+            previous.playback(),previous.speed(),previous.activation(),previous.channels());
+        if(service.configure(slot,edit,redstone(slot)))return true;
+        settings[slot]=previous;
+        return false;
     }
     public boolean configure(int slot,NativeCockpitSurfaceEdit edit){
         finishLoading();

@@ -70,6 +70,9 @@ public final class NativeInlineTransmissionWidget {
         if(key==257||key==335||key==256){flush();channels.setFocused(false);return key!=256;}return false;
     }
     public void renderLabels(GuiGraphics graphics,Font font){
-        graphics.drawString(font,InlineTransmissionDialog.CHANNEL_LABEL,x,y+channelRow()+InlineTransmissionDialog.CHANNEL_LABEL_OFFSET,0xDAE8F0,false);
+        renderLabels(graphics,font,InlineTransmissionDialog.CHANNEL_LABEL);
+    }
+    public void renderLabels(GuiGraphics graphics,Font font,String caption){
+        graphics.drawString(font,caption,x,y+channelRow()+InlineTransmissionDialog.CHANNEL_LABEL_OFFSET,0xDAE8F0,false);
     }
 }

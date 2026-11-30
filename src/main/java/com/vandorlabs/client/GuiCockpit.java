@@ -23,6 +23,7 @@ public final class GuiCockpit extends GuiMaterialPicker {
     @Override protected HousingTextureList materialPicker(){return textures;}
     private int page;
     private boolean redstonePage;
+    private final java.util.List<DialogControl> captions=new ArrayList<>();
     private int category(){if(redstonePage)return 5;if(pilotPage())return 3;if(sidePage())return 4;int d=displayIndex();return d<tile.displays.size()?("touch".equals(tile.displays.get(d).role)?1:0):2;}
     private java.util.List<Integer> categoryPages(int category){java.util.List<Integer> values=new ArrayList<>();for(int i=0;i<pages();i++){int old=page;boolean red=redstonePage;page=i;redstonePage=false;if(category()==category&&(controlIndex()<0||!tile.controls.get(controlIndex()).id.contains("/")))values.add(i);page=old;redstonePage=red;}return values;}
     private boolean seating(){return tile.data().seat!=null;}
@@ -33,7 +34,7 @@ public final class GuiCockpit extends GuiMaterialPicker {
     private int pages(){return (seating()?1:0)+1+tile.displays.size()+tile.controls.size();}
     public GuiCockpit(ContainerCockpit container){super(container);cockpit=container;tile=container.tile;page=0;for(int category=0;category<5;category++){java.util.List<Integer> candidates=categoryPages(category);if(!candidates.isEmpty()){page=candidates.get(0);break;}}xSize=CockpitDialogLayout.WIDTH;ySize=CockpitDialogLayout.HEIGHT;}
     @Override public void initGui(){
-        CockpitDialogLayout layout=new CockpitDialogLayout(width,height);xSize=layout.width;ySize=layout.height;super.initGui();buttonList.clear();fields.clear();textures=null;receiverPane=null;rowsPane=null;org.lwjgl.input.Keyboard.enableRepeatEvents(true);
+        CockpitDialogLayout layout=new CockpitDialogLayout(width,height);xSize=layout.width;ySize=layout.height;super.initGui();buttonList.clear();fields.clear();captions.clear();textures=null;receiverPane=null;rowsPane=null;org.lwjgl.input.Keyboard.enableRepeatEvents(true);
         int selected=category();
         for(DialogControl option:layout.categories(selected,i->i==5||!categoryPages(i).isEmpty(),fontRenderer::getStringWidth).controls()) widget(option);
         java.util.List<Integer> children=categoryPages(selected);int[] ids=new int[children.size()];String[] captions=new String[ids.length];
@@ -41,14 +42,14 @@ public final class GuiCockpit extends GuiMaterialPicker {
         for(DialogControl option:layout.children(ids,captions,page).controls())widget(option);
         widget(layout.done());
         int d=displayIndex(),c=controlIndex(),x=guiLeft+12,y=guiTop+76,w=xSize-24;
-        if(redstonePage){buttonList.add(new CockpitButton(90,x,guiTop+68,Math.min(240,w),20,"Transmitter..."));
+        if(redstonePage){for(DialogControl option:layout.redstone().controls())widget(option);
         }else if(pilotPage()){
             String[] banks=new String[4];banks[0]=ChannelFields.text(tile.getRedstoneChannels());
             for(int i=0;i<3;i++)banks[i+1]=ChannelFields.text(tile.modeChannels(i));
             for(DialogControl option:layout.pilot(tile.isTaxiMode(),tile.getRedstoneMode(),banks).controls()){
                 if(option.id==11)buttonList.add(new RedstoneActivationButton(option.id,option.x,option.y,option.width,tile.getRedstoneMode()));
                 else if(option.kind==DialogControl.Kind.FIELD)text(option.id,option.x,option.y,option.width,option.label);
-                else if(option.kind==DialogControl.Kind.BUTTON)widget(option);
+                else widget(option);
             }
         }else if(sidePage()){
             for(DialogControl option:layout.casing(tile.design().equals("cockpit"),tile.throttleCount(),
@@ -91,6 +92,7 @@ public final class GuiCockpit extends GuiMaterialPicker {
         }
     }
     private void widget(DialogControl option){
+        if(option.kind==DialogControl.Kind.LABEL){captions.add(option);return;}
         GuiButton button=option.tab?new DialogTabButton(option.id,option.x,option.y,option.width,option.height,
                 fontRenderer.trimStringToWidth(option.label,option.width-5)):
                 new CockpitButton(option.id,option.x,option.y,option.width,option.height,option.label);
@@ -153,10 +155,11 @@ public final class GuiCockpit extends GuiMaterialPicker {
     @Override public void drawScreen(int x,int y,float partial){drawDefaultBackground();super.drawScreen(x,y,partial);int d=displayIndex(),c=controlIndex();String title=tile.getBlockType().getLocalizedName();drawCenteredString(fontRenderer,fontRenderer.trimStringToWidth(title,xSize-128),guiLeft+xSize/2-10,guiTop+12,0xffffff);
         net.minecraft.client.renderer.GlStateManager.disableLighting();net.minecraft.client.renderer.GlStateManager.disableDepth();net.minecraft.client.renderer.GlStateManager.color(1,1,1,1);
         if(textures!=null)textures.draw(fontRenderer,x,y);for(GuiTextField f:fields)f.drawTextBox();if(receiverPane!=null)receiverPane.draw();if(rowsPane!=null)rowsPane.draw();
-        if(redstonePage){fontRenderer.drawString("Range for all cockpit controls",guiLeft+12,guiTop+54,0xffffff);fontRenderer.drawString("Target channels are edited on each control page.",guiLeft+12,guiTop+144,0xdae8f0);fontRenderer.drawString("Blank targets use the shared channel defaults.",guiLeft+12,guiTop+156,0xdae8f0);}
-        else if(pilotPage()){fontRenderer.drawString("Trigger channels",guiLeft+12,guiTop+101,0xffffff);for(int i=0;i<3;i++)fontRenderer.drawString(new String[]{"Block channels","Taxi channels","Hover channels"}[i],fields.get(i+1).x,fields.get(i+1).y-11,0xffffff);}
-        else if(sidePage()){}
-        else if(d>=tile.displays.size()){fontRenderer.drawString("Label",guiLeft+12,guiTop+76,0xffffff);fontRenderer.drawString("Target channels (blank = shared defaults)",guiLeft+12,guiTop+116,0xffffff);TileEntityCockpit.Control value=tile.controls.get(c);if(value.isThrottle()&&ySize>=270)fontRenderer.drawString("Off 0 / Medium "+((value.min+value.max+1)/2)+" - four positions",guiLeft+12,guiTop+230,0xdae8f0);}
+        for(DialogControl option:captions)fontRenderer.drawString(option.label,option.x,option.y,0xdae8f0);
+        if(!redstonePage&&!pilotPage()&&!sidePage()&&d>=tile.displays.size()&&!tile.controls.get(c).isThrottle()){
+            fontRenderer.drawString("Label",guiLeft+12,guiTop+76,0xffffff);
+            fontRenderer.drawString("Target channels (blank = shared defaults)",guiLeft+12,guiTop+116,0xffffff);
+        }
 
     }
     /** A solid panel button has no vanilla 256-pixel atlas width limit. */

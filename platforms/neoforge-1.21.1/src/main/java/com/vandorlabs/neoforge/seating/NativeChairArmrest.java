@@ -30,8 +30,9 @@ final class NativeChairArmrest implements NativeChannelLatch {
     int min() { return min; }
     int max() { return max; }
     @Override public BlockEntity channelBlockEntity() { return owner; }
-    @Override public ChannelList getRedstoneChannels() { return channels; }
-    @Override public ChannelList transmittedChannels() { return channels; }
+    ChannelList selectedChannels() { return channels; }
+    @Override public ChannelList getRedstoneChannels() { return owner.controlTargets(channels); }
+    @Override public ChannelList transmittedChannels() { return getRedstoneChannels(); }
     @Override public int transmissionRange() { return owner.kind() == NativeSeatKind.COCKPIT ? owner.cockpitOptions().range() : TransmissionSettings.DEFAULT_RANGE; }
     @Override public boolean isChannelMemberActive() {
         return NativeChannelLatch.super.isChannelMemberActive() && !owner.inert() && !owner.heldForTransfer()
@@ -41,9 +42,12 @@ final class NativeChairArmrest implements NativeChannelLatch {
     @Override public int latchedLevel(int channel) { return levels.getOrDefault(channel, 0); }
     @Override public int localSignalLevel(int channel) { return latchedLevel(channel); }
     @Override public ChannelList latchedChannels() { return NativeChannelLatch.activeChannels(levels); }
-    @Override public boolean latchOn() { return channels.isEmpty() ? level > 0 : latchedChannels().containsAll(channels); }
+    @Override public boolean latchOn() {
+        var targets=getRedstoneChannels();
+        return targets.isEmpty()?level>0:latchedChannels().containsAll(targets);
+    }
     @Override public void applyLinkedLatch(boolean on) {
-        for (int channel : channels.toArray()) levels.put(channel, on ? 15 : 0);
+        for (int channel : getRedstoneChannels().toArray()) levels.put(channel, on ? 15 : 0);
         owner.setChanged();
     }
     @Override public void applyLinkedLevels(Map<Integer, Integer> next) {
@@ -52,7 +56,7 @@ final class NativeChairArmrest implements NativeChannelLatch {
         owner.setChanged();
     }
     @Override public void setChannelLevel(int value) {
-        if (!channels.isEmpty() && level != value) {
+        if (!getRedstoneChannels().isEmpty() && level != value) {
             level = value;
             owner.armrestsChanged();
         }
@@ -65,11 +69,16 @@ final class NativeChairArmrest implements NativeChannelLatch {
             channels = next;
             min = low;
             max = high;
-            levels.keySet().removeIf(channel -> !next.contains(channel));
+            transmissionChanged();
             NativeRedstoneChannels.channelsChanged(this);
             owner.armrestsChanged();
         });
         return true;
+    }
+
+    void transmissionChanged(){
+        var targets=getRedstoneChannels();
+        levels.keySet().removeIf(channel->!targets.contains(channel));
     }
 
     private int detent(int step) {
@@ -91,7 +100,7 @@ final class NativeChairArmrest implements NativeChannelLatch {
         int step = step();
         int next = detent(Math.floorMod(step + direction, 4));
         if (next == detent(step)) next = detent(Math.floorMod(step + 2 * direction, 4));
-        if (channels.isEmpty()) {
+        if (getRedstoneChannels().isEmpty()) {
             level = next;
             owner.armrestsChanged();
         } else {
@@ -110,14 +119,15 @@ final class NativeChairArmrest implements NativeChannelLatch {
             if (low < 0 || high > 15 || high - low < 2 || value < 0 || value > 15) return false;
             ChannelList next = tag.contains("RedstoneChannels")
                 ? ChannelList.of(tag.getIntArray("RedstoneChannels")) : ChannelList.of(tag.getInt("Channel"));
-            int[] keys = tag.contains("LevelChannels") ? tag.getIntArray("LevelChannels") : next.toArray();
+            var targets=owner.controlTargets(next);
+            int[] keys = tag.contains("LevelChannels") ? tag.getIntArray("LevelChannels") : targets.toArray();
             int[] saved = tag.getIntArray("Levels");
             if (keys.length > ChannelList.MAX_CHANNELS || saved.length > ChannelList.MAX_CHANNELS) return false;
             Map<Integer, Integer> bank = new HashMap<>();
             for (int i = 0; i < keys.length; i++) {
                 int stored = i < saved.length ? saved[i] : value;
                 if (stored < 0 || stored > 15) return false;
-                if (next.contains(keys[i])) bank.put(keys[i], stored);
+                if (targets.contains(keys[i])) bank.put(keys[i], stored);
             }
             channels = next;
             levels.clear();
@@ -137,10 +147,10 @@ final class NativeChairArmrest implements NativeChannelLatch {
         tag.putInt("Min", min);
         tag.putInt("Max", max);
         tag.putInt("Level", level);
-        int[] keys = channels.toArray();
+        int[] keys = getRedstoneChannels().toArray();
         int[] saved = new int[keys.length];
         for (int i = 0; i < saved.length; i++) saved[i] = latchedLevel(keys[i]);
-        tag.putIntArray("RedstoneChannels", keys);
+        tag.putIntArray("RedstoneChannels", channels.toArray());
         tag.putIntArray("LevelChannels", keys);
         tag.putIntArray("Levels", saved);
         return tag;

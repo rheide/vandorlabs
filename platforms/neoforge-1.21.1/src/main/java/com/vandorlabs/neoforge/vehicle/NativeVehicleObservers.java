@@ -172,7 +172,8 @@ public final class NativeVehicleObservers {
             int range = saved.getInt("TransmissionRange");
             if (!NativeObserverEntity.validRange(range)) throw new IllegalArgumentException("Invalid vehicle observer transmission range");
             var inlet = member(cell.pos, layout, inverted, layout.width / 2, inverted ? layout.height - 1 : 0, layout.depth / 2);
-            result.add(new Receiver(cell.pos, inlet, design, ChannelList.of(saved.getIntArray("TransmittedChannels")),
+            var transmission=ChannelList.of(saved.getIntArray("TransmittedChannels"));
+            result.add(new Receiver(cell.pos, inlet, design, transmission, NativeObserverEntity.decodeReceiving(saved,transmission),
                 range, !saved.contains("ObserverRadar") || saved.getBoolean("ObserverRadar"),
                 saved.getBoolean("ObserverRedstone"), localSignal, List.copyOf(frame)));
         }
@@ -193,19 +194,20 @@ public final class NativeVehicleObservers {
     static final class Receiver {
         final BlockPos core, inlet;
         final NativeObserverDesigns.Design design;
-        final ChannelList channels;
+        final ChannelList channels,receiving;
         final int range;
         final boolean radar, gated, localSignal;
         final List<BlockPos> frame;
         final ObserverPower power = new ObserverPower();
         boolean requested;
 
-        Receiver(BlockPos core, BlockPos inlet, NativeObserverDesigns.Design design, ChannelList channels,
+        Receiver(BlockPos core, BlockPos inlet, NativeObserverDesigns.Design design, ChannelList channels,ChannelList receiving,
                  int range, boolean radar, boolean gated, boolean localSignal, List<BlockPos> frame) {
             this.core = core;
             this.inlet = inlet;
             this.design = design;
             this.channels = channels;
+            this.receiving = receiving;
             this.range = range;
             this.radar = radar;
             this.gated = gated;
@@ -214,7 +216,7 @@ public final class NativeVehicleObservers {
         }
 
         void sample(NativeGroundVehicle craft, NativeVehicleResources resources) {
-            requested = radar && (!gated || localSignal || resources.channelLevel(craft, core, channels) > 0);
+            requested = radar && (!gated || localSignal || resources.channelLevel(craft, core, receiving) > 0);
             if (radar && !requested && resources.hasLocalOutputs()) for (var cell : frame) {
                 if (resources.localLevel(cell) > 0) {
                     requested = true;
