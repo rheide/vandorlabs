@@ -15,7 +15,30 @@ public final class NativeNavigationClientChecks {
   switch(stage){case 0->{if(!ack(m,0)||t==null||!t.formed()||!t.hasModuleBay()||m.gameMode.getPlayerMode()!=GameType.SURVIVAL||!m.player.getMainHandItem().is(NativeNavigationItems.MODULE)||m.player.position().distanceToSqr(.5,96,5.5)>.01)return;models(m);bay(m);next(1);}case 1->{if(t.moduleStack().isEmpty()||!m.player.getMainHandItem().isEmpty()||NativeNavigationModuleData.count(t.moduleStack())==0)return;var owner=t.reader();var image=NativeNavigationClient.image(owner.getBlockPos(),0);if(image==null||image.empty()||!image.pin()||!refinementSeen)return;need(image.columns()>0,"real nonempty native map raster received");carriedTray(m,t);need(t.canvas().width>300&&t.canvas().count==8,"joined table fixed physical pixels+WRITE");mode(0);capture="map-and-module";next(2);}case 2->{if(!ack(m,1)||capture!=null)return;if(NativeNavigationClientFixture.fullBay()){if(!m.player.getMainHandItem().is(NativeNavigationItems.MODULE))return;bay(m);next(20);}else{bay(m);next(3);}}case 20->{if(stageTicks<8)return;need(!t.moduleStack().isEmpty()&&m.player.getMainHandItem().is(NativeNavigationItems.MODULE)&&m.player.getMainHandItem().getCount()==1&&m.screen==null,"full bay rejected insertion must not extract existing module or consume held cassette");mode(10);next(21);}case 21->{if(!ack(m,5)||!m.player.getMainHandItem().isEmpty())return;bay(m);next(3);}case 3->{if(!t.moduleStack().isEmpty()||!m.player.getMainHandItem().is(NativeNavigationItems.MODULE))return;zoom=NativeNavigationClient.image(t.reader().getBlockPos(),0).zoom();mode(1);next(4);}case 4->{if(!ack(m,2)||!m.player.getMainHandItem().isEmpty()||stageTicks<8)return;m.gameRenderer.pick(1);need(m.hitResult instanceof BlockHitResult,"fresh table button block ray");var hit=(BlockHitResult)m.hitResult;need(m.level.getBlockEntity(hit.getBlockPos()) instanceof NativeNavigationTableEntity,"actual angled table ray target "+hit);m.gameMode.useItemOn(m.player,InteractionHand.MAIN_HAND,hit);capture="zoom-transition";next(5);}case 5->{var image=NativeNavigationClient.image(t.reader().getBlockPos(),0);if(image==null||image.zoom()==zoom)return;need(m.screen==null,"authored angled plane action consumed as map button");mode(2);next(6);}case 6->{if(!ack(m,3)||stageTicks<30)return;var h=m.level.getBlockEntity(NativeNavigationClientFixture.HAIKU);need(h instanceof NativeNavigationTableEntity,"haiku singleton");var image=NativeNavigationClient.image(NativeNavigationClientFixture.HAIKU,0);if(image==null||!image.unlinked())return;need(m.level.getBlockEntity(NativeNavigationClientFixture.SCREEN) instanceof NativeScreenEntity screen&&NativeScreenNavigation.selected(screen,0)&&NativeScreenNavigation.canvas(screen,0).count==7,"existing chip-capable screen Navigation excludes WRITE");var tablePower=NativeNavigationClient.image(t.reader().getBlockPos(),0);
  var screenPower=NativeNavigationClient.image(NativeNavigationClientFixture.SCREEN,0);
  if(tablePower==null||!tablePower.noPower()||screenPower==null||!screenPower.noPower())return;
- System.out.println("[vandorlabs][navigation-client] linked table/screen power-haiku PASS");capture="navigation-scene";next(7);}case 7->{if(capture!=null)return;mode(3);next(8);}case 8->{if(!ack(m,4))return;m.level.disconnect();m.disconnect();next(9);}default->{}}
+ System.out.println("[vandorlabs][navigation-client] linked table/screen power-haiku PASS");capture="navigation-scene";next(7);}case 7->{if(capture!=null)return;mode(3);next(8);}case 8->{
+  if(!ack(m,4)||m.player.getInventory().selected!=0||m.gameMode.getPlayerMode()!=GameType.SURVIVAL
+          ||!m.player.getMainHandItem().is(VandorLabsBootstrap.CONFIGURIZER.get())
+          ||m.player.position().distanceToSqr(.5,96,5.5)>.01)return;
+  var pos=NativeNavigationClientFixture.TABLE;
+  m.gameMode.useItemOn(m.player,InteractionHand.MAIN_HAND,new BlockHitResult(
+          new Vec3(pos.getX()+.5,pos.getY()+.23,pos.getZ()+1),Direction.SOUTH,pos,false));
+  next(11);
+ }case 11->{
+  if(!(m.screen instanceof NativeNavigationTableScreen editor))return;
+  var layout=new com.vandorlabs.ui.ProgrammableDialogLayout(editor.width,editor.height);
+  var page=com.vandorlabs.ui.NavigationTableDialog.page(layout,false,"71",false,false,0);
+  var tab=page.control(com.vandorlabs.ui.NavigationTableDialog.REDSTONE);
+  need(editor.mouseClicked(tab.x+5,tab.y+5,0),"open the shared Redstone tab with the mouse");
+  editor.mouseReleased(tab.x+5,tab.y+5,0);
+  var field=editor.children().stream().filter(net.minecraft.client.gui.components.EditBox.class::isInstance)
+          .map(net.minecraft.client.gui.components.EditBox.class::cast).findFirst().orElseThrow();
+  need(field.getValue().equals("71"),"receiving field loads server channels");
+  field.setValue("73");
+  var done=page.control(com.vandorlabs.ui.NavigationTableDialog.DONE);
+  need(editor.mouseClicked(done.x+5,done.y+5,0),"close the shared Navigation Table editor with Done");
+  mode(4);
+  next(12);
+ }case 12->{if(!ack(m,6))return;m.level.disconnect();m.disconnect();next(9);}default->{}}
  }
  private static void observeRefinement(NativeNavigationTableEntity table){
   var image=NativeNavigationClient.image(table.getBlockPos(),0);
