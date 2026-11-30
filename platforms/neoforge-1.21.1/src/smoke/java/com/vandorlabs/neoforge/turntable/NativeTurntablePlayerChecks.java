@@ -165,10 +165,9 @@ public final class NativeTurntablePlayerChecks {
             }
             case 7 -> {
                 if (menu == null || menu.containerId == window || menu.height() != 2) return;
-                click(screen, "Clockwise", .5, 1);
                 click(screen, "Redstone", .5);
                 click(screen, "Scan: Manual", .5, 1);
-                click(screen, "Rotate: Redstone ON", .5, 1);
+                click(screen, "Scan: Redstone OFF", .5, 1);
                 var fields = screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast).toList();
                 if (fields.size() != 4) throw new AssertionError("Expected four Turntable channel banks");
                 fields.get(0).setValue("5291");
