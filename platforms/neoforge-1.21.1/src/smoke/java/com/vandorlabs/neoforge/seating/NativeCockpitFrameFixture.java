@@ -29,6 +29,7 @@ public final class NativeCockpitFrameFixture {
     static boolean enabled(){return Boolean.getBoolean("vandorlabs.cockpitFrameCheck");}
     static void check(boolean pass,String message){if(!pass)throw new AssertionError("Stationary Cockpit: "+message);}
     static int centerControlArtwork(){return NativeScreenCatalog.INSTANCE.inputArtwork("console_controls_navigation_controls");}
+    static int rightKeyboardArtwork(){return NativeScreenCatalog.INSTANCE.inputArtwork("console_controls_communications_keyboard");}
 
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if(!enabled()||!(event.getEntity() instanceof ServerPlayer actor))return;
@@ -81,10 +82,25 @@ public final class NativeCockpitFrameFixture {
                 &&!controls.controls(NativeCockpitTouch.CENTER).enabled()
                 &&controls.settings(2).artwork()==NativeCockpitSurfaceEdit.ORIGINAL,
                 "the Center Controls picker saves artwork independently after visiting Rows");
+            var saved=seat.saveWithoutMetadata(level.registryAccess());
             var restored=new NativeChairEntity(ROOT,seat.getBlockState());
-            restored.loadWithComponents(seat.saveWithoutMetadata(level.registryAccess()),level.registryAccess());
+            restored.loadWithComponents(saved,level.registryAccess());
             check(!restored.inert()&&restored.cockpitTouch().settings(NativeCockpitTouch.CENTER).equals(center),
                 "center control artwork survives the authoritative save and reload");
+            check(restored.cockpitTouch().settings(NativeCockpitTouch.TOUCH).artwork()==NativeCockpitSurfaceEdit.ORIGINAL
+                &&restored.cockpitTouch().originalArtwork(NativeCockpitTouch.TOUCH)==rightKeyboardArtwork(),
+                "fresh right arm keyboard artwork survives save and reload");
+            var legacy=saved.copy();
+            var legacySurface=NativeCockpitTouch.cockpitSurfaceData(legacy,NativeCockpitTouch.TOUCH);
+            legacySurface.putInt("Artwork",NativeCockpitSurfaceEdit.REDSTONE);
+            var previous=new NativeChairEntity(ROOT,seat.getBlockState());
+            previous.loadWithComponents(legacy,level.registryAccess());
+            check(!previous.inert()&&previous.cockpitTouch().settings(NativeCockpitTouch.TOUCH).artwork()==NativeCockpitSurfaceEdit.REDSTONE,
+                "an explicitly selected Redstone keyboard keeps its artwork");
+            legacy.remove("NativeSeatSurface_touch_right_keyboard");
+            previous.loadWithComponents(legacy,level.registryAccess());
+            check(!previous.inert()&&previous.cockpitTouch().settings(NativeCockpitTouch.TOUCH).artwork()==NativeCockpitSurfaceEdit.REDSTONE,
+                "an older save without right keyboard artwork still opens in Redstone");
             sawControlArtwork=true;
             System.out.println("[vandorlabs][cockpit-frame] Center Controls artwork and save PASS");
         }

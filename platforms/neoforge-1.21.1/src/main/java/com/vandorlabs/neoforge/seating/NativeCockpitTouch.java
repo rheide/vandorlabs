@@ -10,6 +10,7 @@ import com.vandorlabs.neoforge.screen.NativeScreenPickerPolicy;
 import com.vandorlabs.neoforge.screen.NativeScreenRowEdit;
 import com.vandorlabs.neoforge.screen.NativeYokeGeometry;
 import com.vandorlabs.redstone.ChannelList;
+import com.vandorlabs.screen.CockpitArtworkDefaults;
 import com.vandorlabs.screen.SpeedAutopilotPanel;
 import com.vandorlabs.screen.VehicleInstrument;
 import com.vandorlabs.screen.VehicleStatusLayout;
@@ -33,18 +34,18 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
     public static final int TOUCH=0,CENTER=1;
     private record Surface(String id,String label,boolean monitor,String original) {}
     private static final Surface[] COCKPIT = {
-        new Surface("touch_right_keyboard","Right arm keyboard",false,null),
+        keyboard("touch_right_keyboard","Right arm keyboard"),
         new Surface("screen_center","Center monitor",true,null),
         new Surface("screen_left","Left monitor",true,"bridge_bare_pilot"),
         new Surface("screen_right","Right monitor",true,"bridge_bare_engineering"),
-        new Surface("touch_left_forward","Left touch panel",false,"console_controls_navigation_controls"),
-        new Surface("touch_center_keyboard","Center keyboard",false,"extra_bare_personal_terminal"),
-        new Surface("touch_right_forward","Right touch panel",false,"console_controls_sensor_controls"),
+        keyboard("touch_left_forward","Left touch panel"),
+        keyboard("touch_center_keyboard","Center keyboard"),
+        keyboard("touch_right_forward","Right touch panel"),
         new Surface("screen_center_bottom","Bottom center monitor",true,null),
         new Surface("screen_left_bottom","Bottom left monitor",true,null),
         new Surface("screen_right_bottom","Bottom right monitor",true,null)
     };
-    private static final Surface CHAIR = new Surface("touch_right_single","Right touch panel",false,"console_controls_communications_keyboard");
+    private static final Surface CHAIR = keyboard("touch_right_single","Right touch panel");
     private static final Surface[] CHAIR_SURFACES = {CHAIR};
     public static final int AUTHORED_SURFACES = 7, MAX_SURFACES = COCKPIT.length;
     private static final String SPLIT = "CockpitSplitMonitors";
@@ -76,10 +77,24 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
         service=new NativeScreenControlService(this);
     }
 
+    private static Surface keyboard(String id,String label){
+        return new Surface(id,label,false,CockpitArtworkDefaults.keyboard(id));
+    }
+
     private NativeCockpitSurfaceEdit defaults(int slot){
         int artwork=surfaces==COCKPIT&&slot<=CENTER?NativeCockpitSurfaceEdit.REDSTONE
             :slot>=AUTHORED_SURFACES?NativeCockpitSurfaceEdit.BLACK:NativeCockpitSurfaceEdit.ORIGINAL;
+        return stockArtwork(artwork);
+    }
+
+    private static NativeCockpitSurfaceEdit stockArtwork(int artwork){
         return new NativeCockpitSurfaceEdit(artwork,2,1,0,ChannelList.EMPTY);
+    }
+
+    // Missing surface data in an existing cockpit still means Redstone.
+    void configurePristineArtwork(){
+        configure(TOUCH,stockArtwork(NativeCockpitSurfaceEdit.ORIGINAL));
+        configure(CENTER,stockArtwork(NativeCockpitSurfaceEdit.choice(VehicleInstrument.STATUS)));
     }
 
     public int originalArtwork(int slot){

@@ -191,8 +191,13 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
             if (option.kind == DialogControl.Kind.PICKER) layoutPicker(option, center && !controls);
             else widget(option);
         }
-        if (firstControls && (displayed < 0 || !ModernFinishCatalog.option(displayed).category().startsWith("Controls/")))
+        if (firstControls && !isControlArtwork(displayed))
             picker.focusCategory(CONTROL_ARTWORK_CATEGORY);
+    }
+
+    private static boolean isControlArtwork(int choice) {
+        return choice >= 0 && (NativeScreenPickerPolicy.nativeId(choice, true) != null
+            || ModernFinishCatalog.option(choice).category().startsWith("Controls/"));
     }
 
     private void buildReceive() {

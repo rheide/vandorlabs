@@ -7,6 +7,7 @@ import com.vandorlabs.ui.CockpitDialogLayout;
 import com.vandorlabs.screen.VehicleInstrument;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
+import java.util.List;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -62,10 +63,18 @@ public final class NativeCockpitFrameClient {
         var picker=editor.activePicker();
         check(picker!=null&&picker.selected()==NativeCockpitSurfaceEdit.choice(VehicleInstrument.STATUS),
             "opening Controls keeps the selected Vehicle Status artwork");
-        var visible=picker.rows().subList(picker.scroll(),Math.min(picker.scroll()+picker.visible(),picker.rows().size()));
-        check(visible.stream().anyMatch(choice->choice>=0
+        check(visibleArtwork(editor).stream().anyMatch(choice->choice>=0
                 &&ModernFinishCatalog.option(choice).category().equals(CockpitDialogLayout.CONTROL_ARTWORK_CATEGORY)),
             "fresh center Controls opens with actual control artwork thumbnails visible");
+    }
+    private static List<Integer> visibleArtwork(NativeCockpitScreen editor){
+        var picker=editor.activePicker();
+        return picker.rows().subList(picker.scroll(),Math.min(picker.scroll()+picker.visible(),picker.rows().size()));
+    }
+    private static void keyboardArtworkStartsSelected(NativeCockpitScreen editor,int choice,String label){
+        var picker=editor.activePicker();
+        check(picker!=null&&picker.selected()==choice&&visibleArtwork(editor).contains(choice),
+            label+" starts with the authored keyboard artwork selected and visible");
     }
     private static void prepareGallery(){
         for(int slot:new int[]{2,1,3,0,4,6,5}){
@@ -135,6 +144,9 @@ public final class NativeCockpitFrameClient {
             case 2 -> {
                 if(owner==null||!block.complete(game.level,ROOT)||!player.getMainHandItem().isEmpty())return;
                 if(owner.cockpitTouch().settings(NativeCockpitTouch.CENTER).instrument()!=VehicleInstrument.STATUS)return;
+                check(owner.cockpitTouch().settings(NativeCockpitTouch.TOUCH).artwork()==NativeCockpitSurfaceEdit.ORIGINAL
+                    &&owner.cockpitTouch().originalArtwork(NativeCockpitTouch.TOUCH)==rightKeyboardArtwork(),
+                    "fresh cockpit uses the authored communications keyboard");
                 check(owner.getBlockState().getValue(NativeSeatBlock.FACING)==Direction.NORTH,"source player-oriented formation");
                 for(int part=0;part<NativeCockpitGeometry.CELLS;part++){
                     var pos=ROOT.offset(NativeCockpitGeometry.offset(part,Direction.NORTH));
@@ -180,6 +192,11 @@ public final class NativeCockpitFrameClient {
                 if(page.subpage()>=0)clickEnabled(editor,400+page.subpage());
                 if(page.child()==NativeCockpitTouch.CENTER&&page.subpage()==CockpitDialogLayout.CONTROLS)
                     controlArtworkStartsVisible(editor);
+                if(page.category()==201&&page.child()==NativeCockpitTouch.TOUCH&&CockpitDialogLayout.isArtworkPage(page.subpage()))
+                    keyboardArtworkStartsSelected(editor,rightKeyboardArtwork(),"right arm");
+                if(page.category()==201&&page.child()==5&&page.subpage()==CockpitDialogLayout.CONTROLS)
+                    keyboardArtworkStartsSelected(editor,NativeScreenCatalog.INSTANCE.inputArtwork("extra_bare_personal_terminal"),
+                        "center keyboard Controls");
                 screenshot=page.name();
             }
             case 75 -> {
