@@ -28,6 +28,8 @@ public final class NativeDisplayArmPlayerChecks {
     private static int stage, ticks, settle;
     private static String screenshot;
     private static boolean shot;
+    private static final java.util.Set<net.minecraft.client.resources.model.BakedModel> alignifierModels = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    private static int defaultQuads;
 
     @SubscribeEvent public static void frame(RenderFrameEvent.Post event) throws java.io.IOException {
         if (screenshot == null) return;
@@ -52,6 +54,8 @@ public final class NativeDisplayArmPlayerChecks {
                 if (mc.gameMode.getPlayerMode() != GameType.SURVIVAL || player.getInventory().selected != 0
                         || !player.getMainHandItem().is(NativeScreenRegistrations.DISPLAY_ARM_ITEM.get())
                         || player.position().distanceToSqr(.5, 96, -3) > .01) return;
+                defaultQuads = itemModel(mc).getQuads(null,null,net.minecraft.util.RandomSource.create(73)).size();
+                need(defaultQuads > 0, "actual default inventory geometry");
                 place(mc, ROOT.below(), Direction.UP);
                 next();
             }
@@ -97,6 +101,7 @@ public final class NativeDisplayArmPlayerChecks {
             }
             case 7 -> {
                 if (!ack(mc,2) || !player.getMainHandItem().is(NativeScreenRegistrations.ALIGNIFIER.get()) || !aim(mc,tile)) return;
+                alignifierModels.add(itemModel(mc));
                 mc.options.keyUse.setDown(true); use(mc); next();
             }
             case 8 -> {
@@ -112,6 +117,7 @@ public final class NativeDisplayArmPlayerChecks {
             case 10, 14 -> {
                 int mode = stage == 10 ? 1 : 2;
                 if (NativeAlignifierItem.mode(player.getMainHandItem()) != mode) return;
+                alignifierModels.add(itemModel(mc));
                 mc.options.keyShift.setDown(false); next();
             }
             case 11, 15 -> {
@@ -129,11 +135,14 @@ public final class NativeDisplayArmPlayerChecks {
             case 17 -> {
                 if (!shot) { shot = true; screenshot = "display-arm-posed-world"; return; }
                 if (screenshot != null) return;
+                need(alignifierModels.size()==3,"three authored Alignifier icons are selected by the held mode");
                 notifyServer(3); next();
             }
             case 18 -> {
                 if (!ack(mc,3) || !player.getMainHandItem().is(NativeScreenRegistrations.DISPLAY_ARM_ITEM.get())
                         || player.position().distanceToSqr(4.5,96,-2)>.01) return;
+                need(itemModel(mc).getQuads(null,null,net.minecraft.util.RandomSource.create(73)).size()>defaultQuads,
+                        "configured inventory geometry includes the optional input deck");
                 place(mc,NativeDisplayArmPlayerFixture.REPLACED.south(),Direction.NORTH); next();
             }
             case 19 -> {
@@ -147,6 +156,12 @@ public final class NativeDisplayArmPlayerChecks {
             }
             default -> {}
         }
+    }
+
+    private static net.minecraft.client.resources.model.BakedModel itemModel(Minecraft mc) {
+        var model = mc.getItemRenderer().getModel(mc.player.getMainHandItem(),mc.level,mc.player,0);
+        need(model!=mc.getModelManager().getMissingModel(),"held item uses real baked artwork");
+        return model;
     }
 
     private static void place(Minecraft mc,BlockPos support,Direction face) {

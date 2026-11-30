@@ -20,8 +20,13 @@ public final class ScreenControlLayout {
         public final ScreenSurface.Quad surface;
         public final int height,rowTop;
         private final int facing;
-        private Projection(ScreenSurface.Quad surface,int facing,boolean half){this.surface=surface;this.facing=facing;height=half?HALF_HEIGHT:FULL_HEIGHT;rowTop=half?HALF_ROW_TOP:FULL_ROW_TOP;}
+        private final DisplayArmGeometry arm;
+        private final int slot;
+        private Projection(ScreenSurface.Quad surface,int facing,boolean half){this(surface,facing,half,null,0);}
+        private Projection(ScreenSurface.Quad surface,int facing,boolean half,DisplayArmGeometry arm,int slot){this.surface=surface;this.facing=facing;this.arm=arm;this.slot=slot;height=half?HALF_HEIGHT:FULL_HEIGHT;rowTop=half?HALF_ROW_TOP:FULL_ROW_TOP;}
+        public DisplayArmGeometry.Pose armPose(){return arm==null?null:arm.display;}
         public Sample sample(double sx,double sy,double sz,double ex,double ey,double ez){
+            if(arm!=null)return posed(arm,slot,new Vec(sx*16,sy*16,sz*16),new Vec(ex*16,ey*16,ez*16));
             double x=sx-.5,y=sy-.5,z=sz-.5,lx=x,ly=y,lz=z;
             switch(facing){case 5:lx=z;lz=-x;break;case 3:lx=-x;lz=-z;break;case 4:lx=-z;lz=x;break;case 1:lx=-x;ly=-z;lz=-y;break;case 0:ly=-z;lz=y;break;default:break;}
             double ax=(lx+.5)*16,ay=(ly+.5)*16,az=(lz+.5)*16;
@@ -29,6 +34,9 @@ public final class ScreenControlLayout {
             switch(facing){case 5:lx=z;lz=-x;break;case 3:lx=-x;lz=-z;break;case 4:lx=-z;lz=x;break;case 1:lx=-x;ly=-z;lz=-y;break;case 0:ly=-z;lz=y;break;default:break;}
             return samplePixels(surface,height,rowTop,ax,ay,az,(lx+.5)*16,(ly+.5)*16,(lz+.5)*16);
         }
+    }
+    public static Projection forArm(DisplayArmGeometry arm,int slot){
+        return arm.hasSurface(slot)?new Projection(arm.surface(slot),arm.screenFacing,slot==1,arm,slot):null;
     }
     public static Sample posed(DisplayArmGeometry arm,int slot,Vec start,Vec end){
         if(!arm.hasSurface(slot))return MISS;

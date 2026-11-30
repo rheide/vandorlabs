@@ -80,7 +80,9 @@ public final class NativeVehicleStatusRenderer {
 
     private static Face face(NativeVehicleStatus.Panel panel) {
         double[] values = new double[16];
-        ScreenRenderPose.write(ScreenFamily.SCREEN, new ScreenFamily.State(panel.facing(), false, false, false), false, -1, values);
+        var arm = panel.projection().armPose();
+        if (arm == null) ScreenRenderPose.write(ScreenFamily.SCREEN, new ScreenFamily.State(panel.facing(), false, false, false), false, -1, values);
+        else NativeDisplayArmMesh.transform(arm, values);
         float[] floats = new float[16];
         for (int index = 0; index < floats.length; index++) floats[index] = (float)values[index];
         var ui = new Matrix4f();
@@ -100,9 +102,14 @@ public final class NativeVehicleStatusRenderer {
             screens = new NativeScreenRenderer.Bake(next, Minecraft.getInstance().getResourceManager());
         }
         drawingCraft=craft;
-        try{NativeScreenRenderer.renderAt(screens, screenRows(craft,local,tile), block.screenState(tile.getBlockState()),
-                NativeScreenRenderProjection.SINGLE, craft.level(), tile.getBlockPos(), poses, buffers, light, overlay,craft.level().getGameTime(),
-                this::renderRows);}finally{drawingCraft=null;}
+        try {
+            var visual=screenRows(craft,local,tile);
+            var state=block.screenState(tile.getBlockState());
+            if(tile.displayArm())NativeScreenRenderer.renderArmAt(screens,visual,state,tile.armShape().geometry(),craft.level(),tile.getBlockPos(),
+                    poses,buffers,light,overlay,craft.level().getGameTime(),this::renderRows);
+            else NativeScreenRenderer.renderAt(screens,visual,state,NativeScreenRenderProjection.SINGLE,craft.level(),tile.getBlockPos(),
+                    poses,buffers,light,overlay,craft.level().getGameTime(),this::renderRows);
+        } finally { drawingCraft=null; }
     }
 
     private void renderRows(NativeScreenRenderPlan.Binding binding,NativeScreenEntity.Visual visual,

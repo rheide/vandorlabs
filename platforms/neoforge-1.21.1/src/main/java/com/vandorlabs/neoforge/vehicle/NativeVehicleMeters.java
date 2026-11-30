@@ -130,6 +130,8 @@ final class NativeVehicleMeters {
         var family = block.family();
         var settings = NativeScreenSettings.read(tag, NativeScreenCatalog.INSTANCE);
         var shape = block.screenState(state);
+        var arm = block instanceof com.vandorlabs.neoforge.screen.NativeDisplayArmBlock
+                ? com.vandorlabs.neoforge.screen.NativeDisplayArmData.read(tag).geometry(state) : null;
         var scalar = settings.scalar();
         var transmission = tag.getCompound("ForgeData").getCompound(TransmissionSettings.SETTINGS).getCompound("main");
         int range = TransmissionSettings.readRange(transmission.contains("Range", Tag.TAG_INT), transmission.getInt("Range"), true);
@@ -139,8 +141,9 @@ final class NativeVehicleMeters {
             if (!family.supportsSlot(slot)) continue;
             var rows = NativeScreenControls.read(tag.getCompound(SLOT_KEYS[slot]), family.standaloneControlRows(slot));
             if (!rows.enabled() || rows.rows().isEmpty()) continue;
-            var projection = ScreenControlLayout.of(family, shape, slot, scalar.smallInput, scalar.wallPosition,
-                    settings.ceilingMounted(), settings.ceilingPosition(), false);
+            var projection = arm == null ? ScreenControlLayout.of(family, shape, slot, scalar.smallInput, scalar.wallPosition,
+                    settings.ceilingMounted(), settings.ceilingPosition(), false) : ScreenControlLayout.forArm(arm, slot);
+            if (projection == null) continue;
             var surface = new Surface(rows.title(), projection);
             for (var row : rows.rows()) surface.controls.add(new Control(panel, slot, surface.controls.size(), row));
             panel.surfaces[slot] = surface;

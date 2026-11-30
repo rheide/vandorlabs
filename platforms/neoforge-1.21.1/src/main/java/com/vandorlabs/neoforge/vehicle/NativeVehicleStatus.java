@@ -1,6 +1,8 @@
 package com.vandorlabs.neoforge.vehicle;
 
 import com.vandorlabs.neoforge.ModernHousingTags;
+import com.vandorlabs.neoforge.screen.NativeDisplayArmBlock;
+import com.vandorlabs.neoforge.screen.NativeDisplayArmData;
 import com.vandorlabs.neoforge.screen.NativeScreenBlock;
 import com.vandorlabs.neoforge.screen.NativeScreenCatalog;
 import com.vandorlabs.neoforge.screen.NativeScreenSettings;
@@ -47,6 +49,7 @@ public final class NativeVehicleStatus {
         var catalog = NativeScreenCatalog.INSTANCE;
         FrameSettings.read(new ModernHousingTags(raw), catalog::validFrame, catalog::validFrameSurface, catalog::validMaterial)
                 .write(new ModernHousingTags(result));
+        if (block instanceof NativeDisplayArmBlock) NativeDisplayArmData.project(raw, state, result);
         for (int slot = 0; slot < 2; slot++) {
             String tag = slot == 0 ? "PrimarySurfaceTexture" : "SecondarySurfaceTexture";
             int selected = result.getInt(tag);
@@ -72,11 +75,13 @@ public final class NativeVehicleStatus {
         var settings = NativeScreenSettings.read(raw, NativeScreenCatalog.INSTANCE);
         var data = settings.scalar();
         var shape = block.screenState(state);
+        var arm = block instanceof NativeDisplayArmBlock ? NativeDisplayArmData.read(raw).geometry(state) : null;
         var result = new ArrayList<Panel>(2);
         for (int slot = 0; slot < 2; slot++) {
             if (!selected(block.family(), settings, raw, slot)) continue;
-            var projection = ScreenControlLayout.of(block.family(), shape, slot, data.smallInput, data.wallPosition,
-                    settings.ceilingMounted(), settings.ceilingPosition(), false);
+            var projection = arm == null ? ScreenControlLayout.of(block.family(), shape, slot, data.smallInput, data.wallPosition,
+                    settings.ceilingMounted(), settings.ceilingPosition(), false) : ScreenControlLayout.forArm(arm, slot);
+            if (projection == null) continue;
             result.add(new Panel(pos, shape.facing, projection));
         }
         return List.copyOf(result);

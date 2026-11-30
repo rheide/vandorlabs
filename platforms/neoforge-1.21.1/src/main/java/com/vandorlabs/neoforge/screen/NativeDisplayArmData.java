@@ -1,14 +1,27 @@
 package com.vandorlabs.neoforge.screen;
 
 import com.vandorlabs.display.DisplayArmSettings;
+import com.vandorlabs.display.DisplayArmGeometry;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.level.block.state.BlockState;
 
 /** Screen width is independent of the arm's height and input deck. Mount is block state. */
 public record NativeDisplayArmData(DisplayArmSettings pose, boolean small) {
     public static final NativeDisplayArmData DEFAULT = new NativeDisplayArmData(DisplayArmSettings.DEFAULT, false);
     static final String KEY = "DisplayArm";
+
+    public NativeDisplayArmData { java.util.Objects.requireNonNull(pose); }
+
+    public DisplayArmGeometry geometry(BlockState state) {
+        return DisplayArmGeometry.create(state.getValue(NativeDisplayArmBlock.MOUNT).get3DDataValue(),
+                state.getValue(NativeScreenBlock.HORIZONTAL_FACING).get3DDataValue(), pose, small);
+    }
+
+    public static void project(CompoundTag raw, BlockState state, CompoundTag target) {
+        read(raw).write(target, state.getValue(NativeScreenBlock.HORIZONTAL_FACING));
+    }
 
     public static NativeDisplayArmData read(CompoundTag root) {
         if (!root.contains(KEY)) return DEFAULT;

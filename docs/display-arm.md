@@ -1,6 +1,6 @@
 # Programmable Display Arm
 
-The **Programmable Display Arm** is one configurable Forge 1.12.2 block for a thin
+The **Programmable Display Arm** is one configurable block for Forge 1.12.2 and NeoForge 1.21.1 with a thin
 screen or a screen with an input deck. Its small mounting plate has four fasteners,
 plain metal arm sections, two joints and a rear screen attachment. It does not move
 other blocks like an Extender.
@@ -13,7 +13,7 @@ other blocks like an Extender.
 2. Click the top, underside or any side of a supporting block. The plate attaches
    to that face. A fresh screen faces the player horizontally.
 3. Right-click in Creative, or use a **Configurizer** in Survival, to open the
-   screen dialog. The **Arm** tab opens first. When a Redstone control is displayed,
+   screen dialog. Open **Arm** from the **Displays** tab. When a Redstone control is displayed,
    ordinary clicks operate it; sneak-right-click in Creative opens configuration.
 4. Choose **Full height** or **Half height**, and turn **Input** on or off. These
    choices produce all four variants without replacing the block.
@@ -109,8 +109,10 @@ the emitted geometry, artwork direction, finite normals and inventory padding.
 `testDisplayArmRotation` checks all mounting faces, display directions and variants
 through cardinal structure rotations, including exact saved-data round trips.
 
-The focused client check is `tools/focus.sh display-arm --shots` on Linux and the
+The focused Forge client check is `tools/focus.sh display-arm --shots` on Linux and the
 `display-arm` focus in `testclient/run_windows.py` on Windows. Rendering acceptance
-also requires the project's OptiFine and Complementary configurations. The block's
-geometry and settings are loader-free; a NeoForge block/item/editor adapter has not
-been added by this feature.
+also requires the project's OptiFine and Complementary configurations. On NeoForge,
+run `python3 test_display_arm_player.py` from `platforms/neoforge-1.21.1`.
+It covers normal placement and both editing paths, the two widths, the three Alignifier
+drag modes, configured item placement and support removal. Both platforms use the same
+geometry, collision slices and drag math.

@@ -1,6 +1,5 @@
 package com.vandorlabs.neoforge.screen;
 import com.vandorlabs.screen.*;
-import com.vandorlabs.display.DisplayArmGeometry;
 import com.vandorlabs.persistence.*;
 import com.vandorlabs.redstone.*;
 import com.vandorlabs.neoforge.ModernHousingTags;
@@ -45,7 +44,7 @@ public class NativeScreenEntity extends BlockEntity implements NativeScreenContr
  public NativeDisplayArmShape armShape(){
   int mount=getBlockState().getValue(NativeDisplayArmBlock.MOUNT).get3DDataValue(), facing=displayFacing().get3DDataValue();
   if(armShape==null||armShape.geometry().mountFace!=mount||armShape.geometry().screenFacing!=facing)
-   armShape=new NativeDisplayArmShape(DisplayArmGeometry.create(mount,facing,arm.pose(),arm.small()),worldPosition);
+   armShape=new NativeDisplayArmShape(arm.geometry(getBlockState()),worldPosition);
   return armShape;
  }
  public boolean setDisplayArm(NativeDisplayArmData next,Direction facing){

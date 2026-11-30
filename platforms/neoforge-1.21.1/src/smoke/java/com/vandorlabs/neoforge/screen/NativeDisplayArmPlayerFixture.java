@@ -82,6 +82,11 @@ public final class NativeDisplayArmPlayerFixture {
             var detached = (NativeScreenEntity) NativeScreenRegistrations.DISPLAY_ARM.get().newBlockEntity(ROOT, arm.getBlockState());
             detached.loadWithComponents(saved, world.registryAccess());
             if (detached.inert() || !detached.arm().equals(arm.arm())) throw new AssertionError("Cold pose round trip");
+            var rotated = arm.getBlockState().rotate(net.minecraft.world.level.block.Rotation.CLOCKWISE_90);
+            var appearance = com.vandorlabs.neoforge.vehicle.NativeVehicleStatus.appearance(rotated, saved);
+            if (!NativeDisplayArmData.read(appearance).equals(arm.arm())
+                    || NativeDisplayArmData.placedFacing(appearance, Direction.NORTH) != arm.displayFacing().getClockWise())
+                throw new AssertionError("Carried public projection preserves the pose and rotates its screen reference");
             held(player, arm.getBlockState().getCloneItemStack(new net.minecraft.world.phys.BlockHitResult(ROOT.getCenter(), Direction.UP, ROOT, false), world, ROOT, player));
             player.connection.teleport(4.5, 96, -2, 0, 0);
         } else if (step == 4) {
@@ -90,6 +95,10 @@ public final class NativeDisplayArmPlayerFixture {
             if (!first.arm().equals(second.arm()) || first.displayFacing() != second.displayFacing()) throw new AssertionError("New mounting face preserves configured item pose and size");
             world.destroyBlock(REPLACED.south(), false);
             if (!world.getBlockState(REPLACED).isAir()) throw new AssertionError("Support removal detaches the arm");
+            long matching = world.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(REPLACED).inflate(1))
+                    .stream().map(net.minecraft.world.entity.item.ItemEntity::getItem).filter(item -> item.is(NativeScreenRegistrations.DISPLAY_ARM_ITEM.get()))
+                    .filter(item -> NativeDisplayArmData.read(NativeScreenItemSettings.configuration(item)).equals(first.arm())).count();
+            if (matching != 1) throw new AssertionError("Support removal drops one configured arm");
             System.out.println("[vandorlabs][display-arm-player] server PASS real placement, pose persistence, three drag modes and configured remount");
         }
         world.setBlockAndUpdate(ACK.east(step++), Blocks.EMERALD_BLOCK.defaultBlockState());

@@ -23,7 +23,7 @@ public final class NativeScreenGroups {
  private static List<NativeScreenEntity> members(NativeScreenEntity origin,boolean power){var result=discover(origin,power);return result==null?List.of(origin):result.members(origin);}
  static ScreenRectangleGroups.Result<NativeScreenEntity> discover(NativeScreenEntity origin,boolean power){
   Objects.requireNonNull(origin);if(!(origin.getLevel() instanceof ServerLevel level))return null;if(!level.getServer().isSameThread())throw new IllegalStateException("Screen discovery requires the server thread");
-  if(!installed(level,origin)||!(origin.getBlockState().getBlock() instanceof NativeScreenBlock block)||block.family()!=origin.family())return null;
+  if(!installed(level,origin)||origin.displayArm()||!(origin.getBlockState().getBlock() instanceof NativeScreenBlock block)||block.family()!=origin.family())return null;
   var state=origin.getBlockState();var first=origin.joinSignature();var signatures=new IdentityHashMap<NativeScreenEntity,ScreenJoinSignature>();signatures.put(origin,first);
   var access=new ScreenRectangleGroups.Access<NativeScreenEntity>(){
    public int x(NativeScreenEntity tile){return tile.getBlockPos().getX();}public int y(NativeScreenEntity tile){return tile.getBlockPos().getY();}public int z(NativeScreenEntity tile){return tile.getBlockPos().getZ();}
