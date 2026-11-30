@@ -54,7 +54,7 @@ public final class NativeVehicleStatus {
             if(block.family().supportsSlot(slot)&&raw.getCompound(rows).getBoolean("Enabled")){
                 NativeVehicleMeters.project(raw,result,rows,block.family().standaloneControlRows(slot));
                 result.putInt(tag,-2);
-            } else if (selected < -1 && !selected(block.family(), settings, raw, slot)) result.putInt(tag, -1);
+            } else if (selected < -1 && selected!=com.vandorlabs.screen.VehicleInstrument.RESERVES.choice && !selected(block.family(), settings, raw, slot)) result.putInt(tag, -1);
         }
         return result;
     }

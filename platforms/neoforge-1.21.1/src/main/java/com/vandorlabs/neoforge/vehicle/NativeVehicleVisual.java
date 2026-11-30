@@ -38,11 +38,21 @@ public final class NativeVehicleVisual {
     private final List<Cell> cells;
     public record Maxwell(BlockPos core, Vec3 center, int width) {}
     private final List<Maxwell> engines;
+    final int rackCount,batteryCharge,batteryCapacity;
 
     private NativeVehicleVisual(List<Cell> cells) {
         this.cells = List.copyOf(cells);
         var engines = new ArrayList<Maxwell>();
+        int racks=0,charge=0,capacity=0;
         for (var cell : cells) {
+            if(cell.state.getBlock() instanceof com.vandorlabs.neoforge.rack.NativeRackBlock){
+                racks++;
+                int kinds=cell.appearance.getInt("ModuleKinds");
+                for(int slot=0;slot<4;slot++)if(com.vandorlabs.rack.ModuleRackPolicy.slotKind(kinds,slot)==3){
+                    charge+=cell.appearance.getInt("BatteryCharge"+slot);
+                    capacity+=com.vandorlabs.neoforge.rack.NativeBatteryModule.CAPACITY;
+                }
+            }
             if (!(cell.state.getBlock() instanceof NativeBuilderCoreBlock core) || !core.design.id().equals(MaxwellEngine.DESIGN)
                     || !cell.state.getValue(NativeBuilderCoreBlock.FORMED)) continue;
             var shape = NativeBuilderFormation.savedLayout(core.design, cell.state.getValue(NativeBuilderCoreBlock.FACING), cell.appearance);
@@ -51,6 +61,7 @@ public final class NativeVehicleVisual {
             engines.add(new Maxwell(cell.pos, center, shape.width));
         }
         this.engines = List.copyOf(engines);
+        rackCount=racks;batteryCharge=charge;batteryCapacity=capacity;
     }
 
     public List<Cell> cells() { return cells; }

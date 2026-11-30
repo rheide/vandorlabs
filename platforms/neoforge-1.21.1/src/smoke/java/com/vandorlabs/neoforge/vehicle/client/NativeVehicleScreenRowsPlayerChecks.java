@@ -18,7 +18,8 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 @EventBusSubscriber(modid = "vandorlabs", value = Dist.CLIENT)
 public final class NativeVehicleScreenRowsPlayerChecks {
     private static NativeGroundVehicle craft;
-    private static int stage, ticks;
+    private static int stage,ticks,frames;
+    private static boolean capture,complete;
 
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if (!NativeVehicleScreenRowsFixture.enabled()) return;
@@ -37,6 +38,12 @@ public final class NativeVehicleScreenRowsPlayerChecks {
                 var found = mc.level.getEntitiesOfClass(NativeGroundVehicle.class, new AABB(NativeVehicleScreenRowsFixture.ROOT).inflate(7));
                 if (found.size() != 1 || !found.getFirst().admitted()) return;
                 craft = found.getFirst();
+                var reserves=com.vandorlabs.neoforge.vehicle.NativeVehicleReserves.carried(craft);
+                NativeVehicleScreenRowsFixture.require(reserves.racks==1&&reserves.charge==4321&&reserves.batteryCapacity==10000,"public vehicle snapshot shows exact charge");
+                for(var pos:new net.minecraft.core.BlockPos[]{NativeVehicleScreenRowsFixture.FULL,NativeVehicleScreenRowsFixture.HALF}){
+                    var cell=craft.visual().cells().stream().filter(c->c.pos().equals(pos.subtract(NativeVehicleScreenRowsFixture.ROOT))).findFirst().orElseThrow();
+                    NativeVehicleScreenRowsFixture.require(cell.appearance().getInt("PrimarySurfaceTexture")==com.vandorlabs.screen.VehicleInstrument.RESERVES.choice,"both carried display heights retain reserves selection");
+                }
                 var seat = craft.pilotSeat();
                 NativeVehicleFlightPlayerChecks.aim(mc, craft.position().add(seat.getX(), seat.getY() + .58, seat.getZ()));
                 var hit = craft.hit(player);
@@ -72,12 +79,26 @@ public final class NativeVehicleScreenRowsPlayerChecks {
             }
             case 6 -> {
                 if (!craft.isRemoved() || mc.level.isEmptyBlock(NativeVehicleScreenRowsFixture.MONITOR)) return;
+                var supply=new com.vandorlabs.neoforge.vehicle.NativeVehicleReserves().parked(mc.level,NativeVehicleScreenRowsFixture.FULL);
+                if(supply.charge!=4321)return;
+                NativeVehicleScreenRowsFixture.require(supply.complete&&supply.racks==1&&supply.batteryCapacity==10000,"parked connected supply counts one real rack");
+                if(player.getZ()<NativeVehicleScreenRowsFixture.FULL.getZ()+4)return;
+                mc.options.hideGui=true;capture=true;stage++;
+            }
+            case 7 -> {
+                if(!complete)return;
                 System.out.println("[vandorlabs][vehicle-screen-rows-player] client PASS real carried mouse controls and read-only display");
                 mc.stop();
                 stage++;
             }
             default -> {}
         }
+    }
+
+    @SubscribeEvent public static void frame(net.neoforged.neoforge.client.event.RenderFrameEvent.Post event){
+        if(!capture||++frames<8)return;
+        capture=false;var mc=Minecraft.getInstance();
+        net.minecraft.client.Screenshot.grab(mc.gameDirectory,"parked-reserve-screens.png",mc.getMainRenderTarget(),message->complete=true);
     }
 
     private static boolean press(Minecraft mc, int row, int column, boolean writable) {

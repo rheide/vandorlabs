@@ -13,24 +13,16 @@ public final class VehicleStatus {
     public static final int FLIGHT_ACTION=5, EMERGENCY_PARK_ACTION=6;
     private static final Map<World,Map<BlockPos,Entry>> cache=new WeakHashMap<>();
     private static final class Entry {final long at;final BlockPos controller,vehicle;final int modes;Entry(long at,BlockPos controller,BlockPos vehicle,int modes){this.at=at;this.controller=controller;this.vehicle=vehicle;this.modes=modes;}}
-    public static final class Reserves {
-        public long fuel, tankCapacity, charge, batteryCapacity;
-        public int drives, racks;
-        public boolean complete=true;
-
+    public static final class Reserves extends com.vandorlabs.screen.VehicleReservesPanel.Reading {
         void add(TileEntity tile){
             if(tile instanceof com.vandorlabs.tiles.TileEntityConstructor){
                 com.vandorlabs.tiles.TileEntityConstructor drive=(com.vandorlabs.tiles.TileEntityConstructor)tile;
                 if(drive.maxwell()&&drive.formed()){
-                    drives++;
-                    fuel+=drive.maxwellFuel();
-                    tankCapacity+=drive.maxwellCapacity();
+                    drive(drive.maxwellFuel(),drive.maxwellCapacity());
                 }
             }else if(tile instanceof com.vandorlabs.tiles.TileEntityModuleRack){
                 com.vandorlabs.tiles.TileEntityModuleRack rack=(com.vandorlabs.tiles.TileEntityModuleRack)tile;
-                racks++;
-                charge+=rack.batteryEnergy();
-                batteryCapacity+=rack.batteryCapacity();
+                rack(rack.batteryEnergy(),rack.batteryCapacity());
             }
         }
     }

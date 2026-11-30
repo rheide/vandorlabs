@@ -190,7 +190,7 @@ public final class NativeVehicleStructure {
             || block instanceof com.vandorlabs.neoforge.ports.NativePortBlock
             || block instanceof com.vandorlabs.neoforge.propulsion.NativePropulsionBlock
             || NativeVehicleRftoolsCell.supports(state) || NativeVehicleArms.block(state) || NativeVehicleStatus.supports(state)
-            || identity.getNamespace().equals("vandorlabs") && Set.of("battery_block", "hexagonal_fuel_tank", "programmable_storage").contains(identity.getPath())
+            || identity.getNamespace().equals("vandorlabs") && Set.of("battery_block", "hexagonal_fuel_tank", "module_rack", "programmable_storage").contains(identity.getPath())
             || programmable(state);
         if ((!plainVanilla && !nativeBlock && !NativeVehicleMekanismTank.supports(state) && !NativeVehicleMekanismCube.supports(state)) || state.isAir() || !state.getFluidState().isEmpty()
             || block instanceof ChestBlock && state.getValue(BlockStateProperties.CHEST_TYPE) != ChestType.SINGLE) {
@@ -239,6 +239,7 @@ public final class NativeVehicleStructure {
         if (tile instanceof NativeChairEntity seat) return seat.kind() == NativeSeatKind.PILOT && !seat.inert();
         if (tile instanceof NativeCouplerEntity coupler) return !coupler.inert();
         if (tile instanceof NativeResourcePortEntity port) return !port.inert();
+        if (tile instanceof com.vandorlabs.neoforge.rack.NativeRackEntity rack) return !rack.inert();
         if (tile instanceof NativeBufferEntity buffer) return !buffer.inert();
         if (tile instanceof NativeStorageEntity storage) return !storage.inert();
         if (tile.getClass() == ProgrammableBlockEntity.class) {

@@ -37,6 +37,8 @@ public final class NativeVehicleStatusRenderer {
     }
     private final NativeOverlayCanvas canvas;
     private final NativeScreenRowsRenderer rows;
+    private NativeReservesRenderer reserves;
+    private NativeGroundVehicle drawingCraft;
     private record ScreenRows(NativeScreenEntity.Visual source,int primary,int secondary,NativeScreenEntity.Visual shown){}
     private final Map<NativeScreenEntity,ScreenRows> liveRows=new WeakHashMap<>();
     private NativeScreenEntity.Visual screenRows(NativeGroundVehicle craft,BlockPos local,NativeScreenEntity tile){
@@ -92,17 +94,20 @@ public final class NativeVehicleStatusRenderer {
         if (source != next) {
             source = next;
             rows.clear();liveRows.clear();
+            reserves=new NativeReservesRenderer(Minecraft.getInstance().font);
             screens = new NativeScreenRenderer.Bake(next, Minecraft.getInstance().getResourceManager());
         }
-        NativeScreenRenderer.renderAt(screens, screenRows(craft,local,tile), block.screenState(tile.getBlockState()),
+        drawingCraft=craft;
+        try{NativeScreenRenderer.renderAt(screens, screenRows(craft,local,tile), block.screenState(tile.getBlockState()),
                 NativeScreenRenderProjection.SINGLE, craft.level(), tile.getBlockPos(), poses, buffers, light, overlay,craft.level().getGameTime(),
-                this::renderRows);
+                this::renderRows);}finally{drawingCraft=null;}
     }
 
     private void renderRows(NativeScreenRenderPlan.Binding binding,NativeScreenEntity.Visual visual,
             ScreenFamily.State state,int slot,ScreenSurface.Quad content,Matrix4fc transform,
             PoseStack poses,MultiBufferSource buffers,int light,int overlay,long time){
-        if(binding==NativeScreenRenderPlan.Binding.ROWS)
+        if(binding==NativeScreenRenderPlan.Binding.RESERVES)reserves.draw(reserves.carried(drawingCraft),visual.family().half(slot)?64:128,content,transform,poses,buffers);
+        else if(binding==NativeScreenRenderPlan.Binding.ROWS)
             rows.emit(binding,visual,state,slot,content,transform,poses,buffers,light,overlay,time);
     }
 

@@ -117,35 +117,19 @@ final class RedstoneScreenRenderer {
         else if(instrument!=null)VehicleInstrumentRenderer.draw(instrument,world,pos,height);
     }
     static void drawReserves(VehicleStatus.Reserves supply,int height){
-        boolean small=height<=64;
-        int first=small?3:24,second=small?34:76;
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,240,240);
         GlStateManager.enableTexture2D();
         GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(770,771,1,0);
         bindWhite();
         BufferBuilder buffer=Tessellator.getInstance().getBuffer();
         buffer.begin(7,BlockSurfaceFormat.get());
-        panelBackground(buffer,height,0xff12212b);
-        reserveBar(buffer,first+11,supply.fuel,supply.tankCapacity,0xffe5a344);
-        reserveBar(buffer,second+11,supply.charge,supply.batteryCapacity,0xff54d4b0);
+        com.vandorlabs.screen.VehicleReservesPanel.background((x,y,right,bottom,z,color)->
+                rect(buffer,x,y,right,bottom,z,color),supply,height,panelAlpha==1);
         Tessellator.getInstance().draw();
         FontRenderer font=Minecraft.getMinecraft().fontRenderer;
-        if(!small)statusText(font,supply.complete?"VEHICLE RESERVES":"PARTIAL RESERVES",6,5,116,0xd7e6ec);
-        reserveLabel(font,"Fuel",supply.drives,"drive",supply.fuel,supply.tankCapacity,"mB",first,small,supply.complete);
-        reserveLabel(font,"Battery",supply.racks,"rack",supply.charge,supply.batteryCapacity,"RF",second,small,supply.complete);
+        com.vandorlabs.screen.VehicleReservesPanel.labels((label,x,y,width,color)->
+                statusText(font,label,x,y,width,color),supply,height);
         GlStateManager.disableBlend();GlStateManager.color(1,1,1,1);
-    }
-    private static void reserveBar(BufferBuilder buffer,int y,long stored,long capacity,int color){
-        rect(buffer,6,y,122,y+6,.01,0xff32444f);
-        int width=capacity>0?(int)Math.round(116D*stored/capacity):0;
-        if(width>0)rect(buffer,6,y,6+Math.min(width,116),y+6,.02,color);
-    }
-    private static void reserveLabel(FontRenderer font,String label,int count,String source,long stored,long capacity,String unit,int y,boolean small,boolean complete){
-        String percent=capacity>0?Math.round(100D*stored/capacity)+"%":"—";
-        statusText(font,label+"  "+percent+(small&&!complete?" *":""),6,y,74,0xffffff);
-        String sources=count+" "+source+(count==1?"":"s");
-        statusText(font,sources,82,y,40,0xb4c6cf);
-        statusText(font,stored+" / "+capacity+" "+unit,6,y+19,116,0xd7e6ec);
     }
     private static void drawSpeedPanel(net.minecraft.world.World world,int height){
         com.vandorlabs.vehicle.EntityGroundVehicle craft=world instanceof com.vandorlabs.vehicle.VehicleWorld?((com.vandorlabs.vehicle.VehicleWorld)world).craft:null;

@@ -36,6 +36,7 @@ public final class NativeVehicleScreenRowsFixture {
     public static final BlockPos MONITOR = ROOT.east().south(2).above();
     private static final BlockPos PILOT = ROOT.east(), SOURCE = ROOT.south(), SINK = SOURCE.south();
     private static final int TOGGLE = 71401, PULSE = 71402, ANALOG = 71403;
+    public static final BlockPos RACK=ROOT.east(2), FULL=ROOT.east(2).south(3), HALF=FULL.west();
     private static final int START = 300, FLOW = 7;
 
     private static ServerPlayer actor;
@@ -95,6 +96,20 @@ public final class NativeVehicleScreenRowsFixture {
 
         port(world, SOURCE, true);
         port(world, SINK, false);
+        world.setBlockAndUpdate(RACK,com.vandorlabs.neoforge.rack.NativeRackBindings.BLOCK.defaultBlockState());
+        var rack=(com.vandorlabs.neoforge.rack.NativeRackEntity)world.getBlockEntity(RACK);
+        var battery=new net.minecraft.world.item.ItemStack(com.vandorlabs.neoforge.rack.NativeRackBindings.BATTERY);
+        com.vandorlabs.neoforge.rack.NativeBatteryModule.transfer(battery,4321,false,true);
+        require(rack.insert(0,battery,false),"loaded battery installed");
+        for(var pos:new BlockPos[]{FULL,HALF}){
+            var family=pos.equals(FULL)?ScreenFamily.SCREEN:ScreenFamily.HALF_DIAGONAL;
+            var display=NativeScreenRegistrations.BLOCKS.get(family).get();
+            world.setBlockAndUpdate(pos,display.state(new ScreenFamily.State(Direction.SOUTH.get3DDataValue(),false,false,false)));
+            var installed=(NativeScreenEntity)world.getBlockEntity(pos);
+            var raw=installed.saveWithFullMetadata(world.registryAccess());
+            raw.putInt("PrimarySurfaceTexture",com.vandorlabs.screen.VehicleInstrument.RESERVES.choice);
+            installed.loadWithComponents(raw,world.registryAccess());installed.setChanged();
+        }
         actor.setGameMode(GameType.SURVIVAL);
         actor.getInventory().clearContent();
         actor.teleportTo(PILOT.getX() + .5, ROOT.getY() - 1, ROOT.getZ() - 1.5);
@@ -145,6 +160,10 @@ public final class NativeVehicleScreenRowsFixture {
                     "park restored all row kinds, including expired pulse and exact slider latch");
             require(world.getBlockEntity(SINK).saveWithoutMetadata(world.registryAccess()).getInt("PortEnergy") == expectedPulseEnergy,
                     "park retained the exact transferred RF");
+            var rack=(com.vandorlabs.neoforge.rack.NativeRackEntity)world.getBlockEntity(RACK);
+            require(rack!=null&&rack.batteryEnergy()==4321&&rack.batteryCapacity()==10000,"parking preserves the charged module");
+            world.setBlockAndUpdate(FULL.offset(-1,-1,4),Blocks.STONE.defaultBlockState());
+            actor.connection.teleport(FULL.getX(),FULL.getY(),FULL.getZ()+4.5,180,17);
             finished = true;
             System.out.println("[vandorlabs][vehicle-screen-rows-player] server PASS toggle, pulse expiry, analog, read-only feedback, owned save and park");
             return;
