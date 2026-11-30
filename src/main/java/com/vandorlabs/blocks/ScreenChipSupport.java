@@ -21,10 +21,10 @@ public final class ScreenChipSupport {
     public static boolean selected(TileEntityAnimatedScreenSelector tile){return integrated(tile.getBlockType())&&(tile.baseSurfaceTexture(displaySlot(tile.getBlockType()))==TileEntityAnimatedScreenSelector.CHIP_SURFACE||tile.baseSurfaceTexture(displaySlot(tile.getBlockType()))==TileEntityAnimatedScreenSelector.NAVIGATION_SURFACE);}
     public static TileEntityTokenSlot attached(TileEntityAnimatedScreenSelector tile){
         if(tile.getWorld()==null||tile.getBlockType().getClass()!=BlockAnimatedScreenSelector.class)return null;
-        return attachedReader(tile);
+        return neighboringReader(tile,true);
     }
-    /** One separately owned, outward-facing Data Chip Slot touching the display. */
-    public static TileEntityTokenSlot attachedReader(TileEntity display){
+    /** A separately owned Data Chip Slot touching the display. Glass cannot be its mounting face. */
+    public static TileEntityTokenSlot neighboringReader(TileEntity display,boolean requireDisplayMount){
         World world=display.getWorld();
         if(world==null)return null;
         for(EnumFacing face:EnumFacing.values()){
@@ -32,7 +32,7 @@ public final class ScreenChipSupport {
             if(!world.isBlockLoaded(at,false))continue;
             IBlockState state=world.getBlockState(at);
             if(!(state.getBlock() instanceof BlockTokenSlot)||!((BlockTokenSlot)state.getBlock()).chip
-                    ||state.getValue(BlockVandorSwitch.FACING)!=face)continue;
+                    ||requireDisplayMount&&state.getValue(BlockVandorSwitch.FACING)!=face)continue;
             TileEntity reader=world.getTileEntity(at);
             if(reader instanceof TileEntityTokenSlot)return (TileEntityTokenSlot)reader;
         }

@@ -120,7 +120,7 @@ public final class NavigationService {
     }
     public static TileEntityTokenSlot reader(TileEntity tile){
         if(tile instanceof TileEntityNavigationTable)return (TileEntityTokenSlot)owner(tile);
-        if(GlassVehicleDisplayHit.navigation(tile))return ScreenChipSupport.attachedReader(tile);
+        if(GlassVehicleDisplayHit.navigation(tile))return ScreenChipSupport.neighboringReader(tile,false);
         return tile instanceof TileEntityAnimatedScreenSelector?ScreenChipSupport.reader((TileEntityAnimatedScreenSelector)tile):null;
     }
     public static ItemStack chip(TileEntity tile){TileEntityTokenSlot reader=reader(tile);return reader==null?ItemStack.EMPTY:reader.getStackInSlot(0);}
