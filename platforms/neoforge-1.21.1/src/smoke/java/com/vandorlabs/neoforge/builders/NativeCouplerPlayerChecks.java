@@ -117,6 +117,7 @@ public final class NativeCouplerPlayerChecks {
     @SubscribeEvent public static void frame(RenderFrameEvent.Post event) throws Exception {
         if (capture == null) return;
         var mc = Minecraft.getInstance();
+        if (mc.getOverlay() != null) return;
         var path = mc.gameDirectory.toPath().resolve("screenshots");
         java.nio.file.Files.createDirectories(path);
         try (var image = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {

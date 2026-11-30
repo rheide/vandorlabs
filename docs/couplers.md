@@ -15,12 +15,16 @@
    ![An upper Coupler Slab and a full Vehicle Coupler on their mounts](images/couplers-neoforge/native-coupler-world.png)
 
 3. Right-click a head or use the **Configurizer** to open its **Vehicle Coupler**
-   dialog. Use **Engage Coupler** on both heads. For signal operation, configure
+   dialog. Leave **Joint** set to **Rigid** to keep the sections aligned. Choose
+   **Articulated** on either head to let a trailing section bend when the craft
+   turns. Leave the joint as the only connection across the seam. A parallel
+   Coupler or another path of attached blocks keeps the sections rigid.
+   Use **Engage Coupler** on both heads. For signal operation, configure
    the channels and **Lock when signal is On / Off** for each head. Physical
    redstone also drives the input. A manual setting lasts until that combined
    input changes or the settings are edited.
 
-   ![Engaged Coupler controls showing two receive channels](images/couplers-neoforge/native-coupler-menu.png)
+   ![Engaged articulated Coupler with receive channels 182 and 204](images/couplers-neoforge/native-coupler-menu.png)
 
 4. With both heads engaged, assemble the parked hull through its Vehicle
    Controller. The matching heads connect the sections during that scan. The
