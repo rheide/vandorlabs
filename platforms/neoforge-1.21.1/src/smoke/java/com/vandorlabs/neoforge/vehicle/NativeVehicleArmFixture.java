@@ -54,6 +54,7 @@ final class NativeVehicleArmFixture {
         fluid = rf.east(2);
         item = rf.west(2);
         for (int x = -2; x <= 2; x++) world.setBlock(root.north().east(x), Blocks.IRON_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+        port(rf.east(), NativePortKind.POWER, Direction.UP, true, 9, ACTIVATE, nbt -> nbt.putInt("PortEnergy", ENERGY));
         port(rf, NativePortKind.POWER, Direction.UP, true, 9, ACTIVATE, nbt -> nbt.putInt("PortEnergy", ENERGY));
         port(fluid, NativePortKind.FLUID, Direction.UP, false, 17, ChannelList.EMPTY, nbt -> {});
         port(item, NativePortKind.MATTER, Direction.UP, true, 2, ACTIVATE, nbt -> {
@@ -69,6 +70,8 @@ final class NativeVehicleArmFixture {
     boolean formed(ServerPlayer actor) {
         if (!placed) {
             place(actor, rf, NativeGearDefinition.ROTATING, ArmResource.POWER, false, MOTION);
+            place(actor, rf.east(), NativeGearDefinition.ROTATING, ArmResource.POWER, false, MOTION);
+            port(rf.east().above(2), NativePortKind.POWER, Direction.DOWN, false, 9, ChannelList.EMPTY, nbt -> {});
             place(actor, fluid, NativeGearDefinition.MOUNT, ArmResource.FLUID, true, ChannelList.EMPTY);
             place(actor, item, NativeGearDefinition.MOUNT, ArmResource.ITEM, false, ChannelList.EMPTY);
             port(rf.above(2), NativePortKind.POWER, Direction.DOWN, false, 9, ChannelList.EMPTY, nbt -> {});
@@ -78,10 +81,10 @@ final class NativeVehicleArmFixture {
             placed = true;
             return false;
         }
-        for (var holder : new BlockPos[]{rf, fluid, item}) {
+        for (var holder : new BlockPos[]{rf, rf.east(), fluid, item}) {
             if (!(world.getBlockEntity(holder.above()) instanceof NativeGearEntity gear) || !gear.canCarryWithVehicle()) return false;
         }
-        return true;
+        return ((NativeGearEntity) world.getBlockEntity(rf.above())).columns().size() == 2;
     }
 
     boolean transferred(NativeGroundVehicle craft, ServerPlayer actor) {
@@ -131,11 +134,16 @@ final class NativeVehicleArmFixture {
             "rotated native Arm restored with exact settled owner");
         need(raw(rfBase).getInt("PortEnergy") == 0 && raw(rfBase.above(2)).getInt("PortEnergy") == ENERGY,
             "parked RF preserved");
+        var second = rotate(rf.east(), target);
+        need(arm.columns().contains(second.subtract(rfBase)) && arm.columns().size() == 2,
+            "parked joined column follows the quarter turn");
+        need(raw(second).getInt("PortEnergy") == 0 && raw(second.above(2)).getInt("PortEnergy") == ENERGY,
+            "joined column delivered RF to its own parked endpoint");
         var fluidBase = rotate(fluid, target);
         need(water(raw(fluidBase)) == WATER && water(raw(fluidBase.above(2))) == 0, "parked reverse fluid preserved");
         var itemBase = rotate(item, target);
         need(items(raw(itemBase)) == 0 && items(raw(itemBase.above(2))) == parcel().getCount(), "parked item ownership and components preserved");
-        for (var source : new BlockPos[]{rf, fluid, item}) {
+        for (var source : new BlockPos[]{rf, rf.east(), fluid, item}) {
             need(world.getBlockState(source).isAir() && world.getBlockState(source.above()).isAir()
                 && world.getBlockState(source.above(2)).isAir(), "no abandoned physical owner");
         }
@@ -158,6 +166,7 @@ final class NativeVehicleArmFixture {
     private void place(ServerPlayer actor, BlockPos support, NativeGearDefinition definition, ArmResource mode,
                        boolean reverse, ChannelList channels) {
         var settings = NativeGearSettings.defaults().editableChoices();
+        settings.putBoolean("JoinArms", definition == NativeGearDefinition.ROTATING);
         settings.putInt(ArmResource.CHOICE, mode.ordinal());
         settings.putBoolean(ArmResource.OUT, reverse);
         if (!channels.isEmpty()) {

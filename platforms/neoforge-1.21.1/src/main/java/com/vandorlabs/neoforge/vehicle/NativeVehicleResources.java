@@ -138,8 +138,11 @@ final class NativeVehicleResources {
         for (var arm : arms.arms()) {
             var mode = arm.gear.settings().resourceTransfer();
             if (mode == ArmResource.DISABLED) continue;
-            var base = mounted.get(arm.cell.pos.relative(arm.gear.mount().getOpposite()));
-            if (base != null) armLinks.add(new ArmLink(arm, List.copyOf(base)));
+            for (var column : arm.gear.columns()) {
+                var mounting = arm.cell.pos.offset(column);
+                var base = mounted.get(mounting.relative(arm.gear.mount().getOpposite()));
+                if (base != null) armLinks.add(new ArmLink(arm, mounting, List.copyOf(base)));
+            }
         }
         this.mounted = Map.copyOf(mounted);
         for (var apu : generators.values()) {
@@ -310,7 +313,7 @@ final class NativeVehicleResources {
 
     private void relay(NativeGroundVehicle craft, ArmLink link, HolderLookup.Provider registries) {
         var gear = link.arm.gear;
-        var contact = NativeGearResourceTransfer.carriedEndpoint(gear);
+        var contact = NativeGearResourceTransfer.carriedEndpoint(gear, link.mounting);
         if (contact == null) return;
         var far = mounted.get(contact.cell());
         if (far == null) return;
@@ -627,7 +630,7 @@ final class NativeVehicleResources {
     }
 
     private record Route(Endpoint source, Endpoint target) {}
-    private record ArmLink(NativeVehicleArms.Arm arm, List<Endpoint> base) {}
+    private record ArmLink(NativeVehicleArms.Arm arm, BlockPos mounting, List<Endpoint> base) {}
 
     private record BufferSignal(Endpoint source, ChannelList channels, int range, boolean local) {
         static BufferSignal read(Endpoint source, NativeBufferBlock buffer) {

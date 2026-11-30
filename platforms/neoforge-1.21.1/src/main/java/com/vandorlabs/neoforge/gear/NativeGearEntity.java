@@ -142,10 +142,10 @@ public class NativeGearEntity extends BlockEntity implements NativeChannelMember
         return initialized&&controller()&&canTransferResources()&&angleAdjustment==null
                 &&progress==(target?1:0)&&(payload==null||payload.materialized())&&!NativeGearJournal.busy(this);
     }
-    /** Capture only a complete, independently supported native column with no second block owner. */
+    /** Capture only complete, supported native columns with no second block owner. */
     public boolean canCarryWithVehicle() {
         var root = controllerEntity();
-        return root != null && !root.settings.join() && root.columns.equals(List.of(BlockPos.ZERO))
+        return root != null && root.columns.contains(BlockPos.ZERO)
             && !root.settings.pushBlocks() && !root.settings.carryLoad() && root.payload == null
             && !root.hasStoredSections() && !root.ownsCaptured() && root.doorPassages.isEmpty() && root.progress == 1 && root.target
             && root.resourceEndpointAvailable() && !root.blocked && !inert

@@ -69,7 +69,7 @@ final class NativeVehicleScan {
             }
             var tile = world.getBlockEntity(pos);
             if (tile instanceof NativeGearEntity gear && !gear.canCarryWithVehicle()) {
-                throw new IllegalArgumentException("Deploy and settle the independently mounted Arm at " + pos.toShortString());
+                throw new IllegalArgumentException("Deploy and settle the mounted Arm at " + pos.toShortString());
             }
             if (tile != null && !NativeVehicleStructure.supportsTile(tile)) {
                 throw new IllegalArgumentException("Unsupported or retained vehicle data at " + pos.toShortString());

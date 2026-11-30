@@ -13,6 +13,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -77,11 +78,11 @@ final class NativeVehicleArms {
                 || !raw.contains("GearOwnerOffset", Tag.TAG_LONG) || !raw.contains("ArmMountDirection", Tag.TAG_STRING)
                 || raw.getBoolean("NativeGearInert") || raw.getBoolean("ArmAdjustingStart") || raw.contains("NativeGearPayload")
                 || raw.contains("ArmPayload") || raw.contains("ArmStoredSections") || raw.contains("NativeGearStoredSections")) {
-                throw new IllegalArgumentException("Carry only independent Arms without payload or hidden sections");
+                throw new IllegalArgumentException("Carry only Arm assemblies without payload or hidden sections");
             }
             if (raw.getBoolean("GearController")) roots.add(cell); else members.add(cell.pos);
         }
-        if (roots.size() > MAX_ROOTS) throw new IllegalArgumentException("Vehicle has too many independent Arms (maximum 32)");
+        if (roots.size() > MAX_ROOTS) throw new IllegalArgumentException("Vehicle has too many Arm assemblies (maximum 32)");
         for (var root : roots) {
             var raw = root.tile();
             var settings = NativeGearSettings.readSaved(raw);
@@ -89,28 +90,36 @@ final class NativeVehicleArms {
             int height = raw.getInt("GearHeight");
             double progress = raw.getDouble("GearProgress");
             var mount = Direction.valueOf(raw.getString("ArmMountDirection"));
-            var support = root.pos.relative(mount.getOpposite());
-            int[] only = columns.isEmpty() ? new int[0] : columns.getIntArray(0);
-            if (!NativeGearEntity.savedOwnerOffset(raw).equals(BlockPos.ZERO) || settings.join() || settings.carryLoad()
+            var offsets = new HashSet<BlockPos>();
+            if (!NativeGearEntity.savedOwnerOffset(raw).equals(BlockPos.ZERO) || settings.carryLoad()
                 || settings.pushBlocks() || !raw.getString("GearKind").equals(GearTopology.FootKind.NONE.name())
-                || columns.size() != 1 || !Arrays.equals(only, new int[3])
-                || height < 1 || height > GearTopology.MAX_COLUMN_HEIGHT || !hull.containsKey(support)
+                || columns.isEmpty() || columns.size() > 64 || columns.size() > 1 && !settings.join()
+                || height < 1 || height > GearTopology.MAX_COLUMN_HEIGHT
                 || raw.sizeInBytes() > NativeVehicleStructure.LIMITS.tileBytes() - DYNAMIC_BYTES
                 || !raw.contains("GearProgress", Tag.TAG_DOUBLE) || !Double.isFinite(progress) || progress < 0 || progress > 1) {
-                throw new IllegalArgumentException("Carry one complete independent Arm column with its mounting block");
+                throw new IllegalArgumentException("Carry complete Arm columns with their mounting blocks");
             }
-            for (int i = 1; i < height; i++) {
-                var position = root.pos.relative(mount, i);
-                var column = hull.get(position);
-                if (!members.remove(position) || column == null || !column.state.is(root.state.getBlock())) {
-                    throw new IllegalArgumentException("Vehicle is missing part of its native Arm column");
+            for (var entry : columns) {
+                int[] xyz = ((IntArrayTag) entry).getAsIntArray();
+                if (xyz.length != 3) throw new IllegalArgumentException("Invalid carried Arm column");
+                var offset = new BlockPos(xyz[0], xyz[1], xyz[2]);
+                var top = root.pos.offset(offset);
+                if (NativeGearOrientation.inverse(mount, offset).getY() != 0 || !offsets.add(offset)
+                    || !hull.containsKey(top.relative(mount.getOpposite()))) {
+                    throw new IllegalArgumentException("Vehicle Arm column has an invalid mount");
                 }
-                var member = column.tile();
-                if (!member.getString("ArmMountDirection").equals(mount.name())
-                    || !NativeGearEntity.savedOwnerOffset(member).equals(root.pos.subtract(position))) {
-                    throw new IllegalArgumentException("Vehicle Arm section belongs to another native column");
+                for (int i = 0; i < height; i++) {
+                    var position = top.relative(mount, i);
+                    if (root.pos.equals(position)) continue;
+                    var column = hull.get(position);
+                    if (!members.remove(position) || column == null || !column.state.is(root.state.getBlock())
+                        || !column.tile().getString("ArmMountDirection").equals(mount.name())
+                        || !NativeGearEntity.savedOwnerOffset(column.tile()).equals(root.pos.subtract(position))) {
+                        throw new IllegalArgumentException("Vehicle is missing a member of its Arm assembly");
+                    }
                 }
             }
+            if (!offsets.contains(BlockPos.ZERO)) throw new IllegalArgumentException("Vehicle Arm is missing its root column");
         }
         if (!members.isEmpty()) throw new IllegalArgumentException("Vehicle Arm section has no carried controller");
     }
@@ -120,6 +129,12 @@ final class NativeVehicleArms {
         var nextMount = rotation.rotate(mount);
         raw.putString("ArmMountDirection", nextMount.name());
         NativeGearEntity.rotateSavedOwnerOffset(raw, rotation);
+        var columns = raw.getList("GearColumns", Tag.TAG_INT_ARRAY);
+        for (int i = 0; i < columns.size(); i++) {
+            var xyz = columns.getIntArray(i);
+            var offset = new BlockPos(xyz[0], xyz[1], xyz[2]).rotate(rotation);
+            columns.set(i, new IntArrayTag(new int[]{offset.getX(), offset.getY(), offset.getZ()}));
+        }
         for (var field : List.of("GearDirection", "ArmKinkDirection")) if (raw.contains(field, Tag.TAG_STRING)) {
             var direction = GearMotion.Direction.valueOf(raw.getString(field));
             var old = NativeGearOrientation.vector(mount, new BlockPos(direction.axisX(), 0, direction.axisZ()));
@@ -232,8 +247,8 @@ final class NativeVehicleArms {
                 if (!cell.intersects(sweep)) continue;
                 // A single level hinge starting at zero moves the socket monotonically away from
                 // its home face along the mounting axis. Arc padding can overlap an exactly flush dock.
-                boolean socket = i == first.size() - 1;
-                if (socket && at.equals(owner.levelDock) && !cell.intersects(first.get(i).minmax(second.get(i)))) continue;
+                boolean socket = (i + 1) % (first.size() / owner.gear.columns().size()) == 0;
+                if (socket && owner.levelDocks.contains(at) && !cell.intersects(first.get(i).minmax(second.get(i)))) continue;
                 return false;
             }
             for (var other : arms) {
@@ -256,7 +271,7 @@ final class NativeVehicleArms {
         final NativeGearEntity gear;
         final List<ChannelList> channels;
         final Set<BlockPos> clearCells;
-        final BlockPos levelDock;
+        final Set<BlockPos> levelDocks;
         boolean target, blocked, power, known, changed;
         double phase;
 
@@ -273,13 +288,19 @@ final class NativeVehicleArms {
             for (int i = 0; i < bank.size(); i++) selected.add(ChannelList.of(bank.get(i)));
             channels = List.copyOf(selected);
             var exact = new HashSet<>(gear.members());
-            exact.add(cell.pos.relative(gear.mount().getOpposite()));
+            for (var column : gear.columns()) exact.add(cell.pos.offset(column).relative(gear.mount().getOpposite()));
             clearCells = Set.copyOf(exact);
             var settings = gear.settings();
-            var dock = gear.mode() == GearMotion.Mode.ROTATE_LEVEL && settings.hingeMode() == ArmHinge.Mode.SINGLE
+            var docks = new HashSet<BlockPos>();
+            if (gear.mode() == GearMotion.Mode.ROTATE_LEVEL && settings.hingeMode() == ArmHinge.Mode.SINGLE
                 && settings.startAngle() == 0 && Math.abs(settings.activeAngle()) <= 90
-                && settings.resourceTransfer() != ArmResource.DISABLED ? NativeGearResourceTransfer.carriedHome(gear) : null;
-            levelDock = dock == null ? null : dock.cell();
+                && settings.resourceTransfer() != ArmResource.DISABLED) {
+                for (var column : gear.columns()) {
+                    var dock = NativeGearResourceTransfer.carriedHome(gear, cell.pos.offset(column));
+                    if (dock != null) docks.add(dock.cell());
+                }
+            }
+            levelDocks = Set.copyOf(docks);
         }
     }
 }

@@ -88,7 +88,7 @@ owners. A carried Survey Dish needs an RF source. In high cruise, nearby Navigat
 Tables receive the powered observer at its geographic position along the route. The Maxwell inlet accepts compatible
 fuel from an onboard tank. A settled onboard Arm can pass RF, fluids or items
 between its base and tip. Configure its resource and direction before assembly,
-then use its redstone channel to move it. Transfer resumes at a connected endpoint.
+then use its redstone channel to move it. Transfer resumes at a connected endpoint. Joined bare Arms move together. Each column needs its mounting block on the craft and connects its own base and tip.
 
 Onboard screen rows can also toggle a channel, pulse it for one second or set an
 analog level. Configure the rows on the parked screen, then use the controls on

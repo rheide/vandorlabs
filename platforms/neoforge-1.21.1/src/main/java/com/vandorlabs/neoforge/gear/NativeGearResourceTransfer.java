@@ -112,15 +112,15 @@ public final class NativeGearResourceTransfer {
     public record Endpoint(BlockPos cell, Direction face) {}
 
     /** Share the stationary port's cardinal contact rule with a detached carried mechanism. */
-    public static Endpoint carriedEndpoint(NativeGearEntity arm) {
+    public static Endpoint carriedEndpoint(NativeGearEntity arm, BlockPos mounting) {
         if (arm.getLevel() != null || !arm.controller() || !arm.canTransferResources()
             || arm.blocked() || arm.progress() != (arm.target() ? 1 : 0)) return null;
-        return endpoint(arm, arm.getBlockPos(), arm.mode() == GearMotion.Mode.STATIC ? null : NativeGearPayload.frame(arm, arm.progress()));
+        return endpoint(arm, mounting, arm.mode() == GearMotion.Mode.STATIC ? null : NativeGearPayload.frame(arm, arm.progress()));
     }
 
-    public static Endpoint carriedHome(NativeGearEntity arm) {
+    public static Endpoint carriedHome(NativeGearEntity arm, BlockPos mounting) {
         if (arm.getLevel() != null || !arm.controller() || !arm.canTransferResources()) return null;
-        return endpoint(arm, arm.getBlockPos(), arm.mode() == GearMotion.Mode.STATIC ? null : NativeGearPayload.frame(arm, 1));
+        return endpoint(arm, mounting, arm.mode() == GearMotion.Mode.STATIC ? null : NativeGearPayload.frame(arm, 1));
     }
 
     private static Endpoint endpoint(NativeGearEntity arm, BlockPos mounting, NativeGearPayload.Transform frame) {
