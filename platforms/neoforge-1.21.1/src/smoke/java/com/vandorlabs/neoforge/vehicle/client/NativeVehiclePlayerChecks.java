@@ -4,6 +4,7 @@ import com.vandorlabs.neoforge.VandorLabsBootstrap;
 import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
 import com.vandorlabs.neoforge.vehicle.NativeVehicleBindings;
 import com.vandorlabs.neoforge.vehicle.NativeVehiclePlayerFixture;
+import com.vandorlabs.screen.VehicleStatusLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.core.BlockPos;
@@ -104,8 +105,35 @@ public final class NativeVehiclePlayerChecks {
             }
             case 6 -> {
                 if(p.getVehicle()!=craft)return;
+                if (NativeVehiclePlayerFixture.autonavigation()) { stage=60; frames=0; return; }
                 mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
                 p.setXRot(17);stage=21;frames=0;
+            }
+            case 60 -> {
+                if (!craft.hasAutonavigation() || frames < 5) return;
+                if (navigationClick(mc, false)) next();
+            }
+            case 61 -> {
+                if (!craft.autonavigationRunning() || craft.driveSpeed() < .05 || frames < 6) return;
+                if (navigationClick(mc, false)) next();
+            }
+            case 62 -> {
+                if (craft.autonavigationRunning() || frames < 5) return;
+                NativeVehiclePlayerFixture.require(craft.driveSpeed() == 0, "pilot can stop route motion from the panel");
+                if (navigationClick(mc, false)) next();
+            }
+            case 63 -> {
+                if (!craft.autonavigationStatus().equals("Waiting at waypoint") || frames < 8) return;
+                if (navigationClick(mc, true)) {
+                    snap(mc, "autonavigation-waypoint.png");
+                    next();
+                }
+            }
+            case 64 -> {
+                if (!lastMessage.equals("Autonavigation check passed") || craft.autonavigationRunning() || craft.driveSpeed() != 0) return;
+                NativeVehiclePlayerFixture.require(craft.autonavigationStatus().equals("End of route"), "ended route releases controls");
+                System.out.println("[vandorlabs][vehicle-player] client PASS mounted Status toggle, waypoint wait and Next");
+                mc.stop();
             }
             case 21 -> {
                 if(frames<10)return;
@@ -194,6 +222,23 @@ public final class NativeVehiclePlayerChecks {
             }
             default -> throw new AssertionError(stage);
         }
+    }
+    private static boolean navigationClick(Minecraft mc, boolean advance) {
+        var panel = craft.statusPanels().getFirst();
+        int height = panel.projection().height;
+        var layout = VehicleStatusLayout.forHeight(height);
+        double u = advance ? 24 / 128D : .5;
+        double v = advance ? (layout.footerTop + layout.footerBottom) / (2D * height)
+                : (layout.autopilotTop + layout.autopilotBottom) / (2D * height);
+        var at = panel.pos();
+        var quad = panel.projection().surface;
+        var point = new Vec3(at.getX() - .5 + Mth.lerp(u, quad.topRight.x, quad.topLeft.x) / 16,
+                at.getY() + Mth.lerp(v, quad.topRight.y, quad.bottomRight.y) / 16,
+                at.getZ() - .5 + Mth.lerp(v, quad.topRight.z, quad.bottomRight.z) / 16);
+        aim(mc, craft.position().add(craft.rotateLocalDirection(point, craft.getYRot(), 0)));
+        if (!at.equals(craft.hit(mc.player)) || !craft.pointsAtMountedControl(mc.player)) return false;
+        NativeVehicleFlightPlayerChecks.rightClick(mc);
+        return true;
     }
     private static void next(){stage++;frames=0;}
     private static void useBlock(Minecraft mc,BlockPos pos){

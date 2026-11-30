@@ -9,6 +9,16 @@ public final class FlightEnvelopeTest {
     }
 
     public static void main(String[] args) {
+        for (int front = 0; front < 4; front++) {
+            int left = (front + 1) & 3, right = (front + 3) & 3, rear = (front + 2) & 3;
+            require(WaypointRoute.next((1 << front) | (1 << right), front, true) == front,
+                    "navigation starts straight ahead when a side marker is present");
+            require(WaypointRoute.next(1 << rear, front, true) == WaypointRoute.END
+                    && WaypointRoute.next((1 << left) | (1 << right), front, true) == WaypointRoute.AMBIGUOUS,
+                    "navigation refuses a U-turn and ambiguous departure");
+            require(WaypointRoute.next((1 << front) | (1 << right), front, false) == WaypointRoute.AMBIGUOUS
+                    && WaypointRoute.next(1 << right, front, false) == right, "navigation selects only an unambiguous continuation");
+        }
         int selected = FlightSpeedHold.change(0, SpeedAutopilotPanel.CAPTURE, 1.25);
         require(selected == -900 && FlightSpeedHold.change(selected, SpeedAutopilotPanel.TOGGLE, 2) == 900,
                 "capture records signed deci-kb/h without engaging until toggled");

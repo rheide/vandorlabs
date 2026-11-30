@@ -29,7 +29,7 @@ import org.joml.Matrix4f;
 public final class NativeVehicleStatusRenderer {
     private record Face(Matrix4f local, int height) {}
     private record Reading(int mode, int available, int y, int clearance, int speed, int fuel, int capacity,
-                           boolean high, int x, int z, boolean emergency,String flightBlocker) {}
+                           boolean high, int x, int z, boolean emergency, String flightBlocker, String navigation, boolean following) {}
     private static final class Labels {
         final Reading state;
         NativeOverlayCanvas.Mesh full, half;
@@ -142,7 +142,7 @@ public final class NativeVehicleStatusRenderer {
         var player = Minecraft.getInstance().player;
         var reading = new Reading(craft.mode() + 1, craft.statusModes(player), (int)Math.floor(craft.flightAltitude()),
                 Math.round(craft.groundClearance()), Math.round(Math.abs(craft.driveSpeed()) * 20), thrust.fuel(),
-                thrust.capacity(), craft.highFlight(), (int)craft.routeX(), (int)craft.routeZ(), craft.showsEmergencyPark(player),craft.flightBlocker(player));
+                thrust.capacity(), craft.highFlight(), (int)craft.routeX(), (int)craft.routeZ(), craft.showsEmergencyPark(player),craft.flightBlocker(player),craft.autonavigationStatus(),craft.autonavigationRunning());
         var labels = readings.get(craft);
         if (labels == null || !labels.state.equals(reading)) {
             labels = new Labels(reading);
@@ -159,7 +159,7 @@ public final class NativeVehicleStatusRenderer {
         int modes=1<<VehicleStatusLayout.PARK;
         if(controller!=null)modes|=1<<VehicleStatusLayout.TAXI;
         var reading=new Reading(VehicleStatusLayout.PARK,modes,controller==null?owner.getBlockPos().getY():controller.getY(),
-                -1,0,(int)value.fuel,(int)value.tankCapacity,false,0,0,false,null);
+                -1,0,(int)value.fuel,(int)value.tankCapacity,false,0,0,false,null,"",false);
         var labels=parkedReadings.get(owner);
         if(labels==null||!labels.state.equals(reading)){labels=new Labels(reading);parkedReadings.put(owner,labels);}
         draw(labels,128,surface,buffers,opacity);
@@ -174,6 +174,13 @@ public final class NativeVehicleStatusRenderer {
             int color=NativeOverlayCanvas.opacity(layout.buttonColor(reading.available,mode,reading.mode),opacity);
             NativeOverlayCanvas.rectangle(solid,surface,layout.left(mode),layout.top(mode),layout.right(mode),layout.bottom(mode),.01,color);
         }
+        if (!reading.navigation.isEmpty()) {
+            int color = NativeOverlayCanvas.opacity(reading.mode != VehicleStatusLayout.TAXI ? VehicleStatusLayout.DISABLED_COLOR
+                    : reading.following ? VehicleStatusLayout.ACTIVE_COLOR : VehicleStatusLayout.ENABLED_COLOR, opacity);
+            NativeOverlayCanvas.rectangle(solid, surface, 6, layout.autopilotTop, 122, layout.autopilotBottom, .01, color);
+            if (reading.mode == VehicleStatusLayout.TAXI) NativeOverlayCanvas.rectangle(solid, surface, 6, layout.footerTop, 48,
+                    layout.footerBottom, .01, NativeOverlayCanvas.opacity(VehicleStatusLayout.ENABLED_COLOR, opacity));
+        }
         if(reading.emergency)NativeOverlayCanvas.rectangle(solid,surface,52,layout.footerTop,122,layout.footerBottom,.01,
                 NativeOverlayCanvas.opacity(0xff883c41,opacity));
         boolean compact=height<=64;
@@ -186,8 +193,14 @@ public final class NativeVehicleStatusRenderer {
         var layout = VehicleStatusLayout.forHeight(compact ? 64 : 128);
         return canvas.build(text -> {
             String speed = reading.speed + " m/s";
-            text.plain(compact && reading.mode == VehicleStatusLayout.FLIGHT ? "Flight   " + speed : "VEHICLE STATUS",
+            if (!compact || reading.navigation.isEmpty()) text.plain(compact && reading.mode == VehicleStatusLayout.FLIGHT ? "Flight   " + speed : "VEHICLE STATUS",
                     8, compact ? 3 : 7, 0xe1efff);
+            if (!reading.navigation.isEmpty()) {
+                int color = reading.following ? 0x072d24 : 0xe1efff;
+                text.fitted(reading.navigation, 9, layout.autopilotTop + (compact ? 1 : 3), 111, color);
+                if (reading.mode == VehicleStatusLayout.TAXI)
+                    text.fitted("Next >", 9, layout.footerTop + 2, 35, 0xe1efff);
+            }
             for (int mode = 0; mode < VehicleStatusLayout.MODE_COUNT; mode++) {
                 int color = !layout.enabled(reading.available, mode) ? 0xa0aab0 : mode == reading.mode ? 0x072d24 : 0xffffff;
                 text.centered(VehicleStatusLayout.label(mode), layout.centerX(mode), layout.centerY(mode) - 4, color);
@@ -199,7 +212,7 @@ public final class NativeVehicleStatusRenderer {
             if (compact) {
                 text.fitted(elevation, 8, 43, 48, 0xc5daf0);
                 text.fitted(fuel, 57, 43, 63, 0xf2cf8a);
-                text.fitted(location, 8, 54, reading.emergency ? 40 : 112, 0xc5daf0);
+                if (reading.navigation.isEmpty()) text.fitted(location, 8, 54, reading.emergency ? 40 : 112, 0xc5daf0);
             } else {
                 text.fitted(elevation, 8, 79, 50, 0xc5daf0);
                 if (reading.mode == VehicleStatusLayout.FLIGHT) text.fitted(speed, 59, 79, 61, 0xc5daf0);

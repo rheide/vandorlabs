@@ -1,0 +1,233 @@
+package com.vandorlabs.neoforge.vehicle;
+
+import com.vandorlabs.neoforge.rack.NativeRackBindings;
+import com.vandorlabs.physics.WaypointRoute;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.Vec3;
+
+/** Locally steers a carried rack's ground sensor along the loaded marker line. */
+final class NativeVehicleAutonavigation {
+    record Module(BlockPos rack, Block marker) {}
+
+    enum Status {
+        OFF("Autonavigation off"), FOLLOWING("Following route"), WAYPOINT("Waiting at waypoint"),
+        NO_ROUTE("No route below the Module Rack"), END("End of route"), AMBIGUOUS("Ambiguous route"),
+        BLOCKED("Route blocked"), COLD("Waiting for route terrain");
+        final String label;
+        Status(String label) { this.label = label; }
+    }
+
+    private static final Status[] STATUSES = Status.values();
+    private static final Direction[] HEADINGS = {Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST};
+    private static final int WAYPOINT_WAIT = 100;
+    private static final double ARRIVAL = .025;
+    private final NativeGroundVehicle craft;
+    private final Module module;
+    private BlockPos previous, target, departed;
+    private Direction direction;
+    private long arrived = -1;
+    private Status status = Status.OFF;
+
+    NativeVehicleAutonavigation(NativeGroundVehicle craft, Module module) {
+        this.craft = craft;
+        this.module = module;
+    }
+
+    boolean installed() { return module != null; }
+    boolean active() { return target != null; }
+    int status() { return status.ordinal(); }
+    boolean waiting() { return active() && arrived >= 0; }
+    static boolean running(int index) {
+        return index == Status.FOLLOWING.ordinal() || index == Status.WAYPOINT.ordinal()
+                || index == Status.BLOCKED.ordinal() || index == Status.COLD.ordinal();
+    }
+    static String label(int status) { return STATUSES[Math.clamp(status, 0, STATUSES.length - 1)].label; }
+
+    void toggle() {
+        if (active()) stop(Status.OFF);
+        else start();
+    }
+
+    void next() {
+        if (!active()) start();
+        if (waiting() || status == Status.FOLLOWING && previous == null) {
+            departed = target;
+            arrived = -1;
+            status = Status.FOLLOWING;
+        }
+    }
+
+    private void start() {
+        if (!installed() || craft.mode() != NativeGroundVehicle.TAXI || !craft.onGround() || Math.abs(craft.driveSpeed()) > .005) return;
+        var track = ground(sensor());
+        if (track == null || !onRoute(track)) {
+            stop(Status.NO_ROUTE);
+            return;
+        }
+        target = track;
+        var front = craft.facing();
+        var heading = craft.rotateLocalDirection(new Vec3(front.getStepX(), 0, front.getStepZ()), craft.getYRot(), 0);
+        direction = Direction.getNearest((float)heading.x, 0, (float)heading.z);
+        status = Status.FOLLOWING;
+    }
+
+    void stop(Status reason) {
+        previous = target = departed = null;
+        direction = null;
+        arrived = -1;
+        status = reason;
+        craft.brakeAutonavigation();
+    }
+
+    boolean tick() {
+        if (!active()) return false;
+        if (craft.mode() != NativeGroundVehicle.TAXI || !craft.onGround()) {
+            stop(Status.OFF);
+            return false;
+        }
+        var sensor = sensor();
+        var base = ground(sensor);
+        if (base == null || !loaded(target)) {
+            status = Status.COLD;
+            craft.brakeAutonavigation();
+            return true;
+        }
+        if (!onRoute(base) || !onRoute(target)) {
+            stop(Status.NO_ROUTE);
+            return true;
+        }
+        if (!target.equals(departed) && departed != null && !departed.equals(base)) departed = null;
+        if (horizontal(sensor, target) < ARRIVAL) {
+            long now = craft.level().getGameTime();
+            if (waypoint(target) && !target.equals(departed)) {
+                if (arrived < 0) arrived = now;
+                if (now - arrived < WAYPOINT_WAIT) {
+                    status = Status.WAYPOINT;
+                    craft.brakeAutonavigation();
+                    return true;
+                }
+                departed = target;
+                arrived = -1;
+            }
+            if (hasColdNeighbor(target)) {
+                status = Status.COLD;
+                craft.brakeAutonavigation();
+                return true;
+            }
+            int exits = exits(target, previous);
+            int continuation = WaypointRoute.next(exits, direction.get2DDataValue(), previous == null);
+            if (continuation < 0) {
+                stop(continuation == WaypointRoute.END ? Status.END : Status.AMBIGUOUS);
+                return true;
+            }
+            previous = target;
+            direction = HEADINGS[continuation];
+            target = target.relative(direction);
+        }
+        var center = new Vec3(target.getX() + .5, sensor.y, target.getZ() + .5);
+        var aim = headingTarget(sensor, center);
+        status = craft.followAutonavigation(module.rack, center.subtract(sensor), aim.subtract(sensor)) ? Status.FOLLOWING : Status.BLOCKED;
+        return true;
+    }
+
+    private Vec3 headingTarget(Vec3 sensor, Vec3 center) {
+        double distance = sensor.distanceTo(center);
+        if (waypoint(target) || distance >= 2.5) return center;
+        BlockPos from = previous, at = target;
+        double look = 2.5 - distance;
+        for (int i = 0; i < 6 && look > 0 && !waypoint(at); i++) {
+            int choices = exits(at, from);
+            if (Integer.bitCount(choices) != 1) break;
+            Direction side = HEADINGS[Integer.numberOfTrailingZeros(choices)];
+            double fraction = Math.min(look, 1);
+            center = center.add(side.getStepX() * fraction, 0, side.getStepZ() * fraction);
+            from = at;
+            at = at.relative(side);
+            look -= fraction;
+        }
+        return center;
+    }
+
+    private int exits(BlockPos at, BlockPos from) {
+        int bits = 0;
+        for (var side : HEADINGS) {
+            var walk = at.relative(side);
+            if (!walk.equals(from) && onRoute(walk)) bits |= 1 << side.get2DDataValue();
+        }
+        return bits;
+    }
+
+    private boolean hasColdNeighbor(BlockPos at) {
+        for (var side : HEADINGS) if (!loaded(at.relative(side))) return true;
+        return false;
+    }
+
+    private Vec3 sensor() {
+        var local = new Vec3(module.rack.getX(), module.rack.getY(), module.rack.getZ());
+        return craft.position().add(craft.rotateLocalDirection(local, craft.getYRot(), 0));
+    }
+
+    private BlockPos ground(Vec3 sensor) {
+        var top = BlockPos.containing(sensor.x, sensor.y - .001, sensor.z);
+        var level = (ServerLevel)craft.level();
+        var chunk = level.getChunkSource().getChunkNow(top.getX() >> 4, top.getZ() >> 4);
+        if (chunk == null) return null;
+        for (int distance = 0; distance <= 16; distance++) {
+            var pos = top.below(distance);
+            var state = chunk.getBlockState(pos);
+            if (!state.isAir() && !state.canBeReplaced()) return pos;
+        }
+        return null;
+    }
+
+    private boolean loaded(BlockPos pos) { return craft.level().hasChunkAt(pos); }
+    private boolean onRoute(BlockPos pos) {
+        return loaded(pos) && (waypoint(pos) || craft.level().getBlockState(pos).is(module.marker));
+    }
+    private boolean waypoint(BlockPos pos) {
+        return loaded(pos) && craft.level().getBlockState(pos).is(NativeRackBindings.WAYPOINT);
+    }
+    private static double horizontal(Vec3 sensor, BlockPos pos) {
+        return Math.hypot(pos.getX() + .5 - sensor.x, pos.getZ() + .5 - sensor.z);
+    }
+
+    CompoundTag save() {
+        var tag = new CompoundTag();
+        if (!active()) return tag;
+        tag.putLong("Target", target.asLong());
+        tag.putInt("Direction", direction.get2DDataValue());
+        if (previous != null) tag.putLong("Previous", previous.asLong());
+        if (departed != null) tag.putLong("Departed", departed.asLong());
+        if (arrived >= 0) tag.putLong("Arrived", arrived);
+        return tag;
+    }
+
+    void load(CompoundTag tag) {
+        if (!installed() || tag.isEmpty()) return;
+        if (!tag.contains("Target", Tag.TAG_LONG) || !tag.contains("Direction", Tag.TAG_INT)
+                || tag.contains("Previous") && !tag.contains("Previous", Tag.TAG_LONG)
+                || tag.contains("Departed") && !tag.contains("Departed", Tag.TAG_LONG)
+                || tag.contains("Arrived") && (!tag.contains("Arrived", Tag.TAG_LONG) || tag.getLong("Arrived") < 0))
+            throw new IllegalArgumentException("Invalid Autonavigation route");
+        int heading = tag.getInt("Direction");
+        if (heading < 0 || heading >= HEADINGS.length) throw new IllegalArgumentException("Invalid Autonavigation heading");
+        var savedTarget = BlockPos.of(tag.getLong("Target"));
+        var savedPrevious = tag.contains("Previous", Tag.TAG_LONG) ? BlockPos.of(tag.getLong("Previous")) : null;
+        var savedDeparted = tag.contains("Departed", Tag.TAG_LONG) ? BlockPos.of(tag.getLong("Departed")) : null;
+        var savedDirection = HEADINGS[heading];
+        if (savedPrevious != null && !savedPrevious.relative(savedDirection).equals(savedTarget)
+                || savedDeparted != null && !savedDeparted.equals(savedTarget) && !savedDeparted.equals(savedPrevious))
+            throw new IllegalArgumentException("Invalid Autonavigation legs");
+        target = savedTarget;
+        direction = savedDirection;
+        previous = savedPrevious;
+        departed = savedDeparted;
+        arrived = tag.contains("Arrived", Tag.TAG_LONG) ? Math.max(0, tag.getLong("Arrived")) : -1;
+        status = arrived >= 0 ? Status.WAYPOINT : Status.FOLLOWING;
+    }
+}

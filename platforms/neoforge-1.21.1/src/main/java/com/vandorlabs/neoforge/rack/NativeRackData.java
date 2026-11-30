@@ -57,7 +57,7 @@ public final class NativeRackData {
         var tag=state(module);var settings=settings(tag);boolean previous=tag.getBoolean("AutopilotHigh");if(previous==high)return false;
         boolean before=AutopilotModuleSettings.powered(settings.activation,previous),after=AutopilotModuleSettings.powered(settings.activation,high);
         tag.putBoolean("AutopilotHigh",high);
-        if(!before&&after){tag.putBoolean("AutopilotEnabled",true);tag.putString("AutopilotStatus","Vehicle navigation is not available on this version");}
+        if(!before&&after){tag.putBoolean("AutopilotEnabled",true);tag.putString("AutopilotStatus","Start a route aboard an assembled Taxi craft");}
         state(module,tag);return true;
     }
     public static Transmission transmission(CompoundTag root){

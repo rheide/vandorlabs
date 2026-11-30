@@ -82,6 +82,10 @@ On NeoForge, stationary Diagonal Glass with static atlas artwork renders with th
 
 The Long Canopy HUD keeps a horizon and aiming mark with three readings: speed on the left, altitude on the right and heading below. The small projection is half the width and height of the large one. On NeoForge, the HUD shows live readings on carried Long Canopies. Joined canopies keep their settled pose through assembly and parking. See [Canopies](../canopies.md).
 
+## NeoForge Autonavigation
+
+An Autonavigation Module follows a line of ground markers while a carried craft is in Taxi. Use **Vehicle Status** to start or stop the route. Waypoint Blocks hold for five seconds, and **Next >** leaves a stop early. The current leg carries through world saves. See [Autonavigation and waypoints](../vehicle-autopilot.md#neoforge-taxi-routes).
+
 ## Speed Autopilot
 
 On Forge and NeoForge, install an Autopilot Module in the Module Rack and select **Vehicle Status → Autopilot** on a full screen, half screen or glass pane. In powered Flight, **Lock IAS** captures your current airspeed and **−10** and **+10** adjust the target in kb/h. Toggle **Autopilot** to hold that speed while you steer. See [Module Rack](../module-rack.md#flight-speed-control).

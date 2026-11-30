@@ -1,5 +1,16 @@
 # Autonavigation and waypoints
 
+## NeoForge Taxi routes
+
+1. Place a Module Rack at the vehicle’s ground sensor and insert one Autonavigation Module. Choose the marker in the rack’s Nav tab. The default is white concrete.
+2. Lay a continuous path of face-adjacent markers on level ground and replace the stopping points with Waypoint Blocks. Keep the road around the markers wide enough for the hull to turn.
+3. Assemble the vehicle, board the Pilot Seat and click the Autonavigation row on a Vehicle Status screen or glass panel. The rack sensor follows the markers through corners. Click the row again or press the Taxi brake to stop.
+4. The vehicle waits five seconds at each Waypoint Block. Click **Next >** to leave early. Saving preserves the current leg and wait. Branches and gaps end the route.
+
+For this NeoForge release, these controls operate on assembled craft in Taxi. Waypoint Block parking, redstone departure and configurable dwell times are available in Forge.
+
+## Forge route controls
+
 When carrying a complete parked vehicle, only the outer vehicle's Autonavigation navigates. A child's Autonavigation and saved settings travel with its blocks; they do not take over if the outer vehicle has no Autonavigation.
 
 Place a [Module Rack](module-rack.md) on the bottom of a vehicle and insert one Autonavigation Module. A craft can contain at most one navigation module across its racks; empty racks and Blank Modules do not count. Navigation uses the same forward direction as manual driving, determined by the Pilot Seat used to assemble the craft. The rack can face any direction without reversing the craft. Open the rack with an empty-hand casing click or the Configurizer, select its numbered Nav tab, then choose the route block from the hotbar sample picker. The selected block variant is retained, and the default marker is white concrete. Existing legacy route blocks retain their saved behavior and migrate to a rack/module after physical loading.

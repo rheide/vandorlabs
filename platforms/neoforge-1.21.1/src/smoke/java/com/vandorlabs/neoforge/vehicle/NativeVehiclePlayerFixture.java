@@ -8,6 +8,11 @@ import com.vandorlabs.neoforge.canopy.NativeCanopyLifecycle;
 import com.vandorlabs.neoforge.canopy.NativeCanopyRegistrations;
 import com.vandorlabs.neoforge.seating.NativeSeatBindings;
 import com.vandorlabs.neoforge.landing.NativeLandingBindings;
+import com.vandorlabs.neoforge.rack.NativeRackBindings;
+import com.vandorlabs.neoforge.rack.NativeRackEntity;
+import com.vandorlabs.neoforge.screen.NativeScreenEntity;
+import com.vandorlabs.neoforge.screen.NativeScreenRegistrations;
+import com.vandorlabs.screen.ScreenFamily;
 import com.vandorlabs.neoforge.seating.NativeSeatKind;
 import com.vandorlabs.neoforge.transfer.NativeTransferHolds;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
@@ -39,6 +44,12 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class NativeVehiclePlayerFixture {
     public static final BlockPos ROOT=new BlockPos(8,67,8);
     public static final BlockPos CANOPY=new BlockPos(1,1,0);
+    public static final BlockPos NAV_RACK = new BlockPos(2,0,0);
+    public static final BlockPos NAV_SCREEN = new BlockPos(1,1,1);
+    public static final BlockPos NAV_WAYPOINT = ROOT.offset(2,-2,-3);
+    public static final BlockPos NAV_DESTINATION = ROOT.offset(8,-2,-5);
+    private static long stoppedAt = -1;
+    private static boolean firstWaypoint, leftWaypointEarly;
     public static final BlockPos CANOPY_READY=ROOT.west(4).above();
     private static int expectedCanopyCells;
     private static NativeGroundVehicle craft;
@@ -57,6 +68,8 @@ public final class NativeVehiclePlayerFixture {
 
     public static boolean taxiAxles() { return Boolean.getBoolean("vandorlabs.vehicleTaxiAxles"); }
 
+    public static boolean autonavigation() { return Boolean.getBoolean("vandorlabs.vehicleAutonavigation"); }
+
     public static boolean canopies() { return System.getProperty("vandorlabs.vehicleCanopies") != null; }
 
     public static boolean canopyOpen() { return "open".equals(System.getProperty("vandorlabs.vehicleCanopies")); }
@@ -67,7 +80,7 @@ public final class NativeVehiclePlayerFixture {
 
     public static boolean matchesCells(int count) {
         if (canopies()) return canopyOpen() ? count >= 11 && count <= 15 : count == 26;
-        return count == (taxiAxles() ? 33 : 9);
+        return count == (taxiAxles() ? 33 : autonavigation() ? 12 : 9);
     }
 
     public static boolean emergency() { return Boolean.getBoolean("vandorlabs.vehicleEmergencyPark"); }
@@ -78,7 +91,7 @@ public final class NativeVehiclePlayerFixture {
         var level=player.serverLevel();
         require(level.getRecipeManager().byKey(ResourceLocation.parse("vandorlabs:vehicle_controller")).isPresent(),"Controller crafting recipe");
         var top=Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE,SlabType.TOP);
-        int roadLeft = taxiAxles() ? -22 : -6, roadRight = taxiAxles() ? 22 : 8;
+        int roadLeft = taxiAxles() ? -22 : -6, roadRight = taxiAxles() ? 22 : autonavigation() ? 15 : 8;
         for (int x=roadLeft;x<=roadRight;x++) for(int z=-24;z<=24;z++) {
             level.setBlockAndUpdate(ROOT.offset(x,-2,z),Blocks.STONE.defaultBlockState());
             for(int y=-1;y<=2;y++) level.setBlockAndUpdate(ROOT.offset(x,y,z),Blocks.AIR.defaultBlockState());
@@ -129,10 +142,33 @@ public final class NativeVehiclePlayerFixture {
             placeWheel(player, LEFT_MAIN, Direction.WEST);
             placeWheel(player, RIGHT_MAIN, Direction.EAST);
         }
+        if (autonavigation()) setupAutonavigation(player);
         player.getInventory().selected=0;
         player.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
         player.getInventory().setItem(1,new ItemStack(VandorLabsBootstrap.CONFIGURIZER.get()));
         player.inventoryMenu.broadcastChanges();
+    }
+
+    private static void setupAutonavigation(ServerPlayer player) {
+        var world = player.serverLevel();
+        require(world.getRecipeManager().byKey(ResourceLocation.parse("vandorlabs:waypoint")).isPresent(), "waypoint crafting recipe is registered");
+        place(player, ROOT.offset(NAV_RACK), new ItemStack(NativeRackBindings.BLOCK));
+        var rack = (NativeRackEntity)world.getBlockEntity(ROOT.offset(NAV_RACK));
+        require(rack.insert(1, new ItemStack(NativeRackBindings.AUTOPILOT), false), "physical route cassette inserted into the rack");
+        var panelPos = ROOT.offset(NAV_SCREEN);
+        world.setBlockAndUpdate(panelPos.below(), Blocks.STONE.defaultBlockState());
+        var screen = NativeScreenRegistrations.BLOCKS.get(ScreenFamily.SCREEN).get();
+        world.setBlockAndUpdate(panelPos, screen.state(new ScreenFamily.State(Direction.NORTH.get3DDataValue(), false, false, false)));
+        var panel = (NativeScreenEntity)world.getBlockEntity(panelPos);
+        var tag = panel.saveWithFullMetadata(world.registryAccess());
+        tag.putInt("PrimarySurfaceTexture", NativeVehicleStatus.SURFACE);
+        panel.loadWithComponents(tag, world.registryAccess());
+        panel.setChanged();
+        for (int z = 0; z >= -5; z--) world.setBlockAndUpdate(ROOT.offset(2,-2,z), Blocks.WHITE_CONCRETE.defaultBlockState());
+        for (int x = 3; x <= 8; x++) world.setBlockAndUpdate(ROOT.offset(x,-2,-5), Blocks.WHITE_CONCRETE.defaultBlockState());
+        world.setBlockAndUpdate(NAV_WAYPOINT.below(), Blocks.STONE.defaultBlockState());
+        world.setBlockAndUpdate(NAV_WAYPOINT, Blocks.AIR.defaultBlockState());
+        place(player, NAV_WAYPOINT, new ItemStack(NativeRackBindings.WAYPOINT));
     }
 
     private static void place(ServerPlayer player,BlockPos pos,ItemStack item) {
@@ -176,6 +212,7 @@ public final class NativeVehiclePlayerFixture {
             }
             return;
         }
+        if (autonavigation()) { verifyAutonavigation(); return; }
         if (taxiAxles()) {
             measureTaxi();
             return;
@@ -292,6 +329,30 @@ public final class NativeVehiclePlayerFixture {
         }
         require(NativeCanopyLifecycle.at(world, ROOT.offset(CANOPY)) == null, "source canopy did not duplicate");
         System.out.println("[vandorlabs][vehicle-player] joined canopy pose, reservation and entity NBT checks passed");
+    }
+
+    private static void verifyAutonavigation() {
+        var rack = craft.position().add(craft.rotateLocalDirection(Vec3.atLowerCornerOf(NAV_RACK), craft.getYRot(), 0));
+        if (craft.autonavigationStatus().equals("Waiting at waypoint") && !firstWaypoint) {
+            require(Math.hypot(rack.x - NAV_WAYPOINT.getX() - .5, rack.z - NAV_WAYPOINT.getZ() - .5) < .03
+                    && craft.driveSpeed() == 0, "carried sensor stops exactly on the real waypoint");
+            var restored = new NativeGroundVehicle(NativeVehicleBindings.VEHICLE, craft.level());
+            restored.load(craft.saveWithoutId(new CompoundTag()));
+            require(restored.autonavigationRunning() && restored.autonavigationStatus().equals("Waiting at waypoint"),
+                    "fresh entity restores the active leg and waypoint wait");
+            stoppedAt = craft.level().getGameTime();
+            firstWaypoint = true;
+        }
+        if (firstWaypoint && craft.autonavigationStatus().equals("Following route") && craft.level().getGameTime() - stoppedAt < 100)
+            leftWaypointEarly = true;
+        if (!craft.autonavigationStatus().equals("End of route")) return;
+        require(firstWaypoint && Math.hypot(rack.x - NAV_DESTINATION.getX() - .5, rack.z - NAV_DESTINATION.getZ() - .5) < .03
+                && craft.driveSpeed() == 0 && Math.abs(craft.getYRot()) > 70 && actor.getVehicle() == craft,
+                "through-corner route reaches marked endpoint with the pilot aboard, sensor " + rack);
+        require(leftWaypointEarly, "manual Next skipped the default waypoint wait");
+        finished = true;
+        actor.sendSystemMessage(net.minecraft.network.chat.Component.literal("Autonavigation check passed"));
+        System.out.println("[vandorlabs][vehicle-player] server PASS carried waypoint wait, durable leg, manual advance and cardinal turn");
     }
 
     private static void measureTaxi() {

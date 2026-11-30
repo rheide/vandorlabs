@@ -21,6 +21,18 @@ def generate(root, out):
         recipe['result']['id'] = recipe['result'].pop('item')
         recipe['neoforge:conditions'] = [{'type': 'neoforge:item_exists', 'item': recipe['result']['id']}]
         write(out / f'data/vandorlabs/recipe/{recipe_id}.json', recipe)
+    write(assets / 'models/block/waypoint.json', json.loads((source / 'models/block/waypoint.json').read_text()))
+    write(assets / 'models/item/waypoint.json', {'parent': 'vandorlabs:block/waypoint'})
+    write(assets / 'blockstates/waypoint.json', {'variants': {'': {'model': 'vandorlabs:block/waypoint'}}})
+    waypoint = json.loads((source / 'recipes/waypoint.json').read_text())
+    waypoint['result']['id'] = waypoint['result'].pop('item')
+    write(out / 'data/vandorlabs/recipe/waypoint.json', waypoint)
+    write(out / 'data/vandorlabs/loot_table/blocks/waypoint.json', {
+        'type': 'minecraft:block', 'pools': [{'rolls': 1, 'entries': [{'type': 'minecraft:item', 'name': 'vandorlabs:waypoint'}],
+                                             'conditions': [{'condition': 'minecraft:survives_explosion'}]}]})
+    waypoint_art = assets / 'textures/block/waypoint.png'
+    waypoint_art.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(root / 'texture-packs/additional/assets/vandorlabs/textures/block/waypoint.png', waypoint_art)
     textures = root / 'texture-packs/additional/assets/vandorlabs/textures/blocks/module_rack'
     atlas = []
     for path in textures.glob('*.png'):

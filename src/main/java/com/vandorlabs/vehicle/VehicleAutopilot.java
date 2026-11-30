@@ -105,12 +105,11 @@ public final class VehicleAutopilot {
                 if(tile.departMode==1&&craft.hover)craft.hoverTarget=craft.posY-craft.groundClearance();
                 if(!applyMode(tile.departMode,tile.hoverHeight)){controller.setStatus("Departure mode unavailable");return true;}departed=target;waiting=null;
             }else if(target.equals(waiting)){waiting=null;departed=target;}
-            BlockPos next=null;int options=0,best=-1;
-            for(EnumFacing face:EnumFacing.HORIZONTALS){BlockPos p=target.offset(face);if(p.equals(previous)||!route(p))continue;
-                if(previous==null){int score=face.getFrontOffsetX()*direction.getFrontOffsetX()+face.getFrontOffsetZ()*direction.getFrontOffsetZ();if(score<0||score<best)continue;if(score>best){best=score;options=0;}}
-                next=p;options++;
-            }
-            if(options!=1){stop(options==0?(previous==null?"No route ahead":"End of route"):"Ambiguous route");return true;}
+            int options=0;
+            for(EnumFacing face:EnumFacing.HORIZONTALS){BlockPos p=target.offset(face);if(!p.equals(previous)&&route(p))options|=1<<face.getHorizontalIndex();}
+            int nextDirection=com.vandorlabs.physics.WaypointRoute.next(options,direction.getHorizontalIndex(),previous==null);
+            if(nextDirection<0){stop(nextDirection==com.vandorlabs.physics.WaypointRoute.END?(previous==null?"No route ahead":"End of route"):"Ambiguous route");return true;}
+            BlockPos next=target.offset(EnumFacing.getHorizontal(nextDirection));
             previous=target;target=next;direction=EnumFacing.getFacingFromVector(target.getX()-previous.getX(),0,target.getZ()-previous.getZ());
             dx=target.getX()+.5-sensor.x;dz=target.getZ()+.5-sensor.z;distance=Math.hypot(dx,dz);controller.setStatus("Following route");
         }

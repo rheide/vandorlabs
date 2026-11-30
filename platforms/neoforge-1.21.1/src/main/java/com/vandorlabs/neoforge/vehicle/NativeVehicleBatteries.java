@@ -4,6 +4,7 @@ import com.vandorlabs.neoforge.rack.NativeBatteryModule;
 import com.vandorlabs.neoforge.rack.NativeRackData;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
 import com.vandorlabs.rack.ModuleRackPolicy;
+import com.vandorlabs.rack.AutopilotModuleSettings;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.HolderLookup;
@@ -19,6 +20,7 @@ final class NativeVehicleBatteries {
     private NativeRawCell cached;
     final int growth;
     final boolean speedModule;
+    final List<AutopilotModuleSettings> navigation;
     private int charge;
 
     NativeVehicleBatteries(NativeRawCell original, HolderLookup.Provider registries) {
@@ -26,12 +28,15 @@ final class NativeVehicleBatteries {
         cached = original;
         int reserved = 0;
         boolean speed = false;
+        var modules = new ArrayList<AutopilotModuleSettings>();
         var list = original.tile().getList("Items", Tag.TAG_COMPOUND);
         for (int row = 0; row < list.size(); row++) {
             var tag = list.getCompound(row);
             int slot = tag.getByte("Slot") & 255;
             var stack = NativeRackData.readItem(tag, registries);
-            if (NativeRackData.kind(stack) == ModuleRackPolicy.SPEED) speed = true;
+            int kind = NativeRackData.kind(stack);
+            if (kind == ModuleRackPolicy.SPEED) speed = true;
+            if (kind == ModuleRackPolicy.AUTOPILOT) modules.add(NativeRackData.settings(stack));
             if (!NativeBatteryModule.valid(stack)) continue;
             charge += NativeBatteryModule.energy(stack);
             batteries.add(new Bay(row, slot, stack));
@@ -41,6 +46,7 @@ final class NativeVehicleBatteries {
         }
         growth = reserved;
         speedModule = speed;
+        navigation = List.copyOf(modules);
     }
 
     boolean empty() { return batteries.isEmpty(); }

@@ -134,7 +134,7 @@ Insertion and retrieval both slide the cassette through the open front. These na
 
 ![The same module midway through native retrieval](images/module-rack/native-extracting.png)
 
-Waypoint navigation remains a Forge 1.12.2 feature. Native Autonavigation Modules preserve their choices and receiving state. For speed hold in NeoForge Flight, use the Autopilot Module described above. The old-computer migration described above applies to Forge worlds.
+NeoForge Autonavigation Modules follow marked Taxi routes and stop at Waypoint Blocks. See [NeoForge Taxi routes](vehicle-autopilot.md#neoforge-taxi-routes). Use the Autopilot Module for speed hold in Flight. The old-computer migration described above applies to Forge worlds.
 
 ![The native Autopilot Module dialog with a non-consuming route-marker sample](images/module-rack/native-autopilot-general.png)
 

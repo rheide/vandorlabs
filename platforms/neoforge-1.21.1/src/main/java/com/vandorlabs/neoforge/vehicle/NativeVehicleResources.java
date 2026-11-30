@@ -44,6 +44,7 @@ final class NativeVehicleResources {
     static final int MAXWELL_DYNAMIC_BYTES = 1024;
     private static final int APU_DYNAMIC_BYTES = 2048;
     private final boolean speedModule;
+    final NativeVehicleAutonavigation.Module autonavigation;
     private final Map<BlockPos, NativeVehicleApu> generators = new LinkedHashMap<>();
     private final Map<BlockPos, NativeVehicleBatteries> batteries = new LinkedHashMap<>();
     private final Map<BlockPos, NativeRawCell> updates = new HashMap<>();
@@ -72,6 +73,8 @@ final class NativeVehicleResources {
         var mounted = new LinkedHashMap<BlockPos, List<Endpoint>>();
         availableBytes = NativeVehicleStructure.LIMITS.bytes() - snapshot.decodedBytes - controls.reservedBytes();
         boolean speedInstalled = false;
+        NativeVehicleAutonavigation.Module navigation = null;
+        int navigationCount = 0;
         for (var cell : snapshot.cells()) {
             states.put(cell.pos, cell);
             if (!cell.hasTile()) continue;
@@ -87,6 +90,12 @@ final class NativeVehicleResources {
             if (cell.state.getBlock() instanceof NativeRackBlock) {
                 var pack = new NativeVehicleBatteries(cell, registries);
                 speedInstalled |= pack.speedModule;
+                for (var module : pack.navigation) {
+                    if (++navigationCount > 1) throw new IllegalArgumentException("Use one Autonavigation Module per vehicle");
+                    var marker = com.vandorlabs.neoforge.rack.NativeRackData.marker(module, registries);
+                    if (marker.getItem() instanceof net.minecraft.world.item.BlockItem item)
+                        navigation = new NativeVehicleAutonavigation.Module(cell.pos, item.getBlock());
+                }
                 if (!pack.empty()) {
                     if (cell.tile().sizeInBytes() + pack.growth > NativeVehicleStructure.LIMITS.tileBytes())
                         throw new IllegalArgumentException("Module Rack has no space for carried charge data");
@@ -120,6 +129,7 @@ final class NativeVehicleResources {
             }
         }
         speedModule = speedInstalled;
+        autonavigation = navigation;
         observers = NativeVehicleObservers.build(snapshot.cells(), states);
         for (var observer : observers) add(mounted, observer.inlet, new Endpoint(states.get(observer.core), observer));
         arms = new NativeVehicleArms(states, registries);
