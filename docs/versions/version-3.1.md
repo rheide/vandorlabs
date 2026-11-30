@@ -6,6 +6,8 @@ Plan a build with the [flight calculator](https://htmlpreview.github.io/?https:/
 
 ## After 3.1.0
 
+- Choose Navigation on Programmable Glass or Programmable Diagonal Glass to view and control a surveyed map through the pane.
+
 On Forge, an Arm-mounted Survey Dish resumes scanning when its onboard power returns, even after the vehicle reloads. The Long Canopy HUD now uses outlined markings at pilot eye level.
 
 Full Iris doors use larger copies of the Inset blades to cover the corners, including on rectangular openings.

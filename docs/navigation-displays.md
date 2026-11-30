@@ -27,7 +27,7 @@ by default. Existing saved artwork remains selected. Choose Navigation at the
 bottom of a supported display's texture list to use the map. Programmable
 Screens, Diagonal Screens and the Console/Half Console variants use their
 existing chip readers; a plain Programmable Screen can use an attached Data Chip
-Mount. Other screen families are unchanged.
+Mount. Programmable Glass and Programmable Diagonal Glass offer **Navigation** in their display settings. Select receive channels that match your observer. The map follows the pane’s shape and tint, including Wide and Half Height panes.
 
 1. Assemble a Sentinel Array or Survey Dish. Only the standalone models remain.
    Connect an RF source that supplies at least 20 RF per tick to a downward-facing

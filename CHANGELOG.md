@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Choose Navigation on Programmable Glass or Programmable Diagonal Glass to view and control a surveyed map through the pane.
+
 - Move a Display Arm up to 12 pixels per axis. In Alignifier Position mode, vertical mouse movement sets height and walking adjusts depth.
 
 - Restart a Forge Survey Dish after a vehicle Arm captures it. The carried dish resumes scanning when power returns, including after reloading the vehicle.

@@ -309,14 +309,22 @@ public final class GlassNavigationPlayerChecks {
         return changed;
     }
     private static boolean transparency(BufferedImage blank,BufferedImage map){
-        int exposed=0,retained=0;
-        for(int y=blank.getHeight()*35/100;y<blank.getHeight()*65/100;y++)for(int x=blank.getWidth()*44/100;x<blank.getWidth()*56/100;x++){
-            if(!red(blank.getRGB(x,y)))continue;
-            exposed++;
-            if(red(map.getRGB(x,y)))retained++;
+        // A translucent terrain colour can turn red concrete brown. Measure the same
+        // concrete-to-sky edge through the painted map, allowing for that colour shift.
+        int edges=0,visible=0;
+        int distance=Math.max(3,blank.getWidth()/100);
+        for(int y=blank.getHeight()*42/100;y<blank.getHeight()*52/100;y++){
+            for(int x=blank.getWidth()*45/100;x<blank.getWidth()*55/100;x++){
+                int inner=blank.getRGB(x,y),outer=blank.getRGB(x-distance,y);
+                if(!red(inner)||red(outer))continue;
+                int original=(outer&255)-(inner&255);
+                if(original<35)continue;
+                edges++;
+                int through=(map.getRGB(x-distance,y)&255)-(map.getRGB(x,y)&255);
+                if(through>original/12)visible++;
+            }
         }
-        System.out.println("[vandorlabs] glass-navigation "+label()+" red backing retained "+retained+"/"+exposed+" pixels");
-        return exposed>100&&retained>exposed/8;
+        return edges>20&&visible>edges/2;
     }
     private static boolean red(int rgb){int r=rgb>>16&255;return r>(rgb>>8&255)+20&&r>(rgb&255)+20;}
     private static EntityPlayerMP player(Minecraft mc){return mc.getIntegratedServer().getPlayerList().getPlayers().get(0);}
