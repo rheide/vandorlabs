@@ -66,7 +66,7 @@ Forge Iris doors have four to eight solid pivoting blades. Inset keeps its circu
 
 ## Taxi steering for long craft
 
-On Forge, Taxi now recognizes common running-gear layouts: a tricycle nose wheel, a taildragger tail wheel, and two or more equal axles. The end axle steers and the craft turns about its fixed axles instead of its centre, so long aircraft and trucks no longer swing both ends. Only the steering wheels turn visibly. See [Taxi steering](../pilot-seat-taxi.md).
+On Forge and NeoForge, Taxi now recognizes common running-gear layouts: a tricycle nose wheel, a taildragger tail wheel, and two or more equal axles. The end axle steers and the craft turns about its fixed axles instead of its centre, so long aircraft and trucks no longer swing both ends. Only the steering wheels turn visibly. See [Taxi steering](../pilot-seat-taxi.md).
 
 ## Vehicle Status on glass
 
@@ -78,11 +78,11 @@ The Long Canopy HUD keeps a horizon and aiming mark with three readings: speed o
 
 ## Maxwell Drive engine sound
 
-On Forge, running Maxwell Drives make a generated engine sound: **Rocket** or **Sci-Fi**, with **Tone**, **Rumble** and **Volume** sliders and a **Preview** button in the Engine tab. Fueled drives in flight-demand mode idle audibly in Block and Taxi. Tone changes the colour of the rocket roar or the pitch of the layered Sci-Fi hum. Rumble adds low-frequency pressure and overtones. Bigger drives are louder and carry farther. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).
+On Forge and NeoForge, running Maxwell Drives make a generated engine sound: **Rocket** or **Sci-Fi**, with **Tone**, **Rumble** and **Volume** sliders and a **Preview** button in the Engine tab. Fueled drives in flight-demand mode idle audibly in Block and Taxi. Tone changes the colour of the rocket roar or the pitch of the layered Sci-Fi hum. Rumble adds low-frequency pressure and overtones. Bigger drives are louder and carry farther. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).
 
 ## Maxwell Drive models
 
-On Forge, the Maxwell Drive's Engine tab has a **Model** selector with two new looks besides the Classic housing: **Exposed Bell** and **Armored Bell**. Each is drawn for its exact size, from 3 × 3 × 4 to 9 × 9 × 12, so inlets, the fuel gauge and the mounting faces line up at every size. At full thrust the recessed throat glows white-hot, with copper and violet heat bands on the liner and a pale exhaust plume. The choice is cosmetic and is saved with the drive, on the ground and on vehicles. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).
+On Forge and NeoForge, the Maxwell Drive's Engine tab has a **Model** selector with two new looks besides the Classic housing: **Exposed Bell** and **Armored Bell**. Each is drawn for its exact size, from 3 × 3 × 4 to 9 × 9 × 12, so inlets, the fuel gauge and the mounting faces line up at every size. At full thrust the recessed throat glows white-hot, with copper and violet heat bands on the liner and a pale exhaust plume. The choice is cosmetic and is saved with the drive, on the ground and on vehicles. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).
 
 ![Exposed Bell at redstone levels 0, 5, 10 and 15](../images/gallery/version-3.1/maxwell-bell-thrust.gif)
 
