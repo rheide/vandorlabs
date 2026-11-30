@@ -44,7 +44,11 @@ public final class PortholeDialog {
     public static int playbackY(PanelGlassSettings glass,boolean diagonal){return (glass.material>=0?150:126)+(diagonal?48:0);}
     public static List<DialogControl> playbackControls(ProgrammableDialogLayout panel,PanelGlassSettings glass,boolean diagonal,
                                                         int mode,int speed,Function<String,String> translate){
-        int width=(ProgrammableDialogLayout.CONTROLS_WIDTH+2)/3,y=panel.top+playbackY(glass,diagonal);
+        return playbackControls(panel,panel.top+playbackY(glass,diagonal),mode,speed,translate);
+    }
+    static List<DialogControl> playbackControls(ProgrammableDialogLayout panel,int y,int mode,int speed,
+                                                 Function<String,String> translate){
+        int width=(ProgrammableDialogLayout.CONTROLS_WIDTH+2)/3;
         String[] modes={"off","static","animated"},speeds={"slow","normal","fast"};
         List<DialogControl> rows=new ArrayList<DialogControl>();
         for(int i=0;i<3;i++){

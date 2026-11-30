@@ -68,6 +68,7 @@ NativeGlassNavigationField GlassNavigationSettingsPane GlassNavigationDialog
 # reintroducing a local button/field or repositioning one after it has been bound.
 FACTORY_ONLY = {
     'GuiAPU', 'GuiAnimatedScreenSelector', 'GuiChipAppliance', 'GuiCoupler',
+    'GuiProgrammableGlass', 'NativeGlassScreen',
     'GuiDuplifier', 'GuiMatterInfuser', 'GuiProgrammableArmor', 'GuiProgrammableLight',
     'GuiProgrammableTrapdoor', 'GuiSegmentedDoor', 'GuiSynthesisTower',
     'NativeApplianceScreen', 'NativeApuScreen', 'NativeArmorScreen', 'NativeBuilderScreen',

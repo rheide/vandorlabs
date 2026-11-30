@@ -49,6 +49,23 @@ public final class GlassDialog {
                 new Control(CORNER_SIZE,p.controlsX,p.top+126,154,20,com.vandorlabs.render.DiagonalCornerRules.sizeLabel(size),false,true,true),
                 new Control(CORNER_SLOPE,p.controlsX,p.top+150,154,20,com.vandorlabs.render.DiagonalCornerRules.slopeLabel(size,inverted,far),false,true,true));
     }
+    public static List<DialogControl> appearance(ProgrammableDialogLayout panel,State state,
+            com.vandorlabs.surface.TextureJoinSettings join,boolean sloped,int size,int metadata,
+            boolean hasPlayback,int mode,int speed,java.util.function.Function<String,String> translate) {
+        List<DialogControl> rows=new ArrayList<DialogControl>();
+        for(Control control:body(panel,state))if(control.visible)rows.add(control);
+        if(sloped)rows.addAll(corner(panel,size,(metadata&4)!=0,(metadata&8)!=0));
+        if(hasPlayback)rows.addAll(PortholeDialog.playbackControls(panel,panel.top+130,mode,speed,translate));
+        return WallVariantDialog.textureJoin(panel,rows,join,JOIN,JOIN,TEXTURE_LAYOUT,TEXTURE_LAYOUT);
+    }
+
+    public static List<Control> frame(ProgrammableDialogLayout panel,boolean tile,boolean framed) {
+        return Arrays.asList(
+                new Control(3003,panel.controlsX,panel.top+54,154,20,"Texture: "+(tile?"Tile":"Fit (Aspect)"),false,true,true),
+                new Control(3008,panel.controlsX,panel.top+78,154,20,framed?"Framed":"Bare",false,true,true));
+    }
+
+    public static int frameRows(ProgrammableDialogLayout panel){return Math.max(2,(panel.height-88)/ProgrammableDialogLayout.ROW_HEIGHT);}
     public static Control done(ProgrammableDialogLayout p,String label){return new Control(DONE,p.controlsX,p.doneY,154,20,label,false,true,true);}
     public static int listY(ProgrammableDialogLayout p){return p.top+54;}
     public static int listWidth(ProgrammableDialogLayout p){return p.controlsX-p.left-31;}

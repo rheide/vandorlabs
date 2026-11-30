@@ -42,7 +42,6 @@ public final class NativeGlassScreen extends AbstractContainerScreen<NativeGlass
   rebuild(false);
  }
  private void option(DialogControl c){Button button=NativeDialogWidgets.button(c,ignored->action(c.id,1));buttons.put(c.id,button);addRenderableWidget(button);}
- private void option(int id,int x,int y,int width,int height,String text,boolean enabled){Button b=(id>=GlassDialog.FIRST_PAGE&&id<GlassDialog.FIRST_PAGE+GlassDialog.PAGE_COUNT)?new com.vandorlabs.neoforge.client.NativeDialogTabButton(x,y,width,height,Component.literal(text),ignored->action(id,1)):com.vandorlabs.neoforge.client.NativeDialogButton.builder(Component.literal(text),ignored->action(id,1)).bounds(x,y,width,height).build();b.active=enabled;buttons.put(id,b);addRenderableWidget(b);}
  private int selected(){return state.page==0?vehicleDisplay!=0?vehicleDisplay:state.material<0?PortholeDialog.shadeChoice(state.shade):state.material:state.page==1?draft.front:state.page==2?draft.interior:draft.exterior;}
  private boolean showNavigation(){return NativeGlassDisplay.isFlat(menu.tile.getBlockState())&&vehicleDisplay==NativeGlassNavigation.CHOICE;}
  static void addInstruments(NativeMaterialPicker picker){
@@ -67,13 +66,14 @@ public final class NativeGlassScreen extends AbstractContainerScreen<NativeGlass
    }
   }else navigationPage=false;
   if(!showNavigation())for(var c:GlassDialog.tabs(panel,state))option(c);
-  if(!state.framePage()){List<com.vandorlabs.ui.DialogControl> body=new ArrayList<>(GlassDialog.body(panel,state).stream().filter(c->c.visible).toList());
-   if(diagonalCorner())body.addAll(GlassDialog.corner(panel,cornerSize,(cornerMetadata&4)!=0,(cornerMetadata&8)!=0));
-   int lowest=panel.top+154;for(var c:NativeTextureJoinControls.add(body,textureJoin,panel)){option(c);if(!c.tab&&c.id!=GlassDialog.DONE)lowest=Math.max(lowest,c.y);}
-   int playbackY=lowest+24;
-   if(state.material>=0&&ModernFinishCatalog.option(state.material).playback()!=null){int width=(ProgrammableDialogLayout.CONTROLS_WIDTH+2)/3;String[] modes={"off","static","animated"},speeds={"slow","normal","fast"};for(int i=0;i<3;i++){option(700+i,panel.controlsX+i*width,playbackY,width-2,18,Component.translatable("gui.vandorlabs.selector."+modes[i]).getString(),playback.mode()!=i);option(710+i,panel.controlsX+i*width,playbackY+24,width-2,18,Component.translatable("gui.vandorlabs.selector."+speeds[i]).getString(),playback.speed()!=i);}}}
-  else{option(3003,panel.controlsX,panel.top+54,154,20,"Texture: "+(draft.tile?"Tile":"Fit (Aspect)"),true);option(3008,panel.controlsX,panel.top+78,154,20,state.framed?"Framed":"Bare",true);}
-  option(GlassDialog.done(panel,Component.translatable("gui.done").getString()));picker=pickers.computeIfAbsent(state.page,this::createPicker);picker.select(selected(),false);picker.layout(panel.listX,GlassDialog.listY(panel),GlassDialog.listWidth(panel),state.framePage()?Math.max(2,(panel.height-88)/ProgrammableDialogLayout.ROW_HEIGHT):GlassDialog.listRows(panel),center);addRenderableWidget(picker.searchField());
+  if(state.framePage()){
+   for(var control:GlassDialog.frame(panel,draft.tile,state.framed))option(control);
+  }else{
+   boolean animated=state.material>=0&&ModernFinishCatalog.option(state.material).playback()!=null;
+   for(var control:GlassDialog.appearance(panel,state,textureJoin,diagonalCorner(),cornerSize,cornerMetadata,
+           animated,playback.mode(),playback.speed(),key->Component.translatable("gui.vandorlabs.selector."+key).getString()))option(control);
+  }
+  option(GlassDialog.done(panel,Component.translatable("gui.done").getString()));picker=pickers.computeIfAbsent(state.page,this::createPicker);picker.select(selected(),false);picker.layout(panel.listX,GlassDialog.listY(panel),GlassDialog.listWidth(panel),state.framePage()?GlassDialog.frameRows(panel):GlassDialog.listRows(panel),center);addRenderableWidget(picker.searchField());
 
  }
  private void primary(){send.accept(new GlassSettingsPayload(menu.tile.getBlockPos(),menu.containerId,state.size,state.shade,state.tint,state.material,state.layout,state.join,state.framed,playback.mode(),playback.speed()));}

@@ -69,7 +69,12 @@ public final class FrameAppearancePane {
         }
 
     }
-    public void initGlassFace(int face,int relativeContentTop,List<GuiButton> hostButtons){standalone=true;page=face==2?4:face;init(relativeContentTop,hostButtons);}
+    public void initGlassFace(int face,com.vandorlabs.ui.ProgrammableDialogLayout panel,List<GuiButton> hostButtons){
+        initWallFace(face,panel.listX,com.vandorlabs.ui.GlassDialog.listY(panel),
+                com.vandorlabs.ui.GlassDialog.listWidth(panel),com.vandorlabs.ui.GlassDialog.frameRows(panel),hostButtons);
+        for(DialogControl control:com.vandorlabs.ui.GlassDialog.frame(panel,appearance.tile,framed.getAsBoolean()))
+            hostButtons.add(ForgeDialogWidgets.button(control));
+    }
     public void initWallFace(int face,int x,int y,int width,int rows,List<GuiButton> hostButtons){
         displayPage=false;standalone=true;page=face==2?4:face;buttons=hostButtons;
         HousingTextureList next=face==0?HousingTextureList.forFrames(x,y,width,appearance.front,rows)

@@ -48,14 +48,14 @@ public final class GuiProgrammableGlass extends GuiMaterialPicker {
             textures.vehicle(this::chooseDisplay).navigation(()->chooseDisplay(NavigationMap.SURFACE));
         }
         if(!state.framePage()){
-            for(GlassDialog.Control control:GlassDialog.body(shared,state))addControl(control);
-            if(diagonalCorner()){
-                for(GlassDialog.Control control:GlassDialog.corner(shared,cornerSize,cornerInverted,cornerFar))addControl(control);
-            }
-            if(GlassPlaybackPane.available(state.material))GlassPlaybackPane.init(layout,tile.glassPlayback,buttonList,130);
-        }else{if(framePane==null)framePane=new FrameAppearancePane(this,tile,()->{state=state.withFramed(!tile.isFramed());send();},()->tile.isFramed());framePane.initGlassFace(state.page-1,54,buttonList);}
+            for(GlassDialog.Control control:GlassDialog.body(shared,state))if(!control.visible)addControl(control);
+            for(com.vandorlabs.ui.DialogControl control:GlassDialog.appearance(shared,state,tile.textureJoin(),
+                    diagonalCorner(),cornerSize,(cornerInverted?4:0)|(cornerFar?8:0),GlassPlaybackPane.available(state.material),
+                    tile.glassPlayback.mode(),tile.glassPlayback.speed(),
+                    key->net.minecraft.client.resources.I18n.format("gui.vandorlabs.selector."+key)))
+                buttonList.add(ForgeDialogWidgets.button(control));
+        }else{if(framePane==null)framePane=new FrameAppearancePane(this,tile,()->{state=state.withFramed(!tile.isFramed());send();},()->tile.isFramed());framePane.initGlassFace(state.page-1,shared,buttonList);}
         addControl(GlassDialog.done(shared,"Done"));
-        if(!state.framePage())TextureJoinPane.install(buttonList,tile,shared.controlsX,shared.top+54,154,shared.doneY);
     }
     static final int CORNER_SIZE=GlassDialog.CORNER_SIZE,CORNER_SLOPE=GlassDialog.CORNER_SLOPE;
     private int cornerSize;private boolean cornerInverted,cornerFar;

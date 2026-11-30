@@ -32,6 +32,12 @@ public final class WallVariantDialog {
 
     public static List<DialogControl> textureJoin(ProgrammableDialogLayout panel,List<? extends DialogControl> controls,
                                                    TextureJoinSettings settings) {
+        return textureJoin(panel,controls,settings,WallAppearanceDialog.JOIN_PORTHOLES,DiagonalGlassDialog.JOIN,
+                ProgrammableBlockDialog.TEXTURE_LAYOUT,PortholeDialog.TEXTURE);
+    }
+
+    static List<DialogControl> textureJoin(ProgrammableDialogLayout panel,List<? extends DialogControl> controls,
+                                            TextureJoinSettings settings,int joinId,int otherJoin,int textureId,int otherTexture) {
         TreeMap<Integer,List<DialogControl>> rows=new TreeMap<Integer,List<DialogControl>>();
         List<DialogControl> fixed=new ArrayList<DialogControl>();
         DialogControl texture=null;
@@ -41,11 +47,11 @@ public final class WallVariantDialog {
                 fixed.add(control);
                 continue;
             }
-            if(control.id==WallAppearanceDialog.JOIN_PORTHOLES||control.id==DiagonalGlassDialog.JOIN){
+            if(control.id==joinId||control.id==otherJoin){
                 previousJoin=control.y;
                 continue;
             }
-            if(control.id==ProgrammableBlockDialog.TEXTURE_LAYOUT||control.id==PortholeDialog.TEXTURE)texture=control;
+            if(control.id==textureId||control.id==otherTexture)texture=control;
             rows.computeIfAbsent(control.y,ignored->new ArrayList<DialogControl>()).add(control);
         }
         DialogControl join=new DialogControl(TEXTURE_JOIN,BUTTON,panel.controlsX,0,
@@ -65,6 +71,7 @@ public final class WallVariantDialog {
         }
         if(!inserted)grouped.add(Collections.singletonList(join));
         int first=rows.isEmpty()?panel.top+54:rows.firstKey();
+        if(previousJoin>=0)first=Math.min(first,previousJoin);
         int step=Math.max(4,Math.min(24,(panel.doneY-4-first)/grouped.size()));
         for(int i=0;i<grouped.size();i++)for(DialogControl control:grouped.get(i)){
             int width=control==texture?ProgrammableDialogLayout.CONTROLS_WIDTH:control.width;
