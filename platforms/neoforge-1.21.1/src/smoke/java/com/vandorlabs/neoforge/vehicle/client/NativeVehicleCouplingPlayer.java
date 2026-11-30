@@ -120,7 +120,9 @@ public final class NativeVehicleCouplingPlayer {
     }
 
     private static boolean click(Minecraft mc, NativeGroundVehicle craft) {
-        aim(mc, craft.position().add(HEAD.getX() - .35, .5, HEAD.getZ()));
+        var goal = bentSplit() ? craft.toWorld(HEAD, new Vec3(HEAD.getX() - .35, .5, HEAD.getZ()))
+                : craft.position().add(HEAD.getX() - .35, .5, HEAD.getZ());
+        aim(mc, goal);
         if (!HEAD.equals(craft.hit(mc.player))) return false;
         mc.gameMode.interact(mc.player, craft, InteractionHand.MAIN_HAND);
         return true;

@@ -89,6 +89,7 @@ public final class NativeVehicleCouplingFixture {
     }
 
     public static boolean splitPhase() { return phase().startsWith("split-"); }
+    public static boolean bentSplit() { return Boolean.getBoolean("vandorlabs.vehicleCouplerBentSplit"); }
 
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (phase().isEmpty() || !(event.getEntity() instanceof ServerPlayer actor)) return;
@@ -126,6 +127,7 @@ public final class NativeVehicleCouplingFixture {
                     var tile = world.getBlockEntity(at);
                     var data = com.vandorlabs.neoforge.coupler.NativeCouplerEntity.manualState(
                             tile.saveWithFullMetadata(world.registryAccess()), true);
+                    if (bentSplit()) data.putBoolean(com.vandorlabs.neoforge.coupler.NativeCouplerEntity.ARTICULATION, true);
                     world.setBlockAndUpdate(at, tile.getBlockState().setValue(NativeCouplerBlock.LOCKED, true));
                     world.getBlockEntity(at).loadWithComponents(data, world.registryAccess());
                 }
@@ -273,6 +275,7 @@ public final class NativeVehicleCouplingFixture {
             craft.setPos(ROOT.getX()+.5,ROOT.getY(),ROOT.getZ()+.5);
             craft.setOnGround(true);
             craft.getPersistentData().putUUID("CouplerOriginal", craft.getUUID());
+            if (bentSplit()) prepareBentSplit(craft);
             pass();
             return;
         }
@@ -284,6 +287,12 @@ public final class NativeVehicleCouplingFixture {
                     "cold rollback kept the original identity and locked pair");
             checkCargo(initial,PRIMARY_BARREL.subtract(ROOT),new ItemStack(Items.DIAMOND));
             checkCargo(initial,BARREL,cargo());
+            if (bentSplit()) {
+                require(initial.bodyCount() == 2 && Math.abs(initial.bodyTransform(1, 1).angle() - 27) < .01,
+                        "cold rollback retains the exact nonzero articulated pose");
+                var target = initial.toWorld(HEAD);
+                player.teleportTo(target.x, ROOT.getY(), target.z + 2.4);
+            }
             splitStage=1;
             player.displayClientMessage(Component.literal("Rigid split rollback recovered"),true);
             return;
@@ -291,6 +300,10 @@ public final class NativeVehicleCouplingFixture {
         if (splitStage == 1 && owned.size() == 2) {
             checkSplit(world,owned);
             require(initial.isRemoved(),"retired original before admission");
+            if (bentSplit()) {
+                pass();
+                return;
+            }
             primary=atAnchor(owned,ROOT);
             secondary=atAnchor(owned,SECOND);
             startPrimary=primary.position();
@@ -315,6 +328,29 @@ public final class NativeVehicleCouplingFixture {
         }
     }
 
+    private static void prepareBentSplit(NativeGroundVehicle craft) {
+        require(craft.bodyCount() == 2, "articulated assembly has both controlled bodies");
+        var entity = craft.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+        var rotation = new net.minecraft.nbt.ListTag();
+        rotation.add(net.minecraft.nbt.FloatTag.valueOf(13.5F));
+        rotation.add(net.minecraft.nbt.FloatTag.valueOf(0));
+        entity.put("Rotation", rotation);
+        var pose = new net.minecraft.nbt.CompoundTag();
+        pose.putInt("Version", 1);
+        var rows = new net.minecraft.nbt.ListTag();
+        var joint = new net.minecraft.nbt.CompoundTag();
+        joint.putLong("Parent", HEAD.asLong());
+        joint.putLong("Child", MATE.asLong());
+        joint.putDouble("Yaw", -27);
+        joint.putDouble("Pitch", 0);
+        rows.add(joint);
+        pose.put("Joints", rows);
+        entity.getCompound("Vehicle").put(NativeVehicleArticulation.POSE, pose);
+        craft.load(entity);
+        require(craft.admitted() && Math.abs(craft.bodyTransform(1, 1).angle() - 27) < .01,
+                "seeded noncardinal yaw and exact saved articulated pose");
+    }
+
     private static void moveToSeat(NativeGroundVehicle craft) {
         var seat=craft.toWorld(craft.pilotSeat());
         player.teleportTo(seat.x,ROOT.getY(),seat.z+2.2);
@@ -327,6 +363,16 @@ public final class NativeVehicleCouplingFixture {
     private static void checkSplit(ServerLevel world, java.util.List<NativeGroundVehicle> owned) {
         var first=atAnchor(owned,ROOT);
         var second=atAnchor(owned,SECOND);
+        if (bentSplit()) {
+            require(first.bodyCount() == 1 && second.bodyCount() == 1
+                    && Math.abs(first.getYRot() - 13.5) < .01 && Math.abs(second.getYRot() + 13.5) < .01,
+                    "detached section preserves its own heading and releases only the selected joint");
+            double angle = Math.toRadians(13.5);
+            var controller = new Vec3(ROOT.getX() + .5 + 8 * Math.cos(angle), ROOT.getY(),
+                    ROOT.getZ() + .5 + (2.5 - 5.5) * Math.sin(angle));
+            require(second.position().distanceTo(controller) < .001,
+                    "separate actor keeps its fractional posed controller position: " + second.position());
+        }
         require(controllers(first)==1 && controllers(second)==1 && first.owner().equals(second.owner())
                 && !first.getUUID().equals(second.getUUID()),"distinct controllers and actor identities retain the same owner");
         require(first.pilotSeat().equals(new BlockPos(-1,0,0)) && second.pilotSeat().equals(new BlockPos(1,0,0)),
