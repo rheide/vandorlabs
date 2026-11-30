@@ -119,7 +119,10 @@ public final class FrameAppearancePane {
         // GuiScreen iterates this list by index while dispatching a click. Moving
         // the replacement button past Done can dispatch that same click twice.
         int first=buttons.size();for(int i=0;i<buttons.size();i++)if(buttons.get(i).id>=3000&&buttons.get(i).id<=3009){first=i;break;}
-        if(displayPage)initDisplay(buttons);else init(contentTop,buttons);
+        if(standalone&&owner instanceof TileEntityProgrammableGlass){
+            buttons.removeIf(b->b.id==3003||b.id==3008);
+            initGlassFace(page==4?2:page,panel(),buttons);
+        }else if(displayPage)initDisplay(buttons);else init(contentTop,buttons);
         java.util.List<GuiButton> pane=new java.util.ArrayList<>();for(GuiButton b:buttons)if(b.id>=3000&&b.id<=3009)pane.add(b);
         buttons.removeAll(pane);buttons.addAll(Math.min(first,buttons.size()),pane);
     }
