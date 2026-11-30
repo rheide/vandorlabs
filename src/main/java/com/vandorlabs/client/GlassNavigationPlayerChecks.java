@@ -62,7 +62,7 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 import net.minecraftforge.fml.relauncher.ReflectionHelper;
 
 /** Watch the real renderer request surveyed terrain, then click each pane through the ordinary use path. */
-@Mod.EventBusSubscriber(modid="vandorlabs")
+@Mod.EventBusSubscriber(modid="vandorlabs",value=net.minecraftforge.fml.relauncher.Side.CLIENT)
 public final class GlassNavigationPlayerChecks {
     private static final BlockPos ROOT=GlassVehicleDisplayChecks.ROOT;
     private static final BlockPos FLAT=ROOT.up(),WIDE=ROOT.east(),OBSERVER=ROOT.add(-4,0,2);
