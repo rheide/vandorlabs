@@ -17,7 +17,10 @@ final class CockpitDialogRuntimeChecks {
     static void runStandalone(Minecraft mc,File output)throws Exception{run(mc,output,true);}
     private static void run(Minecraft mc,File output,boolean standalone)throws Exception{
         GuiScreen previous=mc.currentScreen;int checked=0;
-        if (Boolean.getBoolean("vandorlabs.cockpitDialogPairs")) capturePages(mc, output);
+        if (Boolean.getBoolean("vandorlabs.cockpitDialogPairs")) {
+            capturePages(mc,output);
+            captureAdvanced(mc,output);
+        }
         Field redstone=GuiCockpit.class.getDeclaredField("redstonePage"),surfaceRedstone=GuiCockpit.class.getDeclaredField("surfaceRedstone"),receiverField=GuiCockpit.class.getDeclaredField("receiverPane"),rowsField=GuiCockpit.class.getDeclaredField("rowsPane");redstone.setAccessible(true);surfaceRedstone.setAccessible(true);receiverField.setAccessible(true);rowsField.setAccessible(true);
         Field page=GuiCockpit.class.getDeclaredField("page"),fields=GuiCockpit.class.getDeclaredField("fields");page.setAccessible(true);fields.setAccessible(true);
         Field buttons;try{buttons=GuiScreen.class.getDeclaredField("buttonList");}catch(NoSuchFieldException mapped){buttons=GuiScreen.class.getDeclaredField("field_146292_n");}buttons.setAccessible(true);
@@ -118,6 +121,43 @@ final class CockpitDialogRuntimeChecks {
     private static void capturePage(Minecraft mc,GuiCockpit gui,File output,String name)throws Exception {
         gui.setWorldAndResolution(mc,427,240);
         javax.imageio.ImageIO.write(DialogRenderCapture.image(mc,gui,427,240),"png",new File(output,name+".png"));
+    }
+    private static void captureAdvanced(Minecraft mc,File output)throws Exception{
+        TileEntityCockpit tile=new TileEntityCockpit("chair_siderests") {
+            @Override public net.minecraft.block.Block getBlockType(){return net.minecraft.block.Block.getBlockFromName("vandorlabs:chair_siderests");}
+        };
+        tile.setWorld(mc.world);tile.setPos(new BlockPos(2052,128,2048));
+        tile.setHeight(3);tile.setTaxiMode(false);
+        TileEntityCockpit.Display touch=tile.displays.get(0);
+        int artwork=touch.choice(false);
+        tile.configureRows(0,new net.minecraft.nbt.NBTTagList(),false);touch.setChoice(false,artwork);
+        GuiCockpit gui=new GuiCockpit(new ContainerCockpit(tile,null));gui.inventorySlots.windowId=-77;
+        Field page=GuiCockpit.class.getDeclaredField("page"),receive=GuiCockpit.class.getDeclaredField("surfaceRedstone"),
+            rows=GuiCockpit.class.getDeclaredField("surfaceControls"),redstone=GuiCockpit.class.getDeclaredField("redstonePage");
+        for(Field field:new Field[]{page,receive,rows,redstone})field.setAccessible(true);
+        page.setInt(gui,2);
+        capturePage(mc,gui,output,"advanced-chair-touch-editor");
+        receive.setBoolean(gui,true);
+        capturePage(mc,gui,output,"advanced-chair-receive-editor");
+        receive.setBoolean(gui,false);rows.setBoolean(gui,true);
+        capturePage(mc,gui,output,"advanced-chair-rows-editor");
+        rows.setBoolean(gui,false);
+        page.setInt(gui,0);
+        capturePage(mc,gui,output,"advanced-chair-pilot-editor");
+        page.setInt(gui,1);
+        capturePage(mc,gui,output,"advanced-chair-casing-editor");
+        redstone.setBoolean(gui,true);
+        capturePage(mc,gui,output,"advanced-chair-redstone-editor");
+        redstone.setBoolean(gui,false);
+        for(int i=0;i<tile.controls.size();i++){
+            TileEntityCockpit.Control arm=tile.controls.get(i);
+            if(!arm.isArmrest())continue;
+            boolean left=arm.id.equals("slider_left");
+            arm.min=left?0:5;
+            arm.setRedstoneChannels(left?com.vandorlabs.redstone.ChannelList.of(8451,8452):com.vandorlabs.redstone.ChannelList.of(8452));
+            page.setInt(gui,2+tile.displays.size()+i);
+            capturePage(mc,gui,output,"advanced-chair-"+(left?"left":"right")+"-armrest-editor");
+        }
     }
     private static void checkDrag(GuiCockpit gui)throws Exception{
         Field field=GuiCockpit.class.getDeclaredField("textures");field.setAccessible(true);HousingTextureList list=(HousingTextureList)field.get(gui);if(list==null)return;

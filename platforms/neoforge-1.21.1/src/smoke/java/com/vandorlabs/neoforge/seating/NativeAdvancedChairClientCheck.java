@@ -72,6 +72,30 @@ public final class NativeAdvancedChairClientCheck {
             }
             case 31 -> {
                 if(screenshot!=null||!(game.screen instanceof NativeCockpitScreen editor))return;
+                click(editor,401,0);
+                screenshot="advanced-chair-receive-editor.png";
+                stage=35;
+            }
+            case 35 -> {
+                if(screenshot!=null||!(game.screen instanceof NativeCockpitScreen editor))return;
+                click(editor,402,0);
+                screenshot="advanced-chair-rows-editor.png";
+                stage=36;
+            }
+            case 36 -> {
+                if(screenshot!=null||!(game.screen instanceof NativeCockpitScreen editor))return;
+                click(editor,203,0);
+                screenshot="advanced-chair-pilot-editor.png";
+                stage=37;
+            }
+            case 37 -> {
+                if(screenshot!=null||!(game.screen instanceof NativeCockpitScreen editor))return;
+                click(editor,205,0);
+                screenshot="advanced-chair-redstone-editor.png";
+                stage=38;
+            }
+            case 38 -> {
+                if(screenshot!=null||!(game.screen instanceof NativeCockpitScreen editor))return;
                 click(editor,204,0);
                 click(editor,12,1);
                 screenshot="advanced-chair-casing-editor.png";
