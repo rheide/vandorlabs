@@ -2,6 +2,8 @@
 
 ## 3.1.0 (in development)
 
+- Select separate flight instruments or finishes for the main and side glazing on supported NeoForge canopies.
+
 - Carry joined empty Arm columns on a NeoForge craft, including per-column resource routing and quarter-turn parking.
 
 - NeoForge Turntables can carry riders and dropped items across a chunk boundary when the destination is ticking.

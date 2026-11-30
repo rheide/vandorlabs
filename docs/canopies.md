@@ -178,4 +178,6 @@ Configurizer clicks on a shared cockpit cell configure the visible canopy or coc
 
 A solid wall directly behind the seat can also support a Canopy or Long Canopy. Click the wall face beside the raised cockpit/backrest cell: the canopy extends forward over the seat, and both client placement prediction and server placement accept the shared upper space.
 
+On NeoForge, use the Main and Side tabs to set separate finishes or flight instruments on supported canopy glass. At the Long Canopy’s roofed angle, the roof follows the side selection and the windshield follows Main.
+
 On Long Canopy glass the HUD shows speed on the left, altitude on the right and heading beneath the aiming mark. Choose HUD (Small) for half the projected width and height of HUD (Large).
