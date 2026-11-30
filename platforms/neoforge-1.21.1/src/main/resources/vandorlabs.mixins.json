@@ -50,6 +50,7 @@
     "NativeSlotPositionAccess",
     "DoorPickMixin",
     "NativeVehiclePickMixin",
+    "NativeCabinRiderRenderMixin",
     "NativeRampRenderPositionAccess",
     "CameraContainedFluidMixin",
     "LiquidBlockRendererContainedMixin",

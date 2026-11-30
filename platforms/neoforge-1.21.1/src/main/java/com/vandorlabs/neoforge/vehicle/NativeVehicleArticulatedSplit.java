@@ -27,16 +27,19 @@ final class NativeVehicleArticulatedSplit {
     final CompoundTag retainedActor;
     final CompoundTag detachedActor;
     final Set<BlockPos> held;
+    final boolean rigid;
     final RigidTransform[] before;
     final RigidTransform[] after;
 
     NativeVehicleArticulatedSplit(CompoundTag old, NativeGroundVehicle.SavedVehicle saved, BlockPos head,
-                                  Vec3 destination, HolderLookup.Provider registries) {
+                                  Vec3 destination, HolderLookup.Provider registries, boolean manual, boolean continuous) {
         var source = saved.articulation();
-        var sections = NativeVehicleCouplings.separate(saved.snapshot(), head);
+        var sections = NativeVehicleCouplings.separate(saved.snapshot(), head, manual);
         var controller = NativeVehicleCouplings.detachedController(sections);
-        if (controller == null || source.bodyAt(controller) == 0)
-            throw new IllegalArgumentException("The detached articulated section requires its own Vehicle Controller");
+        if (controller == null) throw new IllegalArgumentException("The detached section requires its own Vehicle Controller");
+        rigid = !source.isJoint(head);
+        if (rigid && !continuous)
+            throw new IllegalArgumentException("The selected Coupler does not articulate");
         var detached = NativeVehicleStructure.translate(sections.detached(), BlockPos.ZERO.subtract(controller), Rotation.NONE, registries);
         var pilot = NativeVehicleCouplings.pilot(detached);
         var position = position(old.getList("Pos", Tag.TAG_DOUBLE));
@@ -47,7 +50,7 @@ final class NativeVehicleArticulatedSplit {
         var sourceRoot = NativeVehicleHull.transform(position, angles.getFloat(0), 0, 0, saved.facing());
         var sourceController = sourceRoot.then(source.body(source.bodyAt(controller), 1, false));
         var origin = point(sourceController, controller.getX(), controller.getY(), controller.getZ());
-        if (!finite(destination) || destination.distanceTo(origin) > .750001)
+        if (!finite(destination) || destination.distanceTo(origin) > (rigid ? 1e-7 : .750001))
             throw new IllegalArgumentException("Detached settling exceeds the Coupler movement limit");
         double angle = Math.toDegrees(Math.acos(Mth.clamp(sourceController.r[4], -1, 1)));
         if (angle > 3.000001)
@@ -80,21 +83,38 @@ final class NativeVehicleArticulatedSplit {
         body.remove("PilotAssignment");
         body.remove("SpeedHold");
         body.remove("Autonavigation");
+        if (continuous) {
+            NativeVehicleSeats.writeAssignments(retainedActor.getCompound("Vehicle"), saved.seatAssignments(), sections.retained(), BlockPos.ZERO);
+            NativeVehicleSeats.writeAssignments(body, saved.seatAssignments(), detached, controller);
+            var velocity = position(old.getList("Motion", Tag.TAG_DOUBLE));
+            var forward = Vec3.atLowerCornerOf(pilot.facing().getNormal());
+            var headingVector = NativeVehicleHull.rotate(forward, yaw, 0, pilot.facing());
+            body.putDouble("Speed", velocity.dot(headingVector));
+        }
         detachedActor.put("Vehicle", body);
 
         before = new RigidTransform[source.bodies()];
         after = new RigidTransform[source.bodies()];
         for (int b = 0; b < before.length; b++) before[b] = after[b] = sourceRoot.then(source.body(b, 1, false));
         var retainedBodies = new LinkedHashSet<Integer>();
-        for (var cell : sections.retained().cells()) retainedBodies.add(source.bodyAt(cell.pos));
+        for (var cell : sections.retained().cells()) {
+            int previousBody = source.bodyAt(cell.pos);
+            if (retainedBodies.add(previousBody))
+                after[previousBody] = sourceRoot.then(retained.body(retained.bodyAt(cell.pos), 1, false));
+        }
         var mapped = new HashMap<Integer, Integer>();
         var shift = RigidTransform.translation(-controller.getX(), -controller.getY(), -controller.getZ());
         for (var cell : detached.cells()) {
             int prior = source.bodyAt(cell.pos.offset(controller)), next = split.bodyAt(cell.pos);
-            if (retainedBodies.contains(prior)) throw new IllegalArgumentException("The released heads do not separate two articulated bodies");
+            var pose = detachedRoot.then(split.body(next, 1, false)).then(shift);
+            if (retainedBodies.contains(prior)) {
+                if (!rigid || !samePose(after[prior], pose))
+                    throw new IllegalArgumentException("The released rigid Coupler would move a shared body");
+                continue;
+            }
             var assigned = mapped.putIfAbsent(prior, next);
             if (assigned != null && assigned != next) throw new IllegalArgumentException("Detached articulated topology changed");
-            after[prior] = detachedRoot.then(split.body(next, 1, false)).then(shift);
+            after[prior] = pose;
         }
 
         var held = new LinkedHashSet<BlockPos>();
@@ -109,6 +129,12 @@ final class NativeVehicleArticulatedSplit {
                     BlockPos.containing(swept.maxX, swept.maxY, swept.maxZ))) held.add(at.immutable());
         }
         this.held = Set.copyOf(held);
+    }
+
+    private static boolean samePose(RigidTransform a, RigidTransform b) {
+        if (new Vec3(a.x - b.x, a.y - b.y, a.z - b.z).lengthSqr() > 1e-12) return false;
+        for (int i = 0; i < a.r.length; i++) if (Math.abs(a.r[i] - b.r[i]) > 1e-7) return false;
+        return true;
     }
 
     private static AABB bounds(AABB box, RigidTransform transform) {

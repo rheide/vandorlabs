@@ -8,6 +8,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -19,7 +20,7 @@ import net.minecraft.world.level.block.Rotation;
 /** Planning and recovery both derive trailer ownership from one exact coupler contact. */
 final class NativeVehicleCouplings {
     record Plan(NativeTransferSnapshot retained, NativeTransferSnapshot terrain) {}
-    record Sections(NativeTransferSnapshot retained, NativeTransferSnapshot detached) {}
+    record Sections(NativeTransferSnapshot retained, NativeTransferSnapshot detached, BlockPos detachedHead) {}
     record Pilot(BlockPos seat, Direction facing) {}
 
     private static final NativeTransferSnapshot.Limits LIMITS = NativeVehicleStructure.LIMITS;
@@ -33,7 +34,7 @@ final class NativeVehicleCouplings {
     }
 
     static Plan attach(NativeTransferSnapshot original, BlockPos head, BlockPos anchor, Rotation rotation,
-                       NativeTransferSnapshot physical, HolderLookup.Provider registries, boolean capturedArms) {
+                       NativeTransferSnapshot physical, HolderLookup.Provider registries, boolean capturedArms, boolean manual) {
         var before = map(original);
         var first = requireHead(before.get(head));
         var face = NativeCouplerBlock.facing(first.state);
@@ -60,20 +61,27 @@ final class NativeVehicleCouplings {
         }
 
         var joined = new ArrayList<NativeRawCell>(original.cells().size() + local.cells().size());
-        for (var cell : original.cells()) joined.add(cell.pos.equals(head) ? locked(cell, true) : cell);
-        for (var cell : local.cells()) joined.add(cell.pos.equals(mate) ? locked(cell, true) : cell);
+        for (var cell : original.cells()) joined.add(cell.pos.equals(head) ? locked(cell, true, manual) : cell);
+        for (var cell : local.cells()) joined.add(cell.pos.equals(mate) ? locked(cell, true, manual) : cell);
         return new Plan(new NativeTransferSnapshot(joined, LIMITS), physical);
     }
 
     static Plan detach(NativeTransferSnapshot original, BlockPos clicked, BlockPos anchor, Rotation rotation,
-                       HolderLookup.Provider registries, boolean capturedArms) {
-        var sections = separate(original, clicked);
+                       HolderLookup.Provider registries, boolean capturedArms, boolean manual) {
+        return detach(separate(original, clicked, manual), anchor, rotation, registries, capturedArms);
+    }
+
+    static Plan detach(Sections sections, BlockPos anchor, Rotation rotation, HolderLookup.Provider registries, boolean capturedArms) {
         var fragment = NativeVehicleStructure.translate(sections.detached(), anchor, rotation, registries);
         if (capturedArms) fragment = NativeVehicleArms.parking(fragment, registries);
         return new Plan(sections.retained(), fragment);
     }
 
     static Sections separate(NativeTransferSnapshot original, BlockPos clicked) {
+        return separate(original, clicked, true);
+    }
+
+    static Sections separate(NativeTransferSnapshot original, BlockPos clicked, boolean manual) {
         var before = map(original);
         var first = requireHead(before.get(clicked));
         var face = NativeCouplerBlock.facing(first.state);
@@ -87,19 +95,36 @@ final class NativeVehicleCouplings {
         var front = new ArrayList<NativeRawCell>();
         var trailer = new ArrayList<NativeRawCell>();
         for (var cell : original.cells()) {
-            var updated = cell.pos.equals(clicked) || cell.pos.equals(opposite) ? locked(cell, false) : cell;
+            var updated = cell.pos.equals(clicked) || cell.pos.equals(opposite) ? locked(cell, false, manual) : cell;
             (retained.contains(cell.pos) ? front : trailer).add(updated);
         }
-        return new Sections(new NativeTransferSnapshot(front, LIMITS), new NativeTransferSnapshot(trailer, LIMITS));
+        return new Sections(new NativeTransferSnapshot(front, LIMITS), new NativeTransferSnapshot(trailer, LIMITS),
+                retained.contains(clicked) ? opposite : clicked);
     }
 
     static BlockPos detachedController(Sections sections) {
-        BlockPos controller = null;
-        for (var cell : sections.detached().cells()) if (cell.state.is(NativeVehicleBindings.CONTROLLER)) {
-            if (controller != null) throw new IllegalArgumentException("Release the other controlled sections first");
-            controller = cell.pos;
+        var cells = map(sections.detached());
+        // Prefer the nearest connected section, independent of the length of its hull.
+        var seen = new HashSet<BlockPos>();
+        var pending = new ArrayDeque<BlockPos>();
+        pending.add(sections.detachedHead());
+        while (!pending.isEmpty()) {
+            var head = pending.removeFirst();
+            if (seen.contains(head)) continue;
+            var section = section(cells, head);
+            seen.addAll(section);
+            for (var pos : section) {
+                var cell = cells.get(pos);
+                if (cell.state.is(NativeVehicleBindings.CONTROLLER)) return pos;
+                if (!(cell.state.getBlock() instanceof NativeCouplerBlock)) continue;
+                var face = NativeCouplerBlock.facing(cell.state);
+                var matePosition = pos.relative(face);
+                var mate = cells.get(matePosition);
+                if (mate != null && !seen.contains(matePosition) && NativeCouplerBlock.pair(cell.state, mate.state, face))
+                    pending.add(matePosition);
+            }
         }
-        return controller;
+        return null;
     }
 
     /** Root selection cannot cross a coupling into a different controller's section. */
@@ -157,9 +182,10 @@ final class NativeVehicleCouplings {
         return cell;
     }
 
-    private static NativeRawCell locked(NativeRawCell cell, boolean locked) {
-        return new NativeRawCell(cell.pos, cell.state.setValue(NativeCouplerBlock.LOCKED, locked),
-                NativeCouplerEntity.manualState(cell.tile(), locked), LIMITS.tileBytes());
+    private static NativeRawCell locked(NativeRawCell cell, boolean locked, boolean manual) {
+        var settings = cell.tile();
+        if (manual) NativeCouplerEntity.manualState(settings, locked);
+        return new NativeRawCell(cell.pos, cell.state.setValue(NativeCouplerBlock.LOCKED, locked), settings, LIMITS.tileBytes());
     }
 
     private static Map<BlockPos, NativeRawCell> map(NativeTransferSnapshot snapshot) {
@@ -179,7 +205,7 @@ final class NativeVehicleCouplings {
 
     private static Set<BlockPos> connected(Map<BlockPos, NativeRawCell> cells, BlockPos start, BlockPos first,
                                            BlockPos second, boolean cutAllCouplers) {
-        var seen = new HashSet<BlockPos>();
+        var seen = new LinkedHashSet<BlockPos>();
         var queue = new ArrayDeque<BlockPos>();
         seen.add(start);
         queue.add(start);

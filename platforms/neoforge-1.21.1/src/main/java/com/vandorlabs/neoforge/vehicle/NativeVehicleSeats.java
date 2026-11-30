@@ -2,6 +2,7 @@ package com.vandorlabs.neoforge.vehicle;
 
 import com.vandorlabs.neoforge.seating.NativeCarriedSeat;
 import com.vandorlabs.neoforge.seating.NativeSeatBlock;
+import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -75,6 +76,20 @@ final class NativeVehicleSeats {
                 throw new IllegalArgumentException("Invalid or duplicate occupied vehicle seat");
         }
         return assignments.copy();
+    }
+
+    /** Rebase each saved seat along with the snapshot that still owns it. */
+    static void writeAssignments(CompoundTag data, CompoundTag assignments, NativeTransferSnapshot hull, BlockPos offset) {
+        var roots = new HashSet<BlockPos>();
+        for (var cell : hull.cells()) if (NativeCarriedSeat.root(cell.state)) roots.add(cell.pos);
+        var retained = new CompoundTag();
+        for (var rider : assignments.getAllKeys()) {
+            var local = BlockPos.of(assignments.getLong(rider)).subtract(offset);
+            if (roots.contains(local)) retained.putLong(rider, local.asLong());
+        }
+        data.remove("PilotAssignment");
+        if (retained.isEmpty()) data.remove(ASSIGNMENTS);
+        else data.put(ASSIGNMENTS, retained);
     }
 
     static boolean available(CompoundTag assignments, BlockPos seat, String rider) {

@@ -30,18 +30,23 @@ final class NativeVehicleRiders {
 
     @SubscribeEvent
     public static void resumeSeat(PlayerEvent.PlayerLoggedInEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || player.isPassenger()
-                || player.getY() < NativeVehicleCruise.SKY_OFFSET) return;
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        NativeVehicleRiderReceipts.connect(player);
+        if (player.isPassenger() || player.getY() < NativeVehicleCruise.SKY_OFFSET) return;
         RESTORE.put(player, player.serverLevel().getGameTime() + 80);
     }
 
     @SubscribeEvent
     public static void disconnect(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) RESTORE.remove(player);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            RESTORE.remove(player);
+            NativeVehicleRiderReceipts.disconnect(player);
+        }
     }
 
     @SubscribeEvent
     public static void restoreSeat(ServerTickEvent.Post event) {
+        NativeVehicleRiderReceipts.tick(event.getServer());
         var waiting = RESTORE.entrySet().iterator();
         while (waiting.hasNext()) {
             var attempt = waiting.next();

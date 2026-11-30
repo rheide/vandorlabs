@@ -17,7 +17,12 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--rigid-split', action='store_true')
     mode.add_argument('--articulated-split', action='store_true')
+    mode.add_argument('--moving-split', action='store_true')
     args = parser.parse_args()
+    if args.moving_split:
+        connected = run_connected_player('vehicle-coupler', args.xvfb, ['vandorlabs.vehicleCouplerChecks=split-moving'])
+        print(f'Native onboard Coupler attachment and moving split passed: {connected}', flush=True)
+        return
     if args.rigid_split or args.articulated_split:
         split(args.xvfb, args.articulated_split)
         return
