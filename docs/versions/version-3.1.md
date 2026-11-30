@@ -168,4 +168,4 @@ Craft a Configurizer with shears. Sneak-right-click to cycle Position, Aim and D
 
 ![Adjusting the Display Arm with the Alignifier in Position mode](../images/gallery/version-3.1/alignifier-drag.webp)
 
-In NeoForge 1.21.1, same-owner sections with their own Vehicle Controllers and pilot stations can [separate into two Taxi vehicles](../couplers.md#attaching-and-releasing-rigid-sections) while stopped and aligned. Each vehicle keeps its own cargo.
+In NeoForge 1.21.1, same-owner sections with their own Vehicle Controllers and pilot stations can [separate into two Taxi vehicles](../couplers.md#attaching-and-releasing-rigid-sections) when stopped and dismounted. At a bent articulated joint, the two vehicles retain their headings. Each vehicle keeps its own cargo.

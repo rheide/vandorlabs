@@ -35,17 +35,19 @@
 
 ### Attaching and releasing rigid sections
 
-1. Stop the assembled vehicle in Taxi mode on a level loading area. Center it
-   on the block grid at a cardinal heading and dismount every rider.
+1. Stop the assembled vehicle in Taxi mode on a level loading area and
+   dismount every rider. For attaching or returning blocks to the world,
+   straighten the joints and center the hull on the grid at a cardinal heading.
 2. Align a matching parked head in the adjacent block space. Leave a gap
    everywhere else along the seam. As the owner, right-click the carried head
    with an empty hand to attach the parked section and its contents.
-3. Stop, align and dismount again to release it. Both sections need clear
+3. Stop and dismount again to release it. Both sections need clear
    space. Right-click either locked head with an empty hand. A cargo section
    without a Controller returns to blocks. A section with its own Controller
    and pilot station stays in Taxi mode as a separate vehicle when both
-   sections have ground support. Both heads open and each section keeps its
-   cargo.
+   sections have ground support. At an articulated joint, two independently
+   controlled sections can separate while bent and keep their headings. Both
+   heads open and each section keeps its cargo.
 4. Board the pilot station on either vehicle and drive it independently. To
    write a Vehicle Chip for a section, separate it and park it first.
 
