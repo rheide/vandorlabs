@@ -1035,8 +1035,12 @@ PYIMAGE
         exit 0
     fi
     if [ "$TARGET" = vehicle-status ]; then
-        if [ "${VANDOR_LABS_TEST_MAXWELL_FLIGHT_ONLY:-0}" != 1 ]; then grep -q 'vehicle-status-client PASS' "$RUN_OUT/client.log"; fi
-        grep -q 'maxwell-flight-basic PASS' "$RUN_OUT/client.log"
+        if [ "${VANDOR_LABS_TEST_FLIGHT_KEYBOARD_ONLY:-0}" = 1 ]; then
+            grep -q 'flight-keyboard-live PASS' "$RUN_OUT/client.log"
+        else
+            if [ "${VANDOR_LABS_TEST_MAXWELL_FLIGHT_ONLY:-0}" != 1 ]; then grep -q 'vehicle-status-client PASS' "$RUN_OUT/client.log"; fi
+            grep -q 'maxwell-flight-basic PASS' "$RUN_OUT/client.log"
+        fi
         grep -q 'screen-native-state PASS' "$RUN_OUT/client.log"
         exit 0
     fi

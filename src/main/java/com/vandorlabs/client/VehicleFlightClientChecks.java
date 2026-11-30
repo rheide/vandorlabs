@@ -56,6 +56,8 @@ final class VehicleFlightClientChecks {
     private static java.util.concurrent.Future<?> runwayStep;
     private static java.util.concurrent.Future<VehicleNetworkLab.FlightTap> flightTapSetup;
     private static VehicleNetworkLab.FlightTap flightTap;
+
+    static boolean keyboardOnly() { return "1".equals(System.getenv("VANDOR_LABS_TEST_FLIGHT_KEYBOARD_ONLY")); }
     private static PoweredLanding poweredLanding;
     private static long landingDeadline;
     private static int speedStep,speedBefore;
@@ -251,7 +253,7 @@ final class VehicleFlightClientChecks {
                 return actual.cruise.lookingAhead(x,z)?"":"chunk "+x+","+z+" three ahead of "+cx+","+cz+" not requested at speed "+speed;
             }).get();
             need(ahead.isEmpty(),"low Flight requests terrain ahead along its heading: "+ahead);
-            if (flightTap == null) {
+            if (keyboardOnly()) {
                 flightTapSetup = mc.getIntegratedServer().callFromMainThread(() -> VehicleNetworkLab.delayFlightTap(server(mc)));
                 stage = 25;
                 frame = 0;
@@ -277,10 +279,27 @@ final class VehicleFlightClientChecks {
                 return false;
             }
             need(Math.abs(bank - 1.35F) < .02F, "one D sample with eight ticks of delayed release banks 1.35 degrees, got " + bank);
-            System.out.printf(java.util.Locale.ROOT, "[vandorlabs][reprolab] flight-keyboard-live PASS one D sample, eight server ticks before neutral, %.2f deg%n", bank);
-            stage = 4;
-            frame = 23;
+            heldBank = bank;
+            KeyBinding.setKeyBindState(mc.gameSettings.keyBindRight.getKeyCode(), true);
+            next();
             return false;
+        }
+        if (stage == 26) {
+            need(frame < 120 && craft.flying(), "sustained D retained Flight; " + flightState(craft));
+            if (craft.flightBank() < 22) return false;
+            KeyBinding.setKeyBindState(mc.gameSettings.keyBindRight.getKeyCode(), false);
+            next();
+            return false;
+        }
+        if (stage == 27) {
+            if (frame == 9) previousBank = craft.flightBank();
+            if (frame < 18) return false;
+            need(Math.abs(previousBank) >= 22 && Math.abs(MathHelper.wrapDegrees(craft.flightBank() - previousBank)) < .02,
+                    "released D holds the selected bank; measured " + previousBank + " then " + craft.flightBank());
+            System.out.printf(java.util.Locale.ROOT,
+                    "[vandorlabs][reprolab] flight-keyboard-live PASS one D sample, eight ticks before neutral, %.2f deg; held D and release %.2f deg%n",
+                    heldBank, previousBank);
+            return true;
         }
         if(stage==5&&frame>=9){
             if((craft.rotationYaw<=turnYaw+4||craft.flightBank()<=10)&&frame<50)return false;

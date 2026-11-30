@@ -49,7 +49,7 @@ final class VehicleStatusClientRuntimeChecks {
         mc.gameSettings.thirdPersonView=0;mc.gameSettings.hideGUI=false;
         // The elevated fixture camera approaches the cloud layer; keep pixel checks unobscured.
         mc.gameSettings.clouds=0;
-        if(Boolean.getBoolean("vandorlabs.segmentedFlightOnly")||Boolean.getBoolean("vandorlabs.reservePanelOnly")||"1".equals(System.getenv("VANDOR_LABS_TEST_MAXWELL_FLIGHT_ONLY"))){stage=18;VehicleFlightClientChecks.begin(mc);return;}
+        if(Boolean.getBoolean("vandorlabs.segmentedFlightOnly")||Boolean.getBoolean("vandorlabs.reservePanelOnly")||VehicleFlightClientChecks.keyboardOnly()||"1".equals(System.getenv("VANDOR_LABS_TEST_MAXWELL_FLIGHT_ONLY"))){stage=18;VehicleFlightClientChecks.begin(mc);return;}
         mc.getIntegratedServer().addScheduledTask(()->{
             WorldServer w=world(mc);EntityPlayerMP p=player(mc);p.dismountRidingEntity();p.setSneaking(false);p.setHeldItem(EnumHand.MAIN_HAND,net.minecraft.item.ItemStack.EMPTY);p.capabilities.allowFlying=true;p.capabilities.isFlying=true;p.sendPlayerAbilities();
             for(BlockPos at:BlockPos.getAllInBox(BASE.add(-4,-1,-4),BASE.add(8,6,7)))w.setBlockToAir(at);
