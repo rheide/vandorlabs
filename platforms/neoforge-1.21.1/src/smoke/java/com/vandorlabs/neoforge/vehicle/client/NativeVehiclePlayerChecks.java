@@ -105,7 +105,22 @@ public final class NativeVehiclePlayerChecks {
                         && (NativeVehiclePlayerFixture.waypointHover() ? measured.canHover() : measured.thrust() == 0),
                         "server preflight preview, blocks=" + screen.getMenu().blocks() + ", flight=" + measured);
                 snap(mc,"controller-flight.png");
-                p.closeContainer();p.getInventory().selected=1;stage=2;frames=0;
+                p.closeContainer();
+                if (NativeVehiclePlayerFixture.occupiedSeats()) {
+                    stage=33;frames=0;
+                } else {
+                    p.getInventory().selected=1;stage=2;frames=0;
+                }
+            }
+            case 33 -> {
+                if (mc.screen != null || frames < 5 || !p.getMainHandItem().isEmpty()) return;
+                useBlock(mc, root.east());
+                next();
+            }
+            case 34 -> {
+                if (!(p.getVehicle() instanceof com.vandorlabs.neoforge.seating.NativeChairMount chair)
+                        || !root.east().equals(chair.chairPos())) return;
+                p.getInventory().selected=1;stage=2;frames=0;
             }
             case 2 -> {
                 if(frames<5||mc.screen!=null||!p.getMainHandItem().is(VandorLabsBootstrap.CONFIGURIZER.get()))return;
@@ -128,7 +143,8 @@ public final class NativeVehiclePlayerChecks {
                                     net.minecraft.client.renderer.LightTexture.FULL_BRIGHT));
                     System.out.println("[vandorlabs][vehicle-player] carried vanilla glass material PASS");
                 }
-                p.getInventory().selected=0;next();
+                p.getInventory().selected=0;
+                if (NativeVehiclePlayerFixture.occupiedSeats()) { stage=6;frames=0; } else next();
             }
             case 5 -> {
                 if(frames<5||!p.getMainHandItem().isEmpty())return;
@@ -444,7 +460,12 @@ public final class NativeVehiclePlayerChecks {
                     stage = 102;
                     return;
                 }
-                mc.options.keyJump.setDown(false);mc.options.keyShift.setDown(true);next();
+                mc.options.keyJump.setDown(false);
+                if (NativeVehiclePlayerFixture.occupiedSeats()) {
+                    p.getInventory().selected=1;stage=10;frames=0;
+                } else {
+                    mc.options.keyShift.setDown(true);next();
+                }
             }
             case 9 -> {
                 if(p.getVehicle()!=null)return;
@@ -553,7 +574,9 @@ public final class NativeVehiclePlayerChecks {
                 if(frames<12||!p.getMainHandItem().is(VandorLabsBootstrap.CONFIGURIZER.get()))return;
                 aim(mc,craft.position().add(0,.5,0));
                 if(craft.hit(p)==null)return;
-                mc.gameMode.interact(p,craft,InteractionHand.MAIN_HAND);next();
+                if (NativeVehiclePlayerFixture.occupiedSeats()) NativeVehicleFlightPlayerChecks.rightClick(mc);
+                else mc.gameMode.interact(p,craft,InteractionHand.MAIN_HAND);
+                next();
             }
             case 11 -> {
                 if(screen==null)return;
@@ -570,6 +593,9 @@ public final class NativeVehiclePlayerChecks {
             }
             case 12 -> {
                 if(!craft.isRemoved() || mc.screen!=null)return;
+                if (NativeVehiclePlayerFixture.occupiedSeats()
+                        && (!(p.getVehicle() instanceof com.vandorlabs.neoforge.seating.NativeChairMount chair)
+                            || !BlockPos.containing(parking.x, Math.round(parking.y), parking.z).east().equals(chair.chairPos()))) return;
                 if (NativeVehiclePlayerFixture.canopies() && !lastMessage.equals("Vehicle parked")) return;
                 for(var pos:BlockPos.betweenClosed(BlockPos.containing(parking).offset(-2,-2,-2),BlockPos.containing(parking).offset(2,2,2))){
                     if(mc.level.getBlockState(pos).is(NativeVehicleBindings.CONTROLLER)){

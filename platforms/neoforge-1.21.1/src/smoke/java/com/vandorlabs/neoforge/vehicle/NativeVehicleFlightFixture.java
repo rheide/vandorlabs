@@ -82,13 +82,17 @@ public final class NativeVehicleFlightFixture {
     private static int wheelWallZ, wheelWait;
     private static double lastWheelZ;
     private static boolean landed, sawRunway;
+    private static Vec3 startFeet, startRoute;
+    private static boolean cabinWall, cabinJump, cabinSave;
+    public static final String CABIN_PASS = "Flight cabin check passed";
 
-    private enum Stage { FORM, ASSEMBLE, BOARD, LOW, TRANSIT, BURN, REENTRY, ARRIVAL_VIEW, TOUCHDOWN, COLD, WHEEL_CONTACT, IMPACT }
+    private enum Stage { FORM, ASSEMBLE, BOARD, LOW, TRANSIT, CABIN, BURN, REENTRY, ARRIVAL_VIEW, TOUCHDOWN, COLD, WHEEL_CONTACT, IMPACT }
 
     public static boolean enabled() { return Boolean.getBoolean("vandorlabs.vehicleFlightChecks"); }
     public static String restartPhase() { return System.getProperty("vandorlabs.vehicleFlightRestart", ""); }
     public static String impact() { return System.getProperty("vandorlabs.vehicleFlightImpact", ""); }
     private static boolean groupCruise() { return Boolean.getBoolean("vandorlabs.vehicleFlightGroup"); }
+    public static boolean cabin() { return Boolean.getBoolean("vandorlabs.vehicleFlightCabin"); }
     public static boolean normalTerrain() { return Boolean.getBoolean("vandorlabs.vehicleFlightNormalTerrain"); }
 
     public static boolean visualArrival() { return Boolean.getBoolean("vandorlabs.vehicleFlightVisualArrival"); }
@@ -168,6 +172,11 @@ public final class NativeVehicleFlightFixture {
         world.setBlockAndUpdate(pilot, seat);
         world.setBlockAndUpdate(pilot.above(), seat.setValue(NativeSeatBlock.UPPER, true));
         if (groupCruise()) NativeVehiclePassengerChecks.placeChair(world, root);
+        if (cabin()) {
+            for (int z = -4; z < 0; z++) world.setBlockAndUpdate(root.offset(1, -1, z), top);
+            world.setBlockAndUpdate(root.offset(1, 0, -4), Blocks.STONE.defaultBlockState());
+            world.setBlockAndUpdate(root.offset(1, 1, -4), Blocks.STONE.defaultBlockState());
+        }
         var panel = NativeScreenRegistrations.BLOCKS.get(ScreenFamily.SCREEN).get();
         world.setBlockAndUpdate(panelPos.below(), Blocks.STONE.defaultBlockState());
         world.setBlockAndUpdate(panelPos, panel.state(new ScreenFamily.State(Direction.NORTH.get3DDataValue(), false, false, false)));
@@ -310,7 +319,7 @@ public final class NativeVehicleFlightFixture {
                 var side = engine.facing();
                 var inlet = world.getCapability(Capabilities.FluidHandler.BLOCK, engine.maxwellPort(side), side);
                 require(inlet != null && inlet.fill(new FluidStack(fuel, initialFuel()), FluidAction.EXECUTE) == initialFuel(), "real Maxwell fuel inlet");
-                actor.teleportTo(root.getX() + 1.5, root.getY() - 1, root.getZ() - 1.5);
+                actor.teleportTo(root.getX() + (cabin() ? -1.5 : 1.5), root.getY() - 1, root.getZ() - 1.5);
                 var hull = NativeVehicleScan.scan(world, root, actor.getUUID());
                 var admissionProbe = new NativeGroundVehicle(NativeVehicleBindings.VEHICLE, world);
                 admissionProbe.install(hull.local(), hull.pilot(), hull.facing());
@@ -336,6 +345,7 @@ public final class NativeVehicleFlightFixture {
                 expectedRoll = FlightEnvelope.runwayLength(telemetry.effectiveMass(), telemetry.thrust());
                 if (NativeVehicleEngineMenuFixture.enabled()) NativeVehicleEngineMenuFixture.prepare(actor, craft);
                 if (groupCruise()) NativeVehiclePassengerChecks.board(world, craft);
+                if (cabin()) actor.teleportTo(root.getX() + 1.5, root.getY() - 1, root.getZ() - 1.5);
                 stage = Stage.BOARD;
             }
             case BOARD -> {
@@ -387,13 +397,47 @@ public final class NativeVehicleFlightFixture {
                     if (groupCruise()) NativeVehiclePassengerChecks.reconnect(craft);
                     departure = craft.chunkPosition();
                     departed = craft.position();
-                    stage = Stage.TRANSIT;
+                    stage = cabin() ? Stage.CABIN : Stage.TRANSIT;
                     return;
                 }
                 if (++airborneTicks == 10) {
                     craft.setPos(craft.getX(), 254.0, craft.getZ());
                     craft.setOldPosAndRot();
                 }
+            }
+            case CABIN -> {
+                var feet = craft.cabinFeet(actor);
+                if (feet != null) {
+                    require(actor.getVehicle() == craft && craft.highFlight() && craft.isPilot(actor),
+                        "standing pilot remains a passenger without losing the flight helm");
+                    if (startFeet == null) {
+                        startFeet = feet;
+                        startRoute = new Vec3(craft.routeX(), 0, craft.routeZ());
+                        require(Math.abs(startFeet.x - 1) < .05 && Math.abs(startFeet.z + 1) < .1,
+                            "steps onto the nearest clear deck beside the Pilot Seat");
+                    }
+                    if (feet.z < -3.15) {
+                        require(feet.z >= -3.201 && Math.abs(feet.x - 1) < .12, "walk clips at the cabin wall");
+                        cabinWall = true;
+                    }
+                    if (cabinWall && feet.y > .35) cabinJump = true;
+                    if (cabinJump && !cabinSave) {
+                        var restored = new NativeGroundVehicle(NativeVehicleBindings.VEHICLE, world);
+                        restored.load(craft.saveWithoutId(new CompoundTag()));
+                        require(restored.admitted() && restored.walkingInCabin(actor)
+                            && restored.cabinFeet(actor).distanceToSqr(feet) < 1e-12, "saved walking feet restore on a native actor");
+                        cabinSave = true;
+                    }
+                    return;
+                }
+                if (!cabinSave) return;
+                require(actor.getVehicle() == craft && craft.isPilot(actor)
+                        && new Vec3(craft.routeX(), 0, craft.routeZ()).distanceTo(startRoute) > 12
+                        && Math.abs(craft.hullPitch()) < .1 && Math.abs(craft.hullBank()) < .1,
+                    "clicking the Pilot Seat ends walking while the unsteered flight continues");
+                actor.sendSystemMessage(net.minecraft.network.chat.Component.literal(CABIN_PASS));
+                System.out.println("[vandorlabs][vehicle-flight-player] server PASS standing pilot walks, jumps, saves and clicks back into the Pilot Seat");
+                landed = true;
             }
             case TRANSIT -> {
                 require(unexpectedLoads == 0, "high transit generated no distant route chunks");

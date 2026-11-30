@@ -157,6 +157,8 @@ public final class NativeVehiclePlayerFixture {
     public static boolean authoredSeat() {return advancedSeat()||cockpitSeat();}
     private static BlockPos authoredAnchor() {return cockpitSeat()?ROOT.east().south(2):ROOT.east(2).south();}
 
+    public static boolean occupiedSeats() { return Boolean.getBoolean("vandorlabs.vehicleOccupiedSeats"); }
+
     public static boolean emergency() { return Boolean.getBoolean("vandorlabs.vehicleEmergencyPark"); }
 
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {
@@ -419,6 +421,14 @@ public final class NativeVehiclePlayerFixture {
             return;
         }
         if (actor.getVehicle()==craft) {
+            if (occupiedSeats()) {
+                require(craft.isPilot(actor) && craft.liveSeatAssignments().getLong(actor.getStringUUID()) == craft.pilotSeat().asLong(),
+                        "occupied stationary pilot retains the helm at its exact seat");
+                if (drove && craft.canParkWithRiders()) {
+                    landing = NativeVehicleTransfer.anchor(craft);
+                    positioned = true;
+                }
+            }
             if(authoredSeat()&&rode){
                 var station=craft.snapshot().cells().stream().filter(cell->cell.pos.equals(craft.pilotSeat())).findFirst().orElseThrow();
                 Vec3 seat=NativeCarriedSeat.cushion(station.state,station.tile());
@@ -454,6 +464,12 @@ public final class NativeVehiclePlayerFixture {
         if (craft.isRemoved() && positioned && landing!=null) {
             for(BlockPos pos:BlockPos.betweenClosed(landing.offset(-2,-2,-2),landing.offset(2,2,2))) {
                 if(world.getBlockEntity(pos) instanceof NativeVehicleControllerEntity tile && actor.getUUID().equals(tile.ownerId())) {
+                    if (occupiedSeats()) {
+                        if (!(actor.getVehicle() instanceof com.vandorlabs.neoforge.seating.NativeChairMount chair)) return;
+                        require(chair.chairPos().equals(pos.offset(craft.pilotSeat().rotate(
+                            Rotation.values()[Math.floorMod(Math.round(craft.getYRot() / 90F), 4)]))),
+                            "parked pilot remains mounted to its exact transformed stationary chair");
+                    }
                     if (canopies()) {
                         if (NativeTransferHolds.reserved(world, pos)) return;
                         verifyParked(pos);

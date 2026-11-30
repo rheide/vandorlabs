@@ -31,7 +31,8 @@ public final class NativeVehicleFlightPlayerChecks {
     private static final int[] TERRAIN_COLORS = {0x427440, 0x366640, 0x28659b, 0xc7b77c, 0xcbdfe2, 0x7b8281, 0xb77550};
     private static int stage, ticks, cameraTicks, boardingAim, statusTicks;
     private static double runwayAltitude;
-    private static boolean thrusterResult;
+    private static boolean thrusterResult, cabinResult;
+    private static int cabinTicks;
     private static boolean speedResult;
     private static int speedStep, priorSpeedSetting, lastSpeedClick, speedAimTicks;
     private static boolean speedClickPending;
@@ -57,6 +58,7 @@ public final class NativeVehicleFlightPlayerChecks {
             assembled = true;
         }
         if (NativeVehicleFlightFixture.enabled()) {
+            if (message.equals(NativeVehicleFlightFixture.CABIN_PASS)) cabinResult = true;
             if (message.equals(NativeVehicleFlightFixture.THRUSTER_PASS)) thrusterResult = true;
             if (message.equals(NativeVehicleFlightFixture.SPEED_SETTLED)) speedResult = true;
             System.out.println("[vandorlabs][vehicle-flight-player] stage=" + stage + " message=" + message);
@@ -184,8 +186,66 @@ public final class NativeVehicleFlightPlayerChecks {
                 if (!craft.highFlight()) return;
                 becameHigh = true;
                 mc.options.keyDown.setDown(false);
+                if (NativeVehicleFlightFixture.cabin()) {
+                    stage = 20;
+                    return;
+                }
                 mc.options.keyUp.setDown(true);
                 stage++;
+            }
+            case 20 -> {
+                mc.options.keySprint.setDown(true);
+                mc.options.keyShift.setDown(true);
+                if (!craft.walkingInCabin(player)) return;
+                mc.options.keyShift.setDown(false);
+                mc.options.keySprint.setDown(false);
+                mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                stage++;
+            }
+            case 21 -> {
+                var feet = craft.cabinFeet(player);
+                if (feet == null) return;
+                cabinLook(mc, -1);
+                mc.options.keyUp.setDown(true);
+                if (feet.z > -3.16) return;
+                NativeVehicleFlightFixture.require(feet.z > -3.22 && player.getVehicle() == craft,
+                        "connected standing rider stops at the cabin wall");
+                if (++cabinTicks < 12) return;
+                var renderer = (net.minecraft.client.renderer.entity.player.PlayerRenderer) mc.getEntityRenderDispatcher().getRenderer(player);
+                NativeVehicleFlightFixture.require(!renderer.getModel().riding, "third-person renderer shows the standing rider's legs");
+                snapshot(mc, "flight-cabin-standing.png");
+                mc.options.keyUp.setDown(false);
+                mc.options.keyJump.setDown(true);
+                stage++;
+            }
+            case 22 -> {
+                var feet = craft.cabinFeet(player);
+                if (feet == null || feet.y < .4) return;
+                mc.options.keyJump.setDown(false);
+                stage++;
+            }
+            case 23 -> {
+                var feet = craft.cabinFeet(player);
+                if (feet == null) return;
+                cabinLook(mc, 1);
+                mc.options.keyUp.setDown(true);
+                if (feet.z < -1.55) return;
+                mc.options.keyUp.setDown(false);
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                stage++;
+            }
+            case 24 -> {
+                if (cabinResult && !craft.walkingInCabin(player)) {
+                    NativeVehicleFlightFixture.require(player.getVehicle() == craft, "ordinary right-click reseats without dismount");
+                    System.out.println("[vandorlabs][vehicle-flight-player] client PASS keyboard walking, wall, jump, standing model and right-click reseating");
+                    mc.stop();
+                    stage = 25;
+                    return;
+                }
+                if (!craft.walkingInCabin(player)) return;
+                var seat = craft.pilotSeat();
+                aim(mc, craft.toWorld(seat, new Vec3(seat.getX(), seat.getY() + .55, seat.getZ())));
+                if (ticks % 6 == 0 && craft.pointsAtMountedControl(player)) rightClick(mc);
             }
             case 7 -> checkSpeedPanel(mc);
             case 4 -> {
@@ -400,6 +460,12 @@ public final class NativeVehicleFlightPlayerChecks {
 
     private static double speedRow(int action, int height) {
         return (SpeedAutopilotPanel.top(action, height) + SpeedAutopilotPanel.bottom(action, height)) / (2D * height);
+    }
+
+    private static void cabinLook(Minecraft mc, int direction) {
+        var player = mc.player;
+        var heading = craft.rotateLocalDirection(new Vec3(0, 0, direction), craft.getYRot(), 0, 0);
+        aim(mc, player.getEyePosition().add(heading));
     }
 
     static void rightClick(Minecraft mc) {

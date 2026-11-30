@@ -18,6 +18,7 @@ def main():
     mode.add_argument('--turntable-taxi-occupied', action='store_true', help='Stay in the pilot seat during Turntable rotation')
     mode.add_argument('--cockpit-seat', choices=['forward', 'withdrawn'], help='Drive and park from a settled Cockpit')
     mode.add_argument('--advanced-seat', action='store_true', help='Drive and park from the four-cell Advanced Pilot Chair')
+    mode.add_argument('--occupied-seats', action='store_true', help='Carry the seated pilot through assembly and parking')
     mode.add_argument('--emergency', action='store_true', help='Park from the carried Controller as its Creative owner')
     mode.add_argument('--vanilla-glass', action='store_true', help='carry and park clear, stained and tinted vanilla glass')
     mode.add_argument('--canopies', choices=['closed', 'open'], help='Carry and park a joined Long Canopy')
@@ -41,6 +42,8 @@ def main():
         properties.append('vandorlabs.vehicleTurntableTaxi=true')
     if args.turntable_taxi_occupied:
         properties.append('vandorlabs.vehicleTurntableTaxiOccupied=true')
+    if args.occupied_seats:
+        properties.append('vandorlabs.vehicleOccupiedSeats=true')
     if args.emergency:
         properties.append('vandorlabs.vehicleEmergencyPark=true')
     if args.autonavigation or args.waypoint_controls or args.waypoint_hover or args.waypoint_block or args.waypoint_staircase:

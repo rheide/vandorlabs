@@ -16,6 +16,7 @@ def main():
     modes.add_argument('--arrival', choices=('cold', 'warm'), help='keep the mounted geographic route moving during descent')
     modes.add_argument('--visual-arrival', action='store_true', help='check the seed view through physical terrain mesh upload')
     modes.add_argument('--normal-terrain', action='store_true')
+    modes.add_argument('--cabin', action='store_true', help='walk, jump and reseat in a geographically moving hull')
     modes.add_argument('--group', action='store_true', help='check passenger boarding, seat restoration and group terrain handoff')
     modes.add_argument('--engine-menu', action='store_true')
     modes.add_argument('--dual-maxwell', action='store_true')
@@ -66,6 +67,8 @@ def main():
                                       world_seed=20261122)
         print('Native Maxwell flight and multicolor terrain passed: ' + str(output), flush=True)
     else:
+        if args.cabin:
+            properties.append('vandorlabs.vehicleFlightCabin=true')
         if args.group:
             properties.append('vandorlabs.vehicleFlightGroup=true')
         output = run_connected_player('vehicle-flight', args.xvfb, properties)
