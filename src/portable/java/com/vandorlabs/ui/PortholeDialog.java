@@ -21,9 +21,9 @@ public final class PortholeDialog {
     public static int listWidth(ProgrammableDialogLayout panel,boolean frame,boolean diagonalGlass){
         return frame&&!diagonalGlass?panel.width-24:panel.listWidth;
     }
-    public static int listRows(ProgrammableDialogLayout panel,boolean frame,boolean diagonalGlass,boolean navigation){
+    public static int listRows(ProgrammableDialogLayout panel,boolean frame,boolean diagonalGlass){
         int reserve=frame?diagonalGlass?88:110:84;
-        return Math.max(2,(panel.height-reserve)/ProgrammableDialogLayout.ROW_HEIGHT-(navigation?2:0));
+        return Math.max(2,(panel.height-reserve)/ProgrammableDialogLayout.ROW_HEIGHT);
     }
     public static List<DialogControl> tabs(ProgrammableDialogLayout p,int page){
         List<DialogControl> rows=new ArrayList<DialogControl>();int width=(p.width-22)/4;int[] ids={MAIN,GLASS,INTERIOR,EXTERIOR};String[] names={"Main","Glass","Interior","Exterior"};for(int i=0;i<4;i++)rows.add(control(ids[i],p.left+12+i*width,p.top+30,width-2,18,names[i],true,ids[i]!=page));return Collections.unmodifiableList(rows);

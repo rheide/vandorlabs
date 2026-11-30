@@ -34,7 +34,7 @@ public final class NativeCubeScreen extends AbstractContainerScreen<Programmable
     static final int CORNER_SIZE=WallVariantDialog.CORNER_SIZE,CORNER_SLOPE=WallVariantDialog.CORNER_SLOPE;
     private int cornerSize=-1,cornerMetadata;
     public static final int CUSTOM_ROW=NativeMaterialPicker.CUSTOM_ROW;
-    public NativeInventorySamplePicker inventoryPicker(){return picker.inventoryPicker();}
+    public NativeInventorySamplePicker inventoryPicker(){return picker==null?null:picker.inventoryPicker();}
     public NativeMaterialPicker activePicker(){return picker;}
     @SubscribeEvent public static void register(RegisterMenuScreensEvent event){event.register(VandorLabsBootstrap.PROGRAMMABLE_MENU.get(),NativeCubeScreen::new);}
     public NativeCubeScreen(ProgrammableMenu menu,net.minecraft.world.entity.player.Inventory inventory,Component title){
@@ -54,12 +54,12 @@ public final class NativeCubeScreen extends AbstractContainerScreen<Programmable
     public DiagonalWallDialog.State editingDiagonalState(){return diagonal;}
     public PlainWallDialog.State editingWallState(){return wallState;}
     private int selectedTexture(){return porthole!=null?porthole.selectedTexture():wallState!=null?wallState.selectedTexture():shapeState==null?state.selectedTexture():shapeState.selectedTexture();}
-    public int scroll(){return picker.scroll();}
-    public List<Integer> visibleRows(){return picker.rows();}
+    public int scroll(){return picker==null?0:picker.scroll();}
+    public List<Integer> visibleRows(){return picker==null?List.of():picker.rows();}
     public ProgrammableDialogLayout panel(){return panel;}
     @Override protected void init(){super.init();panel=new ProgrammableDialogLayout(width,height);rebuild(true);}
     private void rebuild(boolean center){
-        if(porthole!=null)picker=porthole.picker();else if(wallState!=null&&wallState.exterior){if(exteriorPicker==null)exteriorPicker=new NativeMaterialPicker(selectedTexture(),com.vandorlabs.neoforge.shape.NativeWallDialog::surfaceOption,this::choose).originalArtwork("vandorlabs:frame-default/metal_side").sampling(false);picker=exteriorPicker;}else picker=mainPicker;
+        if(porthole!=null)picker=porthole.showNavigation()?null:porthole.picker();else if(wallState!=null&&wallState.exterior){if(exteriorPicker==null)exteriorPicker=new NativeMaterialPicker(selectedTexture(),com.vandorlabs.neoforge.shape.NativeWallDialog::surfaceOption,this::choose).originalArtwork("vandorlabs:frame-default/metal_side").sampling(false);picker=exteriorPicker;}else picker=mainPicker;
         clearWidgets();controls=porthole!=null?porthole.controls(panel):diagonal!=null?DiagonalWallDialog.controls(panel,diagonal,Component.translatable("gui.done").getString()):wallState!=null?PlainWallDialog.controls(panel,wallState,Component.translatable("gui.done").getString()):shapeState==null?ProgrammableBlockDialog.controls(panel,state,Component.translatable("gui.done").getString()):SlabStairDialog.controls(panel,shapeState,stair,Component.translatable("gui.done").getString());
         if(cornerSize>=0&&!wallState.exterior){
             var rows=new ArrayList<DialogControl>(controls);
@@ -75,7 +75,7 @@ public final class NativeCubeScreen extends AbstractContainerScreen<Programmable
             if(shapeState!=null&&control.id==SlabStairDialog.TREAD){treadSlider=new NativeIntegerSlider(control.x,control.y,control.width,control.height,0,3,SlabStairDialog.treadIndex(shapeState.tread),value->Component.literal(SlabStairDialog.treadLabel(shapeState.tread)),value->{shapeState=shapeState.chooseTread(value);state=shapeState.housing;send();treadSlider.setMessage(Component.literal(SlabStairDialog.treadLabel(shapeState.tread)));}).sourceForge();treadSlider.active=control.enabled;addRenderableWidget(treadSlider);continue;}
             Button button=com.vandorlabs.neoforge.client.NativeDialogButton.builder(Component.literal(control.label),ignored->action(control.id,1)).bounds(control.x,control.y,control.width,control.height).build();button.active=control.enabled;addRenderableWidget(button);
         }
-        picker.select(selectedTexture(),false);picker.layout(panel.listX,porthole!=null?PortholeDialog.listY(panel):wallState!=null?PlainWallDialog.listY(panel):shapeState==null?ProgrammableBlockDialog.listY(panel,state):SlabStairDialog.listY(panel),porthole!=null?porthole.listWidth(panel):wallState!=null?PlainWallDialog.listWidth(panel,wallState):panel.listWidth,porthole!=null?porthole.listRows(panel):wallState!=null?PlainWallDialog.listRows(panel,wallState):shapeState==null?ProgrammableBlockDialog.listRows(panel,state):SlabStairDialog.listRows(panel),center);addRenderableWidget(picker.searchField());
+        if(picker!=null){picker.select(selectedTexture(),false);picker.layout(panel.listX,porthole!=null?PortholeDialog.listY(panel):wallState!=null?PlainWallDialog.listY(panel):shapeState==null?ProgrammableBlockDialog.listY(panel,state):SlabStairDialog.listY(panel),porthole!=null?porthole.listWidth(panel):wallState!=null?PlainWallDialog.listWidth(panel,wallState):panel.listWidth,porthole!=null?porthole.listRows(panel):wallState!=null?PlainWallDialog.listRows(panel,wallState):shapeState==null?ProgrammableBlockDialog.listRows(panel,state):SlabStairDialog.listRows(panel),center);addRenderableWidget(picker.searchField());}
         if(porthole!=null&&porthole.showNavigation())addRenderableWidget(porthole.navigation().create(font,panel));
     }
     private void send(){
@@ -84,7 +84,7 @@ public final class NativeCubeScreen extends AbstractContainerScreen<Programmable
         else PacketDistributor.sendToServer(new com.vandorlabs.neoforge.shape.ShapeAppearancePayload(menu.tile.getBlockPos(),menu.containerId,new com.vandorlabs.neoforge.shape.ProgrammableShapeEntity.Appearance(state,shapeState.sideTexture,new com.vandorlabs.persistence.StairState(shapeState.tread,shapeState.roll))));
     }
     public void action(int id,int direction){
-        picker.closeInventory();if(id==240){textureJoin=textureJoin.cycleDirection(direction);if(porthole!=null)porthole.textureJoinChanged(textureJoin);PacketDistributor.sendToServer(new TextureJoinPayload(menu.tile.getBlockPos(),menu.containerId,textureJoin.direction,textureJoin.parity));rebuild(false);return;}if(id==ProgrammableBlockDialog.DONE){onClose();return;}
+        if(picker!=null)picker.closeInventory();if(id==WallVariantDialog.TEXTURE_JOIN){textureJoin=textureJoin.cycleDirection(direction);if(porthole!=null)porthole.textureJoinChanged(textureJoin);PacketDistributor.sendToServer(new TextureJoinPayload(menu.tile.getBlockPos(),menu.containerId,textureJoin.direction,textureJoin.parity));rebuild(false);return;}if(id==ProgrammableBlockDialog.DONE){onClose();return;}
         if(id==CORNER_SIZE||id==CORNER_SLOPE){cornerAction(id,direction);return;}
         if(porthole!=null){porthole.action(id,direction);return;}
         if(diagonal!=null){diagonal=diagonal.action(id,direction);wallState=diagonal.wall;state=wallState.base.housing;if(DiagonalWallDialog.geometryOperation(id)){var walls=wallState.walls;PacketDistributor.sendToServer(new com.vandorlabs.neoforge.shape.DiagonalGeometryPayload(menu.tile.getBlockPos(),menu.containerId,walls.halfHeight?2:walls.fullWidth?1:0,walls.fill,walls.join,net.minecraft.core.Direction.from3DDataValue(diagonal.facing),diagonal.inverted));}else if(id==ProgrammableBlockDialog.TEXTURE_LAYOUT)send();rebuild(true);return;}
@@ -103,19 +103,19 @@ public final class NativeCubeScreen extends AbstractContainerScreen<Programmable
     }
     public void choose(int choice){if(porthole!=null){porthole.choose(choice);return;}if(diagonal!=null){diagonal=diagonal.choose(choice);wallState=diagonal.wall;state=wallState.base.housing;send();rebuild(false);return;}if(wallState!=null){wallState=wallState.choose(choice);state=wallState.base.housing;}else if(shapeState==null)state=state.choose(choice);else{shapeState=shapeState.choose(choice);state=shapeState.housing;}send();rebuild(false);}
     @Override public boolean mouseClicked(double x,double y,int button){
-        if(button==0||button==1)for(var control:controls)if(control.enabled&&(button==0||control.id==240||control.id==241||control.id==CORNER_SIZE||control.id==CORNER_SLOPE||porthole!=null&&porthole.reverseOption(control.id)||diagonal!=null&&DiagonalWallDialog.geometryOperation(control.id)||control.id==ProgrammableBlockDialog.FACE_OVERRIDES||control.id==ProgrammableBlockDialog.TEXTURE_LAYOUT||shapeState!=null&&control.id==SlabStairDialog.ORIENTATION)&&x>=control.x&&x<control.x+control.width&&y>=control.y&&y<control.y+control.height){if(shapeState!=null&&control.id==SlabStairDialog.TREAD)return button==0&&super.mouseClicked(x,y,button);action(control.id,button==1?-1:1);return true;}
-        return picker.click(x,y,button)||super.mouseClicked(x,y,button);
+        if(button==0||button==1)for(var control:controls)if(control.enabled&&(button==0||control.id==WallVariantDialog.TEXTURE_JOIN||control.id==241||control.id==CORNER_SIZE||control.id==CORNER_SLOPE||porthole!=null&&porthole.reverseOption(control.id)||diagonal!=null&&DiagonalWallDialog.geometryOperation(control.id)||control.id==ProgrammableBlockDialog.FACE_OVERRIDES||control.id==ProgrammableBlockDialog.TEXTURE_LAYOUT||shapeState!=null&&control.id==SlabStairDialog.ORIENTATION)&&x>=control.x&&x<control.x+control.width&&y>=control.y&&y<control.y+control.height){if(shapeState!=null&&control.id==SlabStairDialog.TREAD)return button==0&&super.mouseClicked(x,y,button);action(control.id,button==1?-1:1);return true;}
+        return picker!=null&&picker.click(x,y,button)||super.mouseClicked(x,y,button);
     }
-    @Override public boolean keyPressed(int key,int scan,int modifiers){return picker.keyPressed(key,scan,modifiers)||super.keyPressed(key,scan,modifiers);}
-    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){return NativeIntegerSlider.dragFocused(getFocused(),x,y,button,dx,dy)||picker.drag(x,y)||super.mouseDragged(x,y,button,dx,dy);}
-    @Override public boolean mouseReleased(double x,double y,int button){NativeIntegerSlider.releaseFocused(getFocused(),x,y,button);picker.release();return super.mouseReleased(x,y,button);}
-    @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){return picker.wheel(x,y,vertical)||super.mouseScrolled(x,y,horizontal,vertical);}
+    @Override public boolean keyPressed(int key,int scan,int modifiers){return picker!=null&&picker.keyPressed(key,scan,modifiers)||super.keyPressed(key,scan,modifiers);}
+    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){return NativeIntegerSlider.dragFocused(getFocused(),x,y,button,dx,dy)||picker!=null&&picker.drag(x,y)||super.mouseDragged(x,y,button,dx,dy);}
+    @Override public boolean mouseReleased(double x,double y,int button){NativeIntegerSlider.releaseFocused(getFocused(),x,y,button);if(picker!=null)picker.release();return super.mouseReleased(x,y,button);}
+    @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){return picker!=null&&picker.wheel(x,y,vertical)||super.mouseScrolled(x,y,horizontal,vertical);}
     @Override public void renderBackground(GuiGraphics graphics,int x,int y,float partial){graphics.fillGradient(0,0,width,height,0xC0101010,0xD0101010);renderBg(graphics,partial,x,y);}
     @Override protected void renderBg(GuiGraphics graphics,float partial,int mouseX,int mouseY){
         com.vandorlabs.neoforge.client.NativeDialogVisuals.panel(graphics,font,title,panel.left,panel.top,panel.width,panel.height,WallVariantDialog.SHELL);
-        if(selectedTexture()>=ModernFinishCatalog.ENTRIES.size()&&ModernFinishCatalog.renderChoice(selectedTexture())==0)graphics.drawString(font,"Saved artwork unavailable",panel.left+panel.width-font.width("Saved artwork unavailable")-12,panel.top+8,0xFFFFCF70,false);
+        if(picker!=null&&selectedTexture()>=ModernFinishCatalog.ENTRIES.size()&&ModernFinishCatalog.renderChoice(selectedTexture())==0)graphics.drawString(font,"Saved artwork unavailable",panel.left+panel.width-font.width("Saved artwork unavailable")-12,panel.top+8,0xFFFFCF70,false);
         for(var control:controls)if(control.tab){com.vandorlabs.neoforge.client.NativeDialogVisuals.tab(graphics,font,control.label,control.x,control.y,control.width,control.height,control.enabled,mouseX,mouseY);}
-        picker.render(graphics,mouseX,mouseY);
+        if(picker!=null)picker.render(graphics,mouseX,mouseY);
         if(porthole!=null&&porthole.showNavigation())porthole.navigation().label(graphics,font,panel);
     }
     @Override protected void renderLabels(GuiGraphics graphics,int mouseX,int mouseY){}

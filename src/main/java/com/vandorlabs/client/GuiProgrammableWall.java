@@ -146,7 +146,7 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
                         tile.glassPlayback.speed(),key->I18n.format("gui.vandorlabs.selector."+key)));
             controls.add(WallVariantDialog.done(panel,I18n.format("gui.done")));
             listY=PortholeDialog.listY(panel);
-            rows=PortholeDialog.listRows(panel,framePage,diagonalGlass,false);
+            rows=PortholeDialog.listRows(panel,framePage,diagonalGlass);
             initWallPane(panel,controls,PortholeDialog.listWidth(panel,framePage,diagonalGlass));
             return;
         }

@@ -31,11 +31,14 @@ public final class NativePortholePane {
     }
     private boolean framePage(int id){return diagonalGlass?DiagonalGlassDialog.framePage(id):PortholeDialog.framePage(id);}
     private boolean glassPage(int id){return id==(diagonalGlass?DiagonalGlassDialog.GLASS:PortholeDialog.GLASS);}
-    private boolean page(int id){return diagonalGlass?DiagonalGlassDialog.page(id):PortholeDialog.page(id);}
+    private boolean page(int id){
+        return diagonalGlass?DiagonalGlassDialog.page(id)||id==GlassNavigationDialog.TAB&&hasNavigation():PortholeDialog.page(id);
+    }
     public int page(){return page;}
-    boolean showNavigation(){return glassPage(page)&&vehicleDisplay==NativeGlassNavigation.CHOICE;}
+    private boolean hasNavigation(){return diagonalGlass&&vehicleDisplay==NativeGlassNavigation.CHOICE;}
+    boolean showNavigation(){return page==GlassNavigationDialog.TAB&&hasNavigation();}
     NativeGlassNavigationField navigation(){return navigation;}
-    public boolean textureJoinPage(){return !framePage(page); }
+    public boolean textureJoinPage(){return !framePage(page)&&!showNavigation();}
     public void textureJoinChanged(com.vandorlabs.surface.TextureJoinSettings next){walls=new WallSettings(walls.fullWidth,walls.halfHeight,walls.fill,walls.join,next.direction!=0,walls.portholeShape);glass=new PanelGlassSettings(glass.shade,glass.material,glass.layout,glass.stretch,glass.tint,glass.framed,next.direction!=0); }
     public int selectedTexture(){return glassPage(page)?vehicleDisplay!=0?vehicleDisplay:glass.material<0?PortholeDialog.shadeChoice(glass.shade):glass.material:page==DiagonalGlassDialog.FRONT?draft.front:page==PortholeDialog.INTERIOR?draft.interior:page==PortholeDialog.EXTERIOR?draft.exterior:base.housing().mainTexture;}
     public NativeMaterialPicker picker(){
@@ -46,7 +49,12 @@ public final class NativePortholePane {
         });
     }
     public List<DialogControl> controls(ProgrammableDialogLayout panel){
-        var controls=new ArrayList<>(diagonalGlass?DiagonalGlassDialog.tabs(panel,page):PortholeDialog.tabs(panel,page));
+        var controls=new ArrayList<>(hasNavigation()?GlassNavigationDialog.tabs(panel,DiagonalGlassDialog.GLASS,DiagonalGlassDialog.FRONT,page)
+                :diagonalGlass?DiagonalGlassDialog.tabs(panel,page):PortholeDialog.tabs(panel,page));
+        if(showNavigation()){
+            controls.add(WallVariantDialog.done(panel,Component.translatable("gui.done").getString()));
+            return List.copyOf(controls);
+        }
         if(diagonalGlass){if(framePage(page))controls.add(DiagonalGlassDialog.frame(panel,glass.framed));else for(var control:DiagonalGlassDialog.body(panel,new DiagonalWallDialog.Geometry(walls,diagonalFacing,diagonalInverted),glass))if(DiagonalGlassDialog.visible(control.id))controls.add(control);}
         else controls.addAll(PortholeDialog.body(panel,page,base.housing().layout,walls,glass,diagonal,diagonalFacing,diagonalInverted));
         if(glassPage(page)&&glass.material>=0&&ModernFinishCatalog.option(glass.material).playback()!=null)
@@ -56,10 +64,10 @@ public final class NativePortholePane {
         return List.copyOf(controls);
     }
     public int listWidth(ProgrammableDialogLayout panel){return PortholeDialog.listWidth(panel,framePage(page),diagonalGlass);}
-    public int listRows(ProgrammableDialogLayout panel){return PortholeDialog.listRows(panel,framePage(page),diagonalGlass,showNavigation());}
+    public int listRows(ProgrammableDialogLayout panel){return PortholeDialog.listRows(panel,framePage(page),diagonalGlass);}
     public boolean reverseOption(int id){return diagonalGlass&&(id==109||id==110||id==112||id==116||id==DiagonalGlassDialog.FRAME)||id==103||id==102||id==104||id==113||id==115||diagonal&&(id==105||id==111);}
     public void action(int id,int direction){
-        picker().closeInventory();if(page(id)){if(framePage(id)&&draft==null)draft=frames.editor(!diagonalGlass,false,NativeWallDialog.defaultScreen());page=id;rebuild.run();return;}
+        if(!showNavigation())picker().closeInventory();if(page(id)){if(framePage(id)&&draft==null)draft=frames.editor(!diagonalGlass,false,NativeWallDialog.defaultScreen());page=id;rebuild.run();return;}
         if(diagonal&&(id==105||id==111||diagonalGlass&&(id==109||id==110||id==112))){var next=new DiagonalWallDialog.Geometry(walls,diagonalFacing,diagonalInverted).action(id,direction);walls=next.walls;diagonalFacing=next.facing;diagonalInverted=next.inverted;PacketDistributor.sendToServer(new DiagonalGeometryPayload(menu.tile.getBlockPos(),menu.containerId,walls.halfHeight?2:walls.fullWidth?1:0,walls.fill,walls.join,net.minecraft.core.Direction.from3DDataValue(diagonalFacing),diagonalInverted));}
         else if(id==103){var housing=base.housing().action(id,direction);base=new ProgrammableShapeEntity.Appearance(housing,base.sideTexture(),base.stairs());sendWall();}
         else if(id==102||id==104){walls=new WallSettings(walls.fullWidth,walls.halfHeight,walls.fill,walls.join,id==102?!walls.joinPortholes:walls.joinPortholes,id==104?WallAppearanceDialog.nextShape(walls.portholeShape,direction):walls.portholeShape);sendGlass();}
