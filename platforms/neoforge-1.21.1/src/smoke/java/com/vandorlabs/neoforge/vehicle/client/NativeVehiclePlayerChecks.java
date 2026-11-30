@@ -103,7 +103,7 @@ public final class NativeVehiclePlayerChecks {
                 NativeVehiclePlayerFixture.require(NativeVehiclePlayerFixture.matchesCells(screen.getMenu().blocks()) && measured!=null
                         && measured.mass() > 0 && measured.drives() == 0
                         && (NativeVehiclePlayerFixture.waypointHover() ? measured.canHover() : measured.thrust() == 0),
-                        "server preflight preview");
+                        "server preflight preview, blocks=" + screen.getMenu().blocks() + ", flight=" + measured);
                 snap(mc,"controller-flight.png");
                 p.closeContainer();p.getInventory().selected=1;stage=2;frames=0;
             }
@@ -137,7 +137,8 @@ public final class NativeVehiclePlayerChecks {
                     if(!aimAtAuthoredSeat(mc,seat))return;
                     stage=55;frames=0;return;
                 }else{
-                    aim(mc,craft.position().add(seat.getX(),seat.getY()+.55,seat.getZ()));
+                    double cushion = NativeVehiclePlayerFixture.mainCanopyHud().equals("canopy") ? 1.05 : .55;
+                    aim(mc,craft.position().add(seat.getX(),seat.getY()+cushion,seat.getZ()));
                     if(!seat.equals(craft.hit(p))&&!seat.above().equals(craft.hit(p)))return;
                 }
                 mc.gameMode.interact(p,craft,InteractionHand.MAIN_HAND);next();
@@ -325,6 +326,27 @@ public final class NativeVehiclePlayerChecks {
                 snap(mc, NativeVehiclePlayerFixture.canopies() ? "carried-canopy.png"
                         : NativeVehiclePlayerFixture.cockpitSeat() ? "carried-cockpit.png" : NativeVehiclePlayerFixture.advancedSeat() ? "carried-pilot-chair.png" : "taxi-vehicle.png");
                 mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                if (!NativeVehiclePlayerFixture.mainCanopyHud().isEmpty()) {
+                    var canopy = craft.canopy(NativeVehiclePlayerFixture.mainHudPos());
+                    NativeVehiclePlayerFixture.require(canopy != null
+                            && canopy.canopy().settings().data().material == NativeVehiclePlayerFixture.mainHudMaterial(),
+                            "connected craft receives the actual selected Main HUD");
+                    com.vandorlabs.neoforge.NativeCanopyHudProof.verify(canopy.canopy());
+                    var focus = com.vandorlabs.neoforge.NativeCanopyHudProof.center(canopy.canopy(), canopy.progress());
+                    var local = Vec3.atLowerCornerOf(NativeVehiclePlayerFixture.mainHudPos()).add(focus).add(-.5, 0, -.5);
+                    var target = craft.position().add(craft.rotateLocalDirection(local, craft.getYRot(), craft.hullPitch()));
+                    var forward = craft.rotateLocalDirection(Vec3.atLowerCornerOf(craft.facing().getNormal()), craft.getYRot(), craft.hullPitch());
+                    var sightline = target.subtract(p.getEyePosition());
+                    double alignment = sightline.normalize().dot(forward);
+                    NativeVehiclePlayerFixture.require(alignment > .2,
+                            "Main HUD is forward of the ordinary seated eye=" + p.getEyePosition() + " target=" + target);
+                    System.out.println("[vandorlabs][canopy-main-hud] forward eye alignment=" + alignment);
+                    aim(mc, target);
+                    priorHideGui = mc.options.hideGui;
+                    mc.options.hideGui = true;
+                    stage=22;frames=0;
+                    return;
+                }
                 if (NativeVehiclePlayerFixture.canopies()) {
                     var canopy = craft.canopy(NativeVehiclePlayerFixture.CANOPY);
                     NativeVehiclePlayerFixture.require(canopy != null && canopy.canopy().width() == NativeVehiclePlayerFixture.canopyColumns()
@@ -383,6 +405,15 @@ public final class NativeVehiclePlayerChecks {
             }
             case 22 -> {
                 if (frames < 8) return;
+                if (!NativeVehiclePlayerFixture.mainCanopyHud().isEmpty()) {
+                    try (var image = net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+                        int ink = com.vandorlabs.neoforge.NativeCanopyHudProof.centeredInk(image);
+                        if (frames < 30 && ink < 100) return;
+                        if (ink < 100) snap(mc, "carried-canopy-missed-hud.png");
+                        NativeVehiclePlayerFixture.require(ink >= 100, "first-person seated view contains the carried glazing HUD: " + ink);
+                        System.out.println("[vandorlabs][canopy-main-hud] real mounted HUD pixels=" + ink);
+                    }
+                }
                 snap(mc, "carried-canopy-pilot.png");
                 mc.options.hideGui = priorHideGui;
                 start=craft.position();mc.options.keyUp.setDown(true);stage=7;frames=0;

@@ -20,6 +20,7 @@ def main():
     mode.add_argument('--emergency', action='store_true', help='Park from the carried Controller as its Creative owner')
     mode.add_argument('--vanilla-glass', action='store_true', help='carry and park clear, stained and tinted vanilla glass')
     mode.add_argument('--canopies', choices=['closed', 'open'], help='Carry and park a joined Long Canopy')
+    mode.add_argument('--canopy-main-hud', choices=['canopy', 'front_canopy_glass'], help='Carry and park a main glazing HUD')
     mode.add_argument('--autonavigation', action='store_true', help='Follow marked vehicle waypoints in Taxi')
     mode.add_argument('--waypoint-controls', action='store_true', help='Configure and drive timed and redstone Waypoint departures')
     mode.add_argument('--waypoint-hover', action='store_true', help='Configure and fly a powered waypoint route with a Taxi arrival')
@@ -55,6 +56,8 @@ def main():
         properties.append('vandorlabs.vehicleChipWrite=true')
     if args.canopies:
         properties.append('vandorlabs.vehicleCanopies=' + args.canopies)
+    if args.canopy_main_hud:
+        properties.append('vandorlabs.vehicleMainCanopyHud=' + args.canopy_main_hud)
     if args.advanced_seat or args.cockpit_seat:
         properties.append('vandorlabs.vehicleAdvancedSeat=true' if args.advanced_seat
                           else 'vandorlabs.vehicleCockpitSeat=' + args.cockpit_seat)

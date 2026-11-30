@@ -30,7 +30,13 @@ public final class CanopyEditorWorldClientChecks {
  if(mc.player.getZ()<pos.getZ()+2||mc.gameMode.getPlayerMode()!=net.minecraft.world.level.GameType.SPECTATOR)return;
  mc.options.hideGui=true;
  if(ticks<sent+30)return;
- if(lastHud!=6){lastHud=6;capture="long-canopy-pilot-view.png";captured=false;return;}
+ if(lastHud!=6){
+  if(!CanopyEditorWorldFixture.mainHud().isEmpty()){
+   if(!(mc.level.getBlockEntity(pos) instanceof NativeCanopyEntity opened)||opened.links().progress()<.999)return;
+   com.vandorlabs.neoforge.NativeCanopyHudProof.verify(opened.publication().visual());
+  }
+  lastHud=6;capture=CanopyEditorWorldFixture.mainHud().isEmpty()?"long-canopy-pilot-view.png":"main-hud-open.png";captured=false;return;
+ }
  if(!captured)return;
  }if(Boolean.getBoolean("vandorlabs.canopyMotionPacketCheck"))CanopyMotionPacketClientChecks.run(mc);mc.options.keyShift.setDown(false);System.out.println("[vandorlabs][canopy-editor-world] client PASS ordinary/tool normal+sneak, live widgets, blocked ack, stale window; private editor only");mc.stop();return;}
   BlockPos root=CanopyEditorWorldFixture.root(step);var owner=mc.level.getBlockEntity(root) instanceof NativeCanopyEntity tile?tile:null;if(owner==null||owner.inert())return;
@@ -49,7 +55,7 @@ public final class CanopyEditorWorldClientChecks {
   if(phase==4){/* Closing changes mc.screen, handled below on the next tick. */}
  }
  @SubscribeEvent public static void closed(ClientTickEvent.Post event){if(!CanopyEditorWorldFixture.enabled()||phase!=4)return;var mc=Minecraft.getInstance();if(mc.player==null||mc.screen!=null||ticks<sent+5)return;if(CanopyEditorWorldFixture.canonical()&&step<2&&phase==4&&ticks<sent+25)return;
- if(CanopyEditorWorldFixture.canonical()&&step<2&&lastHud!=step){lastHud=step;capture="long-canopy-hud-"+step+".png";captured=false;return;}
+ if(CanopyEditorWorldFixture.canonical()&&step<2&&lastHud!=step){lastHud=step;capture=(CanopyEditorWorldFixture.mainHud().isEmpty()?"long-canopy-hud-":"main-hud-closed-")+step+".png";captured=false;return;}
  if(CanopyEditorWorldFixture.canonical()&&step<2&&!captured)return;
  if(step==5){var owner=(NativeCanopyEntity)mc.level.getBlockEntity(CanopyEditorWorldFixture.root(step));var tag=new net.minecraft.nbt.CompoundTag();owner.settings().write(tag);tag.putInt("CanopyShade",17);PacketDistributor.sendToServer(new CanopySettingsPayload(new NativeCanopyEdit(owner.getBlockPos(),window,999,NativeCanopySettings.read(tag))));}ack();}
  @SubscribeEvent public static void frame(RenderFrameEvent.Post event){if(!CanopyEditorWorldFixture.enabled()||capture==null)return;String name=capture;capture=null;var mc=Minecraft.getInstance();net.minecraft.client.Screenshot.grab(mc.gameDirectory,name,mc.getMainRenderTarget(),ignored->captured=true);}

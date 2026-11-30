@@ -119,6 +119,12 @@ public final class NativeVehiclePlayerFixture {
 
     public static boolean canopies() { return System.getProperty("vandorlabs.vehicleCanopies") != null; }
 
+    public static String mainCanopyHud() { return System.getProperty("vandorlabs.vehicleMainCanopyHud", ""); }
+
+    public static BlockPos mainHudPos() { return mainCanopyHud().equals("canopy") ? new BlockPos(1, 1, -1) : new BlockPos(0, 1, -3); }
+
+    public static int mainHudMaterial() { return mainCanopyHud().equals("canopy") ? -25 : -26; }
+
     public static boolean canopyOpen() { return "open".equals(System.getProperty("vandorlabs.vehicleCanopies")); }
 
     private static boolean rearPilot() { return canopies() && !canopyOpen(); }
@@ -134,6 +140,7 @@ public final class NativeVehiclePlayerFixture {
 
     public static boolean matchesCells(int count) {
         if (canopies()) return canopyOpen() ? count >= 11 && count <= 15 : count == 26;
+        if (!mainCanopyHud().isEmpty()) return count >= 10 && count <= 25;
         if (taxiAxles()) return count == 33;
         if (NativeTurntableTaxiFixture.enabled()) return count == 11;
         if (autonavigation()) return count == (waypointHover() ? 16 : 12);
@@ -173,6 +180,12 @@ public final class NativeVehiclePlayerFixture {
         player.setYRot(0);
         place(player,ROOT,new ItemStack(NativeVehicleBindings.CONTROLLER));
         var pilot = rearPilot() ? ROOT.east(2).south(2) : authoredSeat() ? authoredAnchor() : ROOT.east();
+        if (mainCanopyHud().equals("canopy")) {
+            // Recess the seat by one block while keeping its road support separate from the hull.
+            pilot = pilot.below();
+            level.setBlockAndUpdate(pilot, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(pilot.below(), Blocks.STONE_SLAB.defaultBlockState());
+        }
         if(cockpitSeat())player.setYRot(180);
         if(!rearPilot())place(player,pilot,new ItemStack(NativeSeatBindings.ITEMS.get(
                 cockpitSeat()?NativeSeatKind.COCKPIT:advancedSeat()?NativeSeatKind.ADVANCED:NativeSeatKind.PILOT)));
@@ -226,6 +239,7 @@ public final class NativeVehiclePlayerFixture {
         }
         if (rearPilot()) place(player, pilot, new ItemStack(NativeSeatBindings.ITEMS.get(NativeSeatKind.PILOT)));
         require(!level.isEmptyBlock(pilot.above()), "Pilot Seat upper cell formed or shared");
+        if (!mainCanopyHud().isEmpty()) installMainHud(player);
         if (taxiAxles()) {
             placeWheel(player, NOSE_WHEEL, Direction.WEST);
             placeWheel(player, LEFT_MAIN, Direction.WEST);
@@ -254,6 +268,36 @@ public final class NativeVehiclePlayerFixture {
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         }
         player.inventoryMenu.broadcastChanges();
+    }
+
+    private static void installMainHud(ServerPlayer player) {
+        var world = player.serverLevel();
+        var target = ROOT.offset(mainHudPos());
+        var stack = new ItemStack(NativeCanopyRegistrations.ITEMS.get(mainCanopyHud()).get());
+        var tag = new CompoundTag();
+        tag.putInt("CanopyMaterial", mainHudMaterial());
+        tag.putInt("CanopyTint", 0);
+        tag.putInt("CanopyAngle", 2);
+        tag.putBoolean("CanopyOpenable", true);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        BlockHitResult hit;
+        if (mainCanopyHud().equals("canopy")) {
+            var support = target.below();
+            world.setBlockAndUpdate(support, Blocks.STONE.defaultBlockState());
+            hit = new BlockHitResult(Vec3.atBottomCenterOf(target), Direction.UP, support, false);
+        } else {
+            for (int z = -1; z >= -4; z--) world.setBlockAndUpdate(ROOT.offset(0, 0, z), Blocks.STONE.defaultBlockState());
+            for (int y = 0; y <= 2; y++) world.setBlockAndUpdate(ROOT.offset(1, y, -4), Blocks.STONE.defaultBlockState());
+            var support = ROOT.offset(1, 2, -4);
+            hit = new BlockHitResult(Vec3.atCenterOf(support).add(0, 0, .5), Direction.SOUTH, support, false);
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        require(stack.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit)).consumesAction(),
+                "place the physical HUD Canopy with its ordinary configured item");
+        var owner = NativeCanopyLifecycle.at(world, target);
+        require(owner != null && owner.kind().equals(mainCanopyHud()) && owner.settings().data().material == mainHudMaterial(),
+                "placed Canopy retains the configured Main HUD");
+        player.teleportTo(ROOT.getX() - 2.1, ROOT.getY() - 1, ROOT.getZ() + .5);
     }
 
     private static void setupAutonavigation(ServerPlayer player) {
@@ -355,6 +399,12 @@ public final class NativeVehiclePlayerFixture {
                 if (authoredSeat()) actor.teleportTo(ROOT.getX()+4,ROOT.getY()-1,authoredAnchor().getZ()+.5);
                 require(matchesCells(craft.snapshot().cells().size()), "complete deck, controller and Pilot Seat");
                 if (canopies()) verifyCarried();
+                if (!mainCanopyHud().isEmpty()) {
+                    var canopy = NativeVehicleCanopies.owners(craft.snapshot()).get(mainHudPos());
+                    require(canopy != null && canopy.canopy().kind().equals(mainCanopyHud())
+                            && canopy.canopy().settings().data().material == mainHudMaterial(), "capture retains the actual Main HUD source");
+                    actor.teleportTo(ROOT.getX() + 4, ROOT.getY() - 1, ROOT.getZ() + .5);
+                }
                 if (authoredSeat()) verifyAuthoredSeat();
                 if (vanillaGlass()) glassHull().forEach((offset, block) -> require(world.isEmptyBlock(ROOT.offset(offset))
                         && craft.snapshot().cells().stream().anyMatch(cell -> cell.pos.equals(offset) && cell.state.is(block)),
@@ -407,6 +457,11 @@ public final class NativeVehiclePlayerFixture {
                     if (canopies()) {
                         if (NativeTransferHolds.reserved(world, pos)) return;
                         verifyParked(pos);
+                    }
+                    if (!mainCanopyHud().isEmpty()) {
+                        if (NativeTransferHolds.reserved(world, pos)) return;
+                        var canopy = NativeCanopyLifecycle.at(world, pos.offset(mainHudPos()));
+                        require(canopy != null && canopy.settings().data().material == mainHudMaterial(), "parking preserves the selected Main HUD");
                     }
                     if (authoredSeat()) {
                         if (NativeTransferHolds.reserved(world, pos)) return;
