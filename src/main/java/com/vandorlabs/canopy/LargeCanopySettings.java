@@ -14,12 +14,12 @@ public final class LargeCanopySettings {
     private int sideMaterial=-1,sideShade,sideTint=1,sideLayout;
 
     public static boolean supportsDisplays(String kind){
-        return supports(kind)||kind.equals("canopy")||kind.equals("long_canopy")||kind.equals("regular_canopy_glass");
+        return CanopyGlazing.supportsDisplays(kind);
     }
     public boolean hasSideFinish(){return separateSide;}
     public void separateSide(){
         if(separateSide)return;
-        separateSide=true;sideMaterial=VehicleInstrument.includes(material)?-1:material;
+        separateSide=true;sideMaterial=CanopyGlazing.initialSideMaterial(material);
         sideShade=shade;sideTint=tint;sideLayout=textureLayout();
     }
     public int material(boolean side){return side&&separateSide?sideMaterial:material;}

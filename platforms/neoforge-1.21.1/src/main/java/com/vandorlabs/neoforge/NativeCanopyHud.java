@@ -2,6 +2,7 @@ package com.vandorlabs.neoforge;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.vandorlabs.canopy.CanopyFace;
+import com.vandorlabs.canopy.CanopyGlazing;
 import com.vandorlabs.canopy.CanopyPoint;
 import com.vandorlabs.canopy.CanopyTransform;
 import com.vandorlabs.neoforge.canopy.NativeCanopyRenderSnapshot;
@@ -27,21 +28,23 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
-/** A transparent HUD texture mapped continuously across the actual posed canopy polygons. */
+/** Flight instruments and transparent HUDs mapped continuously across the posed canopy panes. */
 public final class NativeCanopyHud {
     private static final int SIZE=512;
     private static final LinkedHashMap<Reading,ResourceLocation> textures=new LinkedHashMap<>(16,.75f,true);
     private record Reading(VehicleInstrument view,boolean front,boolean slope,boolean longCanopy,
-                           int pitch,int bank,int heading,int altitude,int speed){}
-    private record FlightSample(long tick,int pitch,int bank,int heading,int altitude,int speed){}
+                           int height,int pitch,int bank,int heading,int altitude,int speed,int maxSpeed){}
+    private record FlightSample(long tick,int pitch,int bank,int heading,int altitude,int speed,int maxSpeed){}
     private static final java.util.Map<NativeGroundVehicle,FlightSample> flights=new java.util.WeakHashMap<>();
     private static FlightSample sample(NativeGroundVehicle craft,float partial){
         long tick=craft.level().getGameTime();
         var current=flights.get(craft);
         if(current!=null&&tick>=current.tick&&tick-current.tick<3)return current;
+        var flight=craft.flightReadout();
         var next=new FlightSample(tick,Math.round(craft.renderPitch(partial)),Math.round(craft.renderBank(partial)),
                 Math.round(Mth.positiveModulo(craft.facing().toYRot()+180+Mth.rotLerp(partial,craft.yRotO,craft.getYRot()),360)),
-                (int)Math.round(craft.flightAltitude()),(int)Math.round(Math.abs(craft.driveSpeed())*72));
+                (int)Math.round(craft.flightAltitude()),(int)Math.round(Math.abs(craft.driveSpeed())*72),
+                (int)Math.round(com.vandorlabs.physics.FlightEnvelope.reserveCruiseSpeed(flight.ceiling(),flight.effectiveMass(),flight.thrust())*72));
         flights.put(craft,next);return next;
     }
     private static final BufferedImage image=new BufferedImage(SIZE,SIZE,BufferedImage.TYPE_INT_ARGB);
@@ -50,18 +53,26 @@ public final class NativeCanopyHud {
 
     public static void draw(NativeCanopyRenderer.Draw draw,NativeCanopyRenderSnapshot canopy,NativeGroundVehicle craft,
                             BlockPos origin,float partial,PoseStack poses,MultiBufferSource buffers){
-        if(draw.hud.isEmpty())return;
-        var view=VehicleInstrument.forChoice(canopy.settings().data().material);
+        if(draw.hud.isEmpty()&&draw.sideDisplay.isEmpty())return;
         var flight=craft==null?null:sample(craft,partial);
         int heading=flight==null?Math.round((net.minecraft.core.Direction.from3DDataValue(canopy.facing()).toYRot()+180)%360):flight.heading;
+        int pitch=flight==null?0:flight.pitch,bank=flight==null?0:flight.bank;
+        int altitude=flight==null?origin.getY():flight.altitude,speed=flight==null?0:flight.speed;
+        int maxSpeed=flight==null?0:flight.maxSpeed;
+        var settings=canopy.settings().data();
         boolean longCanopy=canopy.kind().equals("long_canopy");
-        var reading=new Reading(view,canopy.kind().equals("front_canopy_glass"),longCanopy&&canopy.settings().data().angle>=2,
-                longCanopy,flight==null?0:flight.pitch,
-                flight==null?0:flight.bank,heading,flight==null?origin.getY():flight.altitude,flight==null?0:flight.speed);
+        boolean front=com.vandorlabs.persistence.CanopySettingsData.supports(canopy.kind());
+        if(!draw.hud.isEmpty())emit(draw.hud,new Reading(VehicleInstrument.forChoice(settings.material),front,
+                longCanopy&&settings.angle>=2,longCanopy,CanopyGlazing.displayHeight(false),pitch,bank,heading,altitude,speed,maxSpeed),poses,buffers);
+        if(!draw.sideDisplay.isEmpty())emit(draw.sideDisplay,new Reading(VehicleInstrument.forChoice(settings.material(true)),false,
+                false,longCanopy,CanopyGlazing.displayHeight(true),pitch,bank,heading,altitude,speed,maxSpeed),poses,buffers);
+    }
+
+    private static void emit(java.util.List<Triangle> triangles,Reading reading,PoseStack poses,MultiBufferSource buffers){
         var texture=textures.get(reading);
         if(texture==null)texture=texture(reading);
         var sink=buffers.getBuffer(RenderType.entityCutout(texture));
-        for(Triangle t:draw.hud){
+        for(Triangle t:triangles){
             var face=t.face;var normal=t.normal;var a=t.a;var b=t.b;var c=t.c;int i=t.index;boolean flip=t.flip;
             for(int sign=1;sign>=-1;sign-=2){
                 boolean mirror=sign>0?flip:!flip;
@@ -103,9 +114,9 @@ public final class NativeCanopyHud {
             graphics.setComposite(AlphaComposite.Clear);
             graphics.fillRect(0,0,SIZE,SIZE);
             graphics.setComposite(AlphaComposite.SrcOver);
-            graphics.scale(SIZE/128.,SIZE/128.);
-            FlightInstrumentFace.draw(new Canvas(graphics),reading.view,128,reading.pitch,reading.bank,reading.heading,
-                    reading.altitude,reading.speed,0,reading.front,reading.slope,reading.longCanopy);
+            graphics.scale(SIZE/128.,(double)SIZE/reading.height);
+            FlightInstrumentFace.draw(new Canvas(graphics),reading.view,reading.height,reading.pitch,reading.bank,reading.heading,
+                    reading.altitude,reading.speed,reading.maxSpeed,reading.front,reading.slope,reading.longCanopy);
         }finally{graphics.dispose();}
         var manager=Minecraft.getInstance().getTextureManager();
         // Slots are released and reused, so neither the texture manager nor the render-layer cache grows on a long flight.
@@ -138,7 +149,7 @@ public final class NativeCanopyHud {
         Canvas(Graphics2D graphics){g=graphics;}
         public void begin(){}
         public void end(){}
-        public void background(int height,int color){}
+        public void background(int height,int color){g.setColor(new Color(color,true));g.fillRect(0,0,128,height);}
         public void pushHud(float scale,double x,double y,double originX,double originY){
             saved=g.getTransform();g.translate(x,y);g.scale(scale,scale);g.translate(-originX,-originY);
         }

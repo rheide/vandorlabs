@@ -15,10 +15,10 @@ def await_exit():
   time.sleep(.25)
 @retain_artifacts
 def main():
- parser=argparse.ArgumentParser();parser.add_argument('--xvfb',action='store_true');parser.add_argument('--motion-packets',action='store_true');parser.add_argument('--canonical',action='store_true');parser.add_argument('--main-hud',choices=('canopy','front_canopy_glass'));args=parser.parse_args()
+ parser=argparse.ArgumentParser();parser.add_argument('--xvfb',action='store_true');parser.add_argument('--motion-packets',action='store_true');parser.add_argument('--canonical',action='store_true');parser.add_argument('--main-hud',choices=('canopy','front_canopy_glass'));parser.add_argument('--split-instruments',action='store_true');args=parser.parse_args()
  if args.xvfb and os.name=='nt':parser.error('--xvfb requires Linux')
  platform=Path(__file__).resolve().parent
- env=dict(os.environ,JAVA_HOME=str(jdk_home(21)),JAVA_TOOL_OPTIONS=os.environ.get('JAVA_TOOL_OPTIONS','')+' -Dvandorlabs.canopyEditorWorldCheck=true'+(' -Dvandorlabs.canopyMotionPacketCheck=true' if args.motion_packets else '')+(' -Dvandorlabs.canopyCanonical=true' if args.canonical or args.main_hud else '')+(' -Dvandorlabs.canopyMainHud='+args.main_hud if args.main_hud else ''))
+ env=dict(os.environ,JAVA_HOME=str(jdk_home(21)),JAVA_TOOL_OPTIONS=os.environ.get('JAVA_TOOL_OPTIONS','')+' -Dvandorlabs.canopyEditorWorldCheck=true'+(' -Dvandorlabs.canopyMotionPacketCheck=true' if args.motion_packets else '')+(' -Dvandorlabs.canopyCanonical=true' if args.canonical or args.main_hud or args.split_instruments else '')+(' -Dvandorlabs.canopyMainHud='+args.main_hud if args.main_hud else '')+(' -Dvandorlabs.canopySplitInstruments=true' if args.split_instruments else ''))
  subprocess.run(command('compileSmokeJava'),cwd=platform,env=env,check=True)
  artifacts=ROOT/'build/test-artifacts';artifacts.mkdir(parents=True,exist_ok=True)
  out=Path(artifact_directory(prefix='canopy-editor-world-',dir=artifacts))

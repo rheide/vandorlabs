@@ -14,7 +14,7 @@ import net.minecraft.util.math.Vec3d;
 public final class CanopyDisplayHit {
     private CanopyDisplayHit() {}
 
-    public static int height(CanopyMesh.Face face) { return face.sideGlass ? 64 : 128; }
+    public static int height(CanopyMesh.Face face) { return CanopyGlazing.displayHeight(face.sideGlass); }
 
     public static boolean mirrored(CanopyMesh.Face face,int b,int c) {
         double[] first=face.uv[0],second=face.uv[b],third=face.uv[c];

@@ -90,9 +90,22 @@ public final class CanopyShapes {
         for(int[] indices:new int[][]{{0,2,3,1},{4,5,7,6},{0,1,5,4},{2,6,7,3},{0,4,6,2},{1,3,7,5}}){CanopyPoint[] p=new CanopyPoint[4];for(int i=0;i<4;i++)p[i]=v[indices[i]];result.add(new CanopyFace(p,new double[][]{{0,0},{1,0},{1,1},{0,1}},"canopy_canopy_steel","steel","top_border",true,false,false));}
     }
     public static List<CanopyFace> finish(List<CanopyFace> source,CanopySettingsData settings,double aspect,IntFunction<String> material) {
-        List<CanopyFace> result=new ArrayList<>(source.size());for(CanopyFace f:source){if(!f.baseMaterial.equals("glass")){result.add(f);continue;}
-            double[][] uv=settings.material<0?f.uv:CanopySurfaceUv.coordinates(f,settings.textureLayout(),aspect);boolean tiled=settings.material>=0&&!CanopySurfaceUv.fits(f,settings.textureLayout(),aspect);
-            result.add(new CanopyFace(f.vertices,uv,settings.material<0?GlassTextures.texture(settings.shade,1,settings.tint):material.apply(settings.material),settings.material<0?f.baseMaterial:"panel",f.group,f.doubleSided,true,tiled));
-        }return Collections.unmodifiableList(result);
+        return finish(source,settings,aspect,aspect,material,false,false);
+    }
+
+    public static List<CanopyFace> finish(List<CanopyFace> source,CanopySettingsData settings,
+            double mainAspect,double sideAspect,IntFunction<String> material,boolean independent,boolean separateRoof) {
+        List<CanopyFace> result=new ArrayList<>(source.size());
+        for(CanopyFace face:source){
+            if(!face.baseMaterial.equals("glass")){result.add(face);continue;}
+            boolean side=independent&&CanopyGlazing.side(face,separateRoof);
+            int choice=settings.material(side),layout=settings.textureLayout(side);
+            double aspect=side?sideAspect:mainAspect;
+            double[][] uv=choice<0?face.uv:CanopySurfaceUv.coordinates(face,layout,aspect);
+            boolean tiled=choice>=0&&!CanopySurfaceUv.fits(face,layout,aspect);
+            String texture=choice<0?GlassTextures.texture(settings.shade(side),1,settings.tint(side)):material.apply(choice);
+            result.add(new CanopyFace(face.vertices,uv,texture,choice<0?"glass":"panel",face.group,face.doubleSided,true,tiled,side));
+        }
+        return Collections.unmodifiableList(result);
     }
 }

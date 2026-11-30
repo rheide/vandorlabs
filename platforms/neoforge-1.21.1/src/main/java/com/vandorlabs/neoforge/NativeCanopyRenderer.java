@@ -33,7 +33,7 @@ public final class NativeCanopyRenderer {
     public static final class WorldEvents {
         @SubscribeEvent public static void unload(net.neoforged.neoforge.event.level.LevelEvent.Unload event){if(event.getLevel().isClientSide()){Bake found=currentBake();if(found!=null)found.clear();}}
     }
-    private record Key(String kind,int facing,int width,int mask,int roof,boolean centered,int depth,int scale,int shade,int tint,int mount,int motion,int hinge,int angle,int material,int layout,boolean openable,boolean slide,double aspect,long pose){}
+    private record Key(String kind,int facing,int width,int mask,int roof,boolean centered,int depth,int scale,int shade,int tint,int mount,int motion,int hinge,int angle,int material,int layout,com.vandorlabs.persistence.CanopySettingsData.SideFinish side,boolean openable,boolean slide,double aspect,long pose){}
     public static final class Mesh implements CanopyEmission.Sink {
         private final float[] data;private final int[] colors;private final TextureAtlasSprite[] sprites;private final int[] directions;private TextureAtlasSprite sprite;private int count;
         private Mesh(int count,boolean chunk){data=new float[count*8];colors=new int[count];sprites=chunk?new TextureAtlasSprite[count/4]:null;directions=chunk?new int[count/4]:null;}
@@ -46,12 +46,16 @@ public final class NativeCanopyRenderer {
     }
     public static final class Draw {
         private final Mesh body,pane;
-        final List<NativeCanopyHud.Triangle> hud;private final List<BakedQuad> solid,glass,all;
-        private Draw(Mesh body,Mesh pane,List<NativeCanopyHud.Triangle> hud){this.hud=hud;this.body=body;this.pane=pane;solid=body.quads();glass=pane.quads();var combined=new ArrayList<BakedQuad>(solid.size()+glass.size());combined.addAll(solid);combined.addAll(glass);all=List.copyOf(combined);}
+        final List<NativeCanopyHud.Triangle> hud,sideDisplay;
+        private final List<BakedQuad> solid,glass,all;
+        private Draw(Mesh body,Mesh pane,List<NativeCanopyHud.Triangle> hud,List<NativeCanopyHud.Triangle> sideDisplay){
+            this.hud=hud;this.sideDisplay=sideDisplay;this.body=body;this.pane=pane;
+            solid=body.quads();glass=pane.quads();var combined=new ArrayList<BakedQuad>(solid.size()+glass.size());combined.addAll(solid);combined.addAll(glass);all=List.copyOf(combined);
+        }
         public List<BakedQuad> terrain(boolean pane){return pane?glass:solid;}
         public List<BakedQuad> terrain(){return all;}
         public int bodyVertices(){return body.vertices();}public int paneVertices(){return pane.vertices();}
-        public int bytes(){return 128+hud.size()*400+body.bytes()+pane.bytes()+all.size()*672;}
+        public int bytes(){return 128+(hud.size()+sideDisplay.size())*400+body.bytes()+pane.bytes()+all.size()*672;}
         public double[] bounds(){double[] b={Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY};for(Mesh mesh:new Mesh[]{body,pane})for(int i=0;i<mesh.count;i++)for(int a=0;a<3;a++){double v=mesh.data[i*8+a];b[a]=Math.min(b[a],v);b[a+3]=Math.max(b[a+3],v);}return b;}
         public void emit(PoseStack.Pose pose,MultiBufferSource target,int light,int overlay,boolean body,boolean pane){if(body&&this.body.count>0)this.body.emit(pose,target.getBuffer(NativePanelPlaybackRenderer.frameRenderType(true)),light,overlay);if(pane&&this.pane.count>0)this.pane.emit(pose,target.getBuffer(NativePanelPlaybackRenderer.frameRenderType(true,false)),light,overlay);}
     }
@@ -77,28 +81,51 @@ public final class NativeCanopyRenderer {
             return new ProgrammableModel.MaterialSnapshot(textures.apply(new Material(TextureAtlas.LOCATION_BLOCKS,ResourceLocation.parse(name))),1,1);
         }
         private static CanopyEmission.Sprite sprite(ProgrammableModel.MaterialSnapshot material){var s=material.sprite();return new CanopyEmission.Sprite(s.getU0(),s.getU0()+(s.getU1()-s.getU0())*material.usedU(),s.getV0(),s.getV0()+(s.getV1()-s.getV0())*material.usedV());}
+        private void emit(List<CanopyEmission.Prepared> faces,Mesh target,com.vandorlabs.persistence.CanopySettingsData settings,boolean chunk){
+            for(var face:faces){
+                var material=surface(face.source,settings.material(face.source.sideGlazing));
+                target.sprite=material.sprite();
+                CanopyEmission.emit(face,sprite(material),chunk,target);
+            }
+        }
+        private static List<NativeCanopyHud.Triangle> display(List<CanopyFace> faces,NativeCanopyRenderSnapshot visual,double progress){
+            var posed=new CanopyDrawingGeometry(faces,visual.kind(),visual.width(),visual.settings().data()).posed(progress,visual.centered());
+            return NativeCanopyHud.triangles(posed,visual.facing());
+        }
         public synchronized Draw draw(NativeCanopyRenderSnapshot visual,double progress){
             if(!Double.isFinite(progress))throw new IllegalArgumentException("Canopy cosmetic pose");
             var state=visual.settings().data();if(!(visual.kind().equals("canopy")||visual.kind().equals("long_canopy")||com.vandorlabs.persistence.CanopySettingsData.supports(visual.kind())&&state.openable))progress=0;
             long pose=Double.doubleToLongBits(progress);Binding binding=bindings.get(visual);
             if(binding!=null&&binding.pose==pose){Draw found=draws.get(binding.key);if(found!=null)return found;}
             var s=visual.settings().data();double aspect=s.material<0?1:panel(s.material).usedU()/panel(s.material).usedV();
-            Key key=binding!=null&&binding.pose==pose?binding.key:new Key(visual.kind(),visual.facing(),visual.width(),visual.mask(),visual.roof(),visual.centered(),s.depth,s.scale,s.shade,s.tint,s.mount,s.motion,s.hinge,s.angle,s.material,s.textureLayout(),s.openable,s.slideForward,aspect,pose);
+            Key key=binding!=null&&binding.pose==pose?binding.key:new Key(visual.kind(),visual.facing(),visual.width(),visual.mask(),visual.roof(),visual.centered(),s.depth,s.scale,s.shade,s.tint,s.mount,s.motion,s.hinge,s.angle,s.material,s.textureLayout(),s.side,s.openable,s.slideForward,aspect,pose);
             Draw draw=draws.get(key);
             if(draw==null){
-                var base=NativeCanopyModels.builtin().base(visual.kind(),visual.width(),visual.mask(),visual.roof(),visual.centered(),s,aspect,choice->"vandorlabs:blocks/"+ModernFinishCatalog.option(choice).id());
+                var authored=NativeCanopyModels.builtin().geometry(visual.kind(),visual.width(),visual.mask(),visual.roof(),visual.centered(),s);
+                boolean separateRoof=CanopyGlazing.separateRoof(visual.kind(),s.angle);
+                boolean supportsDisplays=CanopyGlazing.supportsDisplays(visual.kind());
+                boolean independent=supportsDisplays&&s.side!=null;
+                int sideChoice=s.material(true);
+                double sideAspect=independent&&sideChoice>=0?panel(sideChoice).usedU()/panel(sideChoice).usedV():aspect;
+                var base=CanopyShapes.finish(authored,s,aspect,sideAspect,choice->"vandorlabs:blocks/"+ModernFinishCatalog.option(choice).id(),independent,separateRoof);
                 var faces=new CanopyDrawingGeometry(base,visual.kind(),visual.width(),s).posed(progress,visual.centered());
                 List<CanopyEmission.Prepared> body=new ArrayList<>(),pane=new ArrayList<>();
-                for(var face:faces){var prepared=new CanopyEmission.Prepared(face,visual.facing(),CanopyEmission.opacity(face,s.material,s.tint));(CanopyEmission.translucent(face,s.material,s.tint)?pane:body).add(prepared);}
-                boolean chunk=visual.kind().equals("regular_canopy_glass");Mesh a=new Mesh(body.stream().mapToInt(CanopyEmission.Prepared::vertexCount).sum(),chunk),b=new Mesh(pane.stream().mapToInt(CanopyEmission.Prepared::vertexCount).sum(),chunk);
-                for(var face:body){var material=surface(face.source,s.material);a.sprite=material.sprite();CanopyEmission.emit(face,sprite(material),chunk,a);}for(var face:pane){var material=surface(face.source,s.material);b.sprite=material.sprite();CanopyEmission.emit(face,sprite(material),chunk,b);}
-                List<NativeCanopyHud.Triangle> hud=List.of();
-                if(NativeCanopySettings.supportsHud(visual.kind())&&NativeCanopySettings.hud(s.material)){
-                    var projected=visual.kind().equals("front_canopy_glass")?CanopyHudSurface.projectFront(base):
-                        CanopyHudSurface.project(base,visual.kind().equals("long_canopy")&&s.angle==2);
-                    hud=NativeCanopyHud.triangles(new CanopyDrawingGeometry(projected,visual.kind(),visual.width(),s).posed(progress,visual.centered()),visual.facing());
+                for(var face:faces){
+                    int choice=s.material(face.sideGlazing),tint=s.tint(face.sideGlazing);
+                    var prepared=new CanopyEmission.Prepared(face,visual.facing(),CanopyEmission.opacity(face,choice,tint));
+                    (CanopyEmission.translucent(face,choice,tint)?pane:body).add(prepared);
                 }
-                draw=new Draw(a,b,hud);builds++;if(draw.bytes()+128<=LIMIT){draws.put(key,draw);bytes+=draw.bytes()+128;}
+                boolean chunk=visual.kind().equals("regular_canopy_glass");Mesh a=new Mesh(body.stream().mapToInt(CanopyEmission.Prepared::vertexCount).sum(),chunk),b=new Mesh(pane.stream().mapToInt(CanopyEmission.Prepared::vertexCount).sum(),chunk);
+                emit(body,a,s,chunk);emit(pane,b,s,chunk);
+                List<NativeCanopyHud.Triangle> main=List.of(),side=List.of();
+                boolean mainInstrument=supportsDisplays&&com.vandorlabs.screen.VehicleInstrument.flightFace(s.material);
+                boolean sideInstrument=independent&&com.vandorlabs.screen.VehicleInstrument.flightFace(sideChoice);
+                if(mainInstrument||sideInstrument){
+                    var projection=new CanopyHudSurface.Projection(authored,separateRoof,com.vandorlabs.persistence.CanopySettingsData.supports(visual.kind()));
+                    if(mainInstrument)main=display(projection.faces(authored,false),visual,progress);
+                    if(sideInstrument)side=display(projection.faces(authored,true),visual,progress);
+                }
+                draw=new Draw(a,b,main,side);builds++;if(draw.bytes()+128<=LIMIT){draws.put(key,draw);bytes+=draw.bytes()+128;}
             }
             if(binding==null){binding=new Binding(pose,key,512+s.channels.size()*32+visual.kind().length()*2);bindings.put(visual,binding);bindingOrder.addLast(visual);bindingBytes+=binding.bytes;}else{binding.pose=pose;binding.key=key;}
             while(bindings.size()>1024){var old=bindings.remove(bindingOrder.removeFirst());bindingBytes-=old.bytes;}

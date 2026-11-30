@@ -29,7 +29,7 @@ Grounded, grid-aligned vehicles can attach and release a parked rigid section th
 | Carried Arms | Complete independent and joined bare columns travel with their hull and retain their resource endpoints. Arm-owned payloads and hidden sections remain pending. |
 | Turntable riders | An upward disc can turn a stopped, unoccupied Taxi. Riders can cross into an adjacent entity-ticking chunk. A turn is refused if the destination cannot tick the rider. |
 | Screen splits | A full-height Screen can pair two instruments, including clickable Status and Autopilot. Independently programmable Redstone rows for each half remain pending. |
-| Canopy glazing | Side-pane flight instruments and independent instrument selection for the roof and windshield remain pending. |
+| Canopy glazing | The Main and Side tabs select flight gauges, HUDs and glazing finishes independently. On a Long Angled Long Canopy, Main controls the windshield and Side controls the roof and side panes. |
 
 The [vehicle guide](../vehicles-1.21.md) describes the supported flight modes, Waypoint stops, mounted controls and Vehicle Chip construction. The [Turntable guide](native-turntable.md) covers capture and restore.
 

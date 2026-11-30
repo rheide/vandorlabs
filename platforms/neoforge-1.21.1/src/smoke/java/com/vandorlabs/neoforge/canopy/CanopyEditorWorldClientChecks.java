@@ -31,11 +31,13 @@ public final class CanopyEditorWorldClientChecks {
  mc.options.hideGui=true;
  if(ticks<sent+30)return;
  if(lastHud!=6){
-  if(!CanopyEditorWorldFixture.mainHud().isEmpty()){
+  if(!CanopyEditorWorldFixture.mainHud().isEmpty()||CanopyEditorWorldFixture.splitInstruments()){
    if(!(mc.level.getBlockEntity(pos) instanceof NativeCanopyEntity opened)||opened.links().progress()<.999)return;
-   com.vandorlabs.neoforge.NativeCanopyHudProof.verify(opened.publication().visual());
+   if(CanopyEditorWorldFixture.splitInstruments())com.vandorlabs.neoforge.NativeCanopyHudProof.verifySplit(opened.publication().visual());
+   else com.vandorlabs.neoforge.NativeCanopyHudProof.verify(opened.publication().visual());
   }
-  lastHud=6;capture=CanopyEditorWorldFixture.mainHud().isEmpty()?"long-canopy-pilot-view.png":"main-hud-open.png";captured=false;return;
+  lastHud=6;capture=CanopyEditorWorldFixture.splitInstruments()?"long-canopy-split-open.png":
+    CanopyEditorWorldFixture.mainHud().isEmpty()?"long-canopy-pilot-view.png":"main-hud-open.png";captured=false;return;
  }
  if(!captured)return;
  }if(Boolean.getBoolean("vandorlabs.canopyMotionPacketCheck"))CanopyMotionPacketClientChecks.run(mc);mc.options.keyShift.setDown(false);System.out.println("[vandorlabs][canopy-editor-world] client PASS ordinary/tool normal+sneak, live widgets, blocked ack, stale window; private editor only");mc.stop();return;}
@@ -49,8 +51,22 @@ public final class CanopyEditorWorldClientChecks {
        screen.activePicker().searchField().setValue("HUD");
        need(screen.activePicker().rows().contains(choice),"HUD picker contains "+choice);
        screen.choose(choice);
+       if(step==0&&CanopyEditorWorldFixture.splitInstruments()){
+           click(screen,93,0);
+           var picker=screen.activePicker();
+           picker.searchField().setValue("Compass");
+           int compass=com.vandorlabs.screen.VehicleInstrument.COMPASS.choice;
+           int row=picker.rows().indexOf(compass)-picker.scroll();
+           need(row>=0&&row<picker.visible(),"side compass is a visible selectable row");
+           need(screen.mouseClicked(screen.panel().listX+10,picker.top()+22*row+11,0),"actual side compass row click");
+           click(screen,2,1);
+           click(screen,90,0);
+       }
     }click(screen,2,0);}sent=ticks;phase=2;return;}
-  if(phase==2){if(step==4){if(screen.error().isEmpty())return;need(screen.editingSettings().data().depth==16&&owner.settings().data().depth==16,"authoritative blocked reply restores draft and owner");}else if(owner.settings().data().tint!=(step<3?(step+2)%4:2))return;if(CanopyEditorWorldFixture.canonical()&&step<2&&owner.settings().data().material!=(step==0?-25:-26))return;if(step==0||step==4){capture="canopy-editor-player-"+step+".png";captured=false;phase=3;}else{screen.onClose();phase=4;}sent=ticks;return;}
+  if(phase==2){if(step==4){if(screen.error().isEmpty())return;need(screen.editingSettings().data().depth==16&&owner.settings().data().depth==16,"authoritative blocked reply restores draft and owner");}else if(owner.settings().data().tint!=(step<3?(step+2)%4:2))return;if(CanopyEditorWorldFixture.canonical()&&step<2&&owner.settings().data().material!=(step==0?-25:-26))return;if(CanopyEditorWorldFixture.splitInstruments()&&step<3){
+ var side=owner.settings().data().side;
+ if(side==null||side.material!=com.vandorlabs.screen.VehicleInstrument.COMPASS.choice||side.tint!=0)return;
+ }if(step==0||step==4){capture="canopy-editor-player-"+step+".png";captured=false;phase=3;}else{screen.onClose();phase=4;}sent=ticks;return;}
   if(phase==3&&captured){screen.onClose();phase=4;sent=ticks;return;}
   if(phase==4){/* Closing changes mc.screen, handled below on the next tick. */}
  }

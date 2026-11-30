@@ -57,5 +57,19 @@ public final class NativeCanopyHudProof {
         System.out.println("[vandorlabs][canopy-main-hud] " + visual.kind() + " PASS both HUD sizes emit posed main glazing");
     }
 
+    public static void verifySplit(NativeCanopyRenderSnapshot visual) {
+        var bake=NativeCanopyRenderer.currentBake();
+        var closed=bake.draw(visual,0);
+        var open=bake.draw(visual,1);
+        if(closed.hud.isEmpty()||closed.sideDisplay.isEmpty()||open.hud.isEmpty()||open.sideDisplay.isEmpty()
+                ||closed.hud.equals(open.hud)||closed.sideDisplay.equals(open.sideDisplay))
+            throw new AssertionError("Both instruments must follow the Long Canopy opening pose");
+        if(closed.hud.stream().anyMatch(t->com.vandorlabs.canopy.CanopyGlazing.side(t.face(),true))
+                ||closed.sideDisplay.stream().anyMatch(t->!com.vandorlabs.canopy.CanopyGlazing.side(t.face(),true))
+                ||closed.sideDisplay.stream().noneMatch(t->com.vandorlabs.canopy.CanopyGlazing.roof(t.face())))
+            throw new AssertionError("A display crossed the Long Angled windshield and roof boundary");
+        System.out.println("[vandorlabs][canopy-split-instruments] PASS independently configured HUD and Compass follow pose and pane boundaries");
+    }
+
     private NativeCanopyHudProof() {}
 }

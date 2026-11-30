@@ -72,7 +72,7 @@ public final class CanopyFinishes {
         if(face.sideGlass)return true;
         for(int i=1;i<face.vertices.length-1;i++){
             Vec3d normal=face.vertices[i].subtract(face.vertices[0]).crossProduct(face.vertices[i+1].subtract(face.vertices[0]));
-            if(normal.lengthSquared()>1e-16)return Math.abs(normal.x)>Math.abs(normal.y)&&Math.abs(normal.x)>Math.abs(normal.z);
+            if(normal.lengthSquared()>1e-16)return CanopyGlazing.sideNormal(normal.x,normal.y,normal.z);
         }
         return false;
     }
@@ -93,45 +93,27 @@ public final class CanopyFinishes {
 
     /** One picture per main pane and per physical side. Facets share logical pixels at every seam. */
     private static final class DisplayProjection {
-        private final Pane[] panes={new Pane(),new Pane(),new Pane()};
-        private final Pane[] tallSide={new Pane(),new Pane(),new Pane()};
-        private final boolean front;
-        private final Pane roof=new Pane();
-        private final double centerX,centerY;
+        private final Map<CanopyMesh.Face,CanopyFace> authored = new IdentityHashMap<>();
+        private final CanopyHudSurface.Projection projection;
 
         DisplayProjection(List<CanopyMesh.Face> source,boolean front){
-            this.front=front;
-            Pane bounds=new Pane();
+            boolean separateRoof=false;
             for(CanopyMesh.Face face:source)if(face.baseMaterial.equals("glass")){
-                for(Vec3d point:face.vertices)bounds.include(point.x,point.y);
+                CanopyPoint[] points=new CanopyPoint[face.vertices.length];
+                for(int i=0;i<points.length;i++){
+                    Vec3d vertex=face.vertices[i];
+                    points[i]=new CanopyPoint(vertex.x,vertex.y,vertex.z);
+                }
+                authored.put(face,new CanopyFace(points,face.uv,face.material,face.baseMaterial,face.group,face.doubleSided,false,false));
+                separateRoof|=face.sideGlass;
             }
-            centerX=(bounds.minU+bounds.maxU)*.5;centerY=(bounds.minV+bounds.maxV)*.5;
-            for(CanopyMesh.Face face:source)if(face.baseMaterial.equals("glass")){
-                if(face.sideGlass){for(Vec3d point:face.vertices)roof.include(point.x,point.z);continue;}
-                boolean side=isSideGlass(face);
-                Pane pane=panes[paneIndex(face,side)];
-                for(Vec3d point:face.vertices)pane.include(u(point,side),v(point,side));
-            }
-            // The sloping nose leaves a triangular remainder on the side. Keep the
-            // readable part of its display in glazing that reaches the upper edge.
-            for(CanopyMesh.Face face:source)if(face.baseMaterial.equals("glass")&&!face.sideGlass&&isSideGlass(face)){
-                int index=paneIndex(face,true);
-                Pane pane=panes[index];
-                double top=pane.minV+(pane.maxV-pane.minV)*.75;
-                for(Vec3d point:face.vertices)if(point.y>=top)tallSide[index].include(u(point,true),point.y);
-            }
+            // Preserve source order while accumulating the bounds of the shared projection.
+            List<CanopyFace> panes=new ArrayList<>(authored.size());
+            for(CanopyMesh.Face face:source)if(authored.containsKey(face))panes.add(authored.get(face));
+            projection=new CanopyHudSurface.Projection(panes,separateRoof,front);
         }
 
         double[][] coordinates(CanopyMesh.Face face,boolean side){
-            if(face.sideGlass){
-                double[][] uv=new double[face.vertices.length][2];
-                for(int i=0;i<uv.length;i++){
-                    Vec3d point=face.vertices[i];
-                    uv[i][0]=(point.x-roof.minU)/(roof.maxU-roof.minU);
-                    uv[i][1]=(point.z-roof.minV)/(roof.maxV-roof.minV);
-                }
-                return uv;
-            }
             if(!side&&face.joinedStretchUv!=null){
                 double[][] uv=new double[face.vertices.length][2];
                 for(int i=0;i<uv.length;i++){
@@ -140,41 +122,7 @@ public final class CanopyFinishes {
                 }
                 return uv;
             }
-            int index=paneIndex(face,side);
-            Pane pane=panes[index],upper=tallSide[index];
-            double width=pane.maxU-pane.minU;
-            if(width<1e-9||pane.maxV-pane.minV<1e-9)return surfaceUv(face,TextureLayoutMode.STRETCH,0,1);
-            boolean tapered=side&&upper.maxU-upper.minU>=width*.25;
-            double left=tapered?upper.minU:pane.minU;
-            double span=tapered?upper.maxU-upper.minU:width;
-            double[][] result=new double[face.vertices.length][2];
-            for(int i=0;i<result.length;i++){
-                Vec3d point=face.vertices[i];
-                result[i][0]=Math.max(0,Math.min(1,(u(point,side)-left)/span));
-                result[i][1]=(v(point,side)-pane.minV)/(pane.maxV-pane.minV);
-            }
-            return result;
-        }
-
-        private int paneIndex(CanopyMesh.Face face,boolean side){
-            if(!side)return 0;
-            double x=0;
-            for(Vec3d point:face.vertices)x+=point.x;
-            return x<face.vertices.length*centerX?1:2;
-        }
-
-        private static double u(Vec3d point,boolean side){return side?-point.z:point.x;}
-        private double v(Vec3d point,boolean side){
-            if(side)return point.y;
-            // An overhead panel is read from beneath it by a pilot facing the nose.
-            return CanopyHudSurface.vertical(point.y,point.z,front,centerY);
-        }
-    }
-    private static final class Pane {
-        double minU=Double.POSITIVE_INFINITY,minV=minU,maxU=-minU,maxV=-minU;
-        void include(double u,double v){
-            minU=Math.min(minU,u);maxU=Math.max(maxU,u);
-            minV=Math.min(minV,v);maxV=Math.max(maxV,v);
+            return projection.coordinates(authored.get(face),side);
         }
     }
 
