@@ -1,6 +1,7 @@
 package com.vandorlabs.neoforge;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.vandorlabs.navigation.NavigationCanvas;
 import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
 import com.vandorlabs.neoforge.glass.NativeGlassNavigation;
 import net.minecraft.core.BlockPos;
@@ -18,7 +19,7 @@ import org.joml.Matrix4f;
 
 /** A pane's translucent artwork is submitted before the nearer face's instrument. */
 public final class NativeGlassInstrumentRenderer {
-    private record Faces(NativeGlassDisplay.Panel panel, double[][] extents, ScreenSurface.Quad[] surfaces) {}
+    private record Faces(NativeGlassDisplay.Panel panel, double[][] extents, ScreenSurface.Quad[] surfaces, NavigationCanvas canvas) {}
     private static NativeGlassInstrumentRenderer instance;
     private final WeakHashMap<BlockEntity, Faces> faces = new WeakHashMap<>();
     private final Matrix4f face = new Matrix4f(), camera = new Matrix4f(), ui = new Matrix4f(), surface = new Matrix4f();
@@ -49,12 +50,17 @@ public final class NativeGlassInstrumentRenderer {
         var cached = faces.get(owner);
         if (cached == null || !cached.panel().equals(panel)) {
             double[][] extents = panel.faces();
-            cached = new Faces(panel, extents, new ScreenSurface.Quad[]{quad(extents[0]), quad(extents[1])});
+            cached = new Faces(panel, extents, new ScreenSurface.Quad[]{quad(extents[0]), quad(extents[1])},
+                    panel.choice() == NativeGlassNavigation.CHOICE ? NativeGlassNavigation.canvas(panel) : null);
             faces.put(owner, cached);
         }
         float alpha = GlassRenderPolicy.opacity(0, panel.tint());
-        boolean navigation = panel.choice() == NativeGlassNavigation.CHOICE;
-        var canvas = navigation ? NativeGlassNavigation.canvas(panel) : null;
+        var canvas = cached.canvas();
+        boolean navigation = canvas != null;
+        var player = Minecraft.getInstance().player;
+        boolean request = navigation && player != null && (craft == null
+                ? player.distanceToSqr(owner.getBlockPos().getCenter()) <= 64
+                : craft.canReadNavigationGlass(player, local));
         VehicleInstrument instrument = VehicleInstrument.forChoice(panel.choice());
         face.set(poses.last().pose()).translate(.5f, 0, .5f)
                 .rotateY((float) Math.toRadians(180 - panel.facing().toYRot())).translate(-.5f, 0, -.5f)
@@ -66,7 +72,7 @@ public final class NativeGlassInstrumentRenderer {
                     navigation ? canvas.height : GlassVehicleDisplay.HEIGHT, ui);
             surface.set(face).mul(ui);
             if (navigation) NativeNavigationClient.draw(craft == null ? 0 : craft.getId(),
-                    craft == null ? owner.getBlockPos() : local, 0, canvas, surface, buffers, alpha);
+                    craft == null ? owner.getBlockPos() : local, 0, canvas, surface, buffers, alpha, request);
             else if (instrument == VehicleInstrument.STATUS) status.renderGlass(owner, reserves, craft, surface, buffers, alpha);
             else if (instrument == VehicleInstrument.AUTOPILOT) speedAutopilot.draw(craft, GlassVehicleDisplay.HEIGHT, surface, buffers, alpha);
             else if (instrument == VehicleInstrument.RESERVES) reserves.draw(

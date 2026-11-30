@@ -97,7 +97,7 @@ public final class NativeNavigationRuntime {
  private static boolean usable(ServerPlayer p,Host h){
   if(h==null)return false;
   if(h.craft!=null)return h.craft.canReadNavigationGlass(p,h.local);
-  if(h.glass())return NativeConfigurationAccess.canEditDialog(p,h.tile);
+  if(h.glass())return NativeConfigurationAccess.canEditDialog(p,h.tile)&&!held(h);
   if(h.tile instanceof NativeNavigationTableEntity table)return usable(p,table);
   return NativeScreenNavigation.usable(p,(NativeScreenEntity)h.tile);
  }
@@ -402,7 +402,7 @@ public final class NativeNavigationRuntime {
   for(String id:visited){var job=JOBS.remove(id);if(job!=null)JOBS.put(id,job);}
   return samples;
  }
- @SubscribeEvent public static void unload(net.neoforged.neoforge.event.level.LevelEvent.Unload e){if(!(e.getLevel() instanceof ServerLevel level))return;NativeNavigationSurfaceData.unload(level);var state=TERRAIN_WORLDS.remove(level);if(state!=null)TERRAIN.invalidate(state);VIEWS.keySet().removeIf(t->t.getLevel()==level);JOBS.values().removeIf(j->j.key.level==level);var it=RASTERS.entrySet().iterator();while(it.hasNext()){var r=it.next();if(r.getKey().level==level){bytes-=r.getValue().bytes();it.remove();}}RATES.clear();}
+ @SubscribeEvent public static void unload(net.neoforged.neoforge.event.level.LevelEvent.Unload e){if(!(e.getLevel() instanceof ServerLevel level))return;NativeNavigationSurfaceData.unload(level);var state=TERRAIN_WORLDS.remove(level);if(state!=null)TERRAIN.invalidate(state);VIEWS.keySet().removeIf(t->t.getLevel()==level);CARRIED_VIEWS.keySet().removeIf(craft->craft.level()==level);JOBS.values().removeIf(j->j.key.level==level);var it=RASTERS.entrySet().iterator();while(it.hasNext()){var r=it.next();if(r.getKey().level==level){bytes-=r.getValue().bytes();it.remove();}}RATES.clear();}
  @SubscribeEvent public static void logout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e){var id=e.getEntity().getUUID();RATES.remove(id);JOBS.values().removeIf(j->j.player.getUUID().equals(id));}
  @SubscribeEvent public static void reload(net.neoforged.neoforge.event.OnDatapackSyncEvent e){if(e.getPlayer()==null){TERRAIN.clear();TERRAIN_WORLDS.clear();RASTERS.clear();bytes=0;JOBS.clear();}}
  @EventBusSubscriber(modid="vandorlabs",bus=EventBusSubscriber.Bus.MOD)public static final class Registration{@SubscribeEvent public static void packets(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent e){NativeNavigationPayload.register(e);}}
