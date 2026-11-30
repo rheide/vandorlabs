@@ -32,8 +32,12 @@ def read(path):
     families = defaultdict(list)
     with (path / 'pages.tsv').open() as file:
         for family, label, filename in csv.reader(file, delimiter='\t'):
-            if family != 'ERROR':
-                families[family].append((label, path / filename))
+            if family == 'ERROR':
+                raise ValueError(f'Incomplete capture {path}: {label}: {filename}')
+            image = path / filename
+            if not image.is_file():
+                raise FileNotFoundError(image)
+            families[family].append((label, image))
     return families
 
 
@@ -93,6 +97,11 @@ def main():
         grouped.append((name, list(pair(rows, []))))
     for name, rows in native.items():
         grouped.append((name, list(pair([], rows))))
+    all_pages = [entry for _, pages in grouped for entry in pages]
+    paired = sum(left is not None and right is not None for _, left, right in all_pages)
+    forge_only = sum(right is None for _, left, right in all_pages)
+    neo_only = sum(left is None for _, left, right in all_pages)
+    coverage = f'{paired} pairs, {forge_only} Forge-only captures, {neo_only} NeoForge-only captures'
     with (args.output / 'index.html').open('w') as page:
         page.write('<!doctype html><meta charset=utf-8><title>Vandor Labs dialog comparison</title>'
                    '<style>body{background:#172027;color:#eee;font:16px system-ui;max-width:1500px;margin:auto}'
@@ -100,6 +109,7 @@ def main():
                    'a{color:#afe0ee}summary{cursor:pointer;padding:.4em}figure{margin:0}</style>'
                    '<h1>Dialog comparison</h1><p>Forge 1.12.2 on the left · NeoForge 1.21.1 on the right. '
                    'Select an image for its original resolution. Empty entries identify unmatched captures.</p>')
+        page.write(f'<p>{coverage}.</p>')
         sheet_rows = []
         for family, pages in grouped:
             if not pages:
@@ -128,7 +138,7 @@ def main():
                         thumb=ImageOps.contain(im.convert('RGB'),(337,190))
                         sheet.paste(thumb,(col*340,r*212+19))
             sheet.save(args.output/f'paired-{n//6+1:02}.jpg',quality=89)
-    print(f'{len(sheet_rows)} paired screenshots; {args.output / "index.html"}')
+    print(f'{coverage}; {args.output / "index.html"}')
 
 
 if __name__ == '__main__':
