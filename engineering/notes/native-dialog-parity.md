@@ -76,8 +76,8 @@ Authored notebook tabs are not vanilla buttons. Their idle/hover/selected fills,
 
 1. Run `VANDOR_DIALOG_GALLERY=true VANDOR_DIALOG_WIDGETS_ONLY=true tools/focus.sh utility26 --shots` for Forge.
 2. Run `python3 platforms/neoforge-1.21.1/test_dialog_parity.py --widgets-only --xvfb` for NeoForge.
-3. Pass the two captured `adapter.png` files, Forge first, to `python3 tools/check_dialog_adapter_pixels.py`. The comparison normalizes the framebuffer scale and checks every visible pixel's position in each widget region. It also compares the colors of the tabs, Done and logo.
+3. Pass the two captured `adapter.png` files, Forge first, to `python3 tools/check_dialog_adapter_pixels.py`. The comparison normalizes the framebuffer scale and checks every visible pixel's position in each widget region. It also compares the colors of the tabs, Done, activation body and logo. The activation caption must have the same bounds and text color on both Minecraft fonts.
 
-`checkDialogBindings` runs under the ordinary Gradle `check` task. It inventories production container screens and verifies that each designated Forge and NeoForge binding references its portable definition. It catches an omitted binding or a new unregistered editor. A page can still contain additional locally placed controls during migration.
+`checkDialogBindings` runs under the ordinary Gradle `check` task. It inventories production container screens and verifies that each designated Forge and NeoForge binding references its portable definition. New adapters must use the shared widget factories. The check rejects unregistered editors, missing bindings, and additional direct widget construction or repositioning in existing adapters. The explicit ceilings in the check identify the legacy binding sites still to migrate.
 
 Use the gallery to review family-specific content and identify missing captures. `tools/compare_dialog_galleries.py` pairs the two manifests and accepts supplemental Maxwell and cockpit focus screenshots. An unmatched screenshot identifies a coverage gap. For inventory editing, permission checks or network changes, exercise the relevant player interaction separately.
