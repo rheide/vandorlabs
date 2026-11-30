@@ -23,17 +23,11 @@ public final class NativeGlassInstrumentRenderer {
     private static NativeGlassInstrumentRenderer instance;
     private final WeakHashMap<BlockEntity, Faces> faces = new WeakHashMap<>();
     private final Matrix4f face = new Matrix4f(), camera = new Matrix4f(), ui = new Matrix4f(), surface = new Matrix4f();
-    private final NativeFlightInstrumentRenderer instruments;
-    private final NativeSpeedAutopilotRenderer speedAutopilot;
     private final NativeVehicleStatusRenderer status;
-    private final NativeReservesRenderer reserves;
 
     private NativeGlassInstrumentRenderer() {
         var font = Minecraft.getInstance().font;
-        instruments = new NativeFlightInstrumentRenderer(font);
-        speedAutopilot = new NativeSpeedAutopilotRenderer(font);
         status = new NativeVehicleStatusRenderer(font);
-        reserves = new NativeReservesRenderer(font);
     }
 
     /** Cached glyph UVs belong to the font atlas generation that produced them. */
@@ -76,12 +70,8 @@ public final class NativeGlassInstrumentRenderer {
             surface.set(face).mul(ui);
             if (navigation) NativeNavigationClient.draw(craft == null ? 0 : craft.getId(),
                     craft == null ? owner.getBlockPos() : local, 0, canvas, surface, buffers, alpha, request);
-            else if (instrument == VehicleInstrument.STATUS) status.renderGlass(owner, reserves, craft, surface, buffers, alpha);
-            else if (instrument == VehicleInstrument.AUTOPILOT) speedAutopilot.draw(craft, GlassVehicleDisplay.HEIGHT, surface, buffers, alpha);
-            else if (instrument == VehicleInstrument.RESERVES) reserves.draw(
-                    craft == null ? reserves.parked(owner) : reserves.carried(craft), GlassVehicleDisplay.HEIGHT, surface, buffers, alpha);
-            else instruments.draw(instrument, GlassVehicleDisplay.HEIGHT, surface, buffers, craft,
-                    owner.getBlockPos(), alpha, side == 0, panel.diagonal(), false);
+            else status.drawInstrument(instrument, GlassVehicleDisplay.HEIGHT, owner, craft, surface, buffers,
+                    alpha, side == 0, panel.diagonal());
         }
     }
 

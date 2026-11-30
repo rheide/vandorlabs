@@ -2,6 +2,20 @@ package com.vandorlabs.screen;
 
 public final class VehicleStatusLayoutTest {
     public static void main(String[] args) {
+        for (boolean split : new boolean[]{false,true}) {
+            java.util.List<VehicleInstrument> choices = new java.util.ArrayList<>();
+            com.vandorlabs.ui.ScreenEditorDialog.vehicleChoices(split,(instrument,label)->{
+                need(label.equals(instrument.label+(split?" (Half)":"")), "cockpit picker label matches bank");
+                need(VehicleInstrument.forChoice(instrument.choice)==instrument, "instrument has its own stable choice");
+                choices.add(instrument);
+                for (boolean touch : new boolean[]{false,true}) {
+                    int expected = instrument==VehicleInstrument.STATUS||instrument==VehicleInstrument.AUTOPILOT
+                            ? (touch||split?64:128) : 51;
+                    need(instrument.cockpitHeight(split,touch,51)==expected, "instrument render and hit grid");
+                }
+            });
+            need(choices.equals(java.util.Arrays.asList(VehicleInstrument.values())), "complete cockpit picker in authored order");
+        }
         for (int height : new int[]{64, 128}) {
             VehicleStatusLayout layout = VehicleStatusLayout.forHeight(height);
             for (int mode = 0; mode < VehicleStatusLayout.MODE_COUNT; mode++) {

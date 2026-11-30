@@ -60,21 +60,25 @@ public final class NativeScreenRowsRenderer implements NativeScreenSurfaceConsum
     }
     public void emitCockpit(NativeYokeGeometry.Face face,NativeScreenControls controls,PoseStack poses,
                             MultiBufferSource buffers,int packedLight,long controlTime,int clip){
-        var right=face.right();
-        var down=face.down();
-        var normal=face.normal();
-        var origin=face.topLeft();
         int height=face.height();
-        ui.zero().m00((float)(right.x/128)).m01((float)(right.y/128)).m02((float)(right.z/128))
-            .m10((float)(down.x/height)).m11((float)(down.y/height)).m12((float)(down.z/height))
-            .m20((float)(normal.x/16)).m21((float)(normal.y/16)).m22((float)(normal.z/16))
-            .m30((float)origin.x).m31((float)origin.y).m32((float)origin.z).m33(1);
-        matrix.set(poses.last().pose()).mul(ui);
+        cockpitMatrix(face,height,poses,ui,matrix);
         var glyphs=text(controls,-height,controlTime,clip);
         clipY=clip;
         solid=NativeOverlayCanvas.solid(buffers);
         try{ScreenControlOverlay.emitCockpit(controls,height,controlTime,rectangles);}finally{solid=null;clipY=Integer.MAX_VALUE;}
         NativeOverlayCanvas.draw(glyphs.mesh,matrix,buffers,packedLight);
+    }
+
+    static Matrix4f cockpitMatrix(NativeYokeGeometry.Face face,int height,PoseStack poses,Matrix4f ui,Matrix4f matrix){
+        var right=face.right();
+        var down=face.down();
+        var normal=face.normal();
+        var origin=face.topLeft();
+        ui.zero().m00((float)(right.x/128)).m01((float)(right.y/128)).m02((float)(right.z/128))
+            .m10((float)(down.x/height)).m11((float)(down.y/height)).m12((float)(down.z/height))
+            .m20((float)(normal.x/16)).m21((float)(normal.y/16)).m22((float)(normal.z/16))
+            .m30((float)origin.x).m31((float)origin.y).m32((float)origin.z).m33(1);
+        return matrix.set(poses.last().pose()).mul(ui);
     }
 
     public long builds(){return builds;}public long retainedBytes(){return bytes+selectors.bytes();}

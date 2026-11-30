@@ -22,7 +22,8 @@ public final class TECockpit extends TileEntitySpecialRenderer<TileEntityCockpit
     private static final java.util.Map<CockpitData.Surface,PlaneCache> PLANES=new java.util.WeakHashMap<>();
     private static final class PlaneCache {
         final Vec3d[] corners=new Vec3d[4];final java.util.Map<Integer,FloatBuffer> matrices=new java.util.HashMap<>();
-        PlaneCache(CockpitData.Surface plane){for(int i=0;i<4;i++)corners[i]=plane.point(UV_CORNERS[i][0],UV_CORNERS[i][1]);}
+        final int authoredHeight;
+        PlaneCache(CockpitData.Surface plane){authoredHeight=new com.vandorlabs.cockpit.CockpitScreenLayout(plane,0).height;for(int i=0;i<4;i++)corners[i]=plane.point(UV_CORNERS[i][0],UV_CORNERS[i][1]);}
     }
     private static FloatBuffer matrix(CockpitData.Surface plane,int width,int height){
         PlaneCache cache=PLANES.computeIfAbsent(plane,PlaneCache::new);int key=width*65536+height;
@@ -82,12 +83,11 @@ public final class TECockpit extends TileEntitySpecialRenderer<TileEntityCockpit
             GlStateManager.translate(0,lift,slide);
             if(choice==com.vandorlabs.tiles.TileEntityAnimatedScreenSelector.REDSTONE_SURFACE)rows(tile,plane,screen,bottom);
             VehicleInstrument instrument=VehicleInstrument.forChoice(choice);
-            if(instrument!=null)vehicle(tile,plane,instrument,screen.split);
+            if(instrument!=null)vehicle(tile,plane,instrument,screen.split,cache.authoredHeight);
         }finally{GlStateManager.popMatrix();}
     }
-    private static void vehicle(TileEntityCockpit tile,CockpitData.Surface plane,VehicleInstrument instrument,boolean split){
-        int height=VehicleInstrument.interactive(instrument.choice)?(split||"touch".equals(plane.role)?64:128)
-                :new com.vandorlabs.cockpit.CockpitScreenLayout(plane,0).height;
+    private static void vehicle(TileEntityCockpit tile,CockpitData.Surface plane,VehicleInstrument instrument,boolean split,int authoredHeight){
+        int height=instrument.cockpitHeight(split,"touch".equals(plane.role),authoredHeight);
         FloatBuffer matrix=matrix(plane,128,height);
         GlStateManager.pushMatrix();GlStateManager.multMatrix(matrix);
         RedstoneScreenRenderer.drawVehicleSelection(instrument,tile.getWorld(),tile.getPos(),height);

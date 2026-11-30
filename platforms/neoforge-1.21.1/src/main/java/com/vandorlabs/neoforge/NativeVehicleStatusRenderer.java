@@ -137,10 +137,26 @@ public final class NativeVehicleStatusRenderer {
         return labels;
     }
 
-    void renderGlass(net.minecraft.world.level.block.entity.BlockEntity owner,NativeReservesRenderer resources,
-                     NativeGroundVehicle craft,Matrix4fc surface,MultiBufferSource buffers,float opacity) {
-        if(craft!=null){draw(carried(craft),128,surface,buffers,opacity);return;}
-        renderParked(owner, resources, 128, surface, buffers, opacity);
+    void drawInstrument(VehicleInstrument instrument, int height, net.minecraft.world.level.block.entity.BlockEntity owner,
+                        NativeGroundVehicle craft, Matrix4fc surface, MultiBufferSource buffers, float opacity,
+                        boolean front, boolean diagonal) {
+        if (instruments == null) {
+            var font = Minecraft.getInstance().font;
+            instruments = new NativeFlightInstrumentRenderer(font);
+            reserves = new NativeReservesRenderer(font);
+            speedAutopilot = new NativeSpeedAutopilotRenderer(font);
+        }
+        switch (instrument) {
+            case STATUS -> {
+                if (craft == null) renderParked(owner, reserves, height, surface, buffers, opacity);
+                else draw(carried(craft), height, surface, buffers, opacity);
+            }
+            case AUTOPILOT -> speedAutopilot.draw(craft, height, surface, buffers, opacity);
+            case RESERVES -> reserves.draw(craft == null ? reserves.parked(owner) : reserves.carried(craft),
+                    height, surface, buffers, opacity);
+            default -> instruments.draw(instrument, height, surface, buffers, craft, owner.getBlockPos(),
+                    opacity, front, diagonal, false);
+        }
     }
 
     void renderParked(net.minecraft.world.level.block.entity.BlockEntity owner, NativeReservesRenderer resources,

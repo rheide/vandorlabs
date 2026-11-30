@@ -102,7 +102,15 @@ class NativeAdvancedChairBlock extends NativeSeatBlock {
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state,
                             net.minecraft.world.entity.LivingEntity actor, ItemStack stack) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof NativeChairEntity owner) owner.placed();
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof NativeChairEntity owner) {
+            owner.placed();
+            if (owner.kind() == NativeSeatKind.COCKPIT && !stack.has(net.minecraft.core.component.DataComponents.CUSTOM_DATA)
+                    && !stack.has(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA)) {
+                owner.cockpitTouch().configure(NativeCockpitTouch.CENTER, new NativeCockpitSurfaceEdit(
+                    NativeCockpitSurfaceEdit.choice(com.vandorlabs.screen.VehicleInstrument.STATUS),
+                    2, 1, 0, com.vandorlabs.redstone.ChannelList.EMPTY));
+            }
+        }
     }
 
     @Override

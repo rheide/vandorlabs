@@ -162,14 +162,22 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
 
     private void buildArtwork(boolean center) {
         var current = surfaces[slot];
-        picker = pickers.computeIfAbsent(slot, ignored -> new NativeMaterialPicker(current.artwork(),
+        boolean split = NativeCockpitTouch.monitorSplit(splits, slot);
+        // A monitor's top slot serves both a full face and a split face, with different labels.
+        int pickerKey = split ? 200 + slot : slot;
+        picker = pickers.computeIfAbsent(pickerKey, ignored -> {
+            var materials = new NativeMaterialPicker(current.artwork(),
             choice -> NativeScreenPickerPolicy.selectable(choice, !menu.cockpitTouch().monitor(slot)), this::artwork)
             .specialMaterial(NativeCockpitSurfaceEdit.ORIGINAL, "Original artwork", "Screens", "vandorlabs:models/cockpits/blank")
             .specialMaterial(NativeCockpitSurfaceEdit.BLACK, "Black", "Screens", "minecraft:block/black_concrete")
-            .specialMaterial(NativeCockpitSurfaceEdit.REDSTONE, "Redstone controls", "Screens", "minecraft:block/redstone_block"));
+            .specialMaterial(NativeCockpitSurfaceEdit.REDSTONE, "Redstone controls", "Screens", "minecraft:block/redstone_block");
+            com.vandorlabs.ui.ScreenEditorDialog.vehicleChoices(split,(instrument,label)->
+                materials.textChoice(NativeCockpitSurfaceEdit.choice(instrument),label,
+                    com.vandorlabs.ui.ScreenEditorDialog.INSTRUMENT_FOLDER,11,0xFFD8D8D8));
+            return materials;
+        });
         int displayed = current.artwork()==NativeCockpitSurfaceEdit.ORIGINAL?menu.cockpitTouch().originalArtwork(slot):current.artwork();
         picker.select(displayed<0?current.artwork():displayed, false);
-        boolean split = NativeCockpitTouch.monitorSplit(splits, slot);
         for (var option : layout.artwork(menu.cockpitTouch().monitor(slot), split,
                 slot >= NativeCockpitTouch.AUTHORED_SURFACES, current.playback() == 2, SPEED[current.speed()]).controls())
             if (option.kind == DialogControl.Kind.PICKER) layoutPicker(option, center);

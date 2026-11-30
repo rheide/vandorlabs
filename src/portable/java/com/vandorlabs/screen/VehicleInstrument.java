@@ -24,7 +24,15 @@ public enum VehicleInstrument {
     public boolean isHud() { return this == HUD || this == HUD_LARGE; }
 
 
-    private static final VehicleInstrument[] CHOICES = values();
+    public static final java.util.List<VehicleInstrument> CHOICES =
+            java.util.Collections.unmodifiableList(java.util.Arrays.asList(values()));
+
+    public String pickerLabel(boolean half) { return half ? label + " (Half)" : label; }
+
+    /** Interactive faces use the same pixel grid for drawing and hit testing. */
+    public int cockpitHeight(boolean split, boolean touch, int authoredHeight) {
+        return interactive(choice) ? (split || touch ? 64 : 128) : authoredHeight;
+    }
     public final int choice;
     public final String label;
 

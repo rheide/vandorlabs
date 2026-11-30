@@ -27,7 +27,7 @@ final class HousingTextureList {
         vehicleAction=action;vehicleOpen=VehicleInstrument.includes(selected);setSelected(selected());return this;
     }
     HousingTextureList vehicleHalf(java.util.function.IntConsumer action){vehicleHalf=true;return vehicle(action);}
-    private String vehicleLabel(VehicleInstrument instrument){return vehicleHalf?com.vandorlabs.ui.ScreenEditorDialog.halfInstrument(instrument):instrument.label;}
+    private String vehicleLabel(VehicleInstrument instrument){return instrument.pickerLabel(vehicleHalf);}
     private Runnable redstoneAction;
     private boolean redstoneHalf;
     HousingTextureList redstone(Runnable action){redstoneAction=action;setSelected(selected());return this;}
@@ -237,9 +237,9 @@ final class HousingTextureList {
         if(redstoneAction!=null)rows.add(REDSTONE_ROW);
         if(vehicleAction!=null){
             rows.add(VEHICLE_ROW);
-            for(VehicleInstrument instrument:VehicleInstrument.values()){
-                if(query.isEmpty()?vehicleOpen:TextureListLayout.matches(query,vehicleLabel(instrument),"Vehicle Status",""))rows.add(instrument.choice);
-            }
+            com.vandorlabs.ui.ScreenEditorDialog.vehicleChoices(vehicleHalf,(instrument,label)->{
+                if(query.isEmpty()?vehicleOpen:TextureListLayout.matches(query,label,com.vandorlabs.ui.ScreenEditorDialog.INSTRUMENT_FOLDER,""))rows.add(instrument.choice);
+            });
         }
         if(chipAction!=null)rows.add(CHIP_ROW);
         if(navigationAction!=null)rows.add(NAVIGATION_ROW);
@@ -349,7 +349,7 @@ final class HousingTextureList {
             if(choice==selected || hover)Gui.drawRect(x,yy,x+width,yy+ROW_HEIGHT,choice==selected?0xFF2A4A6A:0xFF1A1A20);
             if(choice==NAVIGATION_ROW){font.drawStringWithShadow("Navigation",x+3,yy+7,choice==selected?0xFFFFE08A:0xFFABCFE8);}
             else if(choice==CHIP_ROW){font.drawStringWithShadow("Chip",x+3,yy+7,choice==selected?0xFFFFE08A:0xFFABCFE8);}
-            else if(choice==VEHICLE_ROW){font.drawStringWithShadow((vehicleOpen||!query.isEmpty()?"- ":"+ ")+"Vehicle Status",x+3,yy+7,0xFFABCFE8);}
+            else if(choice==VEHICLE_ROW){font.drawStringWithShadow((vehicleOpen||!query.isEmpty()?"- ":"+ ")+com.vandorlabs.ui.ScreenEditorDialog.INSTRUMENT_FOLDER,x+3,yy+7,0xFFABCFE8);}
             else if(VehicleInstrument.includes(choice)){
                 font.drawStringWithShadow(vehicleLabel(VehicleInstrument.forChoice(choice)),x+11,yy+7,choice==selected?0xFFFFE08A:0xFFD8D8D8);
             }

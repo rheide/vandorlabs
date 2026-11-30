@@ -232,8 +232,8 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
    var materials=new NativeMaterialPicker(selected,NativeScreenPickerPolicy::split,choice->chooseSplit(bottom,choice)).sampling(false);
    if(NativeScreenSplitRows.supports(family,arm!=null&&arm.pose().half)){
     materials.textAction(FrameSettings.SPLIT_REDSTONE,ScreenEditorDialog.SPLIT_REDSTONE_LABEL,0xFFABCFE8);
-    for(var instrument:com.vandorlabs.screen.VehicleInstrument.values())
-     materials.textChoice(instrument.choice,ScreenEditorDialog.halfInstrument(instrument),ScreenEditorDialog.INSTRUMENT_FOLDER,11,0xFFD8D8D8);
+    ScreenEditorDialog.vehicleChoices(true,(instrument,label)->
+     materials.textChoice(instrument.choice,label,ScreenEditorDialog.INSTRUMENT_FOLDER,11,0xFFD8D8D8));
    }
    return materials;
   });

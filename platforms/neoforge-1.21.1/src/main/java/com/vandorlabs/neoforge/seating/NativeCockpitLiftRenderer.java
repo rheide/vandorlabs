@@ -41,11 +41,14 @@ public final class NativeCockpitLiftRenderer implements BlockEntityRenderer<Nati
 
     private static final int FULL_LIGHT=0x00F000F0;
     private final NativeScreenRowsRenderer touch;
+    private final NativeVehicleStatusRenderer instruments;
+    private final org.joml.Matrix4f ui = new org.joml.Matrix4f(), surfaceMatrix = new org.joml.Matrix4f();
     private record LiveRows(NativeScreenControls original, int packed, NativeScreenControls shown) {}
     private final Map<NativeChairEntity, LiveRows[]> carriedRows = new WeakHashMap<>();
     private final Map<Integer,NativeMaterialPlayback.Material> artwork=new java.util.LinkedHashMap<>(32,.75F,true);
     NativeCockpitLiftRenderer(BlockEntityRendererProvider.Context context) {
         touch=new NativeScreenRowsRenderer(context.getFont());
+        instruments=new NativeVehicleStatusRenderer(context.getFont());
         NativeChairEntity.bindLiftClientClock(()->clock);
     }
 
@@ -138,7 +141,12 @@ public final class NativeCockpitLiftRenderer implements BlockEntityRenderer<Nati
             if(settings.artwork()==NativeCockpitSurfaceEdit.REDSTONE)
                 touch.emitCockpit(face,rows(tile,panel.visibleControls(slot),craft,local,slot),stack,buffers,
                         FULL_LIGHT,tile.getLevel().getGameTime(),pixels);
-            else{
+            else if(settings.instrument()!=null){
+                var instrument=settings.instrument();
+                int height=instrument.cockpitHeight(panel.splitsSurface(slot),!panel.monitor(slot),face.height());
+                NativeScreenRowsRenderer.cockpitMatrix(face,height,stack,ui,surfaceMatrix);
+                instruments.drawInstrument(instrument,height,tile,craft,surfaceMatrix,buffers,1,false,false);
+            }else{
                 int choice=settings.artwork()==NativeCockpitSurfaceEdit.ORIGINAL?panel.originalArtwork(slot):settings.artwork();
                 if(choice>=0)artwork(choice,settings,face,pixels,stack,buffers,overlay);
             }
