@@ -11,12 +11,27 @@ import net.minecraft.world.item.component.CustomData;
 public final class NativeChipJournal {
     private NativeChipJournal(){}
     private static CompoundTag data(ItemStack stack){
-        var root=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
+        var root=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
         return root.contains("ChipType")?root:root.getCompound(NativeCredentialItems.LEGACY_KEY).getCompound("tag");
     }
     public static boolean journal(ItemStack stack){return !stack.isEmpty()&&stack.is(NativeCredentialItems.DATA_CHIP.get())&&"journal".equals(data(stack).getString("ChipType"));}
     /** Exact current/imported type precedence; used only to refuse unavailable mutation paths. */
     public static boolean vehicle(ItemStack stack){return !stack.isEmpty()&&stack.is(NativeCredentialItems.DATA_CHIP.get())&&"vehicle".equals(data(stack).getString("ChipType"));}
+    public static String vehicleName(ItemStack stack) {
+        return vehicle(stack) ? JournalText.bounded(data(stack).getString("VehicleName"),40) : null;
+    }
+    public static com.vandorlabs.vehicle.VehiclePreviewShape vehiclePreview(ItemStack stack) {
+        if (!vehicle(stack)) return null;
+        int[] words = data(stack).getIntArray("VehicleShape");
+        return words.length == com.vandorlabs.vehicle.VehiclePreviewShape.WORDS
+                ? new com.vandorlabs.vehicle.VehiclePreviewShape(words) : null;
+    }
+    public static void writeBlankVehicle(ItemStack stack) {
+        write(stack,false,"",new String[0]);
+        var tag = stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();
+        tag.putString("ChipType","vehicle");
+        stack.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));
+    }
     public static boolean master(ItemStack stack){return NativeCredentialItems.accepts(stack,true)&&NativeCredentialItems.company(stack)>0&&!journal(stack)&&!"vehicle".equals(data(stack).getString("ChipType"))&&!"navigation".equals(data(stack).getString("ChipType"))&&!"catalog".equals(data(stack).getString("ChipType"));}
     public static JournalText view(ItemStack stack){
         return viewText(textData(stack));
