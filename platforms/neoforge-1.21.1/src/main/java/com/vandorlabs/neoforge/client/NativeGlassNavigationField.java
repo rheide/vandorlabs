@@ -4,6 +4,7 @@ import com.vandorlabs.neoforge.glass.GlassNavigationChannelsPayload;
 import com.vandorlabs.neoforge.glass.NativeGlassNavigation;
 import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.ui.ProgrammableDialogLayout;
+import com.vandorlabs.ui.GlassNavigationDialog;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -12,7 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 final class NativeGlassNavigationField {
-    private static final Component LABEL = Component.literal("Redstone channels");
+    private static final Component LABEL = Component.literal(GlassNavigationDialog.LABEL);
     private final BlockPos pos;
     private final int window;
     private String text;
@@ -28,8 +29,8 @@ final class NativeGlassNavigationField {
     }
 
     EditBox create(Font font, ProgrammableDialogLayout panel) {
-        var field = new EditBox(font, panel.listX, panel.doneY + 1, panel.listWidth, 18, LABEL);
-        field.setMaxLength(ChannelList.MAX_TEXT_LENGTH);
+        var field = NativeDialogWidgets.field(GlassNavigationDialog.field(panel), font, ChannelList.MAX_TEXT_LENGTH);
+        field.setMessage(LABEL);
         field.setValue(text);
         field.setTextColor(ChannelList.parse(text) == null ? 0xff7777 : 0xffffff);
         field.setResponder(value -> {
@@ -42,6 +43,7 @@ final class NativeGlassNavigationField {
     }
 
     void label(GuiGraphics graphics, Font font, ProgrammableDialogLayout panel) {
-        graphics.drawString(font, LABEL, panel.listX, panel.doneY - 10, 0xBBBBBB, false);
+        var field = GlassNavigationDialog.field(panel);
+        graphics.drawString(font, LABEL, field.x, field.y - 12, 0xFFFFFF, false);
     }
 }

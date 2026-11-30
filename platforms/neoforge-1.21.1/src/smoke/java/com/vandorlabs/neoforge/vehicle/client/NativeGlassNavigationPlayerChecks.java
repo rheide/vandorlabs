@@ -178,8 +178,13 @@ public final class NativeGlassNavigationPlayerChecks {
 
     private static boolean channels(Minecraft mc) {
         if (!(mc.screen instanceof AbstractContainerScreen<?> screen)) return false;
+        var tab = screen.children().stream()
+                .filter(child -> child instanceof net.minecraft.client.gui.components.Button button
+                        && button.getMessage().getString().equals("Navigation"))
+                .map(net.minecraft.client.gui.components.Button.class::cast).findFirst().orElseThrow();
+        if (!screen.mouseClicked(tab.getX() + 2, tab.getY() + 2, 0)) return false;
         var field = screen.children().stream().filter(child -> child instanceof EditBox box
-                && box.getMessage().getString().equals("Redstone channels")).map(EditBox.class::cast).findFirst().orElseThrow();
+                && box.getMessage().getString().equals(com.vandorlabs.ui.GlassNavigationDialog.LABEL)).map(EditBox.class::cast).findFirst().orElseThrow();
         field.setValue("71");
         return true;
     }

@@ -50,16 +50,14 @@ public final class GuiProgrammableGlass extends GuiMaterialPicker {
         if(!state.framePage()){
             for(GlassDialog.Control control:GlassDialog.body(shared,state))addControl(control);
             if(diagonalCorner()){
-                // Size and slope, as on diagonal glass; TextureJoinPane spaces the column below.
-                buttonList.add(new GuiButton(CORNER_SIZE,shared.controlsX,shared.top+126,154,20,com.vandorlabs.render.DiagonalCornerRules.sizeLabel(cornerSize)));
-                buttonList.add(new GuiButton(CORNER_SLOPE,shared.controlsX,shared.top+150,154,20,slopeLabel()));
+                for(GlassDialog.Control control:GlassDialog.corner(shared,cornerSize,cornerInverted,cornerFar))addControl(control);
             }
             if(GlassPlaybackPane.available(state.material))GlassPlaybackPane.init(layout,tile.glassPlayback,buttonList,130);
         }else{if(framePane==null)framePane=new FrameAppearancePane(this,tile,()->{state=state.withFramed(!tile.isFramed());send();},()->tile.isFramed());framePane.initGlassFace(state.page-1,54,buttonList);}
         addControl(GlassDialog.done(shared,"Done"));
         if(!state.framePage())TextureJoinPane.install(buttonList,tile,shared.controlsX,shared.top+54,154,shared.doneY);
     }
-    static final int CORNER_SIZE=270,CORNER_SLOPE=271;
+    static final int CORNER_SIZE=GlassDialog.CORNER_SIZE,CORNER_SLOPE=GlassDialog.CORNER_SLOPE;
     private int cornerSize;private boolean cornerInverted,cornerFar;
     private boolean diagonalCorner(){
         net.minecraft.block.state.IBlockState placed=tile.getWorld().getBlockState(tile.getPos());
@@ -70,7 +68,7 @@ public final class GuiProgrammableGlass extends GuiMaterialPicker {
         net.minecraft.block.state.IBlockState placed=tile.getWorld().getBlockState(tile.getPos());
         int meta=placed.getBlock().getMetaFromState(placed);cornerSize=tile.getCornerMode();cornerInverted=(meta&4)!=0;cornerFar=(meta&8)!=0;
     }
-    private String slopeLabel(){return com.vandorlabs.render.DiagonalCornerRules.slopeLabel(cornerSize,cornerInverted,cornerFar);}
+
     private boolean cornerAction(GuiButton button){
         if(button.id!=CORNER_SIZE&&button.id!=CORNER_SLOPE)return false;
         if(button.id==CORNER_SIZE)cornerSize=com.vandorlabs.render.DiagonalCornerRules.nextSize(cornerSize,GuiOptionCycle.direction());
@@ -78,7 +76,7 @@ public final class GuiProgrammableGlass extends GuiMaterialPicker {
         PacketHandler.INSTANCE.sendToServer(new com.vandorlabs.network.MessageCornerGlassGeometry(tile.getPos(),cornerSize,cornerInverted,cornerFar));
         initGui();return true;
     }
-    private void addControl(GlassDialog.Control control){GuiButton button=control.tab?new DialogTabButton(control.id,control.x,control.y,control.width,control.height,control.label):new GuiButton(control.id,control.x,control.y,control.width,control.height,control.label);button.enabled=control.enabled;button.visible=control.visible;buttonList.add(button);}
+    private void addControl(GlassDialog.Control control){GuiButton button=ForgeDialogWidgets.button(control);button.visible=control.visible;buttonList.add(button);}
     void chooseDisplay(int choice){
         tile.setVehicleDisplay(choice);
         PacketHandler.INSTANCE.sendToServer(new com.vandorlabs.network.MessageGlassVehicleDisplay(tile.getPos(),choice));initGui();

@@ -7,6 +7,7 @@ import java.util.*;
 /** Current glass editor rows and immediate scalar choices; frame and playback panes remain host-owned. */
 public final class GlassDialog {
     public static final int DONE=2,JOIN=3,TINT=4,FRAMED=5,TEXTURE_LAYOUT=6,FIRST_PAGE=196,PAGE_COUNT=4;
+    public static final int CORNER_SIZE=270, CORNER_SLOPE=271;
     public static final String TITLE="Programmable Glass";
     private static final String[] PAGES={"Glass","Front","Interior","Exterior"};
     private GlassDialog(){}
@@ -42,6 +43,11 @@ public final class GlassDialog {
         rows.add(new Control(FRAMED,p.controlsX,p.top+102,154,20,state.framed?"Framed":"Bare",false,true,false));
         if(state.material>=0)rows.add(new Control(TEXTURE_LAYOUT,p.controlsX,p.top+102,154,20,"Texture: "+TextureLayoutMode.label(state.layout),false,true,true));
         return Collections.unmodifiableList(rows);
+    }
+    public static List<Control> corner(ProgrammableDialogLayout p,int size,boolean inverted,boolean far) {
+        return Arrays.asList(
+                new Control(CORNER_SIZE,p.controlsX,p.top+126,154,20,com.vandorlabs.render.DiagonalCornerRules.sizeLabel(size),false,true,true),
+                new Control(CORNER_SLOPE,p.controlsX,p.top+150,154,20,com.vandorlabs.render.DiagonalCornerRules.slopeLabel(size,inverted,far),false,true,true));
     }
     public static Control done(ProgrammableDialogLayout p,String label){return new Control(DONE,p.controlsX,p.doneY,154,20,label,false,true,true);}
     public static int listY(ProgrammableDialogLayout p){return p.top+54;}
