@@ -263,12 +263,14 @@ public final class NativeStationarySplitPlayerChecks {
                 case 14 -> {
                     if(menuShot!=null||!(game.screen instanceof NativeScreenScreen editor))return;
                     configure(editor);
+                    revealPick(editor);
                     menuShot="split-display-bottom-editor.png";
                     next(15);
                 }
                 case 15 -> {
                     if(menuShot!=null||!(game.screen instanceof NativeScreenScreen editor))return;
                     splitSide(editor,ScreenEditorDialog.SPLIT_TOP);
+                    revealPick(editor);
                     menuShot="split-display-top-editor.png";
                     next(16);
                 }
@@ -325,6 +327,11 @@ public final class NativeStationarySplitPlayerChecks {
         }
         private static void splitSide(NativeScreenScreen editor,int half){
             if(editor.button(half).active)click(editor,half);
+        }
+        private static void revealPick(NativeScreenScreen editor){
+            var picker=editor.activePicker();
+            picker.searchField().setValue("");
+            picker.select(picker.selected(),true);
         }
 
         private static void pickRows(NativeScreenScreen editor,int half){

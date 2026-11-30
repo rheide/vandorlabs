@@ -305,9 +305,9 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
   return pickers.computeIfAbsent(bottom?311:310,key->{
    var materials=new NativeMaterialPicker(selected,NativeScreenPickerPolicy::split,choice->chooseSplit(bottom,choice)).sampling(false);
    if(NativeScreenSplitRows.supports(family,arm!=null&&arm.pose().half)){
-    materials.specialMaterial(FrameSettings.SPLIT_REDSTONE,"Redstone (Half)","Screens","minecraft:block/redstone_block");
+    materials.textAction(FrameSettings.SPLIT_REDSTONE,ScreenEditorDialog.SPLIT_REDSTONE_LABEL,0xFFABCFE8);
     for(var instrument:com.vandorlabs.screen.VehicleInstrument.values())
-     materials.specialMaterial(instrument.choice,instrument.label+" (Half)","Vehicle Status","vandorlabs:blocks/core_flat");
+     materials.textChoice(instrument.choice,ScreenEditorDialog.halfInstrument(instrument),ScreenEditorDialog.INSTRUMENT_FOLDER,11,0xFFD8D8D8);
    }
    return materials;
   });

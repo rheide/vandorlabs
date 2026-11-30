@@ -27,7 +27,7 @@ final class HousingTextureList {
         vehicleAction=action;vehicleOpen=VehicleInstrument.includes(selected);setSelected(selected());return this;
     }
     HousingTextureList vehicleHalf(java.util.function.IntConsumer action){vehicleHalf=true;return vehicle(action);}
-    private String vehicleLabel(VehicleInstrument instrument){return vehicleHalf?instrument.label+" (Half)":instrument.label;}
+    private String vehicleLabel(VehicleInstrument instrument){return vehicleHalf?com.vandorlabs.ui.ScreenEditorDialog.halfInstrument(instrument):instrument.label;}
     private Runnable redstoneAction;
     private boolean redstoneHalf;
     HousingTextureList redstone(Runnable action){redstoneAction=action;setSelected(selected());return this;}
@@ -353,7 +353,7 @@ final class HousingTextureList {
             else if(VehicleInstrument.includes(choice)){
                 font.drawStringWithShadow(vehicleLabel(VehicleInstrument.forChoice(choice)),x+11,yy+7,choice==selected?0xFFFFE08A:0xFFD8D8D8);
             }
-            else if(choice==REDSTONE_ROW){font.drawStringWithShadow(redstoneHalf?"Redstone (Half)...":"Redstone...",x+3,yy+7,choice==selected?0xFFFFE08A:0xFFABCFE8);}
+            else if(choice==REDSTONE_ROW){font.drawStringWithShadow(redstoneHalf?com.vandorlabs.ui.ScreenEditorDialog.SPLIT_REDSTONE_LABEL:"Redstone...",x+3,yy+7,choice==selected?0xFFFFE08A:0xFFABCFE8);}
             else if(choice==CUSTOM_ROW){
                 if(custom>=0) {
                     if(!com.vandorlabs.tiles.CustomBlockMaterials.isCustom(custom))drawThumbnail(mc.getTextureMapBlocks().getAtlasSprite(ScreenHousingTextures.fullTexture(custom)),yy);

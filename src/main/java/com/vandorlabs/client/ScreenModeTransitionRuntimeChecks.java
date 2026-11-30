@@ -116,10 +116,19 @@ public final class ScreenModeTransitionRuntimeChecks {
             TileEntityAnimatedScreenSelector client=(TileEntityAnimatedScreenSelector)mc.world.getTileEntity(POS);
             require(client.hasVehicleStatus(slot())&&!client.hasRedstoneScreen(slot()),"client receives exclusive Status mode after reverse transition");
             if(scenario==0){
+                button(mc.currentScreen,197);
+                captureEditor(mc,output,"split-frame-editor.png");
+                button(mc.currentScreen,90);
                 button(mc.currentScreen,3007);
                 FrameAppearancePane pane=(FrameAppearancePane)field(mc.currentScreen,"framePane");
+                choose(mc.currentScreen,pane.picker(),VehicleInstrument.RESERVES.choice);
+                captureEditor(mc,output,"split-display-top-editor.png");
+                pane=(FrameAppearancePane)field(mc.currentScreen,"framePane");
                 choose(mc.currentScreen,pane.picker(),VehicleInstrument.STATUS.choice);
                 button(mc.currentScreen,3006);
+                choose(mc.currentScreen,pane.picker(),VehicleInstrument.COMPASS.choice);
+                captureEditor(mc,output,"split-display-bottom-editor.png");
+                pane=(FrameAppearancePane)field(mc.currentScreen,"framePane");
                 choose(mc.currentScreen,pane.picker(),VehicleInstrument.STATUS.choice);
                 next();return false;
             }
@@ -172,6 +181,13 @@ public final class ScreenModeTransitionRuntimeChecks {
     private static int splitParkHit(TileEntityAnimatedScreenSelector tile,double y){
         return RedstoneScreenInteractions.statusAction(tile.getWorld().getBlockState(tile.getPos()),tile,0,
                 new net.minecraft.util.math.Vec3d(.74,y,-1),new net.minecraft.util.math.Vec3d(.74,y,.1));
+    }
+    private static void captureEditor(Minecraft mc,File output,String name)throws Exception{
+        GuiScreen gui=mc.currentScreen;
+        int width=gui.width,height=gui.height;
+        gui.setWorldAndResolution(mc,427,240);
+        try{javax.imageio.ImageIO.write(DialogRenderCapture.image(mc,gui,427,240),"png",new File(output,name));}
+        finally{gui.setWorldAndResolution(mc,width,height);}
     }
     private static boolean advance(Minecraft mc,File output)throws Exception{
             if(++scenario==blocks.size()){

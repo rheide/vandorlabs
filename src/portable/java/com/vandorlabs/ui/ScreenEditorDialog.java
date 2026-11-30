@@ -1,6 +1,7 @@
 package com.vandorlabs.ui;
 
 import com.vandorlabs.persistence.FrameSettings;
+import com.vandorlabs.screen.VehicleInstrument;
 import static com.vandorlabs.ui.DialogControl.Kind.*;
 
 /** Artwork and playback controls used by both screen editors. Labels come from the caller's locale. */
@@ -8,6 +9,8 @@ public final class ScreenEditorDialog {
     public static final int PLAYBACK_LABEL=4001,SPEED_LABEL=4002,DONE=20;
     public static final int FRAME_TEXTURE=3003,DISPLAY_TEXTURE=3004,SPLIT_TOP=3005,SPLIT_BOTTOM=3006,
         SPLIT_DISPLAY=3007,FRAME_FRONT=3008,FRAME_PICKER=3010,SPLIT_PICKER=3011;
+    public static final String SPLIT_REDSTONE_LABEL="Redstone (Half)...",INSTRUMENT_FOLDER="Vehicle Status";
+    public static String halfInstrument(VehicleInstrument instrument){return instrument.label+" (Half)";}
     private static final String[] KEYS={"off","static","animated","slow","normal","fast","display","speed"};
     private static final String[] ENGLISH={"Off","Static","Animated","Slow","Normal","Fast","Displays","Speed"};
     public static String fallback(String key){
