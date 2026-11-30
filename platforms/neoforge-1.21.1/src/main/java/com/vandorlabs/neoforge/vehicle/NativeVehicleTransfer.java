@@ -94,7 +94,7 @@ public final class NativeVehicleTransfer {
                                       int mode, boolean boarding) {
         var world = player.serverLevel();
         if (!NativeConfigurationAccess.canEditDialog(player,cockpit)
-                || cockpit.kind()!=com.vandorlabs.neoforge.seating.NativeSeatKind.COCKPIT
+                || cockpit.cockpitTouch()==null
                 || mode<0||mode>2||boarding&&!cockpit.cockpitPilot().taxi()) return false;
         if (mode==0) {
             player.displayClientMessage(Component.literal("The cockpit is already parked."),true);

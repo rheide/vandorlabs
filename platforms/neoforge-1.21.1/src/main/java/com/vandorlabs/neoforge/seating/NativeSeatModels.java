@@ -94,7 +94,7 @@ public final class NativeSeatModels {
         Selected select(Key key,BakedModel transforms){var found=selected.getIfPresent(key);if(found!=null)return found;var result=new Selected(key,Objects.requireNonNull(bodies.get(body(key))),transforms,bodies);if(key.item)itemBuilds++;if(result.bytes<=16*1024*1024)selected.put(key,result);return result;}
     }
     private static int casing(net.minecraft.world.level.block.entity.BlockEntity tile) {
-        return tile instanceof NativeChairEntity chair && chair.kind() == NativeSeatKind.COCKPIT ? chair.cockpitOptions().casing() : -1;
+        return tile instanceof NativeChairEntity chair&&chair.cockpitTouch()!=null?chair.cockpitOptions().casing():-1;
     }
     private static int configuredCasing(net.minecraft.nbt.CompoundTag tag) {
         int value=tag.getInt(NativeCockpitOptions.CASING);

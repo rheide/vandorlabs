@@ -4,7 +4,6 @@ import com.vandorlabs.neoforge.redstone.NativeChannelLatch;
 import com.vandorlabs.neoforge.redstone.NativeRedstoneChannels;
 import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.persistence.SignalControlData;
-import com.vandorlabs.redstone.TransmissionSettings;
 import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.nbt.CompoundTag;
@@ -33,7 +32,7 @@ final class NativeChairArmrest implements NativeChannelLatch {
     ChannelList selectedChannels() { return channels; }
     @Override public ChannelList getRedstoneChannels() { return owner.controlTargets(channels); }
     @Override public ChannelList transmittedChannels() { return getRedstoneChannels(); }
-    @Override public int transmissionRange() { return owner.kind() == NativeSeatKind.COCKPIT ? owner.cockpitOptions().range() : TransmissionSettings.DEFAULT_RANGE; }
+    @Override public int transmissionRange() { return owner.cockpitOptions().range(); }
     @Override public boolean isChannelMemberActive() {
         return NativeChannelLatch.super.isChannelMemberActive() && !owner.inert() && !owner.heldForTransfer()
             && owner.armrestEnabled(this) && ((NativeSeatBlock) owner.getBlockState().getBlock()).complete(owner.getLevel(), owner.getBlockPos());

@@ -1,7 +1,7 @@
 package com.vandorlabs.neoforge.seating;
 
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
-import com.vandorlabs.neoforge.seating.client.NativeSeatScreen;
+import com.vandorlabs.neoforge.seating.client.NativeCockpitScreen;
 import java.nio.file.Files;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
@@ -64,31 +64,38 @@ public final class NativeAdvancedChairClientCheck {
                 stage++;
             }
             case 3 -> {
-                if (!(game.screen instanceof NativeSeatScreen screen)) return;
-                require(screen.getMenu().tile.getBlockPos().equals(ROOT), "side opens anchor's dedicated dialog");
-                var height = screen.option(11);
-                require(height != null && screen.mouseClicked(height.getX() + 8, height.getY() + 8, 1), "actual previous height input");
-                stage++;
+                if (!(game.screen instanceof NativeCockpitScreen editor)) return;
+                require(editor.getMenu().hostPos().equals(ROOT)&&editor.getMenu().cockpit()&&!editor.getMenu().programmableCockpit()
+                    &&editor.button(200)==null&&!editor.button(201).active,"side opens the shared cockpit editor on the single Touch surface");
+                screenshot="advanced-chair-touch-editor.png";
+                stage=31;
+            }
+            case 31 -> {
+                if(screenshot!=null||!(game.screen instanceof NativeCockpitScreen editor))return;
+                click(editor,204,0);
+                click(editor,12,1);
+                screenshot="advanced-chair-casing-editor.png";
+                stage=4;
             }
             case 4 -> {
-                if (owner == null || owner.pilotHeight() != 3 || !(game.screen instanceof NativeSeatScreen screen)) return;
-                var minimum=screen.armrestMinimum();
-                require(screen.mouseClicked(minimum.getX()+4,minimum.getY()+4,0),"configure the minimum at zero");
-                screen.mouseReleased(minimum.getX()+4,minimum.getY()+4,0);
-                screen.armrestChannelsField().setValue("8451,8452");
-                var apply=screen.armrestApply();
-                require(apply.active&&screen.mouseClicked(apply.getX()+4,apply.getY()+4,0),"actual armrest channels apply");
-                screenshot = "advanced-pilot-chair-height.png";
+                if (screenshot!=null||owner == null || owner.pilotHeight() != 3 || !(game.screen instanceof NativeCockpitScreen editor)) return;
+                click(editor,202,0);
+                editor.channelField().setValue("8451,8452");
+                for(int step=0;step<5;step++)click(editor,42,1);
+                screenshot="advanced-chair-left-armrest-editor.png";
                 stage++;
             }
             case 5 -> {
                 if (screenshot != null || owner==null || owner.armrestChannels(3).size()!=2||owner.armrestMin(3)!=0
-                    || !(game.screen instanceof NativeSeatScreen screen)) return;
-                var side=screen.option(12);
-                require(screen.mouseClicked(side.getX()+4,side.getY()+4,1),"cycle to the right armrest using previous");
-                screen.armrestChannelsField().setValue("8452");
-                var apply=screen.armrestApply();
-                require(screen.mouseClicked(apply.getX()+4,apply.getY()+4,0),"right armrest shares only one channel");
+                    || !(game.screen instanceof NativeCockpitScreen editor)) return;
+                click(editor,301,0);
+                editor.channelField().setValue("8452");
+                screenshot="advanced-chair-right-armrest-editor.png";
+                stage=32;
+            }
+            case 32 -> {
+                if(screenshot!=null||!(game.screen instanceof NativeCockpitScreen editor))return;
+                click(editor,201,0);
                 stage=30;
             }
             case 30 -> {
@@ -146,6 +153,27 @@ public final class NativeAdvancedChairClientCheck {
             }
             case 24 -> {
                 if(screenshot!=null)return;
+                var face=owner.cockpitTouch().surface(Direction.NORTH,0,0);
+                aimAt(game,Vec3.atLowerCornerOf(ROOT).add(face.topLeft()).add(face.right().scale(.45)).add(face.down().scale(.5)));
+                wait=ticks;
+                stage=33;
+            }
+            case 33 -> {
+                if(ticks<wait+8)return;
+                var eye=player.getEyePosition();
+                var end=eye.add(player.getViewVector(1).scale(player.blockInteractionRange()));
+                var hit=game.level.clip(new net.minecraft.world.level.ClipContext(eye,end,
+                    net.minecraft.world.level.ClipContext.Block.OUTLINE,net.minecraft.world.level.ClipContext.Fluid.NONE,player));
+                var input=owner.cockpitTouch().pick(hit.getBlockPos(),eye,end);
+                require(input!=null&&input.slot()==0&&input.row()==-1,"ordinary ray reaches the unassigned advanced touch surface");
+                game.gameMode.useItemOn(player,InteractionHand.MAIN_HAND,hit);
+                stage=34;
+            }
+            case 34 -> {
+                if(!(game.screen instanceof NativeCockpitScreen editor))return;
+                require(editor.getMenu().hostPos().equals(ROOT)&&!editor.button(201).active,
+                    "ordinary Touch click and Configurizer use the same editor on the same owner");
+                editor.onClose();
                 game.options.keyShift.setDown(true);
                 wait=ticks;
                 stage=9;
@@ -179,9 +207,17 @@ public final class NativeAdvancedChairClientCheck {
         }
     }
 
+    private static void click(NativeCockpitScreen editor,int id,int mouseButton){
+        var control=editor.button(id);
+        require(control!=null&&control.active&&editor.mouseClicked(control.getX()+4,control.getY()+4,mouseButton),
+            "actual shared advanced chair control "+id);
+    }
+
     private static void aimAtGrip(Minecraft game,NativeChairEntity owner,int index) {
         Vec3 pivot=NativeAdvancedChairGeometry.gripPivot(index,owner.armrestLevel(index));
-        Vec3 aim=Vec3.atLowerCornerOf(ROOT).add(pivot).add(0,.09,0);
+        aimAt(game,Vec3.atLowerCornerOf(ROOT).add(pivot).add(0,.09,0));
+    }
+    private static void aimAt(Minecraft game,Vec3 aim){
         Vec3 delta=aim.subtract(game.player.getEyePosition());
         float yaw=(float)Math.toDegrees(Math.atan2(-delta.x,delta.z));
         float pitch=(float)-Math.toDegrees(Math.atan2(delta.y,delta.horizontalDistance()));

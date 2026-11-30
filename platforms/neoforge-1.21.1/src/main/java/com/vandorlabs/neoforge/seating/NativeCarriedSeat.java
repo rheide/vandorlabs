@@ -131,10 +131,10 @@ public final class NativeCarriedSeat {
         }
         if (raw.contains(ChairSettings.PILOT_HEIGHT, Tag.TAG_INT)) out.putInt(ChairSettings.PILOT_HEIGHT, pilotHeight(raw));
         if(kind==NativeSeatKind.PILOT)return out;
+        int casing=raw.getInt(NativeCockpitOptions.CASING);
+        if(raw.contains(NativeCockpitOptions.CASING,Tag.TAG_INT)&&NativeCockpitOptions.validCasing(casing))
+            out.putInt(NativeCockpitOptions.CASING,casing);
         if(kind==NativeSeatKind.COCKPIT){
-            int casing=raw.getInt(NativeCockpitOptions.CASING);
-            if(raw.contains(NativeCockpitOptions.CASING,Tag.TAG_INT)&&NativeCockpitOptions.validCasing(casing))
-                out.putInt(NativeCockpitOptions.CASING,casing);
             out.putInt("CockpitThrottles",raw.getInt("CockpitThrottles")==1?1:2);
             for(String key:List.of(NativeCockpitLift.KEY,NativeCockpitLift.SEAT_KEY)){
                 boolean target=NativeCockpitLift.read(raw,key).retracted();

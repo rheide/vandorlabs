@@ -270,6 +270,7 @@ public class TileEntityCockpit extends TileEntityVehicleController {
         public void setChannelSignal(boolean ignored){int strongest=0;for(int i=0;i<targets().size();i++)strongest=Math.max(strongest,RedstoneChannels.level(world,pos,targets().get(i)));setChannelLevel(strongest);}
         public void setChannelLevel(int aggregate){if(kind==2||kind!=3&&targets().isEmpty())return;int next=kind==1||kind==3?aggregate:RedstoneChannels.allPowered(world,pos,targets())?15:0;if(level!=next){level=next;changed();}}
         public boolean isThrottle(){return id.startsWith("throttle_");}
+        public boolean isArmrest(){return id.startsWith("slider_");}
         public int step(){return com.vandorlabs.tiles.TileEntitySignalControl.stepForLevel(level,min,max);}
         public int sliderLevel(int segment){if(isThrottle())return TileEntitySignalControl.levelForStep(segment,min,max);return segment==0?0:min+(max-min)*(Math.max(1,Math.min(3,segment))-1)/2;}
         public double nextColumn(){int segment=0;for(int i=1;i<4;i++)if(Math.abs(sliderLevel(i)-level)<Math.abs(sliderLevel(segment)-level))segment=i;return ((segment+1)%4)/3D;}

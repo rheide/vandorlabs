@@ -48,7 +48,7 @@ public record NativeChairArmrestPayload(BlockPos pos, int window, int index, int
         var tile = menu == null ? null : menu.tile;
         if (tile == null) {
             var cockpit = com.vandorlabs.neoforge.screen.NativeScreenMenu.editing(actor, message.pos, message.window);
-            if (cockpit != null && cockpit.programmableCockpit()) tile = cockpit.cockpitOwner();
+            if (cockpit != null && cockpit.cockpit()) tile = cockpit.cockpitOwner();
         }
         if (tile == null || !tile.usesArmrests() || menu != null
                 && !com.vandorlabs.neoforge.NativeConfigurationAccess.canConfigure(actor)) return false;

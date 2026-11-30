@@ -100,15 +100,31 @@ public final class CockpitDialogLayout {
     public DialogPage throttle(String label, String channels, int low, int high, String operation, boolean editable) {
         DialogPage.Builder result = new DialogPage.Builder();
         int x = left + 12, y = top + 76, w = width - 24;
-        result.add(0, Kind.FIELD, x, y + 12, w, 18, label, editable);
-        result.add(1, Kind.FIELD, x, y + 52, w, 18, channels, editable);
-        result.add(100,Kind.LABEL,x,y,w,8,"Label",true);
-        result.add(101,Kind.LABEL,x,y+40,w,8,"Target channels (blank = shared defaults)",true);
+        outputFields(result,x,y,w,label,channels,editable);
         result.add(42, Kind.BUTTON, x, y + 84, w / 2 - 2, 20, "Low: " + low, editable);
         result.add(43, Kind.BUTTON, x + w / 2 + 2, y + 84, w / 2 - 2, 20, "High: " + high, editable);
         result.add(41, Kind.BUTTON, x, Math.min(y + 106, doneY() - 20), w, 20, operation, editable);
         if(height>=270)result.add(102,Kind.LABEL,x,top+230,w,8,"Off 0 / Medium "+((low+high+1)/2)+" - four positions",true);
         return result.build();
+    }
+
+    public DialogPage armrest(String label,String channels,int kind,int low,int high,int level,boolean editableKind) {
+        DialogPage.Builder result=new DialogPage.Builder();
+        int x=left+12,y=top+76,w=width-24;
+        outputFields(result,x,y,w,label,channels,true);
+        String[] types={"Toggle","Slider","Pulse (1 second)"};
+        result.add(40,Kind.BUTTON,x,y+74,w,18,"Control: "+types[Math.max(0,Math.min(2,kind))],editableKind);
+        result.add(42,Kind.BUTTON,x,y+94,w/2-2,18,"Low: "+low,kind==1);
+        result.add(43,Kind.BUTTON,x+w/2+2,y+94,w/2-2,18,"High: "+high,kind==1);
+        result.add(41,Kind.BUTTON,x,Math.min(y+114,doneY()),w-90,18,"Output: "+level+" (operate)",true);
+        return result.build();
+    }
+
+    private static void outputFields(DialogPage.Builder page,int x,int y,int w,String label,String channels,boolean editable){
+        page.add(0,Kind.FIELD,x,y+12,w,18,label,editable);
+        page.add(1,Kind.FIELD,x,y+52,w,18,channels,editable);
+        page.add(100,Kind.LABEL,x,y,w,8,"Label",true);
+        page.add(101,Kind.LABEL,x,y+40,w,8,"Target channels (blank = shared defaults)",true);
     }
 
     public DialogPage redstone() {

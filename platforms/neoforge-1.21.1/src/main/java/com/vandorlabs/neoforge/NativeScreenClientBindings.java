@@ -18,7 +18,7 @@ public final class NativeScreenClientBindings {
  public static boolean installed(){return BuiltInRegistries.BLOCK.containsKey(ResourceLocation.parse("vandorlabs:programmable_viewscreen"));}
  static ScreenFamily family(ResourceLocation id){if(!id.getNamespace().equals("vandorlabs"))return null;for(var family:ScreenFamily.values())if(family.id.equals(id.getPath()))return family;return null;}
  @SubscribeEvent public static void screens(RegisterMenuScreensEvent event){if(installed())event.<NativeScreenMenu,net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<NativeScreenMenu>>register(
-     NativeScreenRegistrations.MENU.get(),(menu,inventory,title)->menu.programmableCockpit()
+     NativeScreenRegistrations.MENU.get(),(menu,inventory,title)->menu.cockpit()
          ?new com.vandorlabs.neoforge.seating.client.NativeCockpitScreen(menu,inventory,title)
          :new NativeScreenScreen(menu,inventory,title));}
  @SubscribeEvent public static void shaders(RegisterShadersEvent event)throws java.io.IOException{if(installed())NativeScreenLayers.registerShaders(event);}

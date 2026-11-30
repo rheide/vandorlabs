@@ -55,6 +55,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
         DialogStyle.PROGRAMMABLE.body, DialogStyle.PROGRAMMABLE.header, HEADER, 12, 12, HEADER);
 
     private final NativeChairEntity owner;
+    private final boolean cockpit;
     private final NativeCockpitSurfaceEdit[] surfaces;
     private final List<List<NativeScreenRowEdit.Row>> rows = new ArrayList<>();
     private final List<List<NativeScreenRowEdit.Row>> dormantRows = new ArrayList<>();
@@ -74,7 +75,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     private CockpitDialogLayout layout;
     private NativeMaterialPicker picker;
     private EditBox channels, label;
-    private int category, slot, subpage = ARTWORK, row, side, throttleCount, splits;
+    private int category, slot, subpage = ARTWORK, row, side, throttleCount, splits, pilotHeight;
     private int editedSlot = -1, editedRow = -1, rowScroll;
     private RedstoneRowsLayout rowLayout;
     private static final boolean EDITABLE = true;
@@ -82,11 +83,13 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     public NativeCockpitScreen(NativeScreenMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         owner = menu.cockpitOwner();
+        cockpit=menu.programmableCockpit();
         throttleCount = owner.throttleCount();
+        pilotHeight=owner.pilotHeight();
         options = owner.cockpitOptions();
         pilot = owner.cockpitPilot();
         slot = menu.initialSlot();
-        for (int monitor : MONITORS) if (menu.cockpitTouch().splitsSurface(monitor)) splits |= 1 << (monitor - 1);
+        if(cockpit)for (int monitor : MONITORS) if (menu.cockpitTouch().splitsSurface(monitor)) splits |= 1 << (monitor - 1);
         category = menu.initialThrottle() >= 0 ? THROTTLE : menu.cockpitTouch().monitor(slot) ? DISPLAYS : TOUCH;
         side = Math.max(0, menu.initialThrottle());
         surfaces = new NativeCockpitSurfaceEdit[menu.controlSlots()];
@@ -133,10 +136,10 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
         pilotFields.clear();
         pilotLabels = List.of();
         throttleLabels = List.of();
-        for (var option : layout.categories(category, ignored -> true, font::width).controls()) widget(option);
+        for (var option : layout.categories(category, item -> cockpit||item!=DISPLAYS, font::width).controls()) widget(option);
         switch (category) {
             case DISPLAYS -> buildSurfaces(MONITORS, MONITOR_LABELS, center);
-            case TOUCH -> buildSurfaces(TOUCH_PANELS, TOUCH_LABELS, center);
+            case TOUCH -> buildSurfaces(cockpit?TOUCH_PANELS:new int[]{0},cockpit?TOUCH_LABELS:new String[]{"right_single"},center);
             case THROTTLE -> buildThrottle();
             case PILOT -> buildPilot();
             case CASING -> buildCasing(center);
@@ -201,15 +204,18 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     }
 
     private void buildThrottle() {
-        for (var option : layout.children(throttleCount == 1 ? new int[]{0} : new int[]{0,1},
-                throttleCount == 1 ? new String[]{"center"} : new String[]{"left","right"}, side).controls()) widget(option);
+        String[] sides=cockpit?(throttleCount==1?new String[]{"center"}:new String[]{"left","right"})
+            :new String[]{"slider_left","slider_right"};
+        for (var option : layout.children(throttleCount == 1 ? new int[]{0} : new int[]{0,1},sides,side).controls())widget(option);
         int step = owner.throttleStep(side), level = owner.armrestLevel(side + 3);
         var labels = new ArrayList<DialogControl>();
-        for (var option : layout.throttle(side == 0 ? options.leftLabel() : options.rightLabel(),
-                channelText(throttleChannels[side]), low[side], high[side], LEVELS[step] + ": " + level + " (operate)", EDITABLE).controls()) {
+        String label=side==0?options.leftLabel():options.rightLabel(),channels=channelText(throttleChannels[side]);
+        var page=cockpit?layout.throttle(label,channels,low[side],high[side],LEVELS[step]+": "+level+" (operate)",EDITABLE)
+            :layout.armrest(label,channels,1,low[side],high[side],level,false);
+        for (var option : page.controls()) {
             if (option.kind == DialogControl.Kind.FIELD) {
-                if (option.id == 0) label = field(option.x, option.y, option.width, option.label, 64);
-                else channels = field(option.x, option.y, option.width, option.label, ChannelList.MAX_TEXT_LENGTH);
+                if (option.id == 0) this.label = field(option.x, option.y, option.width, option.label, 64);
+                else this.channels = field(option.x, option.y, option.width, option.label, ChannelList.MAX_TEXT_LENGTH);
             } else if(option.kind==DialogControl.Kind.LABEL) labels.add(option);
             else widget(option);
         }
@@ -232,7 +238,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
         picker = pickers.computeIfAbsent(100, ignored -> new NativeMaterialPicker(options.casing(), NativeCockpitOptions::validCasing,
             this::casing).sampling(false));
         picker.select(options.casing()<0?NativeCockpitOptions.defaultCasingPreview():options.casing(), false);
-        for (var option : layout.casing(true, throttleCount, false, 0, EDITABLE).controls())
+        for (var option : layout.casing(cockpit, throttleCount, !cockpit, pilotHeight*2, EDITABLE).controls())
             if (option.kind == DialogControl.Kind.PICKER) layoutPicker(option, center);
             else widget(option);
     }
@@ -284,7 +290,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     }
 
     private int rowCapacity() {
-        return NativeCockpitTouch.monitorSplit(splits,slot) ? 3 : NativeCockpitTouch.cockpitRowCapacity(slot);
+        return cockpit&&NativeCockpitTouch.monitorSplit(splits,slot)?3:menu.cockpitTouch().rowCapacity(slot);
     }
 
     private List<NativeScreenRowEdit.Row> editableRows() {
@@ -365,7 +371,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
             if (category == DISPLAYS || category == TOUCH) slot = (category == DISPLAYS ? MONITORS : TOUCH_PANELS)[0];
             subpage = ARTWORK;
             row = rowScroll = 0;
-        } else if (id >= CHILD && id < CHILD + surfaces.length) {
+        } else if (id >= CHILD && id < CHILD + (category == THROTTLE ? throttleCount : surfaces.length)) {
             if (category == THROTTLE) side = id - CHILD;
             else slot = id - CHILD;
             row = rowScroll = 0;
@@ -379,6 +385,10 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
             switch (id) {
                 case 10 -> sendPilot(new NativeCockpitPilot(!pilot.taxi(),pilot.activation(),pilot.banks()));
                 case 11 -> sendPilot(new NativeCockpitPilot(pilot.taxi(),DialogInput.cycle(pilot.activation(),3,direction),pilot.banks()));
+                case 12 -> {
+                    pilotHeight=DialogInput.cycle(pilotHeight,4,direction);
+                    clickMenu(NativeChairEntity.CHAIR_HEIGHT+pilotHeight);
+                }
                 case 20,21,22 -> clickMenu(NativeChairEntity.COCKPIT_PARK + id-20);
                 case 30 -> surface(new NativeCockpitSurfaceEdit(old.artwork(), old.playback() == 2 ? 1 : 2,
                     old.speed(), old.activation(), old.channels()));

@@ -51,7 +51,7 @@ public record NativeCockpitPilotPayload(BlockPos pos, int window, NativeCockpitP
         event.registrar("1").playToServer(TYPE,CODEC,(message,context)->context.enqueueWork(()->{
             if (!(context.player() instanceof ServerPlayer actor)) return;
             var menu=NativeScreenMenu.editing(actor,message.pos,message.window);
-            if (menu!=null && menu.programmableCockpit()) menu.cockpitOwner().configureCockpitPilot(message.pilot);
+            if (menu!=null && menu.cockpit()) menu.cockpitOwner().configureCockpitPilot(message.pilot);
         }));
     }
 }

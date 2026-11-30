@@ -50,11 +50,11 @@ public final class NativeSeatBindings {
                 var grip=NativeCockpitThrottle.pick(owner,owner.getBlockState().getValue(NativeSeatBlock.FACING),pos,start,end);
                 if(grip!=null)return openThrottle(actor,owner,pos,grip);
             }
-            boolean advancedGrip=owner.kind()==NativeSeatKind.ADVANCED&&NativeAdvancedChairGeometry.grip(
-                owner,owner.getBlockState().getValue(NativeSeatBlock.FACING),pos,start,end)!=null;
-            var panel=advancedGrip?null:owner.cockpitTouch().pick(pos,start,end);
-            if(panel!=null)return openSurface(actor,owner,pos,panel);
-            if(owner.kind()==NativeSeatKind.COCKPIT)return openSurface(actor,owner,pos,null);
+            if(owner.kind()==NativeSeatKind.ADVANCED){
+                var grip=NativeAdvancedChairGeometry.grip(owner,owner.getBlockState().getValue(NativeSeatBlock.FACING),pos,start,end);
+                if(grip!=null)return openGrip(actor,owner,pos,grip.index(),grip.hit());
+            }
+            return openSurface(actor,owner,pos,owner.cockpitTouch().pick(pos,start,end));
         }
         if(actor instanceof ServerPlayer player){
             if(!player.getServer().isSameThread())return false;
@@ -65,13 +65,17 @@ public final class NativeSeatBindings {
     }
 
     private static boolean openThrottle(Player actor,NativeChairEntity owner,BlockPos pos,NativeCockpitThrottle.Hit grip){
+        return openGrip(actor,owner,pos,grip.index(),grip.ray());
+    }
+
+    private static boolean openGrip(Player actor,NativeChairEntity owner,BlockPos pos,int side,net.minecraft.world.phys.BlockHitResult hit){
         var world=owner.getLevel();
         if(!NativeConfigurationAccess.canConfigure(actor)
             ||!((NativeSeatBlock)owner.getBlockState().getBlock()).complete(world,owner.getBlockPos())
-            ||!world.mayInteract(actor,pos)||!actor.mayUseItemAt(pos,grip.ray().getDirection(),actor.getMainHandItem()))return false;
+            ||!world.mayInteract(actor,pos)||!actor.mayUseItemAt(pos,hit.getDirection(),actor.getMainHandItem()))return false;
         if(actor instanceof ServerPlayer player){
-            if(!player.getServer().isSameThread()||!NativeSeatBlock.matchesAuthoredHit(world,actor,pos,grip.ray()))return false;
-            openEditor(player, owner, 2, grip.index() - NativeChairArmrest.LEFT);
+            if(!player.getServer().isSameThread()||!NativeSeatBlock.matchesAuthoredHit(world,actor,pos,hit))return false;
+            openEditor(player,owner,owner.kind()==NativeSeatKind.COCKPIT?2:0,side-NativeChairArmrest.LEFT);
         }
         return true;
     }

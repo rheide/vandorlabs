@@ -127,7 +127,7 @@ public class NativeSeatBlock extends HorizontalDirectionalBlock implements Entit
             }
         }
         if(world.isClientSide)return InteractionResult.SUCCESS;
-        if(NativeChairMount.mount(world,actor,owner,false)&&kind==NativeSeatKind.COCKPIT
+        if(NativeChairMount.mount(world,actor,owner,false)&&(kind==NativeSeatKind.COCKPIT||kind==NativeSeatKind.ADVANCED)
                 &&actor instanceof net.minecraft.server.level.ServerPlayer player&&owner.cockpitPilot().taxi())
             com.vandorlabs.neoforge.vehicle.NativeVehicleTransfer.cockpitMode(player,owner,1,true);
         return InteractionResult.CONSUME;
@@ -139,7 +139,7 @@ public class NativeSeatBlock extends HorizontalDirectionalBlock implements Entit
         return first.getBlockPos().equals(pos)&&first.getLocation().distanceToSqr(panel.getLocation())<=1e-8;
     }
     @Override protected InteractionResult useWithoutItem(BlockState state,Level world,BlockPos pos,Player actor,BlockHitResult hit){return interact(state,world,pos,actor,InteractionHand.MAIN_HAND);}
-    @Override protected boolean isSignalSource(BlockState state){return kind==NativeSeatKind.COCKPIT&&!proxy(state);}
+    @Override protected boolean isSignalSource(BlockState state){return (kind==NativeSeatKind.COCKPIT||kind==NativeSeatKind.ADVANCED)&&!proxy(state);}
     @Override protected int getSignal(BlockState state,BlockGetter world,BlockPos pos,Direction face){
         return isSignalSource(state)&&world.getBlockEntity(pos) instanceof NativeChairEntity cockpit?cockpit.cockpitLocalOutput():0;
     }

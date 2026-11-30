@@ -3,7 +3,6 @@ import com.vandorlabs.neoforge.screen.*;
 import com.vandorlabs.display.AlignifierMotion;
 import com.vandorlabs.display.DisplayArmSettings;
 import net.minecraft.core.Direction;
-import com.vandorlabs.neoforge.seating.NativeCockpitSurfaceEdit;
 import com.vandorlabs.neoforge.ModernFinishCatalog;
 import com.vandorlabs.persistence.FrameSettings;
 import com.vandorlabs.redstone.ChannelList;
@@ -34,16 +33,11 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
  private RedstoneRowsLayout rowLayout;
  private int rowSelectionSlot=-1,rowListOffset;
  private boolean rowHeader;
- private int page,slot,selectedRow,rowOffset;private String screen,input,secondary,channelDraft;private boolean enabled,inverted,framed,small;private int playback,speed,housing,layout,activationMode,activationState,activationTexture,activationPlayback,activationSpeed;private FrameSettings frames;private final int[] surfaces=new int[2];private final boolean[] rowsEnabled;private final List<List<NativeScreenRowEdit.Row>> rows;private final String[] titles;private NativeCockpitSurfaceEdit[] cockpitSettings;
+ private int page,slot,selectedRow,rowOffset;private String screen,input,secondary,channelDraft;private boolean enabled,inverted,framed,small;private int playback,speed,housing,layout,activationMode,activationState,activationTexture,activationPlayback,activationSpeed;private FrameSettings frames;private final int[] surfaces=new int[2];private final boolean[] rowsEnabled;private final List<List<NativeScreenRowEdit.Row>> rows;private final String[] titles;
  private static boolean clientThread(){return net.minecraft.client.Minecraft.getInstance().isSameThread();}
  public NativeScreenScreen(NativeScreenMenu menu,Inventory inventory,Component title){this(menu,inventory,title,payload->PacketDistributor.sendToServer(payload));}
- public NativeScreenScreen(NativeScreenMenu menu,Inventory inventory,Component title,Consumer<ScreenSettingsPayload> sender){super(menu,inventory,title);send=Objects.requireNonNull(sender);NativeScreenRenderGroups.bind();NativeScreenChipGroups.bindClientThread(NativeScreenScreen::clientThread);family=menu.cockpit()?ScreenFamily.HALF_CONSOLE:menu.tile.family();
+ public NativeScreenScreen(NativeScreenMenu menu,Inventory inventory,Component title,Consumer<ScreenSettingsPayload> sender){super(menu,inventory,title);send=Objects.requireNonNull(sender);NativeScreenRenderGroups.bind();NativeScreenChipGroups.bindClientThread(NativeScreenScreen::clientThread);family=menu.tile.family();
   rowsEnabled=new boolean[menu.controlSlots()];titles=new String[menu.controlSlots()];rows=new ArrayList<>(menu.controlSlots());
-  if(menu.cockpit()){
-   cockpitSettings=new NativeCockpitSurfaceEdit[menu.controlSlots()];
-   for(int at=0;at<cockpitSettings.length;at++)cockpitSettings[at]=menu.cockpitTouch().settings(at);
-   slot=menu.initialSlot();page=5;readRows();return;
-  }
   if(menu.tile.displayArm()){arm=menu.tile.arm();armFacing=menu.tile.displayFacing();}
   var settings=menu.tile.screenSettings();var scalar=settings.scalar();screen=catalog.canonicalScreen(scalar.selectedScreen);input=catalog.canonicalInput(scalar.inputPanel);secondary=catalog.canonicalInput(scalar.secondaryInputPanel);enabled=scalar.redstoneEnabled;inverted=settings.inverted();framed=scalar.framed;small=scalar.smallInput;playback=scalar.displayMode;speed=scalar.animationSpeedIndex;housing=settings.housing().mainTexture;layout=settings.surfaceLayout();channelDraft=settings.channels().isEmpty()?"":settings.channels().toString();if(family.displayArtwork){var option=screenOption();if(option!=null)framed=option.hasPair()?catalog.canonicalScreen(screen).equals(option.framed()):catalog.legacyFramed(screen);}frames=menu.tile.visual().frames().editor(false,true,com.vandorlabs.neoforge.shape.NativeWallDialog.defaultScreen());surfaces[0]=settings.primarySurface();surfaces[1]=settings.secondarySurface();readRows();var activation=settings.activation().data();activationMode=Math.max(0,activation.mode);activationState=activationMode==1?3:0;activationTexture=activation.texture(activationState);activationPlayback=activation.playback(activationState);activationSpeed=activation.speed(activationState);}
  private void readRows(){
@@ -88,7 +82,6 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
   return true;
  }
  private void rebuild(boolean center){armPage=null;invalidArmFields.clear();playbackPage=null;if(picker!=null)picker.closeInventory();if(transmission!=null)transmission.hide();clearWidgets();buttons.clear();picker=null;channels=titleField=rowLabel=rowChannels=null;rowLayout=null;transmission=null;
-  if(menu.cockpit()){buildCockpit(center);return;}
   if(menu.rowsOnly()){
    page=5;
    {
@@ -108,77 +101,6 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
   if(page==family.activationSlot()&&activationMode>0){buildActivationState(center);bind(ScreenEditorDialog.done(panel));return;}
   if(page==ARM_PAGE)buildArm();else if(page==10)buildInstruments();else if(page==5)buildRows();else if(page==4)buildRedstone();else if(page==3)buildFrames(center);else if(page==6||page==7)buildSurfacePicker(center);else buildArtwork(center);
   bind(ScreenEditorDialog.done(panel));
- }
- private void buildCockpit(boolean center){
-  int x=panel.left+12,y=panel.top+30,w=panel.width-24;
-  var current=cockpitSettings[slot];
-  int tabsWidth=w/3;
-  option(594,x,y,w,menu.cockpitTouch().label(slot),menu.controlSlots()>1);
-  option(595,x,y+22,tabsWidth-2,"Displays",page!=8);
-  option(596,x+tabsWidth,y+22,tabsWidth-2,"Controls",page!=5);
-  option(597,x+2*tabsWidth,y+22,w-2*tabsWidth,"Redstone",page!=9);
-  if(page==5){
-   buildRows();
-  }else if(page==8){
-   boolean monitor=menu.cockpitTouch().monitor(slot);
-   picker=new NativeMaterialPicker(current.artwork(),id->NativeScreenPickerPolicy.selectable(id,!monitor),
-       choice->cockpitEdit(choice,current.playback(),current.speed(),current.activation(),current.channels()))
-       .specialMaterial(NativeCockpitSurfaceEdit.ORIGINAL,"Original artwork","Screens","vandorlabs:models/cockpits/blank")
-       .specialMaterial(NativeCockpitSurfaceEdit.BLACK,"Black","Screens","minecraft:block/black_concrete")
-       .specialMaterial(NativeCockpitSurfaceEdit.REDSTONE,"Redstone controls","Screens","minecraft:block/redstone_block");
-   picker.layout(panel.listX,y+46,panel.listWidth,Math.max(1,panel.rows(true)-1),center);
-   addRenderableWidget(picker.searchField());
-   option(1600,panel.controlsX,y+46,154,"Playback "+new String[]{"Off","Static","Animated"}[current.playback()],true);
-   option(1601,panel.controlsX,y+68,154,"Speed "+new String[]{"Slow","Normal","Fast"}[current.speed()],true);
-  }else{
-   channelDraft=current.channels().toString();
-   channels=field(x+104,y+47,w-104,channelDraft,ChannelList.MAX_TEXT_LENGTH);
-   channels.setResponder(value->{channelDraft=value;parsedChannels();});
-   option(1602,x,y+70,w,"Activation "+new String[]{"Always","Redstone On","Redstone Off"}[current.activation()],true);
-  }
-  option(20,panel.left+panel.width-92,panel.doneY,84,"Done",true);
- }
-
- private void cockpitEdit(int choice,int playback,int speed,int activation,ChannelList channels){
-  var next=new NativeCockpitSurfaceEdit(choice,playback,speed,activation,channels);
-  cockpitSettings[slot]=next;
-  emit(ScreenSettingsPayload.COCKPIT,next);
-  rebuild(false);
- }
-
- private boolean applyCockpitPage(){
-  if(page==5)return applyRows();
-  if(page!=9)return true;
-  var bank=parsedChannels();
-  if(bank==null)return false;
-  var old=cockpitSettings[slot];
-  var next=new NativeCockpitSurfaceEdit(old.artwork(),old.playback(),old.speed(),old.activation(),bank);
-  cockpitSettings[slot]=next;
-  emit(ScreenSettingsPayload.COCKPIT,next);
-  return true;
- }
-
- private boolean cockpitAction(int id,int direction){
-  var current=cockpitSettings[slot];
-  switch(id){
-   case 20->{if(applyCockpitPage())onClose();}
-   case 594->{
-    if(!applyCockpitPage())return true;
-    slot=DialogInput.cycle(slot,menu.controlSlots(),direction);rowOffset=0;rebuild(true);
-   }
-   case 595,596,597->{
-    if(!applyCockpitPage())return true;
-    page=id==595?8:id==596?5:9;rowOffset=0;rebuild(true);
-   }
-   case 1600->cockpitEdit(current.artwork(),DialogInput.cycle(current.playback(),3,direction),current.speed(),current.activation(),current.channels());
-   case 1601->cockpitEdit(current.artwork(),current.playback(),DialogInput.cycle(current.speed(),3,direction),current.activation(),current.channels());
-   case 1602->{
-    var bank=parsedChannels();
-    if(bank!=null)cockpitEdit(current.artwork(),current.playback(),current.speed(),DialogInput.cycle(current.activation(),3,direction),bank);
-   }
-   default->{return false;}
-  }
-  return true;
  }
  private NativeScreenCatalog.Option screenOption(){String current=catalog.canonicalScreen(screen);for(var option:catalog.options())if(current.equals(option.bare())||current.equals(option.framed()))return option;return null;}
  public void chooseArtwork(int choice){boolean inputSide=!(family.displayArtwork&&slot==0);String nativeId=NativeScreenPickerPolicy.nativeId(choice,inputSide);if(nativeId==null){chooseStaticSurface(choice);return;}rowsEnabled[slot]=false;surfaces[slot]=-1;emit(ScreenSettingsPayload.SURFACE,new NativeScreenSurfaceEdit(slot,-1));if(inputSide){if(slot==1&&arm==null)secondary=nativeId;else input=nativeId;}else{screen=nativeId;framed=catalog.framedChoice(choice);}applyDisplay();rebuild(false);}
@@ -387,8 +309,7 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
   var row=selectedRow<0?null:values.get(selectedRow);
   rowHeader=!menu.rowsOnly()&&!NativeScreenSplitRows.half(slot)&&!family.half(slot);
   rowListOffset=RedstoneRowsLayout.listOffset(rowHeader);
-  rowLayout=menu.cockpit()?new RedstoneRowsLayout(panel.left+12,panel.top+78,panel.width-24,panel.height-128)
-                          :RedstoneRowsLayout.standalone(panel.left,panel.top,panel.width,panel.height);
+  rowLayout=RedstoneRowsLayout.standalone(panel.left,panel.top,panel.width,panel.height);
   rowOffset=Math.clamp(rowOffset,0,Math.max(0,values.size()-rowLayout.visibleRows(rowListOffset)));
   if(rowHeader){
    var header=rowLayout.header(titles[slot]);
@@ -489,7 +410,7 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
  }
  public void action(int id,int direction){
   if(rowLayout!=null&&rowAction(id,direction))return;
-  saveDrafts();if(menu.cockpit()&&cockpitAction(id,direction))return;
+  saveDrafts();
   if(id>=ScreenNotebook.STATE&&id<ScreenNotebook.STATE+4){selectActivationState(id-ScreenNotebook.STATE);return;}
   if(id>=660&&id<=666&&page==family.activationSlot()&&activationMode>0){
    if(id<=662)activationPlayback=id-660;else if(id<=665)activationSpeed=id-663;else activationTexture=-1;

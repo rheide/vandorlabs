@@ -26,7 +26,7 @@ public final class NativeScreenMenu extends AbstractContainerMenu {
   else if(owner instanceof NativeChairEntity chair&&chair.cockpitTouch()!=null){tile=null;cockpit=chair;block=chair.getBlockState().getBlock();}
   else throw new IllegalArgumentException("Screen host unavailable");
   if(initialSlot<0||initialSlot>=controlSlots()||cockpitThrottle< -1||cockpitThrottle>=2
-      ||cockpitThrottle>=0&&(!programmableCockpit()||cockpitThrottle>=cockpit.throttleCount()))
+      ||cockpitThrottle>=0&&(!cockpit()||cockpitThrottle>=cockpit.throttleCount()))
    throw new IllegalArgumentException("Screen menu slot");
  }
  public NativeScreenMenu(MenuType<?> type,int id,Inventory inventory,BlockPos pos){this(type,id,inventory,pos,0);}
@@ -59,7 +59,7 @@ public final class NativeScreenMenu extends AbstractContainerMenu {
   return cockpit()?!cockpit.inert()&&((com.vandorlabs.neoforge.seating.NativeSeatBlock)block).complete(level,hostPos()):!tile.inert();
  }
  @Override public boolean clickMenuButton(Player player, int id) {
-  return player instanceof ServerPlayer actor && programmableCockpit()
+  return player instanceof ServerPlayer actor && cockpit()
       && editing(actor,hostPos(),containerId)==this && cockpit.cockpitButton(actor,id);
  }
  @Override public ItemStack quickMoveStack(Player player,int index){return ItemStack.EMPTY;}

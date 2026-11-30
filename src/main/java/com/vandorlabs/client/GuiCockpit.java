@@ -78,9 +78,12 @@ public final class GuiCockpit extends GuiMaterialPicker {
             }
         }else{
             TileEntityCockpit.Control control=tile.controls.get(c);
-            if(control.isThrottle()){
-                for(DialogControl option:layout.throttle(control.label,ChannelFields.text(control.channels),control.min,control.max,
-                        new String[]{"Off","Low","Medium","High"}[control.step()]+": "+control.level+"  (operate)",true).controls()){
+            if(control.isThrottle()||control.isArmrest()){
+                com.vandorlabs.ui.DialogPage output=control.isArmrest()
+                    ?layout.armrest(control.label,ChannelFields.text(control.channels),control.kind,control.min,control.max,control.level,true)
+                    :layout.throttle(control.label,ChannelFields.text(control.channels),control.min,control.max,
+                        new String[]{"Off","Low","Medium","High"}[control.step()]+": "+control.level+"  (operate)",true);
+                for(DialogControl option:output.controls()){
                     if(option.kind==DialogControl.Kind.FIELD)text(option.id,option.x,option.y,option.width,option.label);
                     else widget(option);
                 }
@@ -115,7 +118,7 @@ public final class GuiCockpit extends GuiMaterialPicker {
             tag=screen.write();tag.setInteger("Display",d);
         }else{
             if(ChannelList.parse(fields.get(1).getText())==null){fields.get(1).setTextColor(0xff7777);return;}
-            TileEntityCockpit.Control control=tile.controls.get(c);tag=new NBTTagCompound();tag.setInteger("Control",c);tag.setString("Label",fields.get(0).getText());tag.setString("Channels",fields.get(1).getText());tag.setInteger("Kind",control.kind);if(control.isThrottle()){tag.setInteger("Min",control.min);tag.setInteger("Max",control.max);}
+            TileEntityCockpit.Control control=tile.controls.get(c);tag=new NBTTagCompound();tag.setInteger("Control",c);tag.setString("Label",fields.get(0).getText());tag.setString("Channels",fields.get(1).getText());tag.setInteger("Kind",control.kind);if(control.isThrottle()||control.isArmrest()){tag.setInteger("Min",control.min);tag.setInteger("Max",control.max);}
         }
         for(GuiTextField f:fields)f.setTextColor(0xe0e0e0);packet(0,tag);
     }
@@ -141,7 +144,7 @@ public final class GuiCockpit extends GuiMaterialPicker {
         else if(button.id==36){bottom=!bottom;initGui();return;}
         else if(button.id==34)tile.setSideTexture(-1);
         else if(button.id==40)tile.controls.get(c).kind=GuiOptionCycle.next(tile.controls.get(c).kind,tile.controls.get(c).id.contains("/")?4:3);
-        else if(button.id==42){TileEntityCockpit.Control value=tile.controls.get(c);value.min=GuiOptionCycle.next(value.min,1,value.max-2);}
+        else if(button.id==42){TileEntityCockpit.Control value=tile.controls.get(c);value.min=GuiOptionCycle.next(value.min,value.isArmrest()?0:1,value.max-2);}
         else if(button.id==43){TileEntityCockpit.Control value=tile.controls.get(c);value.max=GuiOptionCycle.next(value.max,value.min+2,15);}
         else if(button.id==41){NBTTagCompound tag=new NBTTagCompound();tag.setInteger("Control",c);tag.setDouble("Column",tile.controls.get(c).nextColumn());packet(1,tag);return;}
         save();initGui();
@@ -156,7 +159,7 @@ public final class GuiCockpit extends GuiMaterialPicker {
         net.minecraft.client.renderer.GlStateManager.disableLighting();net.minecraft.client.renderer.GlStateManager.disableDepth();net.minecraft.client.renderer.GlStateManager.color(1,1,1,1);
         if(textures!=null)textures.draw(fontRenderer,x,y);for(GuiTextField f:fields)f.drawTextBox();if(receiverPane!=null)receiverPane.draw();if(rowsPane!=null)rowsPane.draw();
         for(DialogControl option:captions)fontRenderer.drawString(option.label,option.x,option.y,0xdae8f0);
-        if(!redstonePage&&!pilotPage()&&!sidePage()&&d>=tile.displays.size()&&!tile.controls.get(c).isThrottle()){
+        if(!redstonePage&&!pilotPage()&&!sidePage()&&d>=tile.displays.size()&&!tile.controls.get(c).isThrottle()&&!tile.controls.get(c).isArmrest()){
             fontRenderer.drawString("Label",guiLeft+12,guiTop+76,0xffffff);
             fontRenderer.drawString("Target channels (blank = shared defaults)",guiLeft+12,guiTop+116,0xffffff);
         }

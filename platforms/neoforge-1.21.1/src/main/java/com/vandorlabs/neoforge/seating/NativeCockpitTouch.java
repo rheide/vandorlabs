@@ -10,7 +10,6 @@ import com.vandorlabs.neoforge.screen.NativeScreenPickerPolicy;
 import com.vandorlabs.neoforge.screen.NativeScreenRowEdit;
 import com.vandorlabs.neoforge.screen.NativeYokeGeometry;
 import com.vandorlabs.redstone.ChannelList;
-import com.vandorlabs.redstone.TransmissionSettings;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.EnumMap;
@@ -159,9 +158,9 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
 
     private static String dormantKey(int slot){return "CockpitDormantRows"+slot;}
     @Override public boolean supportsRowSlot(int slot){return slot>=0&&slot<surfaces.length;}
-    @Override public int rowTransmissionRange(){return owner.kind() == NativeSeatKind.COCKPIT ? owner.cockpitOptions().range() : TransmissionSettings.DEFAULT_RANGE;}
+    @Override public int rowTransmissionRange(){return owner.cockpitOptions().range();}
     @Override public ChannelList rowChannels(ChannelList selected){return owner.controlTargets(selected);}
-    @Override public boolean unwiredRows(){return owner.kind()==NativeSeatKind.COCKPIT;}
+    @Override public boolean unwiredRows(){return true;}
     @Override public void reconcileControlOutput(){owner.reconcileCockpitOutput();}
     @Override public BlockEntity channelBlockEntity(){return owner;}
     @Override public ChannelList getRedstoneChannels(){return ChannelList.EMPTY;}
@@ -379,7 +378,7 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
         finishLoading();
         if (!supportsRowSlot(slot) || !present(slot) || edit.rows().size() > editorCapacity(slot)) return false;
         var previous=settings[slot];
-        if(surfaces==COCKPIT)settings[slot]=new NativeCockpitSurfaceEdit(NativeCockpitSurfaceEdit.REDSTONE,
+        settings[slot]=new NativeCockpitSurfaceEdit(NativeCockpitSurfaceEdit.REDSTONE,
             previous.playback(),previous.speed(),previous.activation(),previous.channels());
         if(service.configure(slot,edit,redstone(slot)))return true;
         settings[slot]=previous;
