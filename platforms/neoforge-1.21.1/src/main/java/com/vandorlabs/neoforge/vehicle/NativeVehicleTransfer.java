@@ -623,6 +623,11 @@ public final class NativeVehicleTransfer {
                 }
                 if (tile instanceof NativeVehicleControllerEntity controller) NativeWaypointDeparture.queue(controller);
                 if (tile instanceof NativeScreenEntity screen) NativeRedstoneChannels.queueRegistration(screen);
+                if (tile instanceof com.vandorlabs.neoforge.seating.NativeChairEntity seat) {
+                    com.vandorlabs.neoforge.seating.NativeSeatUpdates.queue(seat);
+                    if (!com.vandorlabs.neoforge.seating.NativeSeatBlock.proxy(seat.getBlockState()))
+                        seat.resumeVehicleChannels();
+                }
                 if (tile instanceof com.vandorlabs.neoforge.apu.NativeApuEntity apu) apu.refreshChannels();
                 var state = world.getBlockState(position);
                 world.sendBlockUpdated(position, state, state, Block.UPDATE_CLIENTS);

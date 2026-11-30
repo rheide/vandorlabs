@@ -51,6 +51,14 @@ public final class NativeCarriedSeat {
                 ||!tile.lift().moving(tile.getLevel().getGameTime())&&!tile.slideTimeline().moving(tile.getLevel().getGameTime());
     }
 
+    public static boolean cockpit(BlockState state) {
+        return state.getBlock() instanceof NativeCockpitBlock && !NativeSeatBlock.proxy(state);
+    }
+
+    public static double monitorPosition(CompoundTag owner) {
+        return owner != null && NativeCockpitLift.read(owner).retracted() ? 1 : 0;
+    }
+
     public static boolean rearReservation(BlockState state) {
         return state.getBlock() instanceof NativeCockpitBlock cockpit&&cockpit.partIndex(state)>=cockpit.cells();
     }

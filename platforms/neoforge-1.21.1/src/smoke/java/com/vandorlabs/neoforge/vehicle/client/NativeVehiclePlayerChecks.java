@@ -22,7 +22,8 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 @EventBusSubscriber(modid="vandorlabs",value=Dist.CLIENT)
 public final class NativeVehiclePlayerChecks {
     private static NativeGroundVehicle craft;
-    private static int stage,ticks,frames;
+    private static int stage,ticks,frames,detent;
+    private static final int[] THROTTLE_LEVELS={5,10,15,0,5};
     private static Vec3 start,parking;
     private static boolean priorHideGui;
 
@@ -274,6 +275,48 @@ public final class NativeVehiclePlayerChecks {
                     stage=22;frames=0;
                     return;
                 }
+                if(NativeVehiclePlayerFixture.cockpitControls()){
+                    stage=61;frames=0;return;
+                }
+                start=craft.position();mc.options.keyUp.setDown(true);stage=7;frames=0;
+            }
+            case 61 -> {
+                if(frames==1)aimCockpit(mc,false);
+                if(frames<6)return;
+                NativeVehiclePlayerFixture.require(craft.pointsAtMountedControl(p),"camera picks the authored right keyboard");
+                NativeVehicleFlightPlayerChecks.rightClick(mc);
+                stage=62;frames=0;
+            }
+            case 62 -> {
+                if((craft.meterSurface(craft.pilotSeat(),0)&15)!=15){
+                    if(frames>16){stage=61;frames=0;}
+                    return;
+                }
+                stage=63;frames=0;
+            }
+            case 63 -> {
+                if(frames==1)aimCockpit(mc,true);
+                if(frames<6)return;
+                NativeVehiclePlayerFixture.require(craft.pointsAtMountedControl(p),"camera picks the authored throttle grip");
+                NativeVehicleFlightPlayerChecks.rightClick(mc);
+                stage=64;frames=0;
+            }
+            case 64 -> {
+                int expected=THROTTLE_LEVELS[detent];
+                int actual=craft.cockpitThrottleLevel(craft.pilotSeat(),0);
+                if(actual!=expected){
+                    if(frames>16){stage=63;frames=0;}
+                    return;
+                }
+                if((craft.meterSurface(craft.pilotSeat(),0)>>>4&15)!=expected)return;
+                if(++detent<THROTTLE_LEVELS.length){stage=63;frames=0;return;}
+                snap(mc,"carried-cockpit-throttle.png");
+                aimCockpit(mc,false);
+                stage=65;frames=0;
+            }
+            case 65 -> {
+                if(frames<6)return;
+                snap(mc,"carried-cockpit-keyboard.png");
                 start=craft.position();mc.options.keyUp.setDown(true);stage=7;frames=0;
             }
             case 22 -> {
@@ -381,6 +424,22 @@ public final class NativeVehiclePlayerChecks {
         var target=Vec3.atCenterOf(pos).add(0,0,-.5);
         aim(mc,target);mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new BlockHitResult(target,Direction.NORTH,pos,false));
     }
+    private static void aimCockpit(Minecraft mc,boolean throttle){
+        var seat=craft.pilotSeat();
+        var owner=craft.visual().cells().stream().filter(cell->cell.pos().equals(seat)).findFirst().orElseThrow();
+        var facing=owner.state().getValue(com.vandorlabs.neoforge.seating.NativeSeatBlock.FACING);
+        boolean withdrawn=NativeVehiclePlayerFixture.withdrawnCockpit();
+        Vec3 point;
+        if(throttle){
+            point=com.vandorlabs.neoforge.seating.NativeCockpitSlideChecks.vehicleThrottleTarget(detent%4,withdrawn,facing);
+        }else{
+            var face=com.vandorlabs.neoforge.seating.NativeCockpitTouch.cockpitFace(facing,0,0,withdrawn?1:0);
+            point=face.topLeft().add(face.right().scale(.55)).add(face.down().scale(.25));
+        }
+        var local=point.add(Vec3.atLowerCornerOf(seat)).add(-.5,0,-.5);
+        aim(mc,craft.position().add(craft.rotateLocalDirection(local,craft.getYRot(),craft.hullPitch())));
+    }
+
     private static boolean aimAtAuthoredSeat(Minecraft mc,BlockPos seat){
         var owner=craft.visual().cells().stream().filter(cell->cell.pos().equals(seat)).findFirst().orElseThrow();
         var parts=com.vandorlabs.neoforge.seating.NativeCarriedSeat.cells(seat,owner.state(),owner.appearance());

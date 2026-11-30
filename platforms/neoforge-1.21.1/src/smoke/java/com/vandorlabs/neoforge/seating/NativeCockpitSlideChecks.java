@@ -54,6 +54,19 @@ public final class NativeCockpitSlideChecks {
         need(chair.pressSeat(player),"withdraw through the actual native cockpit mechanism");
     }
 
+    public static void configureVehicleThrottle(NativeChairEntity chair,int channel,boolean single){
+        need(chair.armrest(NativeChairArmrest.LEFT).configure(com.vandorlabs.redstone.ChannelList.of(channel),5,15),
+                "configure the real Cockpit throttle");
+        if(single)need(chair.setThrottleCount(1),"switch to a single centered throttle");
+    }
+
+    public static Vec3 vehicleThrottleTarget(int step,boolean withdrawn,Direction facing){
+        int count=withdrawn?2:1;
+        float angle=(float)Math.toRadians(NativeCockpitThrottle.angle(0,step,count));
+        var grip=NativeCockpitThrottle.pivot(0,count).add(0,0,withdrawn?1:0).add(new Vec3(0,.25,0).xRot(-angle));
+        return NativeAdvancedChairGeometry.turn(grip,facing);
+    }
+
     private static void need(boolean ok, String reason) {
         if (!ok) throw new AssertionError("Cockpit seat slide " + reason);
     }

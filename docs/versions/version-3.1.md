@@ -90,9 +90,11 @@ An Autonavigation Module follows a line of ground markers while a carried craft 
 
 On Forge and NeoForge, install an Autopilot Module in the Module Rack and select **Vehicle Status → Autopilot** on a full screen, half screen or glass pane. In powered Flight, **Lock IAS** captures your current airspeed and **−10** and **+10** adjust the target in kb/h. Toggle **Autopilot** to hold that speed while you steer. See [Module Rack](../module-rack.md#flight-speed-control).
 
-## Standalone Cockpit seat
+## Cockpit seating on NeoForge
 
 On NeoForge, the button behind the throttle slides the seat and both armrests one block backward for exit clearance. A seated player moves with the cushion. The Cockpit checks the rear path and reserves that space until the seat has returned. [Cockpit controls](../cockpits.md#moving-screens-and-exit-clearance)
+
+An Advanced Pilot Chair or a settled Cockpit can serve as the pilot station on a NeoForge vehicle. A carried Cockpit retains the seat and monitor positions through parking. While piloting, use its programmed touch controls and single or twin throttles to send channels to other devices on the vehicle. [NeoForge construction and operation](../vehicles-1.21.md)
 
 ## Maxwell Drive engine sound
 

@@ -107,6 +107,12 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private static final EntityDataAccessor<CompoundTag> METER_LEVELS = SynchedEntityData.defineId(NativeGroundVehicle.class,EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<CompoundTag> MAXWELL_SETTINGS = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.COMPOUND_TAG);
     public int meterSurface(BlockPos pos,int slot){return meters==null?0:meters.surface(pos,slot);}
+    public int cockpitThrottleLevel(BlockPos pos,int side){
+        return meterSurface(pos,NativeVehicleCockpit.FIRST_THROTTLE+side)&15;
+    }
+    public boolean cockpitSurfaceVisible(BlockPos pos,int slot){
+        return (meterSurface(pos,slot)&NativeVehicleMeters.COCKPIT_VISIBLE)!=0;
+    }
     private NativeVehicleVisual visual;
     private List<NativeVehicleStatus.Panel> status = List.of();
     private Set<BlockPos> clientApuCells = Set.of();
@@ -537,7 +543,16 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
                 || !level().isClientSide && NativeVehicleTransfer.escrowed(this)) return InteractionResult.PASS;
         var ray = localRay(actor);
         if (ray == null) return InteractionResult.PASS;
-        BlockPos target = hit(ray, actor);
+        var traced = trace(ray, actor);
+        var cockpit = cockpitHit(actor, ray, traced.distance());
+        if (cockpit != null) {
+            if (actor instanceof ServerPlayer rider && rider == pilot()
+                    && level().mayInteract(rider, BlockPos.containing(toWorld(pilotSeat())))) {
+                meters.activate(pilotSeat(), cockpit.click(), level().getGameTime());
+            }
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
+        BlockPos target = traced.pos();
         if (target == null) return InteractionResult.PASS;
         if (hull.isCoupler(target) && actor.getItemInHand(hand).isEmpty() && !actor.isPassenger()) {
             if (actor instanceof ServerPlayer server) NativeVehicleTransfer.toggleCoupler(server, this, target);
@@ -641,9 +656,16 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     public boolean pointsAtMountedControl(Player actor) {
         var ray = localRay(actor);
         if (ray == null) return false;
-        BlockPos target = hit(ray, actor);
+        var traced = trace(ray, actor);
+        if (cockpitHit(actor, ray, traced.distance()) != null) return true;
+        BlockPos target = traced.pos();
         return target != null && (isEngineCell(target) || canUseApu(actor, target) || controllerHit(actor, target) || statusAction(actor, ray, target) >= 0
                 || meterHit(actor, ray, target) != null);
+    }
+
+    private NativeVehicleMeters.CockpitClick cockpitHit(Player actor, Ray ray, double obstruction) {
+        return meters == null || actor.getVehicle() != this || actor.isShiftKeyDown() || !actor.getMainHandItem().isEmpty()
+                ? null : meters.cockpitHit(pilotSeat(), ray.start, ray.end, obstruction);
     }
 
     private NativeVehicleMeters.Click meterHit(Player actor, Ray ray, BlockPos target) {
@@ -665,13 +687,13 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
                 NativeVehicleHull.inverse(end, position(), getYRot(), hullPitch(), hullBank(), facing()));
     }
 
-    private BlockPos hit(Ray ray, Player actor) {
-        return hull.hit(ray.start, ray.end, actor.getVehicle() == this ? pilotCells : Set.of());
+    private NativeVehicleHull.TargetHit trace(Ray ray, Player actor) {
+        return hull.trace(ray.start, ray.end, actor.getVehicle() == this ? pilotCells : Set.of());
     }
 
     public BlockPos hit(Player actor) {
         var ray = localRay(actor);
-        return ray == null ? null : hit(ray, actor);
+        return ray == null ? null : trace(ray, actor).pos();
     }
 
     private int statusAction(Player actor, Ray ray, BlockPos target) {

@@ -348,7 +348,9 @@ final class NativeVehicleHull {
         return Math.abs(amount * left) < EPSILON ? 0 : amount * left;
     }
 
-    BlockPos hit(Vec3 start, Vec3 end, Set<BlockPos> riddenSeat) {
+    record TargetHit(BlockPos pos, double distance) {}
+
+    TargetHit trace(Vec3 start, Vec3 end, Set<BlockPos> riddenSeat) {
         BlockPos result = null;
         double distance = start.distanceToSqr(end);
         for (var target : targets) {
@@ -363,7 +365,7 @@ final class NativeVehicleHull {
                 }
             }
         }
-        return result;
+        return new TargetHit(result, distance);
     }
 
     private static boolean blocked(List<Contact> contacts, Vec3 travel, double fraction) {

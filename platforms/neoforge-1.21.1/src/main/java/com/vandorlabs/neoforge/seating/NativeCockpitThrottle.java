@@ -26,21 +26,27 @@ public final class NativeCockpitThrottle {
 
     static Hit pick(NativeChairEntity owner,Direction facing,BlockPos clicked,Vec3 start,Vec3 end){
         var root=Vec3.atLowerCornerOf(owner.getBlockPos());
-        var inverse=switch(facing){case EAST->Direction.WEST;case WEST->Direction.EAST;default->facing;};
-        var localStart=NativeAdvancedChairGeometry.turn(start.subtract(root),inverse);
-        var localEnd=NativeAdvancedChairGeometry.turn(end.subtract(root),inverse);
         Hit nearest=null;
         for(int side=0;side<owner.throttleCount();side++){
-            Vec3 pivot=pivot(side,owner.throttleCount()).add(0,0,owner.seatPosition()*com.vandorlabs.animation.CockpitTimeline.SEAT_TRAVEL);
-            float angle=(float)Math.toRadians(angle(side,owner.throttleStep(side),owner.throttleCount()));
-            var result=GRIP.clip(localStart.subtract(pivot).xRot(angle),localEnd.subtract(pivot).xRot(angle));
-            if(result.isEmpty())continue;
-            var point=NativeAdvancedChairGeometry.turn(result.get().xRot(-angle).add(pivot),facing).add(root);
+            var point=contact(facing,owner.throttleCount(),side,owner.throttleStep(side),owner.seatPosition(),
+                    start.subtract(root),end.subtract(root));
+            if(point==null)continue;
+            point=point.add(root);
             if(!BlockPos.containing(point).equals(clicked))continue;
             if(nearest==null||point.distanceToSqr(start)<nearest.ray().getLocation().distanceToSqr(start))
                 nearest=new Hit(side==0?LEFT:RIGHT,new BlockHitResult(point,Direction.UP,clicked,false));
         }
         return nearest;
+    }
+
+    public static Vec3 contact(Direction facing,int count,int side,int step,double seat,Vec3 start,Vec3 end){
+        var inverse=switch(facing){case EAST->Direction.WEST;case WEST->Direction.EAST;default->facing;};
+        var pivot=pivot(side,count).add(0,0,seat*com.vandorlabs.animation.CockpitTimeline.SEAT_TRAVEL);
+        var from=NativeAdvancedChairGeometry.turn(start,inverse).subtract(pivot);
+        var to=NativeAdvancedChairGeometry.turn(end,inverse).subtract(pivot);
+        float angle=(float)Math.toRadians(angle(side,step,count));
+        var result=GRIP.clip(from.xRot(angle),to.xRot(angle));
+        return result.isEmpty()?null:NativeAdvancedChairGeometry.turn(result.get().xRot(-angle).add(pivot),facing);
     }
 
     private static List<Part> parts(String design,List<String> ids){

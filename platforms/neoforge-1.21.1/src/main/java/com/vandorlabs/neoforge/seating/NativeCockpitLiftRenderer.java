@@ -10,7 +10,11 @@ import com.vandorlabs.neoforge.seating.NativeCockpitSurfaceEdit;
 import com.vandorlabs.neoforge.seating.NativeCockpitThrottle;
 import com.vandorlabs.neoforge.seating.NativeSeatKind;
 import com.vandorlabs.neoforge.client.NativeMaterialPlayback;
+import com.vandorlabs.neoforge.screen.NativeScreenControls;
 import com.vandorlabs.neoforge.screen.NativeYokeGeometry;
+import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
+import com.vandorlabs.persistence.SignalControlData;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.inventory.InventoryMenu;
 import com.vandorlabs.neoforge.seating.NativeCockpitLift;
 import com.vandorlabs.neoforge.seating.NativeSeatBlock;
@@ -37,6 +41,8 @@ public final class NativeCockpitLiftRenderer implements BlockEntityRenderer<Nati
 
     private static final int FULL_LIGHT=0x00F000F0;
     private final NativeScreenRowsRenderer touch;
+    private record LiveRows(NativeScreenControls original, int packed, NativeScreenControls shown) {}
+    private final Map<NativeChairEntity, LiveRows[]> carriedRows = new WeakHashMap<>();
     private final Map<Integer,NativeMaterialPlayback.Material> artwork=new java.util.LinkedHashMap<>(32,.75F,true);
     NativeCockpitLiftRenderer(BlockEntityRendererProvider.Context context) {
         touch=new NativeScreenRowsRenderer(context.getFont());
@@ -79,6 +85,16 @@ public final class NativeCockpitLiftRenderer implements BlockEntityRenderer<Nati
     }
 
     @Override public void render(NativeChairEntity tile,float partial,PoseStack stack,MultiBufferSource buffers,int light,int overlay){
+        renderAt(tile,null,null,stack,buffers,light,overlay);
+    }
+
+    public void renderCarried(NativeChairEntity tile,NativeGroundVehicle craft,BlockPos local,PoseStack stack,
+                              MultiBufferSource buffers,int light,int overlay){
+        renderAt(tile,craft,local,stack,buffers,light,overlay);
+    }
+
+    private void renderAt(NativeChairEntity tile,NativeGroundVehicle craft,BlockPos local,PoseStack stack,
+                          MultiBufferSource buffers,int light,int overlay){
         if(tile.inert()||tile.isRemoved()||tile.getLevel()==null||NativeSeatBlock.proxy(tile.getBlockState()))return;
         double bank=0,seat=0;
         var facing=tile.getBlockState().getValue(NativeSeatBlock.FACING);
@@ -102,7 +118,10 @@ public final class NativeCockpitLiftRenderer implements BlockEntityRenderer<Nati
                     try{
                         var pivot=NativeCockpitThrottle.pivot(side,tile.throttleCount());
                         stack.translate(pivot.x,pivot.y,pivot.z);
-                        stack.mulPose(Axis.XP.rotationDegrees((float)NativeCockpitThrottle.angle(side,tile.throttleStep(side),tile.throttleCount())));
+                        int arm=3+side;
+                        int step=craft==null?tile.throttleStep(side):SignalControlData.stepForLevel(
+                                craft.cockpitThrottleLevel(local,side),tile.armrestMin(arm),tile.armrestMax(arm));
+                        stack.mulPose(Axis.XP.rotationDegrees((float)NativeCockpitThrottle.angle(side,step,tile.throttleCount())));
                         quads(NativeSeatModels.cockpitThrottle(side),stack,buffer,light,overlay);
                     }finally{stack.popPose();}
                 }
@@ -112,17 +131,29 @@ public final class NativeCockpitLiftRenderer implements BlockEntityRenderer<Nati
         if(panel==null)return;
         for(int slot=0;slot<panel.controlSlots();slot++){
             var face=panel.surface(facing,slot,bank,seat);
-            if(face==null||!panel.active(slot))continue;
+            if(face==null||!(craft==null?panel.active(slot):craft.cockpitSurfaceVisible(local,slot)))continue;
             var settings=panel.settings(slot);
             int pixels=panel.visibleHeight(face,slot);
             if(pixels==0||settings.playback()==0)continue;
             if(settings.artwork()==NativeCockpitSurfaceEdit.REDSTONE)
-                touch.emitCockpit(face,panel.controls(slot),stack,buffers,FULL_LIGHT,tile.getLevel().getGameTime(),pixels);
+                touch.emitCockpit(face,rows(tile,panel.controls(slot),craft,local,slot),stack,buffers,
+                        FULL_LIGHT,tile.getLevel().getGameTime(),pixels);
             else{
                 int choice=settings.artwork()==NativeCockpitSurfaceEdit.ORIGINAL?panel.originalArtwork(slot):settings.artwork();
                 if(choice>=0)artwork(choice,settings,face,pixels,stack,buffers,overlay);
             }
         }
+    }
+
+    private NativeScreenControls rows(NativeChairEntity tile,NativeScreenControls source,NativeGroundVehicle craft,BlockPos local,int slot){
+        if(craft==null||source.rows().isEmpty())return source;
+        int packed=craft.meterSurface(local,slot);
+        var cache=carriedRows.computeIfAbsent(tile,unused->new LiveRows[tile.cockpitTouch().controlSlots()]);
+        var saved=cache[slot];
+        if(saved!=null&&saved.original==source&&saved.packed==packed)return saved.shown;
+        var shown=NativeVehicleStatusRenderer.withMeters(source,packed);
+        cache[slot]=new LiveRows(source,packed,shown);
+        return shown;
     }
 
     private void artwork(int choice,NativeCockpitSurfaceEdit settings,NativeYokeGeometry.Face face,int pixels,

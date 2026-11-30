@@ -49,6 +49,11 @@ assembling the vehicle. The seat can be forward or withdrawn for Taxi.
 Right-click the carried Cockpit to board. Parking restores the screen settings
 and the seat position, including the four reserved rear cells when withdrawn.
 
+While piloting, right-click a configured Redstone row or physical throttle
+with an empty hand. These controls drive channels on the carried hull.
+Status rows can display those signals, and parking preserves the control
+settings and latched levels. Configure the controls with the Cockpit parked.
+
 The **Advanced Pilot Chair** offers height, numeric armrest sliders and an
 independent right touch panel. It can serve as the pilot station on a NeoForge vehicle. Its four cells and cushion height move with the hull. The **Yoke and Screen** can operate Redstone
 from its main display and touch panel. Open its editor with the Configurizer or

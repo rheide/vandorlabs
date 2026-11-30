@@ -93,7 +93,7 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
     @Override public BlockEntity channelBlockEntity(){return owner;}
     @Override public ChannelList getRedstoneChannels(){return ChannelList.EMPTY;}
     @Override public void setChannelLevel(int ignored){}
-    @Override public boolean isChannelMemberActive(){return NativeScreenControlService.Host.super.isChannelMemberActive()&&!owner.inert();}
+    @Override public boolean isChannelMemberActive(){return NativeScreenControlService.Host.super.isChannelMemberActive()&&!owner.inert()&&!owner.heldForVehicleTransfer();}
 
     @Override public void installControlData(int slot,NativeScreenControls next,boolean notify){
         data[slot]=next;
@@ -122,11 +122,21 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
     }
 
     private String rowKey(int slot){
-        if(surfaces==COCKPIT&&slot<=CENTER) return slot==TOUCH?"NativeCockpitTouchRows":"NativeCockpitCenterRows";
-        return "NativeSeatRows_"+surfaces[slot].id;
+        return surfaces==COCKPIT?cockpitRowKey(slot):"NativeSeatRows_"+surfaces[slot].id;
     }
 
+    public static String cockpitRowKey(int slot){
+        if(slot<=CENTER)return slot==TOUCH?"NativeCockpitTouchRows":"NativeCockpitCenterRows";
+        return "NativeSeatRows_"+COCKPIT[slot].id;
+    }
+
+    public static int cockpitRowCapacity(int slot){return COCKPIT[slot].monitor?6:3;}
+
     private String configKey(int slot){return "NativeSeatSurface_"+surfaces[slot].id;}
+
+    public static CompoundTag cockpitSurfaceData(CompoundTag raw,int slot){
+        return raw.getCompound("NativeSeatSurface_"+COCKPIT[slot].id);
+    }
 
     static void project(NativeSeatKind kind,CompoundTag raw,CompoundTag output){
         var faces=kind==NativeSeatKind.COCKPIT?COCKPIT:new Surface[]{CHAIR};
@@ -178,7 +188,8 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
                         raw.getInt("Activation"),ChannelList.of(raw.getIntArray("Channels")));
                     if(!validArtwork(slot,config.artwork()))return false;
                     settings[slot]=config;
-                    receivers[slot].active=fromClientUpdate?raw.getBoolean("Active"):config.activation()!=1||config.channels().isEmpty();
+                    // Hold the serialized state until the installed receiver joins its channel network.
+                    receivers[slot].active=raw.getBoolean("Active");
                 }
                 key=rowKey(slot);
                 if(!tag.contains(key)){data[slot]=empty(slot);continue;}
@@ -275,14 +286,22 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
 
     public NativeYokeGeometry.Face surface(Direction facing,int slot,double lift){return surface(facing,slot,lift,0);}
     public NativeYokeGeometry.Face surface(Direction facing,int slot,double lift,double slide){
-        if(surfaces==COCKPIT){
-            var face=face(facing,slot,lift);
-            if(slot!=TOUCH||slide==0)return face;
-            var travel=Vec3.atLowerCornerOf(facing.getOpposite().getNormal())
-                    .scale(slide*com.vandorlabs.animation.CockpitTimeline.SEAT_TRAVEL);
-            return new NativeYokeGeometry.Face(face.topLeft().add(travel),face.right(),face.down(),face.normal(),face.height());
-        }
-        return CHAIR_FACES.get(facing).get(owner.pilotHeight());
+        return surfaces==COCKPIT?cockpitFace(facing,slot,lift,slide):CHAIR_FACES.get(facing).get(owner.pilotHeight());
+    }
+
+    public static NativeYokeGeometry.Face cockpitFace(Direction facing,int slot,double lift,double slide){
+        var face=face(facing,slot,lift);
+        if(slot!=TOUCH||slide==0)return face;
+        var travel=Vec3.atLowerCornerOf(facing.getOpposite().getNormal())
+                .scale(slide*com.vandorlabs.animation.CockpitTimeline.SEAT_TRAVEL);
+        return new NativeYokeGeometry.Face(face.topLeft().add(travel),face.right(),face.down(),face.normal(),face.height());
+    }
+
+    public static NativeYokeGeometry.Face.Sample cockpitSample(NativeYokeGeometry.Face face,int slot,Vec3 start,Vec3 end,int rows){
+        if(face==null)return null;
+        var sample=face.sample(start,end,rows);
+        if(sample==null||COCKPIT[slot].monitor&&start.lerp(end,sample.time()).y<APRON)return null;
+        return sample;
     }
 
     public static NativeYokeGeometry.Face face(Direction facing){return face(facing,TOUCH,0);}

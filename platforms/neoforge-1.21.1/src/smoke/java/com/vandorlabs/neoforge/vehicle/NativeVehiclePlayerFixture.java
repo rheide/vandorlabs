@@ -77,7 +77,9 @@ public final class NativeVehiclePlayerFixture {
     private static int expectedCanopyCells;
     private static NativeGroundVehicle craft;
     private static ServerPlayer actor;
-    private static boolean drove,rode,positioned,finished;
+    public static final int COCKPIT_TOGGLE=78528, COCKPIT_THROTTLE=78529;
+    private static boolean drove,rode,positioned,finished,controlsPassed;
+    private static int detents;
     private static Vec3 origin;
     private static BlockPos landing;
     public static final BlockPos NOSE_WHEEL = new BlockPos(-1, -1, -4);
@@ -126,6 +128,7 @@ public final class NativeVehiclePlayerFixture {
     public static boolean advancedSeat() { return Boolean.getBoolean("vandorlabs.vehicleAdvancedSeat"); }
 
     public static boolean cockpitSeat() {return System.getProperty("vandorlabs.vehicleCockpitSeat")!=null;}
+    public static boolean cockpitControls() {return Boolean.getBoolean("vandorlabs.vehicleCockpitControls");}
     public static boolean withdrawnCockpit() {return "withdrawn".equals(System.getProperty("vandorlabs.vehicleCockpitSeat"));}
     public static boolean authoredSeat() {return advancedSeat()||cockpitSeat();}
     private static BlockPos authoredAnchor() {return cockpitSeat()?ROOT.east().south(2):ROOT.east(2).south();}
@@ -160,6 +163,15 @@ public final class NativeVehiclePlayerFixture {
             var owner=NativeSeatBlock.owner(level,pilot);
             require(owner!=null&&owner.cockpitTouch().configure(2,new com.vandorlabs.neoforge.seating.NativeCockpitSurfaceEdit(
                     com.vandorlabs.neoforge.seating.NativeCockpitSurfaceEdit.BLACK,1,1,0,com.vandorlabs.redstone.ChannelList.of(78526))),"configure Cockpit monitor artwork and channels");
+            if(cockpitControls()){
+                var toggle=new com.vandorlabs.neoforge.screen.NativeScreenRowEdit.Row("BUS ON",
+                        com.vandorlabs.redstone.ChannelList.of(COCKPIT_TOGGLE),false,false,5,15);
+                var readout=new com.vandorlabs.neoforge.screen.NativeScreenRowEdit.Row("THROTTLE",
+                        com.vandorlabs.redstone.ChannelList.of(COCKPIT_THROTTLE),false,false,5,15,true);
+                require(owner.cockpitTouch().configure(0,new com.vandorlabs.neoforge.screen.NativeScreenRowEdit("TAXI CONTROLS",
+                        java.util.List.of(toggle,readout))),"configure right keyboard bank");
+                com.vandorlabs.neoforge.seating.NativeCockpitSlideChecks.configureVehicleThrottle(owner,COCKPIT_THROTTLE,!withdrawnCockpit());
+            }
             if(withdrawnCockpit())com.vandorlabs.neoforge.seating.NativeCockpitSlideChecks.withdrawForVehicle(owner,player);
         }
         if (advancedSeat()) {
@@ -314,6 +326,8 @@ public final class NativeVehiclePlayerFixture {
                 require(actor.position().subtract(expected).horizontalDistanceSqr() < .02,
                         "actual pilot follows authored horizontal cushion");
             }
+            if(cockpitControls()&&!controlsPassed)verifyCockpitControls(world);
+
             rode=true;
             if (craft.position().subtract(origin).horizontalDistanceSqr()>=1) drove=true;
         } else if (rode && drove && !positioned && craft.canPark()) {
@@ -353,6 +367,15 @@ public final class NativeVehiclePlayerFixture {
                         if(cockpitSeat()){
                             require(seat.seatPosition()==(withdrawnCockpit()?1:0)&&seat.cockpitTouch().settings(2).channels().contains(78526),
                                     "parked Cockpit restores pose and private editor settings");
+                            if(cockpitControls()){
+                                var rows=seat.cockpitTouch().controls(0).rows();
+                                if(rows.get(1).level()!=5
+                                        ||com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.level(world,at,COCKPIT_THROTTLE)!=5)return;
+                                var row=rows.getFirst();
+                                require(controlsPassed&&seat.throttleCount()==(withdrawnCockpit()?2:1)
+                                        &&seat.armrestLevel(3)==5&&row.latchedLevel(COCKPIT_TOGGLE)==15,
+                                        "parked Cockpit restores activated keyboard and throttle");
+                            }
                             for(var member:NativeCarriedSeat.cells(at,seat.getBlockState(),data))
                                 require(NativeSeatBlock.owner(world,member)==seat,"parked Cockpit preserves every reservation");
                         }else require(seat.pilotHeight()==3,"parked Advanced Pilot Chair retains configured height");
@@ -370,6 +393,22 @@ public final class NativeVehiclePlayerFixture {
                 }
             }
         }
+    }
+
+    private static void verifyCockpitControls(net.minecraft.server.level.ServerLevel world) {
+        if(craft.resources().channelLevel(craft,craft.pilotSeat(),com.vandorlabs.redstone.ChannelList.of(COCKPIT_TOGGLE))!=15)return;
+        int throttle=craft.resources().channelLevel(craft,craft.pilotSeat(),com.vandorlabs.redstone.ChannelList.of(COCKPIT_THROTTLE));
+        detents|=1<<throttle;
+        if(detents!=((1<<0)|(1<<5)|(1<<10)|(1<<15))||throttle!=5)return;
+        controlsPassed=true;
+        var tag=new CompoundTag();
+        require(craft.save(tag),"save activated controls");
+        var restored=new NativeGroundVehicle(NativeVehicleBindings.VEHICLE,world);
+        restored.load(tag);
+        require(restored.resources().channelLevel(restored,restored.pilotSeat(),com.vandorlabs.redstone.ChannelList.of(COCKPIT_TOGGLE))==15
+                &&restored.resources().channelLevel(restored,restored.pilotSeat(),com.vandorlabs.redstone.ChannelList.of(COCKPIT_THROTTLE))==5,
+                "live vehicle channel ownership reloads with saved latches");
+        System.out.println("[vandorlabs][vehicle-player] mounted keyboard, channel feedback and four throttle detents PASS");
     }
 
     private static void verifyAuthoredSeat() {

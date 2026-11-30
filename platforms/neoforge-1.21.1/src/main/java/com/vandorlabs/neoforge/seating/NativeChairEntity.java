@@ -48,8 +48,17 @@ public final class NativeChairEntity extends BlockEntity {
         setChanged();publish();
         if(level!=null)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
     }
+    boolean heldForVehicleTransfer(){
+        return level instanceof ServerLevel server
+                &&com.vandorlabs.neoforge.vehicle.NativeVehicleTransfer.holdsScreenChannels(server,worldPosition);
+    }
+    public void resumeVehicleChannels(){
+        stopTouch();
+        registerTouch();
+        registerArmrests();
+    }
     void registerArmrests(){
-        if(!usesArmrests()||NativeSeatBlock.proxy(getBlockState())||inert)return;
+        if(!usesArmrests()||NativeSeatBlock.proxy(getBlockState())||inert||heldForVehicleTransfer())return;
         com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.queueRegistration(left);
         if(armrestEnabled(right))com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.queueRegistration(right);
     }

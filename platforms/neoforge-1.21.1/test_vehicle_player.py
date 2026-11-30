@@ -23,8 +23,13 @@ def main():
     mode.add_argument('--waypoint-controls', action='store_true', help='Configure and drive timed and redstone Waypoint departures')
     mode.add_argument('--waypoint-hover', action='store_true', help='Configure and fly a powered waypoint route with a Taxi arrival')
     mode.add_argument('--waypoint-block', action='store_true', help='Park as blocks and reassemble from a matching Waypoint pulse')
+    parser.add_argument('--cockpit-controls', action='store_true', help='Exercise the carried Cockpit’s mounted touch and throttle')
     args = parser.parse_args()
+    if args.cockpit_controls and not args.cockpit_seat:
+        parser.error('--cockpit-controls requires --cockpit-seat')
     properties = ['vandorlabs.vehiclePlayerChecks=true']
+    if args.cockpit_controls:
+        properties.append('vandorlabs.vehicleCockpitControls=true')
     if args.taxi_axles:
         properties.append('vandorlabs.vehicleTaxiAxles=true')
     if args.emergency:
