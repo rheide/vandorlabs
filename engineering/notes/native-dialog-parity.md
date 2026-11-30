@@ -21,7 +21,7 @@ The table tracks which definitions the two Minecraft clients consume. A shared s
 | `NativeTriggerScreen` | `GuiProgrammableTrigger` | Shared trigger controls with the Source 24-pixel dark shell, title offset, logo and notebook/button presentation. |
 | `NativeBinaryControlScreen` | `GuiRedstoneChannel` | Shared mounted-control/dialog input policy; Source dark body and teal 24-pixel header, logo and notebook/button presentation are bound. Dedicated transmission widget geometry remains an adapter boundary. |
 | `NativeDoorScreen` | `GuiSpaceDoor` | Shared `SpaceDoorDialog` controls with the Source opaque teal shell, 24-pixel header, logo and notebook/button skin. |
-| `NativeGlassScreen` | `GuiProgrammableGlass` | Shared glass options with the Source dark shell, 24-pixel header, logo and notebook/button presentation. |
+| `NativeGlassScreen` | `GuiProgrammableGlass` | `GlassDialog` owns finish, tint, corner geometry, playback, frame controls and join packing. Both regular and diagonal glass use `GlassNavigationDialog` for the optional Navigation page. |
 | `NativeLightScreen` | `GuiProgrammableLight` | Both use `LightDialog` for Light, Frame, Slab and Redstone controls and the manual brightness track. |
 | `NativeScreenScreen` | `GuiAnimatedScreenSelector` and related screen dialogs | `ScreenEditorDialog` defines playback, speed, frame, fit, split, activation and Done. `DisplayArmDialog` defines the pose controls. `RedstoneRowsLayout` defines the selected-row list, title and footer, Add/Delete/Up/Down and the row controls for normal and split displays. |
 | `NativePropulsionScreen` | Propulsion branch of `GuiRedstoneChannel` | Both use `PropulsionDialog` for thruster particle, shape, join, activation and channel controls. |
@@ -51,7 +51,7 @@ The table tracks which definitions the two Minecraft clients consume. A shared s
 | `NativeInfuserScreen` | `GuiMatterInfuser` | Both adapters consume `InfuserDialog` for the standard mod header, three physical slots, slot frames, progress and sunlight status. Neither uses a vanilla Furnace background or flame gauge. |
 | `NativeApuScreen` | `GuiAPU` | `ApuDialog` defines the generator, connection and energy readouts, and the three redstone fields. |
 | `NativeDriveScreen` | `GuiNavigationTable` | `DriveDialog` defines the Maxwell Engine and Redstone pages. `CoreDialog` defines the displays, optional Keyboard and decorative Engine pages, and role-specific Redstone controls for other Cores. |
-| `NativeCockpitScreen` | `GuiCockpit` | `CockpitDialogLayout` and `RedstoneRowsLayout` describe monitor, casing, pilot and control-row pages. |
+| `NativeCockpitScreen` | `GuiCockpit` | `CockpitDialogLayout` and `RedstoneRowsLayout` describe monitor, casing, pilot and control-row pages. The Advanced Pilot Chair uses the same editor for its touch panel and both armrests. |
 | `NativeArmorScreen` | `GuiProgrammableArmor` | `ArmorDialog` defines the adaptive panel, item preview, material picker and Done button. |
 | `NativeApplianceScreen` | `GuiChipAppliance` | `ApplianceDialog` defines the inventory, chip slot and redstone pages. |
 | `NativeNavigationTableScreen` | `GuiNavigationTable` | Both use `NavigationTableDialog` for the display and receiving-channel pages. |
@@ -76,4 +76,4 @@ Authored notebook tabs are not vanilla buttons. Their idle/hover/selected fills,
 
 `checkDialogBindings` runs under the ordinary Gradle `check` task. It inventories production container screens and verifies that each designated Forge and NeoForge binding references its portable definition. New adapters must use the shared widget factories. The check rejects unregistered editors, missing bindings, and additional direct widget construction or repositioning in existing adapters. The explicit ceilings in the check identify the legacy binding sites still to migrate.
 
-Use the gallery to review family-specific content and identify missing captures. `tools/compare_dialog_galleries.py` pairs the two manifests and accepts supplemental Maxwell and cockpit focus screenshots. An unmatched screenshot identifies a coverage gap. For inventory editing, permission checks or network changes, exercise the relevant player interaction separately.
+Use the gallery to review family-specific content and identify missing captures. `tools/compare_dialog_galleries.py` pairs the two manifests and accepts supplemental Maxwell, Cockpit, Advanced Pilot Chair, Synthesis Tower and Observer focus screenshots. An unmatched screenshot identifies a coverage gap. For inventory editing, permission checks or network changes, exercise the relevant player interaction separately.
