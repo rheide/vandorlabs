@@ -1,6 +1,6 @@
 # Vandor Labs 3.1
 
-Vandor Labs 3.1 rebalances Forge 1.12.2 Flight so that a craft's weight, its drives and its thrusters all matter. A lean, well-matched craft takes off sooner, flies farther and hovers faster than one built by stacking every part. NeoForge 1.21.1 keeps the 3.0 drive, runway and speed rules.
+Vandor Labs 3.1 rebalances Flight on Forge 1.12.2 and NeoForge 1.21.1 so that a craft's weight, its drives and its thrusters all matter. A lean, well-matched craft takes off sooner, flies farther and hovers faster than one built by stacking every part.
 
 Plan a build with the [flight calculator](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/flight-calculator.html), or open `docs/flight-calculator.html` from a checkout to use it offline. It shows every number below for your own craft, including a takeoff and climb profile, range by throttle and how long a trip takes. **Copy link** saves the build in a short link you can share.
 
