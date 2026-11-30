@@ -174,7 +174,6 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private Vec3 target;
     private float targetYaw, clientPitch, previousClientPitch, clientBank, previousClientBank;
     private int interpolation;
-    private boolean couplerDiscard;
 
     public NativeGroundVehicle(EntityType<? extends NativeGroundVehicle> type, Level level) {
         super(type, level);
@@ -622,13 +621,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         return bodyOffset(at, fallback);
     }
 
-    void discardForCoupler() {
-        couplerDiscard = true;
-        discard();
-    }
-
     @Override public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
-        if (couplerDiscard) return passenger.position();
         if (admitted() && mode()==TAXI && onGround()) {
             var seat=BlockPos.containing(passenger.position());
             var heading=Direction.fromYRot(getYRot()+facing().toYRot());

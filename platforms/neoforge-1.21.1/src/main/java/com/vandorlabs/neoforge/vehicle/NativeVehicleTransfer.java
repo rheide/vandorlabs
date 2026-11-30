@@ -440,6 +440,8 @@ public final class NativeVehicleTransfer {
         final Map<UUID, NativeGroundVehicle> staged = new HashMap<>();
         Future<Void> retirement;
         boolean retirementRollback;
+        Future<Void> riderCheckpoint;
+        boolean riderCheckpointRollback;
 
         Receipt(boolean placesTerrain, ActorReceipt original, ActorReceipt coupled, ActorReceipt detached,
                 BlockPos coupler, NativeTransferSnapshot occupied, Set<BlockPos> held) {
@@ -476,6 +478,57 @@ public final class NativeVehicleTransfer {
                 }, 2, (chunk, saved) -> requireActorRecord(header, this, rollback, chunk, saved));
             }
             return checkpoint;
+        }
+
+        Map<UUID, NativeVehicleRiderReceipts.Target> riderTargets(boolean rollback) {
+            if (continuousHead == null) return Map.of();
+            var originalSeats = assignments(original);
+            if (originalSeats.isEmpty()) return Map.of();
+            var targets = new HashMap<UUID, NativeVehicleRiderReceipts.Target>();
+            for (var actor : expected(rollback)) {
+                var mounted = assignments(actor);
+                for (String rider : mounted.getAllKeys()) {
+                    var seat = BlockPos.of(mounted.getLong(rider));
+                    var target = new NativeVehicleRiderReceipts.Target(actor.identity(), actor.anchor(), seat);
+                    if (!originalSeats.contains(rider, Tag.TAG_LONG) || targets.putIfAbsent(UUID.fromString(rider), target) != null)
+                        throw new IllegalArgumentException("A Coupler rider has more than one seat owner");
+                }
+            }
+            for (String rider : originalSeats.getAllKeys()) {
+                var identity = UUID.fromString(rider);
+                if (targets.containsKey(identity)) continue;
+                if (rollback || !placesTerrain || riderProjection == null)
+                    throw new IllegalArgumentException("The Coupler transfer lost an occupied seat");
+                var position = original.anchor().offset(BlockPos.of(originalSeats.getLong(rider)).rotate(riderProjection));
+                boolean parkedSeat = occupied.cells().stream().anyMatch(cell -> cell.pos.equals(position)
+                        && com.vandorlabs.neoforge.seating.NativeCarriedSeat.root(cell.state));
+                if (!parkedSeat) throw new IllegalArgumentException("The detached seat has no stationary owner");
+                targets.put(identity, new NativeVehicleRiderReceipts.Target(null, original.anchor(), position));
+            }
+            return targets;
+        }
+
+        boolean checkpointRiders(ServerLevel world, NativeCellTransactions.Header header, boolean rollback) {
+            if (continuousHead == null || assignments(original).isEmpty()) return true;
+            if (riderCheckpoint == null || riderCheckpointRollback != rollback) {
+                try {
+                    riderCheckpoint = NativeVehicleRiderReceipts.checkpoint(world, header.operation(), riderTargets(rollback));
+                    riderCheckpointRollback = rollback;
+                } catch (RejectedExecutionException busy) {
+                    return false;
+                }
+            }
+            if (!riderCheckpoint.isDone()) return false;
+            try {
+                riderCheckpoint.get();
+                return true;
+            } catch (ExecutionException unavailable) {
+                riderCheckpoint = null;
+                throw new CompletionException(unavailable.getCause());
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new CompletionException(interrupted);
+            }
         }
 
         boolean retire(ServerLevel world, NativeCellTransactions.Header header, boolean rollback) {
@@ -641,6 +694,7 @@ public final class NativeVehicleTransfer {
                 receipt.signalMate = root.offset(head.relative(NativeCouplerBlock.facing(first.state)).rotate(rotation));
             }
             receipt.riderProjection = rotation;
+            receipt.riderTargets(false);
         }
         return receipt;
     }
@@ -769,6 +823,7 @@ public final class NativeVehicleTransfer {
         if (continuous) {
             receipt.continuousHead = head;
             receipt.signal = recipe.getBoolean("Signal");
+            receipt.riderTargets(false);
         }
         return receipt;
     }
@@ -969,7 +1024,8 @@ public final class NativeVehicleTransfer {
         }
 
         @Override public boolean checkpointAdditional(ServerLevel world, NativeCellTransactions.Header header, boolean rollback, Receipt receipt) {
-            return receipt.checkpoint(world, header, rollback).poll() && receipt.retire(world, header, rollback);
+            return receipt.checkpoint(world, header, rollback).poll() && receipt.retire(world, header, rollback)
+                && receipt.checkpointRiders(world, header, rollback);
         }
 
         @Override public void released(ServerLevel world, NativeCellTransactions.Header header, boolean rollback, String error, Receipt receipt) {
@@ -1002,6 +1058,9 @@ public final class NativeVehicleTransfer {
                     NativeVehicleRetirements.active(craft);
                     craft.getPersistentData().remove(ESCROW);
                 }
+            }
+            if (receipt.continuousHead != null) {
+                NativeVehicleRiderReceipts.released(world, receipt.riderTargets(rollback).keySet());
             }
             var player = world.getServer().getPlayerList().getPlayer(header.actor());
             if (rollback && !error.isEmpty()) com.mojang.logging.LogUtils.getLogger()
@@ -1055,8 +1114,7 @@ public final class NativeVehicleTransfer {
         if (!(there instanceof NativeGroundVehicle craft) || !sameActor(target, craft, rollback ? marker(header, target) : null)) {
             throw new IllegalStateException("Vehicle owner changed before removal");
         }
-        if (receipt.continuousHead != null) craft.discardForCoupler();
-        else craft.discard();
+        craft.discard();
     }
 
     private static CompoundTag assignments(ActorReceipt receiver) {
