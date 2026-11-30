@@ -4,6 +4,7 @@ import java.util.function.IntPredicate;
 
 /** Independent frame choices. Negative exterior inherits the interior only at the legacy -2 sentinel. */
 public final class FrameSettings {
+    public static final int SPLIT_REDSTONE=-2;
     public interface Tag extends HousingTags {void remove(String key);}
     public final int front,interior,exterior,artworkVersion,splitTop,splitBottom;
     public final boolean tile,displayFit,split,bare;
@@ -29,7 +30,7 @@ public final class FrameSettings {
                 editorSplit(splitTop,defaultScreen),editorSplit(splitBottom,defaultScreen),tile,displayFit,split,bare);
     }
     private static int editorSplit(int choice,int fallback){
-        return choice<0&&!com.vandorlabs.screen.VehicleInstrument.includes(choice)?fallback:choice;
+        return choice<0&&choice!=SPLIT_REDSTONE&&!com.vandorlabs.screen.VehicleInstrument.includes(choice)?fallback:choice;
     }
     public int exteriorChoice(){return exterior==-2?interior:exterior;}
     public void write(Tag tag){write(tag,front,interior,exterior,artworkVersion,splitTop,splitBottom,tile,displayFit,split,bare);}
@@ -42,7 +43,7 @@ public final class FrameSettings {
         flag(tag,"FrameBare",bare);flag(tag,"FrameTile",tile);flag(tag,"DisplayFit",displayFit);flag(tag,"DisplaySplit",split);
     }
     private static void split(Tag tag,String key,int value){
-        if(com.vandorlabs.screen.VehicleInstrument.includes(value))tag.putInt(key,value);
+        if(value==SPLIT_REDSTONE||com.vandorlabs.screen.VehicleInstrument.includes(value))tag.putInt(key,value);
         else optional(tag,key,value);
     }
     private static void optional(Tag tag,String key,int value){if(value<0)tag.remove(key);else tag.putInt(key,value);}

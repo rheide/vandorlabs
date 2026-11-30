@@ -22,11 +22,14 @@ public final class NativeScreenInteractions {
         if(!(level.getBlockEntity(pos) instanceof NativeScreenEntity owner)||owner.inert()||owner.isRemoved()||owner.getLevel()!=level||!(owner.getBlockState().getBlock() instanceof NativeScreenBlock block)||block.family()!=owner.family())return false;
         Vec3 start=player.getEyePosition().subtract(Vec3.atLowerCornerOf(pos));double reach=Math.min(8,player.blockInteractionRange());Vec3 end=start.add(Vec3.directionFromRotation(player.getXRot(),player.getYRot()).scale(reach));
         if(owner.yoke())return activateYoke(owner,player,start,end);
-        var primary=NativeScreenPowerViews.prepare(owner,ScreenPowerQueries.SURFACE_0);
+        int mask=ScreenPowerQueries.SURFACE_0;
+        if(owner.supportsSplitRows()&&NativeScreenSplitRows.hasRows(owner.visual().frames()))mask|=ScreenPowerQueries.SPLIT;
+        var primary=NativeScreenPowerViews.prepare(owner,mask);
         var frames=primary.frames();
         var arm=owner.displayArm()?owner.armShape().geometry():null;
-        boolean split=!owner.family().half(0)&&(arm==null||!arm.settings.half)
-                &&VehicleInstrument.splitPanel(primary.appearance().split,frames.splitTop,frames.splitBottom);
+        boolean splitRows=owner.supportsSplitRows()&&primary.appearance().split&&NativeScreenSplitRows.hasRows(frames);
+        boolean split=owner.supportsSplitRows()&&(splitRows
+                ||VehicleInstrument.splitPanel(primary.appearance().split,frames.splitTop,frames.splitBottom));
         if(!split&&!owner.displayArm()&&NativeScreenNavigation.activate(owner,player,hand,start,end))return true;
         if(!split&&!owner.displayArm()&&NativeScreenChipInteractions.activate(owner,player,hand,start,end))return true;
         for(int slot=0;slot<2;slot++)if(owner.family().supportsSlot(slot)){
@@ -40,24 +43,53 @@ public final class NativeScreenInteractions {
             var projection=arm!=null?ScreenControlLayout.forArm(arm,slot):
                 ScreenControlLayout.of(owner.family(),block.screenState(owner.getBlockState()),slot,data.smallInput,data.wallPosition,settings.ceilingMounted(),settings.ceilingPosition(),chipDeck);
             if(projection==null)continue;
+            if(splitFace&&splitRows){
+                for(int half=NativeScreenSplitRows.TOP;half<=NativeScreenSplitRows.BOTTOM;half++){
+                    var part=NativeScreenSplitRows.projection(projection,frames,half);
+                    int selected=NativeScreenSplitRows.choice(frames,half);
+                    if(selected==com.vandorlabs.persistence.FrameSettings.SPLIT_REDSTONE){
+                        if(activateRows(owner,half,part,start,end))return true;
+                    }else if(selected==NativeVehicleStatus.SURFACE&&parkedStatus(owner,player,part,start,end))return true;
+                }
+                continue;
+            }
             if(splitFace||choice==NativeVehicleStatus.SURFACE){
                 int action=splitFace?NativeVehicleStatus.parkedAction(frames.splitTop,frames.splitBottom,projection,start,end):
                         NativeVehicleStatus.parkedAction(projection,start,end);
-                if(action<0)continue;
-                if(action==VehicleStatusLayout.TAXI&&player instanceof ServerPlayer actor
-                        &&player.mayUseItemAt(pos,net.minecraft.core.Direction.UP,player.getMainHandItem())){
-                    NativeVehicleStatus.assembleParked(actor,pos);
-                }
-                return true;
+                if(handleParkedAction(player,pos,action))return true;
+                continue;
             }
-            var sample=projection.sample(start.x,start.y,start.z,end.x,end.y,end.z);
-            var rows=visual.controls().get(slot).rows();int row=sample.row(rows.size());if(row<0||rows.get(row).status())continue;
-            if(rows.get(row).slider()){int step=sample.sliderStep();if(step<0)return false;if(!level.isClientSide)owner.controlService().select(slot,row,step);}
-            else if(!level.isClientSide)owner.controlService().toggle(slot,row);
-            // The released block consumes a visible row click even when an empty channel list has no effect.
-            return true;
+            if(activateRows(owner,slot,projection,start,end))return true;
         }
         return false;
+    }
+
+    private static boolean parkedStatus(NativeScreenEntity owner,Player player,ScreenControlLayout.Projection projection,Vec3 start,Vec3 end){
+        return handleParkedAction(player,owner.getBlockPos(),NativeVehicleStatus.parkedAction(projection,start,end));
+    }
+
+    private static boolean handleParkedAction(Player player,BlockPos pos,int action){
+        if(action<0)return false;
+        if(action==VehicleStatusLayout.TAXI&&player instanceof ServerPlayer actor
+                &&player.mayUseItemAt(pos,net.minecraft.core.Direction.UP,player.getMainHandItem())){
+            NativeVehicleStatus.assembleParked(actor,pos);
+        }
+        return true;
+    }
+
+    private static boolean activateRows(NativeScreenEntity owner,int slot,ScreenControlLayout.Projection projection,Vec3 start,Vec3 end){
+        var sample=projection.sample(start.x,start.y,start.z,end.x,end.y,end.z);
+        var rows=owner.controls(slot).rows();
+        int row=sample.row(rows.size());
+        if(row<0||rows.get(row).status())return false;
+        boolean slider=rows.get(row).slider();
+        int step=slider?sample.sliderStep():-1;
+        if(slider&&step<0)return false;
+        if(!owner.getLevel().isClientSide){
+            if(slider)owner.controlService().select(slot,row,step);
+            else owner.controlService().toggle(slot,row);
+        }
+        return true;
     }
 
     private static boolean activateYoke(NativeScreenEntity owner,Player player,Vec3 start,Vec3 end){

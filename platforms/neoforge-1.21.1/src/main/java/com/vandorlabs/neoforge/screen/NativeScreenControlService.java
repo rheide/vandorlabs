@@ -17,6 +17,7 @@ public final class NativeScreenControlService {
   NativeScreenControls controls(int slot);
   int rowCapacity(int slot);
   boolean supportsRowSlot(int slot);
+  default boolean publishesRows(int slot){return true;}
   int rowTransmissionRange();
   void installControlData(int slot,NativeScreenControls next,boolean notify);
   default void stageCopiedControls(int slot,NativeScreenControls next){installControlData(slot,next,false);}
@@ -32,7 +33,18 @@ public final class NativeScreenControlService {
  public void savedChanged(){boolean resume=initialized;List<Row> old=registeredRows();for(int slot=0;slot<headers.length;slot++){headers[slot]=owner.controls(slot);rows.set(slot,readRows(slot,headers[slot]));}if(resume&&live())mutate(()->{registerCurrent();withdraw(old);});else{withdraw(old);initialized=false;}if(resume&&live())owner.reconcileControlOutput();arm();}
  public void finishLoading(){if(!live())return;initialized=true;mutate(()->{registerCurrent();owner.reconcileControlOutput();});arm();}
  private void mutate(Runnable operation){ServerLevel world=level();if(world!=null)NativeRedstoneChannels.batch(world,operation);}
- private void registerCurrent(){for(int slot=0;slot<headers.length;slot++)if(headers[slot].enabled())for(Row row:rows.get(slot)){registered.add(row);NativeRedstoneChannels.channelsChanged(row);}}
+ private boolean publishes(int slot){return headers[slot].enabled()&&owner.publishesRows(slot);}
+ private void register(Row row){if(registered.add(row))NativeRedstoneChannels.channelsChanged(row);}
+ private void registerCurrent(){for(int slot=0;slot<headers.length;slot++)if(publishes(slot))for(Row row:rows.get(slot)){registered.add(row);NativeRedstoneChannels.channelsChanged(row);}}
+ void refreshPublication(){
+  if(!initialized||!live())return;
+  mutate(()->{
+   for(int slot=0;slot<headers.length;slot++)if(publishes(slot))for(Row row:rows.get(slot))register(row);
+   withdraw(registeredRows().stream().filter(row->!publishes(row.slot)).toList());
+   owner.reconcileControlOutput();
+  });
+  arm();
+ }
  private List<Row> registeredRows(){List<Row> result=new ArrayList<>();for(var side:rows)for(Row row:side)if(registered.contains(row))result.add(row);for(Row row:registered)if(!result.contains(row))result.add(row);return result;}
  // Source settles each removal before the next; preserve dormant feedback while network publication is batched.
  private void withdraw(Collection<Row> old){for(Row row:old){registered.remove(row);if(level()!=null){NativeRedstoneChannels.unregister(row);if(owner.isChannelMemberActive())for(Row remaining:registeredRows())refresh(remaining);}}}
@@ -40,7 +52,7 @@ public final class NativeScreenControlService {
  private NativeScreenControls currentData(int slot){List<NativeScreenControls.Row> values=new ArrayList<>();for(Row row:rows.get(slot))values.add(row.snapshot());return new NativeScreenControls(headers[slot].enabled(),headers[slot].title(),values);}
  private void publish(int slot,boolean notify){if(configuring){pendingSlots|=1<<slot;return;}NativeScreenControls next=currentData(slot);headers[slot]=next;owner.installControlData(slot,next,notify);}
  public boolean editing(){return editing;}
- private boolean valid(int slot,int index){return !editing&&live()&&slot>=0&&slot<headers.length&&headers[slot].enabled()&&index>=0&&index<rows.get(slot).size();}
+ private boolean valid(int slot,int index){return !editing&&live()&&slot>=0&&slot<headers.length&&publishes(slot)&&index>=0&&index<rows.get(slot).size();}
  private void refresh(Row row){int received=0;for(int c=0;c<row.channels.size();c++)received=Math.max(received,NativeRedstoneChannels.level(level(),owner.channelPosition(),row.channels.get(c)));row.setChannelLevel(received);}
  public boolean configure(int slot,NativeScreenRowEdit edit){return configure(slot,edit,true,false);}
  public boolean configure(int slot,NativeScreenRowEdit edit,boolean enabled){return configure(slot,edit,enabled,false);}
@@ -58,14 +70,14 @@ public final class NativeScreenControlService {
    rows.set(slot,next);headers[slot]=new NativeScreenControls(enabled,edit.title(),List.of());initialized=true;
    mutate(()->{
     // Match Source's two stages: transfer by index and settle old types before applying new options.
-    if(enabled)for(Row row:next){registered.add(row);NativeRedstoneChannels.channelsChanged(row);}
-    withdraw(previous);if(enabled)for(Row row:next)refresh(row);
+    if(publishes(slot))for(Row row:next)register(row);
+    withdraw(previous);if(publishes(slot))for(Row row:next)refresh(row);
     for(int i=0;i<next.size();i++){
      Row row=next.get(i);NativeRedstoneChannels.unregister(row);var choice=edit.rows().get(i);
      row.status=choice.status();row.pulse=choice.pulse();row.slider=!row.pulse&&choice.slider();
      if(row.pulse||row.status){row.latched=ChannelList.EMPTY;row.levels.clear();}if(!row.pulse)row.until=0;
      row.max=Math.max(3,Math.min(15,choice.max()));row.min=Math.max(1,Math.min(row.max-2,choice.min()==0?5:choice.min()));row.dirty=true;
-     if(enabled)NativeRedstoneChannels.channelsChanged(row);refresh(row);
+     if(publishes(slot))NativeRedstoneChannels.channelsChanged(row);refresh(row);
     }
    });
   }finally{
@@ -79,26 +91,26 @@ public final class NativeScreenControlService {
   if(editing&&!copied||!live())throw new IllegalStateException("Screen transmission owner unavailable");boolean nested=configuring;
   editing=configuring=true;
   try{mutate(()->{withdraw(registeredRows());NativeRedstoneChannels.unregister(owner);NativeRedstoneChannels.channelsChanged(owner);initialized=true;registerCurrent();for(var side:rows)for(Row row:side)refresh(row);});}
-  finally{configuring=nested;if(!nested){pendingSlots=0;try{publish(0,false);publish(1,false);owner.reconcileControlOutput();}finally{editing=false;arm();}}else pendingSlots|=3;}
+  finally{configuring=nested;if(!nested){pendingSlots=0;try{for(int slot=0;slot<headers.length;slot++)if(slot<2||headers[slot].enabled()||!rows.get(slot).isEmpty())publish(slot,false);owner.reconcileControlOutput();}finally{editing=false;arm();}}else pendingSlots|=3;}
  }
  /** Ordered Source copier phases, buffering every projection until both headers and the metadata tail are installed. */
  boolean applyCopied(com.vandorlabs.neoforge.copifier.NativeCopifierScreenEdit.Plan plan,Runnable scalar,Runnable footer,Runnable transmission,boolean changeTransmission){
   if(editing||!live())return false;editing=configuring=true;
-  try{scalar.run();for(int slot=0;slot<headers.length;slot++)if(slot==0?plan.surface0():plan.surface1()){
+  try{scalar.run();for(int slot=0;slot<2;slot++)if(slot==0?plan.surface0():plan.surface1()){
    boolean enabled=plan.scalar().controls().get(slot).enabled();var previous=headers[slot];if(previous.enabled()==enabled)continue;headers[slot]=new NativeScreenControls(enabled,previous.title(),previous.rows());
-   if(enabled){for(Row row:rows.get(slot)){registered.add(row);NativeRedstoneChannels.channelsChanged(row);}for(Row row:rows.get(slot))refresh(row);}else withdraw(new ArrayList<>(rows.get(slot).stream().filter(registered::contains).toList()));pendingSlots|=1<<slot;
+   if(publishes(slot)){for(Row row:rows.get(slot))register(row);for(Row row:rows.get(slot))refresh(row);}else withdraw(new ArrayList<>(rows.get(slot).stream().filter(registered::contains).toList()));pendingSlots|=1<<slot;
   }
-  if(plan.rows()!=null)for(int slot=0;slot<headers.length;slot++){var edit=plan.rows().get(slot);if(!configure(slot,edit.choices(),edit.enabled(),true))throw new IllegalStateException("Prevalidated Screen row copy refused");}
+  if(plan.rows()!=null)for(int slot=0;slot<plan.rows().size();slot++){var edit=plan.rows().get(slot);if(!configure(slot,edit.choices(),edit.enabled(),true))throw new IllegalStateException("Prevalidated Screen row copy refused");}
   footer.run();transmission.run();if(changeTransmission)transmissionChanged(true);
   return true;
-  }finally{for(int slot=0;slot<headers.length;slot++){var data=currentData(slot);headers[slot]=data;owner.stageCopiedControls(slot,data);}configuring=editing=false;pendingSlots=0;arm();}
+  }finally{for(int slot=0;slot<headers.length;slot++){if(slot>=2&&(pendingSlots&(1<<slot))==0)continue;var data=currentData(slot);headers[slot]=data;owner.stageCopiedControls(slot,data);}configuring=editing=false;pendingSlots=0;arm();}
  }
  public boolean toggle(int slot,int index){if(!valid(slot,index))return false;Row row=rows.get(slot).get(index);if(row.status||row.channels.isEmpty()||row.slider)return false;if(row.pulse)return pulse(slot,index);boolean all=true;ServerLevel world=level();for(int i=0;i<row.channels.size();i++)if(NativeRedstoneChannels.level(world,owner.channelPosition(),row.channels.get(i))==0){all=false;break;}NativeRedstoneChannels.latchLevelChanged(row,all?0:15);return true;}
  public boolean select(int slot,int index,int segment){if(!valid(slot,index)||segment<0||segment>3)return false;Row row=rows.get(slot).get(index);if(!row.slider)return false;NativeRedstoneChannels.latchLevelChanged(row,SignalControlData.levelForStep(segment,row.min,row.max));return true;}
  boolean pulse(int slot,int index){if(!valid(slot,index))return false;Row row=rows.get(slot).get(index);if(!row.pulse||row.channels.isEmpty())return false;row.until=level().getGameTime()+20;row.dirty=true;mutate(()->{publish(slot,true);NativeRedstoneChannels.outputChanged(row);});arm();return true;}
  public boolean setEnabled(int slot,boolean enabled){if(editing||!live()||slot<0||slot>=headers.length)return false;if(headers[slot].enabled()==enabled)return true;var old=headers[slot];headers[slot]=new NativeScreenControls(enabled,old.title(),old.rows());mutate(()->{publish(slot,false);if(enabled)registerCurrent();else withdraw(new ArrayList<>(rows.get(slot).stream().filter(registered::contains).toList()));publish(slot,true);});arm();return true;}
- boolean expire(long now){if(!live())return false;boolean[] pending={false};mutate(()->{for(int slot=0;slot<headers.length;slot++)if(headers[slot].enabled())for(Row row:rows.get(slot))if(row.until>0){if(now>=row.until){row.until=0;row.dirty=true;publish(slot,true);NativeRedstoneChannels.outputChanged(row);}else pending[0]=true;}});return pending[0];}
- private boolean hasPulses(){for(int slot=0;slot<headers.length;slot++)if(headers[slot].enabled())for(Row row:rows.get(slot))if(row.pulse&&row.until>0)return true;return false;}
+ boolean expire(long now){if(!live())return false;boolean[] pending={false};mutate(()->{for(int slot=0;slot<headers.length;slot++)if(publishes(slot))for(Row row:rows.get(slot))if(row.until>0){if(now>=row.until){row.until=0;row.dirty=true;publish(slot,true);NativeRedstoneChannels.outputChanged(row);}else pending[0]=true;}});return pending[0];}
+ private boolean hasPulses(){for(int slot=0;slot<headers.length;slot++)if(publishes(slot))for(Row row:rows.get(slot))if(row.pulse&&row.until>0)return true;return false;}
  private void disarm(){if(owner.channelBlockEntity().getLevel() instanceof ServerLevel world){Set<NativeScreenControlService> active=ACTIVE.get(world);if(active!=null){active.remove(this);if(active.isEmpty())ACTIVE.remove(world);}}}
  private void arm(){ServerLevel world=level();if(world!=null&&initialized&&owner.isChannelMemberActive()&&hasPulses())ACTIVE.computeIfAbsent(world,unused->Collections.newSetFromMap(new IdentityHashMap<>())).add(this);else disarm();}
  static int activeCount(ServerLevel world){Set<NativeScreenControlService> active=ACTIVE.get(world);return active==null?0:active.size();}
@@ -110,7 +122,7 @@ public final class NativeScreenControlService {
   Row(int slot,NativeScreenControls.Row saved){this.slot=slot;projection=saved;label=saved.label();channels=saved.channels();slider=saved.slider();pulse=saved.pulse();status=saved.status();min=saved.min();max=saved.max();levels=new HashMap<>(saved.levels());latched=saved.latched();value=saved.level();active=saved.active();until=saved.pulseUntil();}
   NativeScreenControls.Row snapshot(){if(dirty){projection=new NativeScreenControls.Row(label,channels,slider,pulse,min,max,value,levels,latched,active,until,status);dirty=false;}return projection;}
   public BlockEntity channelBlockEntity(){return owner.channelBlockEntity();}public ChannelList getRedstoneChannels(){return channels;}public ChannelList transmittedChannels(){return status?ChannelList.EMPTY:channels;}public int transmissionRange(){return owner.rowTransmissionRange();}
-  public boolean isChannelMemberActive(){return owner.isChannelMemberActive()&&registered.contains(this)&&headers[slot].enabled();}
+  public boolean isChannelMemberActive(){return owner.isChannelMemberActive()&&registered.contains(this)&&publishes(slot);}
   public int localSignalLevel(int channel){return status?0:pulse?until>0&&owner.channelBlockEntity().getLevel().getGameTime()<until?15:0:latchedLevel(channel);}
   public boolean isChannelLatch(){return !pulse&&!status;}public boolean latchOn(){return !channels.isEmpty()&&latched.containsAll(channels);}public ChannelList latchedChannels(){return latched;}public int latchedLevel(int channel){return levels.getOrDefault(channel,latched.contains(channel)?15:0);}
   public void applyLinkedLatch(boolean on){applyLinkedChannels(on?channels:ChannelList.EMPTY);}public void applyLinkedChannels(ChannelList next){if(!latched.equals(next)){latched=next;dirty=true;publish(slot,false);}}

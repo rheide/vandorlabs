@@ -32,7 +32,7 @@ public final class NativeScreenMenu extends AbstractContainerMenu {
  public NativeScreenEntity tile(){return tile;}
  public boolean cockpit(){return cockpit!=null;}
  public int initialSlot(){return initialSlot;}
- public int controlSlots(){return cockpit()?cockpit.cockpitTouch().controlSlots():2;}
+ public int controlSlots(){return cockpit()?cockpit.cockpitTouch().controlSlots():tile.controlSlots();}
  public com.vandorlabs.neoforge.seating.NativeCockpitTouch cockpitTouch(){return cockpit.cockpitTouch();}
  public boolean rowsOnly(){return cockpit()||tile.yoke();}
  public int rowCapacity(int slot){return cockpit()?cockpit.cockpitTouch().rowCapacity(slot):tile.rowCapacity(slot);}

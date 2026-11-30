@@ -24,9 +24,10 @@ public final class ScreenControlLayout {
         private Projection(ScreenSurface.Quad surface,int facing,boolean half){this(surface,facing,half,null);}
         private Projection(ScreenSurface.Quad surface,int facing,boolean half,DisplayArmGeometry arm){this.surface=surface;this.facing=facing;this.arm=arm;height=half?HALF_HEIGHT:FULL_HEIGHT;rowTop=half?HALF_ROW_TOP:FULL_ROW_TOP;}
         public DisplayArmGeometry.Pose armPose(){return arm==null?null:arm.display;}
-        public Projection half(boolean top){
+        public Projection half(boolean top){return half(top,false);}
+        public Projection half(boolean top,boolean framed){
             if(height!=FULL_HEIGHT)throw new IllegalStateException("Only a full screen can be split");
-            return new Projection(ScreenSurface.half(surface,top),facing,true,arm);
+            return new Projection(ScreenSurface.half(framed?ScreenSurface.framedSplit(surface):surface,top),facing,true,arm);
         }
         public Sample sample(double sx,double sy,double sz,double ex,double ey,double ez){
             if(arm!=null)return posed(arm,surface,height,rowTop,new Vec(sx*16,sy*16,sz*16),new Vec(ex*16,ey*16,ez*16));

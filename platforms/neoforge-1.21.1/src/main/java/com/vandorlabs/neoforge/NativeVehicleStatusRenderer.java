@@ -6,6 +6,7 @@ import com.vandorlabs.neoforge.screen.NativeScreenControls;
 import com.vandorlabs.neoforge.screen.NativeScreenBlock;
 import com.vandorlabs.neoforge.screen.NativeScreenEntity;
 import com.vandorlabs.neoforge.screen.NativeScreenRenderProjection;
+import com.vandorlabs.neoforge.screen.NativeScreenSplitRows;
 import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
 import com.vandorlabs.screen.VehicleInstrument;
 import com.vandorlabs.screen.VehicleStatusLayout;
@@ -39,18 +40,22 @@ public final class NativeVehicleStatusRenderer {
     private NativeFlightInstrumentRenderer instruments;
     private NativeSpeedAutopilotRenderer speedAutopilot;
     private NativeGroundVehicle drawingCraft;
-    private record ScreenRows(NativeScreenEntity.Visual source,int primary,int secondary,NativeScreenEntity.Visual shown){}
+    private record ScreenRows(NativeScreenEntity.Visual source,int primary,int secondary,int top,int bottom,NativeScreenEntity.Visual shown){}
     private final Map<NativeScreenEntity,ScreenRows> liveRows=new WeakHashMap<>();
     private NativeScreenEntity.Visual screenRows(NativeGroundVehicle craft,BlockPos local,NativeScreenEntity tile){
         var visual=tile.visual();
-        if(!visual.controls().get(0).enabled()&&!visual.controls().get(1).enabled())return visual;
+        var banks=visual.controls();
+        if(!banks.get(0).enabled()&&!banks.get(1).enabled()&&!banks.get(NativeScreenSplitRows.TOP).enabled()
+                &&!banks.get(NativeScreenSplitRows.BOTTOM).enabled())return visual;
         int first=craft.meterSurface(local,0),second=craft.meterSurface(local,1);
+        int top=craft.meterSurface(local,NativeScreenSplitRows.TOP),bottom=craft.meterSurface(local,NativeScreenSplitRows.BOTTOM);
         var saved=liveRows.get(tile);
-        if(saved!=null&&saved.source==visual&&saved.primary==first&&saved.secondary==second)return saved.shown;
+        if(saved!=null&&saved.source==visual&&saved.primary==first&&saved.secondary==second&&saved.top==top&&saved.bottom==bottom)return saved.shown;
         var shown=new NativeScreenEntity.Visual(visual.family(),visual.settings(),visual.frames(),visual.glass(),
-            List.of(withMeters(visual.controls().get(0),first),withMeters(visual.controls().get(1),second)),
+            List.of(withMeters(visual.controls().get(0),first),withMeters(visual.controls().get(1),second),
+                withMeters(visual.controls().get(NativeScreenSplitRows.TOP),top),withMeters(visual.controls().get(NativeScreenSplitRows.BOTTOM),bottom)),
             visual.effectivePower(),visual.physicalPower(),visual.inert(),visual.geometryRevision(),visual.appearance(),visual.chip(),visual.chipPage());
-        liveRows.put(tile,new ScreenRows(visual,first,second,shown));
+        liveRows.put(tile,new ScreenRows(visual,first,second,top,bottom,shown));
         return shown;
     }
     static NativeScreenControls withMeters(NativeScreenControls surface,int packed){

@@ -4,8 +4,10 @@ Choose the Redstone display on a Programmable Screen, Diagonal Screen, Input,
 Full Input, Console, Half Console or Diagonal Half Console. Configure each row's
 label, channel list and control type. Console surfaces have separate row lists.
 
-On a full-size display, enable **Split display** on **Displays**, choose **Top**
-or **Bottom**, and select **Redstone (Half)**. Each half can store four rows.
+On Forge 1.12.2, enable **Split display** under **Displays**. On NeoForge
+1.21.1, open **Frame** and set **Split** to **On**. Choose **Top** or **Bottom**
+and select **Redstone (Half)** to open that half’s row editor. Each half can
+store four rows, and both halves stay usable on a carried vehicle.
 Choose different channels on the two halves to control them independently, or
 pair one Redstone half with artwork or a vehicle instrument. Turning Split off
 retains both row lists and stops their selected halves from transmitting until

@@ -25,7 +25,7 @@ public final class NativeScreenItemSettings {
         var tag=owner.saveWithoutMetadata(registries);
         if(owner.inert()){var recovery=new CompoundTag();recovery.put(RECOVERY,tag);return recovery;}
         for(String key:new String[]{"id","x","y","z","ChannelLevel",SaveSchema.Redstone.SIGNAL,"JoinedSignalLevel","LightGroupPowered","NativeScreenPower","NativeScreenGeometryRevision","NativeScreenInert"})tag.remove(key);
-        for(int slot=0;slot<2;slot++){String key=slot==0?"RedstonePrimary":"RedstoneSecondary";if(tag.contains(key,Tag.TAG_COMPOUND))tag.put(key,owner.controls(slot).configuration());}
+        for(int slot=0;slot<NativeScreenSplitRows.SLOTS;slot++){String key=NativeScreenSplitRows.key(slot);if(tag.contains(key,Tag.TAG_COMPOUND))tag.put(key,owner.controls(slot).configuration());}
         return tag;
     }
     public static ItemStack pick(Item item,NativeScreenEntity owner,HolderLookup.Provider registries){
@@ -43,7 +43,7 @@ public final class NativeScreenItemSettings {
         if(raw!=null){if(raw.contains(RECOVERY)||raw.contains(PLACEMENT_RECOVERY))throw new IllegalArgumentException("Recovery Screen cannot be placed");merged.merge(raw.copy());}
         for(String key:new String[]{"id","x","y","z","ChannelLevel",SaveSchema.Redstone.SIGNAL,"JoinedSignalLevel","LightGroupPowered","NativeScreenPower","NativeScreenGeometryRevision","NativeScreenInert"})merged.remove(key);
         // Configuration copies cannot import a pending pulse or an independent active output source.
-        for(int slot=0;slot<2;slot++){String key=slot==0?"RedstonePrimary":"RedstoneSecondary";if(merged.contains(key,Tag.TAG_COMPOUND))merged.put(key,NativeScreenControls.read(merged.getCompound(key),family.standaloneControlRows(slot)).configuration());}
+        for(int slot=0;slot<NativeScreenSplitRows.SLOTS;slot++){String key=NativeScreenSplitRows.key(slot);if(merged.contains(key,Tag.TAG_COMPOUND))merged.put(key,NativeScreenControls.read(merged.getCompound(key),draft.rowCapacity(slot)).configuration());}
         draft.loadWithComponents(merged.copy(),registries);if(draft.inert())throw new IllegalArgumentException("Unsupported Screen item ownership");
         return new Prepared(draft,registries);
     }

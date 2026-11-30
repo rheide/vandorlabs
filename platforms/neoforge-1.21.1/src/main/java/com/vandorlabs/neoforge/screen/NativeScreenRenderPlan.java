@@ -2,6 +2,7 @@ package com.vandorlabs.neoforge.screen;
 
 import com.vandorlabs.neoforge.ModernFinishCatalog;
 import com.vandorlabs.screen.*;
+import com.vandorlabs.persistence.FrameSettings;
 import java.util.*;
 
 /** World-free choices for the released role branches. Cache only this immutable projection, never a host. */
@@ -12,7 +13,7 @@ public final class NativeScreenRenderPlan {
  public record Surface(ScreenRenderGeometry.Surface geometry,List<Fragment> fragments,boolean frameBefore){public Surface{Objects.requireNonNull(geometry);fragments=List.copyOf(fragments);}}
  public final boolean chip;public final NativeScreenEntity.Visual visual;public final ScreenFamily.State state;public final ScreenRenderGeometry geometry;public final List<Surface> surfaces;
  private NativeScreenRenderPlan(NativeScreenEntity.Visual visual,ScreenFamily.State state,ScreenRenderGeometry geometry,List<Surface> surfaces){this.visual=visual;this.state=state;this.chip=selectedChip(visual);this.geometry=geometry;this.surfaces=List.copyOf(surfaces);}
- public static boolean selectedChip(NativeScreenEntity.Visual visual){int slot=visual.family()==ScreenFamily.HALF_CONSOLE?1:0;int selected=slot==0?visual.settings().primarySurface():visual.settings().secondarySurface();return !visual.controls().get(slot).enabled()&&(selected==-4||selected==-5);}
+ public static boolean selectedChip(NativeScreenEntity.Visual visual){int slot=visual.family()==ScreenFamily.HALF_CONSOLE?1:0;int selected=slot==0?visual.settings().primarySurface():visual.settings().secondarySurface();return (slot!=0||!visual.appearance().split||!NativeScreenSplitRows.supports(visual.family(),false)||!NativeScreenSplitRows.hasRows(visual.frames()))&&!visual.controls().get(slot).enabled()&&(selected==-4||selected==-5);}
  private static boolean standardMain(ScreenFamily family,int slot){return slot==0&&(family==ScreenFamily.SCREEN||family==ScreenFamily.CONSOLE||family==ScreenFamily.DIAGONAL);}
  private static double crop(int material){int flags=NativeScreenMediaCatalog.flags(material);return (flags&NativeScreenMediaCatalog.ENGINEERING_CROP)!=0?1D/16:(flags&NativeScreenMediaCatalog.UNPAIRED_INPUT_CROP)!=0?1D/32:0;}
  private static Binding display(int material,int mode){if(mode==0)return Binding.OFF;var entry=ModernFinishCatalog.entry(material);return mode==2&&(NativeScreenMediaCatalog.flags(material)&NativeScreenMediaCatalog.SCREENS)!=0&&entry!=null&&entry.playback()!=null&&entry.playback().animationTexture()!=null?Binding.DISPLAY:Binding.ATLAS;}
@@ -25,13 +26,15 @@ public final class NativeScreenRenderPlan {
   };
   return new Fragment(binding,choice,0,0,0,half,Light.FULL,null);
  }
- private static void split(List<Fragment> fragments,NativeScreenEntity.Visual visual,int raw,boolean main){
+ private static void split(List<Fragment> fragments,NativeScreenEntity.Visual visual,int raw,boolean main,boolean splitRows){
   var frames=visual.frames();
   var appearance=visual.appearance();
   int fallback=raw>=0?raw:NativeScreenCatalog.INSTANCE.screenArtwork(visual.settings().scalar().selectedScreen);
   for(int half=1;half<=2;half++){
    int choice=half==1?frames.splitTop:frames.splitBottom;
-   if(VehicleInstrument.includes(choice)){
+   if(splitRows&&choice==FrameSettings.SPLIT_REDSTONE){
+    fragments.add(new Fragment(Binding.ROWS,choice,0,0,0,half,Light.FULL,null));
+   }else if(VehicleInstrument.includes(choice)){
     fragments.add(instrument(choice,half));
    }else{
     int material=choice<0?fallback:choice;
@@ -49,15 +52,16 @@ public final class NativeScreenRenderPlan {
   for(var surface:geometry.surfaces){int slot=surface.slot,raw=appearance.surface(slot),mode=appearance.playback(slot),speed=appearance.speed(slot);boolean main=standardMain(family,slot),early=main||family==ScreenFamily.HALF_DIAGONAL,rows=visual.controls().get(slot).enabled();List<Fragment> fragments=new ArrayList<>(2);boolean before=family==ScreenFamily.HALF_DIAGONAL&&(rows||raw==-4||raw==-5);
    var frames=visual.frames();
    boolean fullSurface=slot==0 && !family.half(slot) && (arm==null || !arm.settings.half);
+   boolean splitRows=fullSurface&&surface.split&&appearance.split&&NativeScreenSplitRows.hasRows(frames);
    boolean vehicleSplit=fullSurface && surface.split && VehicleInstrument.splitPanel(appearance.split,frames.splitTop,frames.splitBottom);
-   if(vehicleSplit)split(fragments,visual,raw,main);
+   if(vehicleSplit||splitRows)split(fragments,visual,raw,main,splitRows);
    else if(early&&rows&&raw!=-2){fragments.add(new Fragment(Binding.NONE,-1,0,0,0,0,Light.KEEP,null));}
    else if(raw==-2){fragments.add(new Fragment(Binding.ROWS,-2,mode,speed,0,0,Light.FULL,null));}
    else if(raw==-5){fragments.add(new Fragment(Binding.NAVIGATION,-5,mode,speed,0,0,Light.FULL,null));}
    else if(raw==-4){fragments.add(new Fragment(Binding.CHIP,-4,mode,speed,0,0,Light.KEEP,null));}
    else if(VehicleInstrument.includes(raw)){fragments.add(instrument(raw,0));}
    else if(raw < -1){fragments.add(new Fragment(Binding.NONE,raw,0,0,0,0,Light.KEEP,null));}
-   else if(surface.split&&appearance.split&&!VehicleInstrument.splitPanel(true,frames.splitTop,frames.splitBottom)){split(fragments,visual,raw,main);}
+   else if(surface.split&&appearance.split&&!VehicleInstrument.splitPanel(true,frames.splitTop,frames.splitBottom)){split(fragments,visual,raw,main,false);}
    else if(raw>=0){
     boolean screens=(NativeScreenMediaCatalog.flags(raw)&NativeScreenMediaCatalog.SCREENS)!=0;Binding binding;Light light;
     if(screens){binding=display(raw,mode);light=Light.KEEP;}

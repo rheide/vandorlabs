@@ -5,7 +5,9 @@ import com.vandorlabs.neoforge.screen.NativeDisplayArmBlock;
 import com.vandorlabs.neoforge.screen.NativeDisplayArmData;
 import com.vandorlabs.neoforge.screen.NativeScreenBlock;
 import com.vandorlabs.neoforge.screen.NativeScreenCatalog;
+import com.vandorlabs.neoforge.screen.NativeScreenControls;
 import com.vandorlabs.neoforge.screen.NativeScreenSettings;
+import com.vandorlabs.neoforge.screen.NativeScreenSplitRows;
 import com.vandorlabs.neoforge.screen.NativeYokeScreenBlock;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
 import com.vandorlabs.persistence.FrameSettings;
@@ -70,7 +72,8 @@ public final class NativeVehicleStatus {
         settings.write(result);
         for (String key : List.of("DisplayActivation", "RedstoneChannels", "RedstoneInverted", "ChannelLevel",
                 SaveSchema.Redstone.CHANNEL, SaveSchema.Redstone.SIGNAL)) result.remove(key);
-        frames(raw).write(new ModernHousingTags(result));
+        var frames=frames(raw);
+        frames.write(new ModernHousingTags(result));
         if (block instanceof NativeDisplayArmBlock) NativeDisplayArmData.project(raw, state, result);
         for (int slot = 0; slot < 2; slot++) {
             String tag = slot == 0 ? "PrimarySurfaceTexture" : "SecondarySurfaceTexture";
@@ -81,21 +84,25 @@ public final class NativeVehicleStatus {
                 result.putInt(tag,-2);
             } else if (selected < -1 && selected != VehicleInstrument.RESERVES.choice && !VehicleInstrument.flightFace(selected) && !selected(block.family(), settings, raw, slot)) result.putInt(tag, -1);
         }
+        boolean armHalf = block instanceof NativeDisplayArmBlock && NativeDisplayArmData.read(raw).pose().half;
+        if (NativeScreenSplitRows.supports(block.family(), armHalf) && NativeScreenSplitRows.hasRows(frames)) {
+            for (int slot = NativeScreenSplitRows.TOP; slot < NativeScreenSplitRows.SLOTS; slot++) {
+                if (NativeScreenSplitRows.publishes(frames, true, slot))
+                    NativeVehicleMeters.project(raw, result, NativeScreenSplitRows.key(slot), NativeScreenControls.HALF_ROWS);
+            }
+        }
         return result;
     }
 
-    private static FrameSettings frames(CompoundTag raw) {
+    static FrameSettings frames(CompoundTag raw) {
         var catalog = NativeScreenCatalog.INSTANCE;
         return FrameSettings.read(new ModernHousingTags(raw), catalog::validFrame, catalog::validFrameSurface,
                 catalog::validSplitArtwork);
     }
 
-    static boolean splitPanel(ScreenFamily family, CompoundTag raw) {
-        return splitPanel(family, frames(raw));
-    }
-
-    private static boolean splitPanel(ScreenFamily family, FrameSettings frames) {
-        return !family.half(0) && VehicleInstrument.splitPanel(frames.split, frames.splitTop, frames.splitBottom);
+    static boolean splitPanel(ScreenFamily family, FrameSettings frames, boolean armHalf) {
+        return NativeScreenSplitRows.supports(family, armHalf) && (NativeScreenSplitRows.hasRows(frames)
+                || VehicleInstrument.splitPanel(frames.split, frames.splitTop, frames.splitBottom));
     }
 
     private static boolean selected(ScreenFamily family, NativeScreenSettings settings, CompoundTag raw, int slot) {
@@ -112,7 +119,7 @@ public final class NativeVehicleStatus {
         var shape = block.screenState(state);
         var arm = block instanceof NativeDisplayArmBlock ? NativeDisplayArmData.read(raw).geometry(state) : null;
         var frames = frames(raw);
-        boolean split = (arm == null || !arm.settings.half) && splitPanel(block.family(), frames);
+        boolean split = splitPanel(block.family(), frames, arm != null && arm.settings.half);
         var result = new ArrayList<Panel>(split ? 3 : 2);
         for (int slot = 0; slot < 2; slot++) {
             if (!(slot == 0 && split) && !selected(block.family(), settings, raw, slot)) continue;
@@ -121,9 +128,9 @@ public final class NativeVehicleStatus {
             if (projection == null) continue;
             if (slot == 0 && split) {
                 if (VehicleInstrument.interactive(frames.splitTop))
-                    result.add(new Panel(pos, shape.facing, projection.half(true), frames.splitTop));
+                    result.add(new Panel(pos, shape.facing, NativeScreenSplitRows.projection(projection, frames, NativeScreenSplitRows.TOP), frames.splitTop));
                 if (VehicleInstrument.interactive(frames.splitBottom))
-                    result.add(new Panel(pos, shape.facing, projection.half(false), frames.splitBottom));
+                    result.add(new Panel(pos, shape.facing, NativeScreenSplitRows.projection(projection, frames, NativeScreenSplitRows.BOTTOM), frames.splitBottom));
             } else {
                 result.add(new Panel(pos, shape.facing, projection, slot == 0 ? settings.primarySurface() : settings.secondarySurface()));
             }

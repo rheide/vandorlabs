@@ -4,6 +4,7 @@ import com.vandorlabs.neoforge.screen.NativeScreenBlock;
 import com.vandorlabs.neoforge.screen.NativeScreenCatalog;
 import com.vandorlabs.neoforge.screen.NativeScreenControls;
 import com.vandorlabs.neoforge.screen.NativeScreenSettings;
+import com.vandorlabs.neoforge.screen.NativeScreenSplitRows;
 import com.vandorlabs.neoforge.seating.NativeCarriedSeat;
 import com.vandorlabs.neoforge.seating.NativeCockpitTouch;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
@@ -30,7 +31,6 @@ import net.minecraft.world.phys.Vec3;
 
 /** Carried row choices, owned outputs and read-only feedback. The client receives presentation levels only. */
 final class NativeVehicleMeters {
-    private static final String[] SLOT_KEYS = {"RedstonePrimary", "RedstoneSecondary"};
     private static final int PULSE_TICKS = 20;
     static final int COCKPIT_VISIBLE = 1 << 28;
     record Click(int surface, int row, int segment) {}
@@ -45,14 +45,14 @@ final class NativeVehicleMeters {
         final Surface[] surfaces;
         final NativeVehicleCockpit cockpit;
 
-        Panel(BlockPos pos, int offset, int range, boolean local, NativeVehicleCockpit cockpit, boolean splitMain) {
+        Panel(BlockPos pos, int offset, int range, boolean local, NativeVehicleCockpit cockpit, boolean splitMain, int slots) {
             this.pos = pos;
             this.offset = offset;
             this.range = range;
             this.local = local;
             this.cockpit = cockpit;
             this.splitMain = splitMain;
-            surfaces = new Surface[cockpit == null ? SLOT_KEYS.length : NativeVehicleCockpit.FIRST_THROTTLE + cockpit.throttleCount];
+            surfaces = new Surface[slots];
         }
     }
 
@@ -148,8 +148,15 @@ final class NativeVehicleMeters {
     }
 
     private void add(BlockPos pos, BlockState state, CompoundTag tag, boolean server) {
-        if (tag == null || !tag.getCompound(SLOT_KEYS[0]).getBoolean("Enabled")
-                && !tag.getCompound(SLOT_KEYS[1]).getBoolean("Enabled")) return;
+        if (tag == null) return;
+        boolean hasControls = false;
+        for (int slot = 0; slot < NativeScreenSplitRows.SLOTS; slot++) {
+            if (tag.getCompound(NativeScreenSplitRows.key(slot)).getBoolean("Enabled")) {
+                hasControls = true;
+                break;
+            }
+        }
+        if (!hasControls) return;
         var block = (NativeScreenBlock)state.getBlock();
         var family = block.family();
         var settings = NativeScreenSettings.read(tag, NativeScreenCatalog.INSTANCE);
@@ -159,33 +166,41 @@ final class NativeVehicleMeters {
         var scalar = settings.scalar();
         var transmission = tag.getCompound("ForgeData").getCompound(TransmissionSettings.SETTINGS).getCompound("main");
         int range = TransmissionSettings.readRange(transmission.contains("Range", Tag.TAG_INT), transmission.getInt("Range"), true);
+        var frames = NativeVehicleStatus.frames(tag);
+        boolean armHalf = arm != null && arm.settings.half;
+        boolean supportsSplit = NativeScreenSplitRows.supports(family, armHalf);
         var panel = new Panel(pos, slotCount, range, transmission.getBoolean("Local"), null,
-                (arm == null || !arm.settings.half) && NativeVehicleStatus.splitPanel(family, tag));
+                NativeVehicleStatus.splitPanel(family, frames, armHalf),
+                supportsSplit && NativeScreenSplitRows.hasRows(frames) ? NativeScreenSplitRows.SLOTS : 2);
         CompoundTag largest = server ? tag.copy() : null;
-        for (int slot = 0; slot < 2; slot++) {
-            if (!family.supportsSlot(slot)) continue;
-            var rows = NativeScreenControls.read(tag.getCompound(SLOT_KEYS[slot]), family.standaloneControlRows(slot));
+        for (int slot = 0; slot < panel.surfaces.length; slot++) {
+            boolean half = NativeScreenSplitRows.half(slot);
+            if ((!half && !family.supportsSlot(slot)) || !NativeScreenSplitRows.publishes(frames, supportsSplit, slot)) continue;
+            int capacity = half ? NativeScreenControls.HALF_ROWS : family.standaloneControlRows(slot);
+            var rows = NativeScreenControls.read(tag.getCompound(NativeScreenSplitRows.key(slot)), capacity);
             if (!rows.enabled() || rows.rows().isEmpty()) continue;
-            var projection = arm == null ? ScreenControlLayout.of(family, shape, slot, scalar.smallInput, scalar.wallPosition,
-                    settings.ceilingMounted(), settings.ceilingPosition(), false) : ScreenControlLayout.forArm(arm, slot);
+            int geometrySlot = half ? 0 : slot;
+            var projection = arm == null ? ScreenControlLayout.of(family, shape, geometrySlot, scalar.smallInput, scalar.wallPosition,
+                    settings.ceilingMounted(), settings.ceilingPosition(), false) : ScreenControlLayout.forArm(arm, geometrySlot);
             if (projection == null) continue;
+            if (half) projection = NativeScreenSplitRows.projection(projection, frames, slot);
             var surface = new Surface(rows.title(), projection);
             for (var row : rows.rows()) surface.controls.add(new Control(panel, slot, surface.controls.size(), row));
             panel.surfaces[slot] = surface;
             if (largest != null) {
-                var expanded = largest.getCompound(SLOT_KEYS[slot]);
+                var expanded = largest.getCompound(NativeScreenSplitRows.key(slot));
                 var full = rows.rows().stream().map(row -> !row.status() && !row.pulse() ? latchRow(row, 15) : row).toList();
                 new NativeScreenControls(true, rows.title(), full).write(expanded);
-                largest.put(SLOT_KEYS[slot], expanded);
+                largest.put(NativeScreenSplitRows.key(slot), expanded);
             }
         }
-        if (panel.surfaces[0] == null && panel.surfaces[1] == null) return;
+        if (java.util.Arrays.stream(panel.surfaces).allMatch(java.util.Objects::isNull)) return;
         register(panel, tag, largest);
     }
 
     private void addCockpit(BlockPos pos, BlockState state, CompoundTag tag, boolean server) {
         var cockpit = new NativeVehicleCockpit(state, tag);
-        var panel = new Panel(pos, slotCount, TransmissionSettings.DEFAULT_RANGE, false, cockpit, false);
+        var panel = new Panel(pos, slotCount, TransmissionSettings.DEFAULT_RANGE, false, cockpit, false, NativeVehicleCockpit.FIRST_THROTTLE + cockpit.throttleCount);
         var largest = server ? tag.copy() : null;
         for (int slot = 0; slot < panel.surfaces.length; slot++) {
             if (NativeVehicleCockpit.throttle(slot)) {
@@ -434,7 +449,7 @@ final class NativeVehicleMeters {
                     NativeVehicleCockpit.writeThrottle(raw, slot, surface.controls.getFirst().row);
                     continue;
                 }
-                String key = panel.cockpit == null ? SLOT_KEYS[slot] : NativeCockpitTouch.cockpitRowKey(slot);
+                String key = panel.cockpit == null ? NativeScreenSplitRows.key(slot) : NativeCockpitTouch.cockpitRowKey(slot);
                 var data = raw.getCompound(key);
                 surface.saved().write(data);
                 raw.put(key, data);
