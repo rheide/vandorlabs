@@ -29,6 +29,7 @@ import com.vandorlabs.screen.ScreenFamily;
 import com.vandorlabs.neoforge.seating.NativeSeatKind;
 import com.vandorlabs.neoforge.transfer.NativeTransferHolds;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
+import com.vandorlabs.neoforge.turntable.NativeTurntableTaxiFixture;
 import java.util.HashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -134,6 +135,7 @@ public final class NativeVehiclePlayerFixture {
     public static boolean matchesCells(int count) {
         if (canopies()) return canopyOpen() ? count >= 11 && count <= 15 : count == 26;
         if (taxiAxles()) return count == 33;
+        if (NativeTurntableTaxiFixture.enabled()) return count == 11;
         if (autonavigation()) return count == (waypointHover() ? 16 : 12);
         if (vanillaGlass()) return count == 12;
         if (cockpitSeat()) return count == (withdrawnCockpit() ? 22 : 18);
@@ -229,6 +231,11 @@ public final class NativeVehiclePlayerFixture {
             placeWheel(player, LEFT_MAIN, Direction.WEST);
             placeWheel(player, RIGHT_MAIN, Direction.EAST);
         }
+        if (NativeTurntableTaxiFixture.enabled()) {
+            placeWheel(player, new BlockPos(-1, -1, 0), Direction.WEST);
+            placeWheel(player, new BlockPos(3, -1, 1), Direction.EAST);
+            NativeTurntableTaxiFixture.setup(player);
+        }
         if (autonavigation()) setupAutonavigation(player);
         player.getInventory().selected=0;
         player.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
@@ -310,6 +317,13 @@ public final class NativeVehiclePlayerFixture {
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
         if (!enabled() || actor==null || finished) return;
         var world=actor.serverLevel();
+        if (NativeTurntableTaxiFixture.enabled()) {
+            if (craft == null) craft = world.getEntitiesOfClass(NativeGroundVehicle.class, new AABB(ROOT).inflate(12)).stream()
+                    .filter(NativeGroundVehicle::admitted).filter(candidate -> !NativeVehicleTransfer.escrowed(candidate))
+                    .findFirst().orElse(null);
+            finished = NativeTurntableTaxiFixture.tick(actor, craft);
+            return;
+        }
         if (vehicleChip()) {
             verifyVehicleChip(actor);
             return;

@@ -220,7 +220,7 @@ public final class NativeTurntablePlayerChecks {
                 new BlockHitResult(Vec3.atCenterOf(root).add(0, 0, -.5), Direction.NORTH, root, false));
     }
 
-    private static void click(NativeTurntableScreen screen, String label, double horizontal) {
+    public static void click(NativeTurntableScreen screen, String label, double horizontal) {
         click(screen, label, horizontal, 0);
     }
 

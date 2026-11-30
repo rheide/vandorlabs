@@ -1,6 +1,7 @@
 package com.vandorlabs.neoforge.turntable;
 
 import com.vandorlabs.neoforge.ramp.NativeRampRiders;
+import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -25,6 +26,7 @@ final class NativeTurntableRiders {
     private record Delivery(ServerPlayer player, NativeTurntableRiderPayload packet) {}
 
     static boolean eligible(Entity actor) {
+        if (actor instanceof NativeGroundVehicle craft) return craft.canRideTurntable();
         return NativeRampRiders.eligible(actor) && !actor.isVehicle()
                 && (actor instanceof Player || actor instanceof ItemEntity || actor instanceof Pig pig && !pig.isLeashed()
                 || actor instanceof Cow cow && !cow.isLeashed());
@@ -45,9 +47,9 @@ final class NativeTurntableRiders {
                 before.add(new Saved(actor, actor.position(), actor.getBoundingBox(), actor.getDeltaMovement(),
                         actor.getYRot(), actor.fallDistance, actor.onGround()));
                 var delta = step.delta();
+                actor.setYRot(actor.getYRot() + step.yaw());
                 NativeRampRiders.move(actor, delta.x, delta.y, delta.z, (player, packet) ->
                         deliveries.add(new Delivery(player, new NativeTurntableRiderPayload(packet, step.yaw()))));
-                actor.setYRot(actor.getYRot() + step.yaw());
             }
         } catch (RuntimeException failure) {
             for (var saved : before) {

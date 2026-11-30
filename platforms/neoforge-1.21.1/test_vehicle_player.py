@@ -14,6 +14,7 @@ def main():
     parser.add_argument('--xvfb', action='store_true')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--taxi-axles', action='store_true', help='Measure a tricycle turn around its main axle')
+    mode.add_argument('--turntable-taxi', action='store_true', help='Drive an assembled Taxi vehicle onto and off an upward Turntable')
     mode.add_argument('--cockpit-seat', choices=['forward', 'withdrawn'], help='Drive and park from a settled Cockpit')
     mode.add_argument('--advanced-seat', action='store_true', help='Drive and park from the four-cell Advanced Pilot Chair')
     mode.add_argument('--emergency', action='store_true', help='Park from the carried Controller as its Creative owner')
@@ -34,6 +35,8 @@ def main():
         properties.append('vandorlabs.vehicleCockpitControls=true')
     if args.taxi_axles:
         properties.append('vandorlabs.vehicleTaxiAxles=true')
+    if args.turntable_taxi:
+        properties.append('vandorlabs.vehicleTurntableTaxi=true')
     if args.emergency:
         properties.append('vandorlabs.vehicleEmergencyPark=true')
     if args.autonavigation or args.waypoint_controls or args.waypoint_hover or args.waypoint_block or args.waypoint_staircase:

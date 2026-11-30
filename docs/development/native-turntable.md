@@ -26,6 +26,11 @@ Each dropped stack keeps its item data and pickup delay. The Turntable stops
 if a rider's path is obstructed or the sweep reaches an unsupported actor.
 Use Restore after riders clear the placement volume.
 
+An upward-facing disc can also carry an assembled Taxi vehicle. Drive onto the
+disc, stop, then dismount before using Turn. The vehicle follows the disc's
+heading and must keep wheel or hull support and stay in its current entity
+chunk. Remount the vehicle and drive clear before using Restore.
+
 The scan finds a complete loaded square from the controller's horizontal
 front and extends the prism out of the Surface's textured face. Both
 versions use the same prism, grid quarter-turn and rotated collision geometry. Capture admits
@@ -60,6 +65,10 @@ The dedicated runtime checks physical support for a pig on the same body,
 and checks exact configured block data through rollback, rotation and cold
 recovery. The connected client verifies the configured material on emitted
 geometry before restoration.
+
+Run `python3 test_vehicle_player.py --turntable-taxi` for the connected
+Survival route from Scan through assembly, mounted drive-on, a 90-degree turn,
+remounting, mounted drive-off and Restore.
 
 A stored capture can rotate only while every cell in the original Surface
 footprint is loaded and retains its original facing without a foreign claim.

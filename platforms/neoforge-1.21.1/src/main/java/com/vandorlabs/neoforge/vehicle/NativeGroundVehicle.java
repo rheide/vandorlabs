@@ -444,6 +444,19 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
                 && (!autonavigationRunning() || parkedWaypoint != null) && onGround() && Math.abs(speed) < .001 && getDeltaMovement().lengthSqr() < 1e-6;
     }
 
+    public boolean canRideTurntable() {
+        return canPark() && !autonavigationRunning() && emergencyOwner == null && !NativeVehicleTransfer.escrowed(this);
+    }
+
+    public double turntableSupportY() {
+        return hull == null ? Double.NaN : getY() + hull.supportFloor();
+    }
+
+    /** A settled Taxi vehicle must clear terrain and retain support at its new heading. */
+    public AABB turntableBounds(Vec3 position, float yaw) {
+        return hull.supportedPose(this, position, yaw) ? hull.bounds(position, yaw, 0, 0, facing()) : null;
+    }
+
     public String flightBlocker(Player actor){
         if(mode()==FLIGHT)return null;
         var readout=flightReadout();

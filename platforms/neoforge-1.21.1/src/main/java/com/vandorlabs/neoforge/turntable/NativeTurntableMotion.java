@@ -1,6 +1,7 @@
 package com.vandorlabs.neoforge.turntable;
 
 import com.vandorlabs.neoforge.ramp.NativeRampRiders;
+import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
 import com.vandorlabs.surface.core.SurfaceLayout;
 import com.vandorlabs.turntable.TurntableCollisionGeometry;
 import com.vandorlabs.turntable.TurntableCollisionGeometry.Box;
@@ -69,11 +70,12 @@ final class NativeTurntableMotion {
         var riders = new IdentityHashMap<Entity, NativeTurntableRiders.Step>();
         if (layout.face == TurntableGeometry.Face.UP) {
             for (var actor : actors) {
-                if (!NativeTurntableRiders.eligible(actor) || !supported(actor, from)) continue;
-                var offset = TurntableGeometry.rotate(actor.getX() - layout.pivotX,
-                        actor.getY() - layout.pivotY, actor.getZ() - layout.pivotZ, layout.face, delta);
-                var motion = new Vec3(layout.pivotX + offset[0] - actor.getX(), 0, layout.pivotZ + offset[2] - actor.getZ());
-                riders.put(actor, new NativeTurntableRiders.Step(actor, motion, (float) delta));
+                boolean eligible = NativeTurntableRiders.eligible(actor);
+                if (!eligible && !(actor instanceof NativeGroundVehicle)) continue;
+                if (!supported(actor, from)) continue;
+                if (!eligible) return Frame.blocked("Stop and dismount the Taxi vehicle to rotate");
+                var moved = rotateRider(actor.position(), delta).subtract(actor.position());
+                riders.put(actor, new NativeTurntableRiders.Step(actor, moved, (float) delta));
             }
         }
         for (var step : riders.values()) {
@@ -107,10 +109,13 @@ final class NativeTurntableMotion {
 
     private boolean supported(Entity actor, double angle) {
         var feet = actor.getBoundingBox();
-        if (Math.abs(feet.minY - layout.pivotY) < .12 && TurntableGeometry.onDisc(
-                actor.getX() - layout.pivotX, 0, actor.getZ() - layout.pivotZ, layout.face, layout.width)) return true;
+        var craft = actor instanceof NativeGroundVehicle vehicle ? vehicle : null;
+        var center = craft == null ? actor.position() : feet.getCenter();
+        double supportY = craft == null ? feet.minY : craft.turntableSupportY();
+        if (Math.abs(supportY - layout.pivotY) < .12 && TurntableGeometry.onDisc(
+                center.x - layout.pivotX, 0, center.z - layout.pivotZ, layout.face, layout.width)) return true;
         for (var part : body.boxes()) {
-            if (Math.abs(feet.minY - part.maxY) >= .12) continue;
+            if (!(Math.abs(supportY - part.maxY) < .12)) continue;
             var top = new Box(feet.minX + .001, part.maxY - .001, feet.minZ + .001,
                     feet.maxX - .001, part.maxY, feet.maxZ - .001);
             if (intersects(part, top, angle)) return true;
@@ -118,11 +123,18 @@ final class NativeTurntableMotion {
         return false;
     }
 
+    private Vec3 rotateRider(Vec3 position, double delta) {
+        var offset = TurntableGeometry.rotate(position.x - layout.pivotX, 0, position.z - layout.pivotZ, layout.face, delta);
+        return new Vec3(layout.pivotX + offset[0], position.y, layout.pivotZ + offset[2]);
+    }
+
     private boolean riderClear(ServerLevel world, Map<Entity, NativeTurntableRiders.Step> riders,
                                NativeTurntableRiders.Step step) {
         var actor = step.actor();
+        if (!NativeTurntableRiders.sameSaveOwner(step)) return false;
+        if (actor instanceof NativeGroundVehicle craft) return taxiClear(world, riders, step, craft);
         var sweep = actor.getBoundingBox().expandTowards(step.delta()).inflate(.0001);
-        if (!loaded(world, sweep) || !NativeTurntableRiders.sameSaveOwner(step)) return false;
+        if (!loaded(world, sweep)) return false;
         var boxes = new ArrayList<AABB>();
         for (var collision : world.getBlockCollisions(actor, sweep)) boxes.addAll(collision.toAabbs());
         for (var collision : NativeTurntableCollisions.appendExcept(world, sweep, List.of(), body)) {
@@ -131,6 +143,20 @@ final class NativeTurntableMotion {
         for (var other : world.getEntities(actor, sweep, entity -> !riders.containsKey(entity) && !entity.isSpectator()
                 && actor.canCollideWith(entity))) boxes.add(other.getBoundingBox());
         return NativeRampRiders.clear(actor, step.delta(), boxes);
+    }
+
+    private boolean taxiClear(ServerLevel world, Map<Entity, NativeTurntableRiders.Step> riders,
+                              NativeTurntableRiders.Step step, NativeGroundVehicle craft) {
+        var sweep = craft.getBoundingBox();
+        int samples = Math.max(1, (int)Math.ceil(Math.abs(step.yaw())));
+        for (int sample = 1; sample <= samples; sample++) {
+            float turn = step.yaw() * sample / samples;
+            var bounds = craft.turntableBounds(rotateRider(craft.position(), turn), craft.getYRot() + turn);
+            if (bounds == null) return false;
+            sweep = sweep.minmax(bounds);
+        }
+        return loaded(world, sweep) && NativeTurntableCollisions.appendExcept(world, sweep, List.of(), body).isEmpty()
+                && world.getEntities(craft, sweep, other -> !other.isSpectator() && !riders.containsKey(other)).isEmpty();
     }
 
     private boolean intersects(Box part, Box candidate, double angle) {

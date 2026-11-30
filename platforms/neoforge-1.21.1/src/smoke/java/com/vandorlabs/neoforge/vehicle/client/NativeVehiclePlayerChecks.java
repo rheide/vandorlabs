@@ -1,5 +1,8 @@
 package com.vandorlabs.neoforge.vehicle.client;
 
+import com.vandorlabs.neoforge.turntable.NativeTurntablePlayerChecks;
+import com.vandorlabs.neoforge.turntable.NativeTurntableScreen;
+import com.vandorlabs.neoforge.turntable.NativeTurntableTaxiFixture;
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
 import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
 import com.vandorlabs.neoforge.vehicle.NativeVehicleBindings;
@@ -25,6 +28,7 @@ public final class NativeVehiclePlayerChecks {
     private static int stage,ticks,frames,detent;
     private static final int[] THROTTLE_LEVELS={5,10,15,0,5};
     private static Vec3 start,parking;
+    private static float taxiTurnStartYaw;
     private static boolean priorHideGui;
 
     private static String lastMessage="";
@@ -41,9 +45,11 @@ public final class NativeVehiclePlayerChecks {
         var p=mc.player;
         var root=NativeVehiclePlayerFixture.ROOT;
         var screen=mc.screen instanceof NativeVehicleControllerScreen dialog?dialog:null;
+        var table=mc.screen instanceof NativeTurntableScreen dialog?dialog:null;
         NativeVehiclePlayerFixture.require(++ticks<1500,"client stage "+stage+" ticks="+ticks+" pos="+p.position()+
                 " mode="+mc.gameMode.getPlayerMode()+" slot="+p.getInventory().selected+" hand="+p.getMainHandItem()+
-                " screen="+mc.screen+" vehicle="+p.getVehicle()+" craft="+craft+" controller="+mc.level.getBlockState(root)+" nearby="+mc.level.getEntitiesOfClass(NativeGroundVehicle.class,new AABB(root).inflate(6)).size()+" message="+lastMessage);
+                " screen="+mc.screen+" vehicle="+p.getVehicle()+" craft="+craft+" controller="+mc.level.getBlockState(root)+" nearby="+mc.level.getEntitiesOfClass(NativeGroundVehicle.class,new AABB(root).inflate(6)).size()+" message="+lastMessage
+                + (table == null ? "" : " Turntable=" + table.getMenu().status()));
         mc.getToasts().clear();mc.gui.getChat().clearMessages(false);
         frames++;
         switch(stage){
@@ -51,6 +57,12 @@ public final class NativeVehiclePlayerChecks {
                 if(mc.screen!=null || mc.gameMode.getPlayerMode()!=GameType.SURVIVAL || !p.getMainHandItem().isEmpty()
                         || !p.getInventory().getItem(1).is(VandorLabsBootstrap.CONFIGURIZER.get())
                         || !mc.level.getBlockState(root).is(NativeVehicleBindings.CONTROLLER) || !p.onGround())return;
+                if (NativeTurntableTaxiFixture.enabled() && !lastMessage.equals(NativeTurntableTaxiFixture.SCANNED)) {
+                    if (p.position().distanceToSqr(NativeTurntableTaxiFixture.OPERATOR) > .025) return;
+                    useBlock(mc, NativeTurntableTaxiFixture.TABLE, Direction.EAST);
+                    stage = 90;
+                    return;
+                }
                 if ((NativeVehiclePlayerFixture.canopies()||NativeVehiclePlayerFixture.cockpitSeat()) && !mc.level.getBlockState(NativeVehiclePlayerFixture.CANOPY_READY)
                         .is(net.minecraft.world.level.block.Blocks.LIME_WOOL)) return;
                 if (NativeVehiclePlayerFixture.waypointControls() && !lastMessage.equals("Waypoint editors saved")) {
@@ -390,7 +402,8 @@ public final class NativeVehiclePlayerChecks {
                 mc.stop();
             }
             case 7 -> {
-                if(craft.position().subtract(start).horizontalDistanceSqr()<1.7)return;
+                if (NativeTurntableTaxiFixture.enabled() ? craft.getZ() > 5.05
+                        : craft.position().subtract(start).horizontalDistanceSqr()<1.7) return;
                 mc.options.keyUp.setDown(false);mc.options.keyJump.setDown(true);next();
             }
             case 8 -> {
@@ -399,7 +412,100 @@ public final class NativeVehiclePlayerChecks {
             }
             case 9 -> {
                 if(p.getVehicle()!=null)return;
-                mc.options.keyShift.setDown(false);p.getInventory().selected=1;next();
+                mc.options.keyShift.setDown(false);
+                if (NativeTurntableTaxiFixture.enabled()) {
+                    if (!tablePosition(p, NativeTurntableTaxiFixture.PARKED)) return;
+                    useBlock(mc, NativeTurntableTaxiFixture.TABLE, Direction.EAST);
+                    stage = 94;
+                    return;
+                }
+                p.getInventory().selected=1;next();
+            }
+            case 90 -> {
+                if (table == null || table.getMenu().busy()) return;
+                NativeTurntablePlayerChecks.click(table, "RPM:", .998);
+                stage++;
+            }
+            case 91 -> {
+                if (table == null || table.getMenu().rpm() != 10) return;
+                NativeTurntablePlayerChecks.click(table, "Scan", .5);
+                stage++;
+            }
+            case 92 -> {
+                if (table == null || !table.getMenu().captured() || table.getMenu().busy()) return;
+                NativeTurntablePlayerChecks.click(table, "Done", .5);
+                stage++;
+            }
+            case 93 -> {
+                if (mc.screen == null && lastMessage.equals(NativeTurntableTaxiFixture.SCANNED)
+                        && p.distanceToSqr(root.getCenter()) < 9) stage = 0;
+            }
+            case 94 -> {
+                if (table == null || !table.getMenu().captured() || table.getMenu().busy()) return;
+                taxiTurnStartYaw = craft.getYRot();
+                NativeTurntablePlayerChecks.click(table, "Target angle:", .333);
+                NativeTurntablePlayerChecks.click(table, "Turn", .5);
+                stage++;
+            }
+            case 95 -> {
+                if (table == null || table.getMenu().moving()
+                        || !table.getMenu().status().equals("Turntable stopped at 90 degrees")) return;
+                if (Math.abs(net.minecraft.util.Mth.wrapDegrees(craft.getYRot() - taxiTurnStartYaw - 90)) > .15F) return;
+                NativeTurntablePlayerChecks.click(table, "Done", .5);
+                stage++;
+            }
+            case 96 -> {
+                if (mc.screen != null || !lastMessage.equals(NativeTurntableTaxiFixture.ROTATED)
+                        || !p.onGround() || p.getVehicle() != null) return;
+                var seat = craft.pilotSeat();
+                aim(mc, craft.position().add(craft.rotateLocalDirection(Vec3.atLowerCornerOf(seat), craft.getYRot(), 0)).add(0, .55, 0));
+                var hit = craft.hit(p);
+                if (!seat.equals(hit) && !seat.above().equals(hit)) return;
+                mc.gameMode.interact(p, craft, InteractionHand.MAIN_HAND);
+                stage++;
+                frames = 0;
+            }
+            case 97 -> {
+                if (p.getVehicle() != craft) return;
+                if (frames < 12) {
+                    mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                    p.setXRot(30);
+                    return;
+                }
+                snap(mc, "turntable-rotated-taxi.png");
+                mc.options.keyUp.setDown(true);
+                start = craft.position();
+                stage++;
+            }
+            case 98 -> {
+                if (craft.getBoundingBox().minX <= 12.25 || craft.getX() <= start.x + 4.1) return;
+                NativeVehiclePlayerFixture.require(Math.abs(craft.getZ() - start.z) < .15,
+                        "mounted Taxi drives straight off in the rotated direction");
+                mc.options.keyUp.setDown(false);
+                mc.options.keyJump.setDown(true);
+                stage++;
+            }
+            case 99 -> {
+                if (p.getVehicle() == craft) {
+                    if (Math.abs(craft.driveSpeed()) >= .005) return;
+                    mc.options.keyJump.setDown(false);
+                    mc.options.keyShift.setDown(true);
+                    return;
+                }
+                mc.options.keyShift.setDown(false);
+                if (!tablePosition(p, NativeTurntableTaxiFixture.OFF)) return;
+                useBlock(mc, NativeTurntableTaxiFixture.TABLE, Direction.EAST);
+                stage++;
+            }
+            case 100 -> {
+                if (table == null || !table.getMenu().captured() || table.getMenu().busy()) return;
+                NativeTurntablePlayerChecks.click(table, "Restore", .5);
+                stage++;
+            }
+            case 101 -> {
+                if (table == null || table.getMenu().captured() || table.getMenu().busy()) return;
+                System.out.println("[vandorlabs][vehicle-player] client PASS scanned, piloted on, turned, piloted off and restored");
+                mc.stop();
             }
             case 10 -> {
                 if(frames<12||!p.getMainHandItem().is(VandorLabsBootstrap.CONFIGURIZER.get()))return;
@@ -472,6 +578,11 @@ public final class NativeVehiclePlayerChecks {
 
     private static void useBlock(Minecraft mc,BlockPos pos){
         useBlock(mc, pos, Direction.NORTH);
+    }
+
+    private static boolean tablePosition(net.minecraft.client.player.LocalPlayer player, String message) {
+        return lastMessage.equals(message) && player.getMainHandItem().isEmpty()
+                && player.position().distanceToSqr(NativeTurntableTaxiFixture.OPERATOR) < .025;
     }
     private static void useBlock(Minecraft mc, BlockPos pos, Direction face) {
         var target = pos.getCenter().add(Vec3.atLowerCornerOf(face.getNormal()).scale(.5));

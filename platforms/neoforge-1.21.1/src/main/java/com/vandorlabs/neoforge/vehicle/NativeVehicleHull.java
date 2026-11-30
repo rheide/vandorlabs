@@ -284,6 +284,17 @@ final class NativeVehicleHull {
         return contacts != null && blocked(contacts, new Vec3(0, -distance, 0), 1);
     }
 
+    boolean supportedPose(NativeGroundVehicle craft, Vec3 position, float yaw) {
+        var floor = new Vec3(0, -.04, 0);
+        var contacts = contacts(craft, position, yaw, 0, 0, floor);
+        return contacts != null && !blocked(contacts, Vec3.ZERO, 0) && blocked(contacts, floor, 1);
+    }
+
+    double supportFloor() {
+        mechanismGroups();
+        return mechanicalBounds == null ? contactFloor : Math.min(contactFloor, mechanicalBounds.minY);
+    }
+
     FlightContact flightContact(NativeGroundVehicle craft, float yaw, float pitch, float bank, Vec3 travel) {
         float yawChange = Mth.wrapDegrees(yaw - craft.getYRot());
         float pitchChange = pitch - craft.hullPitch();
