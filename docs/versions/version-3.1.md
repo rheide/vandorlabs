@@ -96,6 +96,8 @@ Click **Previous** or **Next** on the Programmer’s physical screen to browse a
 
 ## Speed Autopilot
 
+On NeoForge, the **Frame** tab can pair Autopilot with another Vehicle Status instrument. Each half of the screen has its own touch target. [Pair two instruments on one screen](../vehicles-1.21.md#pair-two-instruments-on-one-screen)
+
 On Forge and NeoForge, install an Autopilot Module in the Module Rack and select **Vehicle Status → Autopilot** on a full screen, half screen or glass pane. In powered Flight, **Lock IAS** captures your current airspeed and **−10** and **+10** adjust the target in kb/h. Toggle **Autopilot** to hold that speed while you steer. See [Module Rack](../module-rack.md#flight-speed-control).
 
 ## Cockpit seating on NeoForge

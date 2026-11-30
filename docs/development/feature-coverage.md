@@ -20,6 +20,19 @@ Tile mode repeats artwork once per module of a joined Large Door. A resting ordi
 
 Grounded, grid-aligned vehicles can attach and release a parked rigid section through matching Couplers. Each section retains its cargo across parking and restart. Moving articulation and multi-controller splits remain open. [Coupler guide](../couplers.md#neoforge-1211)
 
+## Remaining player-visible differences
+
+| Feature | Current NeoForge 1.21.1 limit |
+| --- | --- |
+| Coupled vehicles | Rigid sections can attach or release while parked. A moving articulated train and a split into independently controlled vehicles still require Forge. |
+| Seats | The pilot can use a Pilot Seat, Advanced Pilot Chair or Cockpit. Extra riders in passenger chairs and group cruise are pending. |
+| Carried Arms | A complete independent Arm column can travel with its hull. A joined platform, an external payload or hidden sections cannot travel with it. |
+| Turntable riders | An upward disc can turn a stopped, unoccupied Taxi. Carried non-player entities must stay in their existing entity chunk. |
+| Screen splits | A full-height Screen can pair two instruments, including clickable Status and Autopilot. Independently programmable Redstone rows for each half remain pending. |
+| Canopy glazing | Side-pane flight instruments and independent instrument selection for the roof and windshield remain pending. |
+
+The [vehicle guide](../vehicles-1.21.md) describes the supported flight modes, Waypoint stops, mounted controls and Vehicle Chip construction. The [Turntable guide](native-turntable.md) covers capture and restore.
+
 ## 2.12 parity
 
 NeoForge has every 2.12 corner block (Corner Glass, Diagonal Corner Glass, Corner Wall, Diagonal Corner Wall), the joined Large Door work, horizontal hatches and Sliding Split, Arm resource routing and In/Out artwork, Module Rack charging, the centre observer Power Port, programmable armor and the wide-trapdoor leaf reach. The joined Large Door work covers placement from either wall, edge and face placement, carrying by a joining neighbour, global drawing, full-width rotating leaves, group-sized Tile glass and group-wide dialog edits.
@@ -61,7 +74,7 @@ Remaining parity work:
 | Cockpits and peripherals | stationary Cockpit with sliding pilot seat, rear clearance and screen lift, seven independently configurable surfaces and one or two physical throttles; Advanced Pilot Chair armrest controls and Yoke and Screen Redstone | unimplemented | carried Cockpit and Advanced Pilot Chair support piloting, throttle and status controls |
 | Vehicle Couplers | both Gantry products, six-way full Coupler, upper/lower Slabs, channel and manual controls, rigid hull discovery, grounded attachment and release of parked sections | unimplemented | in-motion articulation and multi-controller splits remain in Forge |
 | Modular landing gear and wheels | partial (modular arms/feet, Track and stationary side wheels enabled; opt-in imported wheel and inventory conversion) | unimplemented | standalone first; vehicle effects deferred |
-| Turntables | Programmable Surfaces and Controller public; Scan, rendered rotation with swept collision, Redstone, upward-facing riders, dropped items and quarter-turn Restore | unimplemented | non-vehicle first |
+| Turntables | Programmable Surfaces and Controller public; Scan, rendered rotation with swept collision, Redstone, upward-facing riders, dropped items, stopped Taxi vehicles and quarter-turn Restore | unimplemented | non-vehicle first |
 | Industrial Table and Programmable Pressure Plate | both enabled for stationary use | partial | non-vehicle first |
 | Configuration/copy tools and basic materials | partial (materials and Duplifier enabled) | partial | non-vehicle first |
 | Programmable armor | four pieces, crafting, role/company, general material and inventory sample picker, armor stands, equipped and inventory artwork, vanilla, full Block, Slab, rolled Stair, oriented Storage, ordinary and Large Door, Trapdoor, Wall, Trigger, Light and static ordinary Screen world-face sampling and Duplifier transfer. Other renderer samples pending | unimplemented | non-vehicle first |
