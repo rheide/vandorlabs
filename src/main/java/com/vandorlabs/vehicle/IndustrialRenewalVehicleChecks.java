@@ -56,7 +56,7 @@ public final class IndustrialRenewalVehicleChecks {
                     refused(world, state, tile);
                 }
             }
-            for (String path : new String[]{"bunker_hatch", "electric_gate", "fluid_pipe", "cargo_container"}) {
+            for (String path : new String[]{"bunker_hatch", "electric_gate", "fluid_pipe"}) {
                 IBlockState state = block(path).getDefaultState();
                 refused(world, state, tileData(world, state));
             }
