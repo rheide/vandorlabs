@@ -107,6 +107,7 @@ public final class NativeVehicleArticulationFixture {
         require(craft.bodyCount() == 2 && craft.bodyAt(PILOT) == 0 && craft.bodyAt(CHAIR) == 1
                 && craft.bodyAt(MARKER) == 1, "the captured Couplers separate two bodies");
         if (cold()) {
+            checkTrailerClearance(craft);
             var saved = craft.getPersistentData();
             var point = markerOffset(craft);
             require(craft.getUUID().equals(saved.getUUID("ArticulationFixtureId"))
@@ -162,6 +163,24 @@ public final class NativeVehicleArticulationFixture {
     private static void positionForSeat(NativeGroundVehicle craft, BlockPos seat) {
         var side = worldPoint(craft, seat, Vec3.atLowerCornerOf(seat).add(-2.2, 0, 0));
         player.teleportTo(side.x, ROOT.getY() - 1, side.z);
+    }
+
+    private static void checkTrailerClearance(NativeGroundVehicle craft) {
+        // Above the deck both segment frames are clear. A small obstacle on the bent
+        // trailer's side must stop that Arm sweep while leaving the lead frame clear.
+        var point = new Vec3(MARKER.getX(), MARKER.getY() + 4.5, MARKER.getZ() + 4);
+        var sweep = new AABB(point, point).inflate(.04);
+        var at = BlockPos.containing(craft.toWorld(MARKER, point));
+        var world = player.serverLevel();
+        require(world.getBlockState(at).isAir() && craft.armSweepClear(MARKER, sweep), "trailer Arm sweep starts clear");
+        var before = world.getBlockState(at);
+        try {
+            world.setBlockAndUpdate(at, Blocks.IRON_BLOCK.defaultBlockState());
+            require(!craft.armSweepClear(MARKER, sweep) && craft.armSweepClear(PILOT, sweep),
+                    "a bent trailer tests Arm clearance in its own frame");
+        } finally {
+            world.setBlockAndUpdate(at, before);
+        }
     }
 
     private static Vec3 markerOffset(NativeGroundVehicle craft) {
