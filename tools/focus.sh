@@ -66,6 +66,10 @@ fi
 [ $STATUS -eq 0 ] || grep -m3 -E 'FAIL|Error|error:' "$LOG" | grep -v '^\s*at ' | head -3
 if $SHOTS && [ -n "$RUN" ]; then
     OUT=build/focus-shots/$FOCUS; rm -rf "$OUT"; mkdir -p "$OUT"
+    if [ -d "$RUN/dialog-gallery" ]; then
+        cp -R "$RUN/dialog-gallery" "$OUT/" || exit 1
+        echo "dialog gallery: $OUT/dialog-gallery"
+    fi
     find "$RUN" -maxdepth 1 -name '*.png' -exec cp {} "$OUT/" \;
     if ls "$OUT"/*.png >/dev/null 2>&1; then
         python3 tools/contact_sheet.py "$OUT/contact-sheet.png" $(ls "$OUT"/*.png | grep -v contact-sheet) > /dev/null && echo "shots: $OUT/contact-sheet.png ($(ls "$OUT" | grep -vc contact-sheet) images)"

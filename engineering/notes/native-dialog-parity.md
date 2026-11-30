@@ -71,7 +71,7 @@ Authored notebook tabs are not vanilla buttons. Their idle/hover/selected fills,
 
 `DialogWidgetPlacement` runs the same fixture through the production Forge and NeoForge widgets at 320×240, 427×240 and 641×361 logical pixels. It checks positions, dimensions, labels, enabled states and a grid of clicks spanning each widget's four edges. The framebuffer fixture covers selected and idle tabs, normal and extra-wide buttons, a field, a slider and the header logo. To reproduce the focused adapter check:
 
-1. Run `VANDOR_DIALOG_GALLERY=true VANDOR_DIALOG_WIDGETS_ONLY=true tools/focus.sh utility26` for Forge.
+1. Run `VANDOR_DIALOG_GALLERY=true VANDOR_DIALOG_WIDGETS_ONLY=true tools/focus.sh utility26 --shots` for Forge.
 2. Run `python3 platforms/neoforge-1.21.1/test_dialog_parity.py --widgets-only --xvfb` for NeoForge.
 3. Pass the two captured `adapter.png` files, Forge first, to `python3 tools/check_dialog_adapter_pixels.py`. The comparison normalizes the framebuffer scale and checks every visible pixel's position in each widget region. It also compares the colors of the tabs, Done and logo.
 
