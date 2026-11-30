@@ -6,6 +6,10 @@ Craft a Turntable Controller with eight Programmable Matter Ingots around Redsto
 
 On the Redstone tab, set the Scan, Rotation, Direction and Restore signals. Empty Scan and Rotation banks use adjacent redstone. The player who configured signal-driven Scan or Restore must be online and within reach.
 
+During a turn, right-click a captured Barrel to move items in or out. Use an empty hand on either face of an unwaxed Sign to edit that side. Stand within reach with a clear line of sight. Restore places the edited sign or loaded barrel at its new heading.
+
+An upward-facing disc carries standing creatures, loose items and a stopped, grounded Taxi. The pilot and passengers can stay seated. Leave clearance around occupied seats and drive off before selecting Restore.
+
 ## Minecraft 1.12.2
 
 New Programmable Surfaces use **Fit** mapping. Their Inactive and Active texture tabs match the Programmable Screen family; sneak-right-click or use the Configurizer on a Surface to configure its artwork, including after a controller claims it.

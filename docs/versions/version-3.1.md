@@ -8,6 +8,8 @@ Plan a build with the [flight calculator](https://htmlpreview.github.io/?https:/
 
 NeoForge vehicles and floor Turntables also carry Immersive Engineering structural parts and Chisel Reborn finishes. See the [compatibility guide](../mod-compatibility.md#more-neoforge-building-materials) for the supported shapes and Synthesis Tower rules.
 
+Right-click a Barrel or edit a Sign while its Turntable rotates. Pilots can stay in a stopped Taxi as the disc turns it to a new heading. [Turntable guide](../turntables.md#minecraft-1211)
+
 ## Vehicle resources and optional blocks
 
 On a full-height NeoForge screen, each half can display its own instrument or up to four programmable Redstone rows. Configure the rows on the placed screen and operate them from the craft.
