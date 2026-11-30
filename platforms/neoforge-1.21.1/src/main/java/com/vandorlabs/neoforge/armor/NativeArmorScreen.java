@@ -1,9 +1,9 @@
 package com.vandorlabs.neoforge.armor;
 
-import com.vandorlabs.neoforge.client.NativeDialogButton;
+import com.vandorlabs.neoforge.client.NativeDialogWidgets;
 import com.vandorlabs.neoforge.client.NativeDialogVisuals;
 import com.vandorlabs.neoforge.client.NativeMaterialPicker;
-import com.vandorlabs.ui.DialogStyle;
+import com.vandorlabs.ui.ArmorDialog;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -15,18 +15,19 @@ final class NativeArmorScreen extends AbstractContainerScreen<NativeArmorMenu> {
     private static final int ROWS_BASE = -1000;
     private static final int SAMPLE_ROW = -199999;
     private NativeMaterialPicker picker;
+    private ArmorDialog layout;
     private int sampledChoice = -1;
     private String sampledSprite;
 
     NativeArmorScreen(NativeArmorMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
-        imageWidth = 280;
     }
 
     @Override
     protected void init() {
-        int rows = Math.max(3, Math.min(8, (height - 76) / 22));
-        imageHeight = rows * 22 + 66;
+        layout = new ArmorDialog(width, height);
+        imageWidth = layout.width;
+        imageHeight = layout.height;
         super.init();
         if (!(menu.editorStack().getItem() instanceof NativeArmorItem armor)) return;
         picker = new NativeMaterialPicker(-1, NativeArmorItem::listedMaterial, this::choose)
@@ -53,10 +54,9 @@ final class NativeArmorScreen extends AbstractContainerScreen<NativeArmorMenu> {
         } else {
             picker.select(NativeArmorItem.listedMaterial(selection) ? selection : row(NativeArmorItem.design(menu.editorStack()).choice()), false);
         }
-        picker.layout(leftPos + 12, topPos + 30, imageWidth - 32, rows, true);
+        picker.layout(layout.picker.x, layout.picker.y, layout.picker.width, layout.rows, true);
         addRenderableWidget(picker.searchField());
-        addRenderableWidget(NativeDialogButton.builder(Component.translatable("gui.done"), button -> onClose())
-            .bounds(leftPos + 12, topPos + imageHeight - 28, imageWidth - 24, 20).build());
+        addRenderableWidget(NativeDialogWidgets.button(layout.done, button -> onClose()));
     }
 
     @Override
@@ -106,8 +106,10 @@ final class NativeArmorScreen extends AbstractContainerScreen<NativeArmorMenu> {
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partial, int mouseX, int mouseY) {
-        NativeDialogVisuals.panel(graphics, font, title, leftPos, topPos, imageWidth, imageHeight, DialogStyle.PROGRAMMABLE);
+        NativeDialogVisuals.panel(graphics, font, menu.editorStack().getHoverName(), leftPos, topPos, imageWidth, imageHeight, ArmorDialog.SHELL);
+        graphics.drawString(font, layout.caption.label, layout.caption.x, layout.caption.y, 0xCCDDEE, false);
         if (picker != null) picker.render(graphics, mouseX, mouseY);
+        graphics.renderItem(menu.editorStack(), layout.preview.x, layout.preview.y);
     }
 
     @Override

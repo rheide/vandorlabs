@@ -1,6 +1,10 @@
 package com.vandorlabs.client;
 
 import com.vandorlabs.GuiHandler;
+import com.vandorlabs.items.ModItems;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumHand;
 import java.io.File;
 import java.io.PrintWriter;
 import java.lang.reflect.Method;
@@ -65,6 +69,20 @@ final class SourceDialogGallery {
         catch (NoSuchMethodException e) { mouse = GuiScreen.class.getDeclaredMethod("func_73864_a",int.class,int.class,int.class); }
         mouse.setAccessible(true);
         try (PrintWriter manifest = new PrintWriter(new File(dir,"pages.tsv"),"UTF-8")) {
+            ItemStack held=mc.player.getHeldItemMainhand();
+            try {
+                Item[] items={ModItems.PROGRAMMABLE_HELMET,ModItems.DUPLIFIER,ModItems.REDSTONE_TRANSMITTER};
+                int[] dialogs={GuiHandler.GUI_PROGRAMMABLE_ARMOR,GuiHandler.GUI_DUPLIFIER,GuiHandler.GUI_TRANSMITTER_ITEM};
+                for(int i=0;i<items.length;i++){
+                    mc.player.setHeldItem(EnumHand.MAIN_HAND,new ItemStack(items[i]));
+                    GuiScreen gui=(GuiScreen)handler.getClientGuiElement(dialogs[i],mc.player,mc.world,0,0,0);
+                    if(gui==null)throw new IllegalStateException("Missing held item editor "+items[i].getRegistryName());
+                    capturePages(mc,gui,dir,gui.getClass().getSimpleName(),manifest,mouse);
+                }
+            } finally {
+                mc.player.setHeldItem(EnumHand.MAIN_HAND,held);
+                mc.player.openContainer=container;
+            }
             for (Block block : blocks) {
                 String name = block.getRegistryName().getResourcePath();
                 String role = block.getClass().getName();
@@ -82,31 +100,34 @@ final class SourceDialogGallery {
                     String key=family+(name.matches(".*(cockpit|longburn|maxwell|display_arm|vehicle_controller|battery_block|half_console).*")?"-"+name:"");
                     if(visited.contains(key))continue;
                     try {
-                        gui.setWorldAndResolution(mc,427,240);
-                        capture(mc,gui,dir,key,"default",manifest);
+                        capturePages(mc,gui,dir,key,manifest,mouse);
                         visited.add(key);
-                        List<Integer> tabs=new ArrayList<>();
-                        for(GuiButton button:buttons(gui))if(button.visible&&button instanceof DialogTabButton)tabs.add(button.id);
-                        for(int tab:tabs) {
-                            GuiButton button=find(gui,tab);
-                            if(button==null||!button.enabled)continue;
-                            String label=slug(button.displayString);
-                            mouse.invoke(gui,button.x+2,button.y+2,0);
-                            capture(mc,gui,dir,key,tab+"-"+label,manifest);
-                            for(GuiButton child:new ArrayList<>(buttons(gui))) {
-                                if(!(child instanceof DialogTabButton)||tabs.contains(child.id)||!child.enabled||!child.visible)continue;
-                                GuiButton current=find(gui,child.id);
-                                if(current==null||!current.enabled)continue;
-                                mouse.invoke(gui,current.x+2,current.y+2,0);
-                                capture(mc,gui,dir,key,tab+"-"+label+"-"+child.id+"-"+slug(child.displayString),manifest);
-                            }
-                        }
                     } catch(Exception failure) { manifest.println("ERROR\t"+key+"\t"+failure); }
                     finally { mc.player.openContainer=container; }
                 }
             }
         } finally { mc.displayGuiScreen(prior);mc.player.openContainer=container; }
         if(visited.size()<10)throw new IllegalStateException("Incomplete dialog reference capture: "+visited);
+    }
+    private static void capturePages(Minecraft mc, GuiScreen gui, File dir, String key, PrintWriter manifest, Method mouse)throws Exception {
+        gui.setWorldAndResolution(mc,427,240);
+        capture(mc,gui,dir,key,"default",manifest);
+        List<Integer> tabs=new ArrayList<>();
+        for(GuiButton button:buttons(gui))if(button.visible&&button instanceof DialogTabButton)tabs.add(button.id);
+        for(int tab:tabs) {
+            GuiButton button=find(gui,tab);
+            if(button==null||!button.enabled)continue;
+            String label=slug(button.displayString);
+            mouse.invoke(gui,button.x+2,button.y+2,0);
+            capture(mc,gui,dir,key,tab+"-"+label,manifest);
+            for(GuiButton child:new ArrayList<>(buttons(gui))) {
+                if(!(child instanceof DialogTabButton)||tabs.contains(child.id)||!child.enabled||!child.visible)continue;
+                GuiButton current=find(gui,child.id);
+                if(current==null||!current.enabled)continue;
+                mouse.invoke(gui,current.x+2,current.y+2,0);
+                capture(mc,gui,dir,key,tab+"-"+label+"-"+child.id+"-"+slug(child.displayString),manifest);
+            }
+        }
     }
     private static GuiButton find(GuiScreen gui,int id) {
         for(GuiButton b:buttons(gui))if(b.id==id && b.visible)return b;
