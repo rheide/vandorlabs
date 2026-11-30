@@ -18,6 +18,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,9 +36,13 @@ final class NativeVehicleRiderReceipts {
 
     private static final class Pending {
         final long expires;
+        final UUID expected;
         Future<CompoundTag> read;
         Handoff handoff;
-        Pending(long expires) { this.expires = expires; }
+        Pending(long expires, UUID expected) {
+            this.expires = expires;
+            this.expected = expected;
+        }
     }
 
     static Future<Void> checkpoint(ServerLevel world, UUID operation, Map<UUID, Target> targets) {
@@ -57,14 +63,20 @@ final class NativeVehicleRiderReceipts {
     }
 
     static void released(ServerLevel world, Set<UUID> riders) {
+        released(world, null, riders);
+    }
+
+    static void released(ServerLevel world, UUID operation, Set<UUID> riders) {
         for (var id : riders) {
             var rider = world.getServer().getPlayerList().getPlayer(id);
-            if (rider != null && rider.level() == world) connect(rider);
+            if (rider != null && rider.level() == world) waitForHandoff(rider, operation);
         }
     }
 
-    static void connect(ServerPlayer rider) {
-        WAITING.put(rider, new Pending(rider.serverLevel().getGameTime() + 200));
+    static void connect(ServerPlayer rider) { waitForHandoff(rider, null); }
+
+    private static void waitForHandoff(ServerPlayer rider, UUID operation) {
+        WAITING.put(rider, new Pending(rider.serverLevel().getGameTime() + 200, operation));
     }
 
     static void disconnect(ServerPlayer rider) { WAITING.remove(rider); }
@@ -89,6 +101,7 @@ final class NativeVehicleRiderReceipts {
                 var saved = pending.read.get();
                 if (saved == null) return true;
                 pending.handoff = read(saved);
+                if (pending.expected != null && !pending.expected.equals(pending.handoff.operation())) return true;
                 var data = rider.getPersistentData();
                 if (data.hasUUID(CONSUMED) && data.getUUID(CONSUMED).equals(pending.handoff.operation())) {
                     // This player file already recorded the successful mount in an ordinary player save.
@@ -134,9 +147,10 @@ final class NativeVehicleRiderReceipts {
 
     private static Handoff read(CompoundTag tag) throws IOException {
         boolean vehicle = tag.contains("Vehicle");
-        if (tag.sizeInBytes() > 512 || tag.size() != (vehicle ? 6 : 5) || !tag.contains("Schema", Tag.TAG_INT)
+        if (tag.size() != (vehicle ? 6 : 5) || !tag.contains("Schema", Tag.TAG_INT)
                 || tag.getInt("Schema") != 1 || !tag.hasUUID("Operation") || vehicle && !tag.hasUUID("Vehicle")
-                || !tag.contains("Dimension", Tag.TAG_STRING) || !tag.contains("Anchor", Tag.TAG_LONG)
+                || !tag.contains("Dimension", Tag.TAG_STRING) || tag.getString("Dimension").length() > 256
+                || !tag.contains("Anchor", Tag.TAG_LONG)
                 || !tag.contains("Seat", Tag.TAG_LONG)) throw new IOException("Invalid vehicle rider handoff");
         return new Handoff(tag.getUUID("Operation"), tag.getString("Dimension"),
             new Target(vehicle ? tag.getUUID("Vehicle") : null, BlockPos.of(tag.getLong("Anchor")), BlockPos.of(tag.getLong("Seat"))));
@@ -145,7 +159,7 @@ final class NativeVehicleRiderReceipts {
     private static CompoundTag readFile(Path path) throws IOException {
         try {
             if (java.nio.file.Files.size(path) > 512) throw new IOException("Vehicle rider handoff byte bound");
-            return NativeTransferJournalFiles.read(path);
+            return NbtIo.readCompressed(path, NbtAccounter.create(4 * 1024));
         } catch (NoSuchFileException absent) {
             return null;
         }
