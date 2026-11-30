@@ -25,24 +25,30 @@ public final class NativeChairMount extends Entity {
                 || NativeSeatBlock.proxy(owner.getBlockState())
                 || !((NativeSeatBlock) owner.getBlockState().getBlock()).complete(world, at)) return false;
         if (rider.getVehicle() instanceof NativeChairMount chair && at.equals(chair.chairPos())) return true;
-        if (rider.isPassenger()) return false;
+        return !rider.isPassenger() && mount(world, rider, owner, true);
+    }
+
+    static boolean mount(Level world, net.minecraft.world.entity.player.Player rider, NativeChairEntity owner, boolean transfer) {
+        var at = owner.getBlockPos();
         var nearby = world.getEntitiesOfClass(NativeChairMount.class, new net.minecraft.world.phys.AABB(at).inflate(2));
         for (var chair : nearby) {
             if (at.equals(chair.chairPos()))
-                return chair.getPassengers().isEmpty() && mountRider(chair, rider);
+                return chair.getPassengers().isEmpty() && mountRider(chair, rider, transfer);
         }
         var chair = new NativeChairMount(NativeSeatBindings.MOUNT, world);
         chair.updatePose(owner);
         if (!world.addFreshEntity(chair)) return false;
-        if (mountRider(chair, rider)) return true;
+        if (mountRider(chair, rider, transfer)) return true;
         chair.discard();
         return false;
     }
 
-    private static boolean mountRider(NativeChairMount chair, net.minecraft.server.level.ServerPlayer rider) {
+    private static boolean mountRider(NativeChairMount chair, net.minecraft.world.entity.player.Player rider, boolean transfer) {
         if (!rider.startRiding(chair, true)) return false;
-        chair.positionRider(rider);
-        rider.connection.teleport(rider.getX(), rider.getY(), rider.getZ(), rider.getYRot(), rider.getXRot());
+        if (transfer && rider instanceof net.minecraft.server.level.ServerPlayer player) {
+            chair.positionRider(player);
+            player.connection.teleport(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+        }
         return true;
     }
 

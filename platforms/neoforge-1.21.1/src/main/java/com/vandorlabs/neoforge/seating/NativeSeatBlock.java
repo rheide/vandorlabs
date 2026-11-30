@@ -127,8 +127,8 @@ public class NativeSeatBlock extends HorizontalDirectionalBlock implements Entit
             }
         }
         if(world.isClientSide)return InteractionResult.SUCCESS;
-        for(var seat:world.getEntitiesOfClass(NativeChairMount.class,new AABB(at).inflate(2)))if(at.equals(seat.chairPos())){if(seat.getPassengers().isEmpty())actor.startRiding(seat,true);return InteractionResult.CONSUME;}
-        var seat=new NativeChairMount(NativeSeatBindings.MOUNT,world);seat.updatePose(owner);if(world.addFreshEntity(seat)){if(!actor.startRiding(seat,true))seat.discard();}return InteractionResult.CONSUME;
+        NativeChairMount.mount(world,actor,owner,false);
+        return InteractionResult.CONSUME;
     }
     static boolean matchesAuthoredHit(Level world,Player actor,BlockPos pos,BlockHitResult panel){
         var start=actor.getEyePosition();
