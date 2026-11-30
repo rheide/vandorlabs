@@ -23,6 +23,7 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.storage.LevelResource;
 
 /** A durable handoff lets a disconnected rider find the exact seat selected by recovery. */
@@ -102,7 +103,7 @@ final class NativeVehicleRiderReceipts {
                 if (saved == null) return true;
                 pending.handoff = read(saved);
                 if (pending.expected != null && !pending.expected.equals(pending.handoff.operation())) return true;
-                var data = rider.getPersistentData();
+                var data = rider.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
                 if (data.hasUUID(CONSUMED) && data.getUUID(CONSUMED).equals(pending.handoff.operation())) {
                     // This player file already recorded the successful mount in an ordinary player save.
                     NativeTransferJournalFiles.delete(path, saved);
@@ -121,7 +122,10 @@ final class NativeVehicleRiderReceipts {
                 && NativeVehicleTransfer.anchor(craft).distSqr(target.anchor()) <= 4
                 && craft.restoreTransferSeat(rider, target.seat());
             if (!mounted) return false;
-            rider.getPersistentData().putUUID(CONSUMED, handoff.operation());
+            var persistent = rider.getPersistentData();
+            var saved = persistent.getCompound(Player.PERSISTED_NBT_TAG);
+            saved.putUUID(CONSUMED, handoff.operation());
+            persistent.put(Player.PERSISTED_NBT_TAG, saved);
             return true;
         } catch (RejectedExecutionException busy) {
             return false;
