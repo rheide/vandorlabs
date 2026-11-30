@@ -197,7 +197,6 @@ public final class NativeVehiclePlayerChecks {
             }
             case 83 -> {
                 if (screen == null || screen.getMenu().blocks() != 9) return;
-                press(screen, screen.designTab());
                 screen.designName().setValue(NativeVehiclePlayerFixture.CHIP_NAME);
                 press(screen, screen.writeDesignButton());
                 next();

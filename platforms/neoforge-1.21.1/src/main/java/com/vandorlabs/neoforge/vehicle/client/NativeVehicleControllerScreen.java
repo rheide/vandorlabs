@@ -1,12 +1,12 @@
 package com.vandorlabs.neoforge.vehicle.client;
 
-import com.vandorlabs.neoforge.client.NativeDialogButton;
+import com.vandorlabs.neoforge.client.NativeDialogVisuals;
+import com.vandorlabs.neoforge.client.NativeDialogWidgets;
 import com.vandorlabs.neoforge.vehicle.NativeVehicleBindings;
 import com.vandorlabs.neoforge.vehicle.NativeVehicleMenu;
 import com.vandorlabs.physics.FlightEnvelope;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
-import java.util.Locale;
+import com.vandorlabs.ui.DialogControl;
+import com.vandorlabs.ui.VehicleControllerDialog;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -20,25 +20,23 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 
+import static com.vandorlabs.ui.VehicleControllerDialog.*;
+
 @EventBusSubscriber(modid="vandorlabs",bus=EventBusSubscriber.Bus.MOD,value=Dist.CLIENT)
 public final class NativeVehicleControllerScreen extends AbstractContainerScreen<NativeVehicleMenu> {
-    private final DecimalFormat format=new DecimalFormat("#,##0.0",DecimalFormatSymbols.getInstance(Locale.ROOT));
-    private Button action,scan,flightTab,designTab,writeDesign;
-    private boolean flight,securityPage,designPage;
+    private Button action,scan,flightTab,writeDesign;
+    private int page;
     private EditBox name;
     private String draftName;
     private Button securityControl, emergency;
 
     public NativeVehicleControllerScreen(NativeVehicleMenu menu,Inventory inventory,Component title) {
         super(menu,inventory,title);
-        imageWidth=258; imageHeight=187;
         draftName=menu.designName;
-        titleLabelX=12; titleLabelY=10;
     }
     public Button actionButton(){return action;}
     public Button scanButton(){return scan;}
     public Button flightTab(){return flightTab;}
-    public Button designTab(){return designTab;}
     public Button writeDesignButton(){return writeDesign;}
     public EditBox designName(){return name;}
 
@@ -46,53 +44,57 @@ public final class NativeVehicleControllerScreen extends AbstractContainerScreen
         event.register(NativeVehicleBindings.MENU,NativeVehicleControllerScreen::new);
     }
 
-    @Override protected void init() {super.init(); controls();}
+    @Override protected void init() {
+        imageWidth=VehicleControllerDialog.width(width);
+        imageHeight=VehicleControllerDialog.height(height);
+        super.init();
+        controls();
+    }
+
     private void controls() {
         clearWidgets();
-        action=scan=emergency=null;
-        int tab=menu.controller==null?115:55;
-        tab(12,tab,"Vehicle",b->{flight=securityPage=designPage=false;controls();}).active=flight||securityPage||designPage;
-        flightTab=tab(16+tab,tab,"Flight",b->{flight=true;securityPage=designPage=false;controls();});
-        securityControl=null;
-        writeDesign=null;
+        action=scan=emergency=securityControl=writeDesign=null;
         name=null;
-        if(menu.controller!=null){
-            tab(20+2*tab,tab,"Security",b->{flight=designPage=false;securityPage=true;controls();}).active=!securityPage;
-            designTab=tab(24+3*tab,tab,"Design",b->{flight=securityPage=false;designPage=true;controls();});
-            designTab.active=!designPage;
-            if(securityPage)securityControl=button(12,83,234,"Security",b->send(menu.securityEnabled()?NativeVehicleMenu.SECURITY_OFF:NativeVehicleMenu.SECURITY_ON));
-            if(designPage) {
-                name=addRenderableWidget(new EditBox(font,leftPos+12,topPos+78,234,18,Component.literal("Vehicle name")));
-                name.setMaxLength(40);
-                name.setValue(draftName);
-                name.setResponder(value->draftName=value);
-                writeDesign=button(12,148,234,"Write Vehicle Chip",b->PacketDistributor.sendToServer(
-                        new NativeVehicleBindings.WriteDesign(menu.containerId,draftName)));
-                writeDesign.active=menu.mayChangeSecurity()&&menu.blocks()>0;
-                return;
-            }
+        boolean installed=menu.controller!=null;
+        int tabs=installed?3:2;
+        addTab(VEHICLE,0,tabs);
+        if(installed) addTab(SECURITY,1,tabs);
+        flightTab=addTab(FLIGHT,tabs-1,tabs);
+        boolean hasEmergency=page==VEHICLE&&menu.offersEmergencyPark();
+        button(done(leftPos,topPos,imageWidth,imageHeight,hasEmergency),ignored->onClose());
+        if(hasEmergency) emergency=button(safePark(leftPos,topPos,imageWidth,imageHeight,true),
+                ignored->send(NativeVehicleMenu.EMERGENCY_PARK));
+        if(page==SECURITY) {
+            securityControl=button(security(leftPos,topPos,imageWidth,menu.securityEnabled(),menu.mayChangeSecurity()),
+                    ignored->send(menu.securityEnabled()?NativeVehicleMenu.SECURITY_OFF:NativeVehicleMenu.SECURITY_ON));
         }
-        flightTab.active=!flight;
-        emergency=null;
-        if(menu.craft!=null && !flight) {
-            emergency=button(12,123,234,"Emergency Park",b->send(NativeVehicleMenu.EMERGENCY_PARK));
-            emergency.visible=menu.offersEmergencyPark();
+        if(page!=VEHICLE) return;
+        if(installed) {
+            name=addRenderableWidget(NativeDialogWidgets.field(name(leftPos,topPos,imageWidth,draftName),font,NAME_MAX_LENGTH));
+            name.setResponder(value->draftName=value);
+            writeDesign=button(write(leftPos,topPos,imageWidth,canWrite()),
+                    ignored->PacketDistributor.sendToServer(new NativeVehicleBindings.WriteDesign(menu.containerId,draftName)));
+            scan=button(scan(leftPos,topPos,imageWidth,imageHeight),ignored->send(NativeVehicleMenu.SCAN));
         }
-        scan=null;
-        if(menu.controller!=null) scan=button(12,155,85,"Scan craft",b->send(NativeVehicleMenu.SCAN));
-        action=button(menu.controller==null?12:100,155,menu.controller==null?234:146,
-                menu.controller!=null?"Assemble in Taxi Mode":"Park as blocks",b->send(NativeVehicleMenu.CONVERT));
+        action=button(convert(leftPos,topPos,imageWidth,imageHeight,installed),ignored->send(NativeVehicleMenu.CONVERT));
     }
-    private Button tab(int x,int width,String label,Button.OnPress press){
-        return addRenderableWidget(new com.vandorlabs.neoforge.client.NativeDialogTabButton(leftPos+x,topPos+28,width,20,Component.literal(label),press));
+
+    private Button addTab(int target,int index,int count) {
+        return button(tab(leftPos,topPos,imageWidth,target,index,count,page),ignored->{
+            page=target;
+            controls();
+        });
     }
+
+    private boolean canWrite(){return menu.mayChangeSecurity()&&menu.blocks()>0;}
+
     @Override protected void containerTick(){
         super.containerTick();
-        if(emergency!=null) emergency.visible=menu.offersEmergencyPark();
-        if(writeDesign!=null) writeDesign.active=menu.mayChangeSecurity()&&menu.blocks()>0;
+        if(page==VEHICLE&&(emergency!=null)!=menu.offersEmergencyPark())controls();
+        if(writeDesign!=null) writeDesign.active=canWrite();
         if(securityControl!=null){
             securityControl.active=menu.mayChangeSecurity();
-            securityControl.setMessage(Component.literal("Security: "+(menu.securityEnabled()?"ON":"OFF")));
+            securityControl.setMessage(Component.literal(securityLabel(menu.securityEnabled())));
         }
     }
     @Override public boolean mouseClicked(double x,double y,int mouse){
@@ -101,53 +103,69 @@ public final class NativeVehicleControllerScreen extends AbstractContainerScreen
         }
         return super.mouseClicked(x,y,mouse);
     }
-    private Button button(int x,int y,int w,String label,Button.OnPress press) {
-        return addRenderableWidget(NativeDialogButton.builder(Component.literal(label),press).bounds(leftPos+x,topPos+y,w,20).build());
+    private Button button(DialogControl control,Button.OnPress press) {
+        return addRenderableWidget(NativeDialogWidgets.button(control,press));
     }
+
     private void send(int action) {
         if(minecraft.gameMode!=null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId,action);
     }
+
     @Override protected void renderBg(GuiGraphics graphics,float partial,int mouseX,int mouseY) {
-        graphics.fill(leftPos,topPos,leftPos+imageWidth,topPos+imageHeight,0xff27343d);
-        graphics.fill(leftPos+2,topPos+2,leftPos+imageWidth-2,topPos+imageHeight-2,0xff18232b);
+        NativeDialogVisuals.panel(graphics,font,Component.literal(TITLE),leftPos,topPos,imageWidth,imageHeight,SHELL);
     }
-    @Override protected void renderLabels(GuiGraphics g,int mouseX,int mouseY) {
-        g.drawString(font,title,titleLabelX,titleLabelY,0xffe7eff4,false);
-        if(designPage){
-            text(g,65,"Vehicle name");
-            g.drawWordWrap(font,Component.literal("Attach a Data Chip Mount and insert a Vehicle Chip."),12,106,234,0xffc4dbe8);
-            if(menu.blocks()<=0)text(g,130,"Scan the parked craft first.");
-            return;
-        }
-        if(securityPage){text(g,57,"Require an accepted Access Card to assemble.");
-            text(g,111,"Attach a configured Card Slot to the Controller.");
+
+    @Override protected void renderLabels(GuiGraphics graphics,int mouseX,int mouseY) {
+        int content=contentWidth(imageWidth);
+        if(page==SECURITY) {
+            text(graphics,SECURITY_LABEL_Y,"Require an accepted Access Card to assemble.");
+            graphics.drawWordWrap(font,Component.literal("Configure the accepted card on the attached Access Card Mount. Leave the accepted card inserted to allow Taxi conversion. Removing it blocks new conversions. Park remains available."),
+                    TEXT_X,SECURITY_HELP_Y,content,0xffaabbcc);
             return;
         }
         int count=menu.blocks();
         var data=menu.flightReadout();
-        if(!flight) {
-            text(g,56,menu.craft==null?"Mode: Park":"Mode: "+switch(menu.craft.mode()){case 1->"Hover";case 2->"Flight";default->"Taxi";});
-            if(count>0)text(g,74,(menu.craft==null?"Scanned blocks: ":"Carried blocks: ")+count);
-        }
-        if(data==null) {
-            text(g,94,count<0?"Scan failed. See the message in chat.":"Scan the connected craft to read its weight.");
+        if(page==VEHICLE) {
+            if(name!=null) {
+                text(graphics,NAME_LABEL_Y,NAME_LABEL);
+                if(count<=0) graphics.drawWordWrap(font,Component.literal("Scan the parked craft before writing vehicle data."),
+                        TEXT_X+content/2,CHIP_HELP_Y,content/2,0xffaabbcc);
+            }
+            text(graphics,MODE_Y,"Mode: "+modeLabel(menu.craft==null?0:menu.craft.mode()+1));
+            if(count>0) text(graphics,COUNT_Y,(menu.craft==null?"Scanned blocks: ":"Carried blocks: ")+count);
+            if(data!=null) text(graphics,WEIGHT_Y,FlightEnvelope.weightEquation(data.mass(),data.effectiveMass()));
+            else if(count<0) text(graphics,STATUS_Y,"Scan failed. See the message in chat.");
             return;
         }
-        String weight=FlightEnvelope.weightEquation(data.mass(),data.effectiveMass());
-        if(!flight) {text(g,92,weight);return;}
-        text(g,53,weight);
-        text(g,67,"Maxwell Drives: "+data.drives()+"     Fuel: "+data.fuel()+" / "+data.capacity()+" mB");
-        text(g,79,"Theoretical Max Takeoff Weight: "+(long)Math.floor(data.ratedTakeoffMass()));
-        text(g,91,"Current takeoff limit: "+(long)Math.floor(data.takeoffMass()));
+        if(data==null) {
+            text(graphics,FLIGHT_Y,count<0?"Scan failed. See the message in chat.":"Scan the connected craft to read its weight.");
+            return;
+        }
+        if(data.drives()==0) {
+            text(graphics,FLIGHT_Y,"Theoretical Max Takeoff Weight: 0 units");
+            text(graphics,FLIGHT_Y+16,"Install a Maxwell Drive to fly.");
+            text(graphics,FLIGHT_Y+32,FlightEnvelope.weightEquation(data.mass(),data.effectiveMass()));
+            return;
+        }
+        text(graphics,FLIGHT_Y,"Maxwell Drives: "+data.drives()+"     Fuel: "+data.fuel()+" / "+data.capacity()+" mB");
+        text(graphics,FLIGHT_Y+16,FlightEnvelope.weightEquation(data.mass(),data.effectiveMass()));
+        text(graphics,FLIGHT_Y+30,"Theoretical Max Takeoff Weight: "+(long)Math.floor(data.ratedTakeoffMass()));
+        text(graphics,FLIGHT_Y+44,"Current takeoff limit: "+(long)Math.floor(data.takeoffMass()));
         boolean supported=FlightEnvelope.canFly(data.effectiveMass(),data.thrust());
         double ceiling=minecraft.level.dimension()==Level.OVERWORLD?data.ceiling():Math.min(data.ceiling(),minecraft.level.getMaxBuildHeight()-1);
-        text(g,103,"Maximum altitude: "+(supported?"Y "+Math.round(ceiling):"unavailable"));
-        if(!supported&&data.thrust()>0)verse(g,"The runway waits still","Laden wings cannot take flight","Let the cargo go");
+        text(graphics,FLIGHT_Y+58,"Projected max altitude: "+(supported?"Y "+Math.round(ceiling):"Unavailable"));
+        if(!supported&&data.thrust()>0)verse(graphics,"The runway waits still","Laden wings cannot take flight","Let the cargo go");
         else if(supported&&ceiling<FlightEnvelope.MAX_ALTITUDE && minecraft.level.dimension()==Level.OVERWORLD)
-            verse(g,"The thin heavens wait","Thrust fades as the air grows thin","Clouds keep their distance");
+            verse(graphics,"The thin heavens wait","Thrust fades as the air grows thin","Clouds keep their distance");
     }
-    private void text(GuiGraphics g,int y,String message){g.drawString(font,message,12,y,0xffc4dbe8,false);}
-    private void verse(GuiGraphics g,String a,String b,String c){
-        g.drawString(font,a,12,112,0xff9fbcd2,false);g.drawString(font,b,12,124,0xff9fbcd2,false);g.drawString(font,c,12,136,0xff9fbcd2,false);
+
+    private void text(GuiGraphics graphics,int y,String message){
+        graphics.drawString(font,message,TEXT_X,y,0xffdae8f0,false);
+    }
+
+    private void verse(GuiGraphics graphics,String a,String b,String c){
+        graphics.drawString(font,a,TEXT_X,FLIGHT_Y+89,0xff9fbcd2,false);
+        graphics.drawString(font,b,TEXT_X,FLIGHT_Y+99,0xff9fbcd2,false);
+        graphics.drawString(font,c,TEXT_X,FLIGHT_Y+109,0xff9fbcd2,false);
     }
 }

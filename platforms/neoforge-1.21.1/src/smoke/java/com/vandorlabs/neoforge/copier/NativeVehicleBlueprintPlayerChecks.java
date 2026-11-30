@@ -73,7 +73,6 @@ public final class NativeVehicleBlueprintPlayerChecks {
                 if (!(mc.screen instanceof NativeVehicleControllerScreen screen) || screen.getMenu().blocks() == 0) return;
                 require(screen.getMenu().blocks() == CELLS, "complete hull scan at stage " + stage + ": "
                         + screen.getMenu().blocks() + " " + message);
-                click(screen, screen.designTab());
                 screen.designName().setValue(NAME);
                 click(screen, screen.writeDesignButton());
                 next();

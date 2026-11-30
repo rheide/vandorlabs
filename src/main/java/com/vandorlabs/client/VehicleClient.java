@@ -1,5 +1,7 @@
 package com.vandorlabs.client;
 
+import com.vandorlabs.ui.VehicleControllerDialog;
+import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.vehicle.*;
 import com.vandorlabs.network.PacketHandler;
 import com.vandorlabs.network.SnapshotReader;
@@ -397,8 +399,8 @@ public final class VehicleClient {
         private net.minecraft.nbt.NBTTagCompound settingsData(){net.minecraft.nbt.NBTTagCompound tag=data.structure==null?data.controlData:settingsCell().tileData();return tag==null?new net.minecraft.nbt.NBTTagCompound():tag;}
         private String key(com.vandorlabs.redstone.ChannelList list){return list+"|"+pilotMode;}
         private int left(){return (width-256)/2;}private int top(){return (height-160)/2;}
-        private int panelWidth(){return Math.min(380,width-16);}
-        private int panelHeight(){return Math.min(260,height-16);}
+        private int panelWidth(){return VehicleControllerDialog.width(width);}
+        private int panelHeight(){return VehicleControllerDialog.height(height);}
         private int panelLeft(){return (width-panelWidth())/2;}
         private int panelTop(){return (height-panelHeight())/2;}
         private String savedModes(){net.minecraft.nbt.NBTTagCompound n=settingsData();return com.vandorlabs.redstone.ChannelData.read(n.getCompoundTag("VehicleModeChannels0"),0)+"|"+com.vandorlabs.redstone.ChannelData.read(n.getCompoundTag("VehicleModeChannels1"),0)+"|"+com.vandorlabs.redstone.ChannelData.read(n.getCompoundTag("VehicleModeChannels2"),0);}
@@ -412,29 +414,28 @@ public final class VehicleClient {
                 buttonList.add(new GuiButton(1,left()+14,top()+footer,126,20,"Done"));
                 if(canSafePark())buttonList.add(new GuiButton(33,left()+148,top()+footer,94,20,"Safe Park"));return;
             }
-            int x=panelLeft()+14,t=panelTop(),w=panelWidth()-28;
-            int tabWidth=(w-12)/4;
-            buttonList.add(new DialogTabButton(90,x,t+32,tabWidth,20,"Vehicle"));
-            buttonList.add(new DialogTabButton(91,x+tabWidth+4,t+32,tabWidth,20,"Redstone"));
-            buttonList.add(new DialogTabButton(92,x+2*(tabWidth+4),t+32,tabWidth,20,"Security"));
-            buttonList.add(new DialogTabButton(93,x+3*(tabWidth+4),t+32,w-3*(tabWidth+4),20,"Flight"));
+            int l=panelLeft(),t=panelTop(),w=panelWidth(),h=panelHeight();
+            for(int id=0;id<4;id++)buttonList.add(ForgeDialogWidgets.button(VehicleControllerDialog.tab(l,t,w,id,id,4,page)));
             if(hasSettings()){
-                String name=vehicleName==null?settingsData().getString("VehicleName"):vehicleName.getText();vehicleName=new GuiTextField(30,fontRenderer,x,t+76,w/2-4,18);vehicleName.setMaxStringLength(40);vehicleName.setText(name);vehicleName.setVisible(page==0);
-                buttonList.add(new GuiButton(31,x,t+100,w/2-4,20,"Write Vehicle Chip"));
-                buttonList.add(new GuiButton(32,x,t+76,w,20,"Security: "+(security?"ON":"OFF")));
+                String name=vehicleName==null?settingsData().getString("VehicleName"):vehicleName.getText();
+                vehicleName=ForgeDialogWidgets.field(VehicleControllerDialog.name(l,t,w,name),fontRenderer,VehicleControllerDialog.NAME_MAX_LENGTH);
+                vehicleName.setVisible(page==VehicleControllerDialog.VEHICLE);
+                buttonList.add(ForgeDialogWidgets.button(VehicleControllerDialog.write(l,t,w,true)));
+                buttonList.add(ForgeDialogWidgets.button(VehicleControllerDialog.security(l,t,w,security,true)));
                 String draft=channels==null?com.vandorlabs.redstone.ChannelData.read(settingsData(),0).toString():channels.getText();
-                channels=new GuiTextField(0,fontRenderer,x,t+72,w,18);ChannelFields.configure(channels);channels.setText(draft);channels.setVisible(page==1);channels.setFocused(false);
-                buttonList.add(new RedstoneActivationButton(4,x,t+94,w,pilotMode));
-                int modeWidth=(w-8)/3;
+                channels=ForgeDialogWidgets.field(VehicleControllerDialog.receive(l,t,w,draft),fontRenderer,ChannelList.MAX_TEXT_LENGTH);
+                ChannelFields.configure(channels);channels.setVisible(page==VehicleControllerDialog.REDSTONE);channels.setFocused(false);
+                buttonList.add(RedstoneActivationButton.from(ForgeDialogWidgets.button(VehicleControllerDialog.activation(l,t,w,pilotMode)),pilotMode));
                 for(int i=0;i<3;i++){
                     String value=modeChannels[i]==null?com.vandorlabs.redstone.ChannelData.read(settingsData().getCompoundTag("VehicleModeChannels"+i),0).toString():modeChannels[i].getText();
-                    modeChannels[i]=new GuiTextField(10+i,fontRenderer,x+48,t+132+i*22,w-48,16);ChannelFields.configure(modeChannels[i]);modeChannels[i].setText(value);modeChannels[i].setVisible(page==1);modeChannels[i].setFocused(false);
-                    buttonList.add(new GuiButton(10+i,x+i*(modeWidth+4),t+panelHeight()-58,modeWidth,20,new String[]{"Park","Taxi","Hover"}[i]));
+                    modeChannels[i]=ForgeDialogWidgets.field(VehicleControllerDialog.modeChannels(l,t,w,i,value),fontRenderer,ChannelList.MAX_TEXT_LENGTH);
+                    ChannelFields.configure(modeChannels[i]);modeChannels[i].setVisible(page==VehicleControllerDialog.REDSTONE);modeChannels[i].setFocused(false);
+                    buttonList.add(ForgeDialogWidgets.button(VehicleControllerDialog.mode(l,t,w,h,i)));
                 }
                 observed=draftKey();
             }
-            buttonList.add(new GuiButton(1,x,t+panelHeight()-28,canSafePark()?w/2-4:w,20,"Done"));
-            if(canSafePark())buttonList.add(new GuiButton(33,x+w/2+4,t+panelHeight()-28,w/2-4,20,"Safe Park"));
+            buttonList.add(ForgeDialogWidgets.button(VehicleControllerDialog.done(l,t,w,h,canSafePark())));
+            if(canSafePark())buttonList.add(ForgeDialogWidgets.button(VehicleControllerDialog.safePark(l,t,w,h,false)));
             org.lwjgl.input.Keyboard.enableRepeatEvents(true);refreshButtons();
         }
 
@@ -449,7 +450,7 @@ public final class VehicleClient {
         private String designKey(){return vehicleName.getText()+"|"+security+"|"+acceptedCard;}
         private String heightLabel(){return "Height: "+(pilotHeight==0?"Base":"+"+(pilotHeight*2)+" px");}
         @Override public boolean doesGuiPauseGame(){return false;}
-        private void refreshButtons(){for(GuiButton b:buttonList){if(b.id==33){b.visible=canSafePark()&&(!controller()||page==0);b.enabled=!inFlight;}if(b.id>=10&&b.id<=12){int mode=b.id-10;b.enabled=data.structure!=null&&mode!=data.header.strafe&&data.header.strafe!=3&&!inFlight&&(mode!=0||data.header.sequence!=-1)&&(mode!=1||!data.structure.hasNonWheeledGear);b.visible=page==0;b.displayString=new String[]{"Park","Taxi","Hover"}[mode]+(mode==data.header.strafe?" (current)":"");}if(b.id==4){((RedstoneActivationButton)b).setMode(pilotMode);b.visible=page==1;}if(b.id>=90&&b.id<=93)b.enabled=b.id!=90+page;if(b.id==31){b.visible=page==0&&hasMount(true);b.enabled=data.structure!=null&&!inFlight;}if(b.id==32){b.visible=page==2;b.displayString="Security: "+(security?"ON":"OFF");b.enabled=hasMount(false)||security;}if(b.id==5)b.displayString=heightLabel();if(b.id==2)b.displayString="Taxi Mode: "+(taxiDraft?"ON":"OFF");}}
+        private void refreshButtons(){for(GuiButton b:buttonList){if(b.id==33){b.visible=canSafePark()&&(!controller()||page==0);b.enabled=!inFlight;}if(b.id>=10&&b.id<=12){int mode=b.id-10;b.enabled=data.structure!=null&&mode!=data.header.strafe&&data.header.strafe!=3&&!inFlight&&(mode!=0||data.header.sequence!=-1)&&(mode!=1||!data.structure.hasNonWheeledGear);b.visible=page==0;b.displayString=VehicleControllerDialog.modeButtonLabel(mode)+(mode==data.header.strafe?" (current)":"");}if(b.id==4){((RedstoneActivationButton)b).setMode(pilotMode);b.visible=page==1;}if(b.id>=90&&b.id<=93)b.enabled=b.id!=90+page;if(b.id==31){b.visible=page==0&&hasMount(true);b.enabled=data.structure!=null&&!inFlight;}if(b.id==32){b.visible=page==2;b.displayString=VehicleControllerDialog.securityLabel(security);b.enabled=hasMount(false)||security;}if(b.id==5)b.displayString=heightLabel();if(b.id==2)b.displayString="Taxi Mode: "+(taxiDraft?"ON":"OFF");}}
         private void failed(String message){inFlight=false;error=message;if(vehicleName!=null)sentDesign=designKey();if(controller()&&channels!=null){com.vandorlabs.redstone.ChannelList value=ChannelFields.parse(channels);if(value!=null)sent=key(value);}else sent=pilotHeight!=settingsData().getInteger("PilotHeight")?"H|"+pilotHeight:"T|"+taxiDraft;closing=false;selectedMode=-1;sentModes=modeChannels[0]==null?savedModes():modeChannels[0].getText()+"|"+modeChannels[1].getText()+"|"+modeChannels[2].getText();}
         private void apply(boolean controls){
             if(inFlight||!hasSettings())return;
@@ -481,7 +482,7 @@ public final class VehicleClient {
         }
         @Override public void updateScreen(){
             if(vehicleName!=null){vehicleName.setVisible(page==0);vehicleName.updateCursorCounter();}
-            if(channels!=null){channels.updateCursorCounter();for(GuiTextField f:modeChannels)f.updateCursorCounter();String current=draftKey()+(vehicleName==null?"":designKey());if(!current.equals(observed)){observed=current;delay=6;error="";}if(delay>0)delay--;else apply(false);}
+            if(channels!=null){channels.updateCursorCounter();for(GuiTextField f:modeChannels)f.updateCursorCounter();String current=draftKey()+(vehicleName==null?"":designKey());if(!current.equals(observed)){observed=current;delay=VehicleControllerDialog.TYPING_DELAY;error="";}if(delay>0)delay--;else apply(false);}
             else if(!controller())apply(false);
             refreshButtons();if(closing||selectedMode>=0){apply(true);if(!inFlight){if(selectedMode>=0){VehicleNetwork.Packet p=new VehicleNetwork.Packet(selectedMode==3?VehicleNetwork.SAFE_PARK:VehicleNetwork.MODE_SELECT);p.token=data.header.token;p.entity=data.header.entity;p.origin=settingsPos();p.sequence=selectedMode;PacketHandler.INSTANCE.sendToServer(p);}mc.displayGuiScreen(null);}}
         }
@@ -490,27 +491,27 @@ public final class VehicleClient {
         @Override public void drawScreen(int x,int y,float partial){
             if(controller()){
                 drawDefaultBackground();int l=panelLeft(),t=panelTop(),w=panelWidth(),h=panelHeight();
-                drawRect(l,t,l+w,t+h,0xff101820);drawRect(l,t,l+w,t+26,0xff1b2b34);DialogHeader.logo(l,t,w,26);
-                fontRenderer.drawString("Vehicle Controller",l+14,t+10,0xffffff);
+                drawRect(l,t,l+w,t+h,VehicleControllerDialog.SHELL.body);drawRect(l,t,l+w,t+VehicleControllerDialog.SHELL.headerHeight,VehicleControllerDialog.SHELL.header);DialogHeader.logo(l,t,w,VehicleControllerDialog.SHELL.logoHeaderHeight);
+                fontRenderer.drawString(VehicleControllerDialog.TITLE,l+VehicleControllerDialog.SHELL.titleX,t+VehicleControllerDialog.SHELL.titleY,0xffffff);
                 VehicleStructure structure=data.structure;
                 if(page==0){
-                    fontRenderer.drawString("Vehicle name",l+14,t+63,0xdae8f0);
-                    if(!hasMount(true))fontRenderer.drawSplitString("Attach a Data Chip Mount to write vehicle data.",l+14,t+100,(w-28)/2-4,0xaabbcc);
-                    fontRenderer.drawString("Mode: "+new String[]{"Block / Park","Taxi","Hover","Flight"}[MathHelper.clamp(data.header.strafe,0,3)],l+14,t+130,0xdae8f0);
-                    if(structure!=null){fontRenderer.drawString(structure.cells.size()+" blocks / "+structure.pilotSeats().size()+" Pilot Seats / "+structure.gearCount+" supports",l+14,t+144,0xc4d0d8);fontRenderer.drawString(weightLabel,l+14,t+157,0xc4d0d8);}
+                    fontRenderer.drawString(VehicleControllerDialog.NAME_LABEL,l+VehicleControllerDialog.TEXT_X,t+VehicleControllerDialog.NAME_LABEL_Y,0xdae8f0);
+                    if(!hasMount(true))fontRenderer.drawSplitString(VehicleControllerDialog.CHIP_HELP,l+VehicleControllerDialog.TEXT_X,t+VehicleControllerDialog.CHIP_HELP_Y,VehicleControllerDialog.contentWidth(w)/2-4,0xaabbcc);
+                    fontRenderer.drawString("Mode: "+VehicleControllerDialog.modeLabel(MathHelper.clamp(data.header.strafe,0,3)),l+VehicleControllerDialog.TEXT_X,t+VehicleControllerDialog.MODE_Y,0xdae8f0);
+                    if(structure!=null){fontRenderer.drawString(structure.cells.size()+" blocks / "+structure.pilotSeats().size()+" Pilot Seats / "+structure.gearCount+" supports",l+VehicleControllerDialog.TEXT_X,t+VehicleControllerDialog.COUNT_Y,0xc4d0d8);fontRenderer.drawString(weightLabel,l+VehicleControllerDialog.TEXT_X,t+VehicleControllerDialog.WEIGHT_Y,0xc4d0d8);}
                     VehicleShapeRenderer.draw(previewShape,l+w*3/4F,t+100,w/2F-24,72);
                     String status=!error.isEmpty()?error:structure==null||data.header.sequence==-1?data.header.text:"Choose Taxi or Hover to assemble. Park restores native blocks.";
                     java.util.List<String> lines=fontRenderer.listFormattedStringToWidth(status==null?"Selection unavailable":status,w-28);
-                    for(int i=0;i<Math.min(lines.size(),Math.max(0,(h-232)/10));i++)fontRenderer.drawString(lines.get(i),l+14,t+174+i*10,0xffdd88);
+                    for(int i=0;i<Math.min(lines.size(),Math.max(0,(h-232)/10));i++)fontRenderer.drawString(lines.get(i),l+VehicleControllerDialog.TEXT_X,t+VehicleControllerDialog.STATUS_Y+i*10,0xffdd88);
                 }else if(page==3){
-                    drawFlightTab(l+14,t+63,w-28);
+                    drawFlightTab(l+VehicleControllerDialog.TEXT_X,t+VehicleControllerDialog.FLIGHT_Y,VehicleControllerDialog.contentWidth(w));
                 }else if(page==2){
-                    fontRenderer.drawString(hasMount(false)?"Access Card Mount attached":"Attach an Access Card Mount to enable security",l+14,t+62,0xdae8f0);
-                    fontRenderer.drawSplitString("Configure the accepted card on the attached Access Card Mount. Leave the accepted card inserted to allow Taxi / Hover conversion. Removing it blocks new conversions. Park remains available.",l+14,t+134,w-28,0xaabbcc);
+                    fontRenderer.drawString(hasMount(false)?"Access Card Mount attached":"Attach an Access Card Mount to enable security",l+VehicleControllerDialog.TEXT_X,t+VehicleControllerDialog.SECURITY_LABEL_Y,0xdae8f0);
+                    fontRenderer.drawSplitString(VehicleControllerDialog.SECURITY_HELP,l+VehicleControllerDialog.TEXT_X,t+VehicleControllerDialog.SECURITY_HELP_Y,VehicleControllerDialog.contentWidth(w),0xaabbcc);
                 }else if(channels!=null){
                     fontRenderer.drawString("Receive: toggle channels (0 = none)",l+14,t+60,0xdae8f0);
                     fontRenderer.drawString("Receive: mode channels (0 = none)",l+14,t+120,0xdae8f0);
-                    for(int i=0;i<3;i++)fontRenderer.drawString(new String[]{"Park","Taxi","Hover"}[i],l+14,t+136+i*22,0xc4d0d8);
+                    for(int i=0;i<3;i++)fontRenderer.drawString(VehicleControllerDialog.modeButtonLabel(i),l+VehicleControllerDialog.TEXT_X,t+VehicleControllerDialog.modeLabelY(i),0xc4d0d8);
                     if(h>=250)fontRenderer.drawString(inFlight?"Applying...":!error.isEmpty()?fontRenderer.trimStringToWidth(error,w-28):"Valid changes apply automatically.",l+14,t+h-48,0xaabbcc);
                 }
             }else{
