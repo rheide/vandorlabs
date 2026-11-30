@@ -13,7 +13,7 @@ from test_sampled_materials import fixture_world
 
 
 def run_connected_player(scene, xvfb, properties, gradle=(), client_markers=(), saved_world=None, world_seed=None,
-                         render_distance=2):
+                         render_distance=2, client_mods=()):
     env = dict(os.environ, JAVA_HOME=str(jdk_home(21)))
     env['JAVA_TOOL_OPTIONS'] = env.get('JAVA_TOOL_OPTIONS', '') + ''.join(' -D' + prop for prop in properties)
     base = ROOT / 'build/test-artifacts'
@@ -44,6 +44,10 @@ def run_connected_player(scene, xvfb, properties, gradle=(), client_markers=(), 
             time.sleep(.5)
         client = out / 'client'
         client.mkdir()
+        if client_mods:
+            (client / 'mods').mkdir()
+            for jar in client_mods:
+                shutil.copy2(jar, client / 'mods' / jar.name)
         (client / 'options.txt').write_text(
             f'guiScale:2\ntutorialStep:none\nrenderDistance:{render_distance}\nsimulationDistance:5\n'
             'maxFps:60\nentityShadows:false\nonboardAccessibility:false\n')

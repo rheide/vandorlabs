@@ -2,6 +2,11 @@ package com.vandorlabs.physics;
 
 /** Loader-independent, arcade flight envelope. Mass is measured in stone-block units. */
 public final class FlightEnvelope {
+    /** Keep the seat or camera offset while presenting a virtual route to a map. */
+    public static double mapCoordinate(double physicalView, double physicalCraft, double geographicCraft) {
+        return physicalView + (geographicCraft - physicalCraft);
+    }
+
     // Values live in FlightTuning; keep docs/flight-calculator.html in sync with any change.
     public static final int WORLD_CEILING = FlightTuning.WORLD_CEILING;
     public static final int CRUISE_ALTITUDE = FlightTuning.CRUISE_ALTITUDE;

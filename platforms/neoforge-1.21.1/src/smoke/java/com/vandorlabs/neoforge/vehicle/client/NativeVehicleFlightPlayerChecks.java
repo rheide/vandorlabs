@@ -16,9 +16,11 @@ import com.vandorlabs.physics.FlightTuning;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -29,6 +31,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 @EventBusSubscriber(modid = "vandorlabs", value = Dist.CLIENT)
 public final class NativeVehicleFlightPlayerChecks {
     private static final int[] TERRAIN_COLORS = {0x427440, 0x366640, 0x28659b, 0xc7b77c, 0xcbdfe2, 0x7b8281, 0xb77550};
+    private static boolean checkedJourneyMap;
     private static int stage, ticks, cameraTicks, boardingAim, statusTicks;
     private static double runwayAltitude;
     private static boolean thrusterResult, cabinResult;
@@ -65,7 +68,7 @@ public final class NativeVehicleFlightPlayerChecks {
         }
     }
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
+    @SubscribeEvent public static void tick(ClientTickEvent.Post event) throws ReflectiveOperationException {
         if (!NativeVehicleFlightFixture.enabled()) return;
         var mc = Minecraft.getInstance();
         if (mc.screen instanceof AccessibilityOnboardingScreen intro) { intro.onClose(); return; }
@@ -263,6 +266,12 @@ public final class NativeVehicleFlightPlayerChecks {
             }
             case 5 -> {
                 if (craft.highFlight()) {
+                    if (Boolean.getBoolean("vandorlabs.vehicleJourneyMap") && !checkedJourneyMap
+                            && Math.hypot(craft.routeX()-craft.getX(),craft.routeZ()-craft.getZ())>10) {
+                        checkJourneyMap(player, craft);
+                        checkedJourneyMap=true;
+                        System.out.println("installed JourneyMap geographic map and waypoint positions PASS");
+                    }
                     if (NativeVehicleFlightFixture.restartPhase().equals("write") && craft.flightAltitude() > 1000
                             && Math.hypot(craft.routeX() - craft.getX(), craft.routeZ() - craft.getZ()) > 260) {
                         System.out.println("[vandorlabs][vehicle-flight-write-player] client PASS powered aircraft still mounted at save");
@@ -336,6 +345,38 @@ public final class NativeVehicleFlightPlayerChecks {
     }
 
     static boolean assemblyConfirmed() { return assembled; }
+
+    private static void checkJourneyMap(LocalPlayer player, NativeGroundVehicle craft) throws ReflectiveOperationException {
+        var expected = player.position().add(craft.routeX() - craft.getX(), craft.flightAltitude() - craft.getY(),
+                craft.routeZ() - craft.getZ());
+        var block = BlockPos.containing(expected);
+        var cache = Class.forName("journeymap.client.data.DataCache");
+        var dto = cache.getMethod("getEntityDTO", LivingEntity.class)
+                .invoke(cache.getField("INSTANCE").get(null), player);
+        var dtoType = dto.getClass();
+        dtoType.getMethod("update", LivingEntity.class, boolean.class).invoke(dto, player, false);
+        var actual = (Vec3) dtoType.getMethod("getPosition").invoke(dto);
+        NativeVehicleFlightFixture.require(actual.distanceToSqr(expected) < 1e-8
+                        && Math.abs(dtoType.getField("posX").getDouble(dto) - expected.x) < 1e-5
+                        && Math.abs(dtoType.getField("posY").getDouble(dto) - expected.y) < 1e-5
+                        && Math.abs(dtoType.getField("posZ").getDouble(dto) - expected.z) < 1e-5,
+                "installed JourneyMap position follows the rider at geographic altitude");
+
+        var factory = Class.forName("journeymap.api.client.waypoint.ClientWaypointFactoryImpl");
+        var waypoint = factory.getMethod("of", LocalPlayer.class).invoke(null, player);
+        var waypointAt = (Vec3) waypoint.getClass().getMethod("getPosition").invoke(waypoint);
+        NativeVehicleFlightFixture.require(BlockPos.containing(waypointAt).equals(block),
+                "new JourneyMap waypoint records the geographic position " + waypointAt + " expected " + block);
+
+        var manager = Class.forName("journeymap.client.ui.UIManager");
+        var minimap = manager.getMethod("getMinimap").invoke(manager.getField("INSTANCE").get(null));
+        var caption = (String) minimap.getClass().getMethod("getLocation").invoke(minimap);
+        var coordinates = java.util.regex.Pattern.compile("-?\\d+").matcher(caption).results()
+                .map(match -> Integer.parseInt(match.group())).toList();
+        NativeVehicleFlightFixture.require(coordinates.contains(block.getX()) && coordinates.contains(block.getY())
+                        && coordinates.contains(block.getZ()),
+                "JourneyMap minimap shows geographic coordinates " + caption + " expected " + block);
+    }
 
     private static int[] terrainPixels(NativeImage image) {
         int[] counts = new int[TERRAIN_COLORS.length];

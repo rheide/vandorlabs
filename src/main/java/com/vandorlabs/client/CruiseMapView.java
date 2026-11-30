@@ -1,6 +1,7 @@
 package com.vandorlabs.client;
 
 import com.vandorlabs.vehicle.EntityGroundVehicle;
+import com.vandorlabs.physics.FlightEnvelope;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
@@ -16,9 +17,9 @@ public final class CruiseMapView {
         EntityGroundVehicle craft=(EntityGroundVehicle)root;
         return craft.cruise.active()?craft:null;
     }
-    public static double x(double value) { EntityGroundVehicle c=mounted(); return c==null||c.cruise.projected()?value:value+(c.cruise.view(true,Minecraft.getMinecraft().getRenderPartialTicks())-c.posX); }
-    public static double y(double value) { EntityGroundVehicle c=mounted(); return c==null?value:value+(c.flightAltitude()-c.posY); }
-    public static double z(double value) { EntityGroundVehicle c=mounted(); return c==null||c.cruise.projected()?value:value+(c.cruise.view(false,Minecraft.getMinecraft().getRenderPartialTicks())-c.posZ); }
+    public static double x(double value) { EntityGroundVehicle c=mounted(); return c==null||c.cruise.projected()?value:FlightEnvelope.mapCoordinate(value,c.posX,c.cruise.view(true,Minecraft.getMinecraft().getRenderPartialTicks())); }
+    public static double y(double value) { EntityGroundVehicle c=mounted(); return c==null?value:FlightEnvelope.mapCoordinate(value,c.posY,c.flightAltitude()); }
+    public static double z(double value) { EntityGroundVehicle c=mounted(); return c==null||c.cruise.projected()?value:FlightEnvelope.mapCoordinate(value,c.posZ,c.cruise.view(false,Minecraft.getMinecraft().getRenderPartialTicks())); }
     public static double x(double value,EntityPlayer subject) { return subject==Minecraft.getMinecraft().player ? x(value) : value; }
     public static double y(double value,EntityPlayer subject) { return subject==Minecraft.getMinecraft().player ? y(value) : value; }
     public static double z(double value,EntityPlayer subject) { return subject==Minecraft.getMinecraft().player ? z(value) : value; }

@@ -2,6 +2,7 @@
 """Exercise mounted native Maxwell Flight from runway through virtual transit and touchdown."""
 import argparse
 import os
+from pathlib import Path
 from connected_player_fixture import run_connected_player
 from native_test_artifacts import retain_artifacts
 
@@ -11,6 +12,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--xvfb', action='store_true')
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--journeymap', type=Path, help='Check onboard high-flight coordinates with an installed JourneyMap jar')
     modes.add_argument('--restart', action='store_true')
     modes.add_argument('--impact', choices=('all', 'hover', 'runway'), nargs='?', const='all')
     modes.add_argument('--arrival', choices=('cold', 'warm'), help='keep the mounted geographic route moving during descent')
@@ -25,7 +27,12 @@ def main():
     modes.add_argument('--split-controls', action='store_true', help='use independent carried Status and Speed Autopilot halves')
     args = parser.parse_args()
     properties = ['vandorlabs.vehicleFlightChecks=true']
-    if args.restart:
+    if args.journeymap:
+        output = run_connected_player('vehicle-flight', args.xvfb, properties + ['vandorlabs.vehicleJourneyMap=true'],
+                                      client_mods=[args.journeymap],
+                                      client_markers=['installed JourneyMap geographic map and waypoint positions PASS'])
+        print('Native JourneyMap high-flight check passed: ' + str(output), flush=True)
+    elif args.restart:
         saved = run_connected_player('vehicle-flight-write', args.xvfb, properties + ['vandorlabs.vehicleFlightRestart=write'])
         output = run_connected_player('vehicle-flight-read', args.xvfb, properties + ['vandorlabs.vehicleFlightRestart=read'],
                                       saved_world=saved / 'server' / 'world')
