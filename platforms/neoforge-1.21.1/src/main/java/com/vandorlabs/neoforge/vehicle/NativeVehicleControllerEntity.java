@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class NativeVehicleControllerEntity extends BlockEntity {
     private UUID owner;
     private boolean security;
+    private String vehicleName = "";
     private NativeWaypointDeparture departure;
     private boolean previousPower, powerKnown;
 
@@ -33,6 +34,13 @@ public final class NativeVehicleControllerEntity extends BlockEntity {
     boolean setSecurity(ServerPlayer player,boolean enabled) {
         if(!mayChangeSecurity(player)||!com.vandorlabs.neoforge.NativeConfigurationAccess.canEditDialog(player,this))return false;
         security=enabled;setChanged();return true;
+    }
+
+    String vehicleName() { return vehicleName; }
+
+    void rememberName(String name) {
+        vehicleName = com.vandorlabs.programmer.JournalText.bounded(name, 40);
+        setChanged();
     }
 
     public UUID ownerId() { return owner; }
@@ -82,6 +90,7 @@ public final class NativeVehicleControllerEntity extends BlockEntity {
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registries) {
         super.saveAdditional(tag,registries);
         if (departure != null) tag.put(NativeWaypointDeparture.KEY, departure.write());
+        if (!vehicleName.isEmpty()) tag.putString("VehicleName", vehicleName);
         if (owner!=null) tag.putUUID("VehicleOwner",owner);
         if (security) tag.putBoolean("VehicleSecurity",true);
     }
@@ -89,6 +98,7 @@ public final class NativeVehicleControllerEntity extends BlockEntity {
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries) {
         super.loadAdditional(tag,registries);
         departure=NativeWaypointDeparture.read(tag);
+        vehicleName=com.vandorlabs.programmer.JournalText.bounded(tag.getString("VehicleName"), 40);
         owner=tag.hasUUID("VehicleOwner")?tag.getUUID("VehicleOwner"):null;
         security=tag.getBoolean("VehicleSecurity");
     }

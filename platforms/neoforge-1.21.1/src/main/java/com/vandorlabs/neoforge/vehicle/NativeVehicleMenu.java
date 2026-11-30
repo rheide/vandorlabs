@@ -14,11 +14,13 @@ public final class NativeVehicleMenu extends AbstractContainerMenu {
     private final SimpleContainerData metrics=new SimpleContainerData(26);
     public final NativeVehicleControllerEntity controller;
     public final NativeGroundVehicle craft;
+    public final String designName;
 
     NativeVehicleMenu(int window,NativeVehicleControllerEntity controller,Player viewer) {
         super(NativeVehicleBindings.MENU,window);
         addDataSlots(metrics);
         this.controller=controller; this.craft=null;
+        designName=controller.vehicleName();
         metrics.set(20,controller.securityEnabled()?1:0);metrics.set(21,controller.mayChangeSecurity(viewer)?1:0);
     }
 
@@ -27,6 +29,7 @@ public final class NativeVehicleMenu extends AbstractContainerMenu {
         super(NativeVehicleBindings.MENU,window);
         addDataSlots(metrics);
         this.controller=null; this.craft=craft;
+        designName="";
         if (viewer instanceof ServerPlayer server) carriedViewer=server;
     }
 
@@ -37,10 +40,12 @@ public final class NativeVehicleMenu extends AbstractContainerMenu {
         if (buffer.readBoolean()) {
             craft=level.getEntity(buffer.readVarInt()) instanceof NativeGroundVehicle found?found:null;
             controller=null;
+            designName="";
         } else {
             var pos=buffer.readBlockPos();
             controller=level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof NativeVehicleControllerEntity tile?tile:null;
             craft=null;
+            designName=buffer.readUtf(40);
         }
     }
 
@@ -85,7 +90,10 @@ public final class NativeVehicleMenu extends AbstractContainerMenu {
 
     private void scan(ServerPlayer player) {
         try {
-            var source=NativeVehicleScan.scan(player.serverLevel(),controller.getBlockPos(),player.getUUID());
+            var world = player.serverLevel();
+            var writer = NativeVehicleDesignWriter.mount(world, controller.getBlockPos());
+            var source=NativeVehicleScan.scan(world,controller.getBlockPos(),player.getUUID(),
+                    writer == null ? null : writer.getBlockPos());
             var info=NativeVehiclePropulsion.preview(source.local(),player.serverLevel(),controller.getBlockPos());
             put(0,source.local().cells().size());
             number(1,info.mass()); number(2,info.effectiveMass()); put(3,info.drives()); put(4,info.fuel());
@@ -95,6 +103,16 @@ public final class NativeVehicleMenu extends AbstractContainerMenu {
             player.sendSystemMessage(net.minecraft.network.chat.Component.literal(failure.getMessage()));
         }
         broadcastChanges();
+    }
+
+    void writeDesign(ServerPlayer player, String name) {
+        if (controller == null || player.containerMenu != this || !stillValid(player) || blocks() <= 0) return;
+        try {
+            NativeVehicleDesignWriter.write(player, controller, name);
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal("Wrote Vehicle Chip"));
+        } catch (IllegalArgumentException | IllegalStateException failure) {
+            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(failure.getMessage()));
+        }
     }
 
     @Override public boolean clickMenuButton(Player actor,int action) {

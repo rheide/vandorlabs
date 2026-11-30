@@ -3,7 +3,10 @@ package com.vandorlabs.neoforge.vehicle;
 import com.vandorlabs.neoforge.NativeConfigurationAccess;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
@@ -22,6 +25,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 @EventBusSubscriber(modid="vandorlabs",bus=EventBusSubscriber.Bus.MOD)
 public final class NativeVehicleBindings {
@@ -65,7 +69,11 @@ public final class NativeVehicleBindings {
                 || !NativeConfigurationAccess.canEditDialog(player,tile)) return false;
         if (player instanceof ServerPlayer server) {
             server.openMenu(new SimpleMenuProvider((window,inventory,actor) -> new NativeVehicleMenu(window,tile,actor),
-                    CONTROLLER.getName()),buffer -> {buffer.writeBoolean(false);buffer.writeBlockPos(pos);});
+                    CONTROLLER.getName()),buffer -> {
+                buffer.writeBoolean(false);
+                buffer.writeBlockPos(pos);
+                buffer.writeUtf(tile.vehicleName(), 40);
+            });
         }
         return true;
     }
@@ -80,6 +88,30 @@ public final class NativeVehicleBindings {
             });
         }
         return true;
+    }
+
+    public record WriteDesign(int window, String name) implements CustomPacketPayload {
+        static final Type<WriteDesign> TYPE = new Type<>(id("write_vehicle_design"));
+        static final StreamCodec<RegistryFriendlyByteBuf, WriteDesign> CODEC = new StreamCodec<>() {
+            @Override public WriteDesign decode(RegistryFriendlyByteBuf buffer) {
+                int window = buffer.readVarInt();
+                String name = buffer.readUtf(40);
+                if (window < 0 || buffer.isReadable()) throw new IllegalArgumentException("Invalid Vehicle Chip write request");
+                return new WriteDesign(window, name);
+            }
+            @Override public void encode(RegistryFriendlyByteBuf buffer, WriteDesign request) {
+                buffer.writeVarInt(request.window);
+                buffer.writeUtf(request.name, 40);
+            }
+        };
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    @SubscribeEvent public static void packets(RegisterPayloadHandlersEvent event) {
+        event.registrar("1").playToServer(WriteDesign.TYPE, WriteDesign.CODEC, (request, context) -> context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof NativeVehicleMenu menu
+                    && menu.containerId == request.window) menu.writeDesign(player, request.name);
+        }));
     }
 
     private NativeVehicleBindings() {}

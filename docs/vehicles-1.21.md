@@ -21,6 +21,15 @@ Craft a Vehicle Controller with four iron ingots in the corners, four redstone d
 On the parked Controller’s **Security** tab, the owner can require an accepted Access Card.
 Mount a Card Slot on the Controller, configure its accepted company, and insert the card before assembly.
 
+## Write a Vehicle Chip
+
+1. Park the craft as blocks. Attach one Data Chip Mount facing out from the Vehicle Controller.
+2. Insert a Vehicle Chip in the mount. Use a mount that keeps the chip inserted.
+3. Open the Controller and select **Scan craft**. Open **Design**, enter a vehicle name, and select **Write Vehicle Chip**.
+4. Right-click the mount with an empty hand to recover the written chip. Detach the mount before assembling the craft.
+
+The Vehicle Controller’s owner can write a chip after a successful scan. The construction data contains the supported hull and its silhouette. The authoring mount and the original controller owner are excluded.
+
 ## Construction limits
 
 Keep the vehicle and its boundary in loaded chunks. The native scanner accepts one Controller and one complete pilot station. Its limit is 2,048 cells and 32 blocks from the Controller on each axis. A storage block or machine must have a supported transfer adapter before it can move with the hull. Scanning reports an unsupported block before assembly.

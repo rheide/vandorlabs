@@ -82,6 +82,10 @@ On NeoForge, stationary Diagonal Glass with static atlas artwork renders with th
 
 The Long Canopy HUD keeps a horizon and aiming mark with three readings: speed on the left, altitude on the right and heading below. The small projection is half the width and height of the large one. On NeoForge, the HUD shows live readings on carried Long Canopies. Joined canopies keep their settled pose through assembly and parking. See [Canopies](../canopies.md).
 
+## NeoForge Vehicle Chip writing
+
+Use the parked Vehicle Controller’s **Design** tab to name a scanned craft and write it to a Vehicle Chip in the attached Data Chip Mount. See [Write a Vehicle Chip](../vehicles-1.21.md#write-a-vehicle-chip).
+
 ## NeoForge Autonavigation
 
 An Autonavigation Module follows a line of ground markers while a carried craft is in Taxi or Hover. Use **Vehicle Status** to start or stop the route. Configure Waypoint Blocks to stop in Taxi, Hover, or Block and depart in Taxi or Hover on a timer or through a matching redstone channel. **Next >** leaves a stop early. The current leg carries through world saves. See [Autonavigation and waypoints](../vehicle-autopilot.md#neoforge-taxi-and-hover-routes).

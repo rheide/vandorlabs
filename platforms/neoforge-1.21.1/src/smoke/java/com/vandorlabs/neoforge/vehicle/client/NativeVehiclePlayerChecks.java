@@ -59,6 +59,12 @@ public final class NativeVehiclePlayerChecks {
                     frames = 0;
                     return;
                 }
+                if (NativeVehiclePlayerFixture.vehicleChip()) {
+                    p.getInventory().selected = 2;
+                    stage = 80;
+                    frames = 0;
+                    return;
+                }
                 useBlock(mc,root); next();
             }
             case 1 -> {
@@ -141,6 +147,50 @@ public final class NativeVehiclePlayerChecks {
                 if (NativeVehiclePlayerFixture.autonavigation()) { stage=160; frames=0; return; }
                 mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
                 p.setXRot(17);stage=21;frames=0;
+            }
+            case 80 -> {
+                if (frames < 5 || !com.vandorlabs.neoforge.screen.NativeChipJournal.vehicle(p.getMainHandItem())) return;
+                useBlock(mc, NativeVehiclePlayerFixture.CHIP_MOUNT, Direction.WEST);
+                next();
+            }
+            case 81 -> {
+                if (!p.getMainHandItem().isEmpty()
+                        || !(mc.level.getBlockEntity(NativeVehiclePlayerFixture.CHIP_MOUNT)
+                        instanceof com.vandorlabs.neoforge.credentials.NativeCredentialReaderEntity reader)
+                        || !reader.visual().contents().occupied()) return;
+                useBlock(mc, root);
+                next();
+            }
+            case 82 -> {
+                if (screen == null || !screen.getMenu().mayChangeSecurity()) return;
+                press(screen, screen.scanButton());
+                next();
+            }
+            case 83 -> {
+                if (screen == null || screen.getMenu().blocks() != 9) return;
+                press(screen, screen.designTab());
+                screen.designName().setValue(NativeVehiclePlayerFixture.CHIP_NAME);
+                press(screen, screen.writeDesignButton());
+                next();
+            }
+            case 84 -> {
+                if (frames < 5 || !lastMessage.equals("Wrote Vehicle Chip")) return;
+                snap(mc, "vehicle-controller-chip-design.png");
+                p.closeContainer();
+                next();
+            }
+            case 85 -> {
+                if (mc.screen != null || frames < 5 || !p.getMainHandItem().isEmpty()) return;
+                useBlock(mc, NativeVehiclePlayerFixture.CHIP_MOUNT, Direction.WEST);
+                next();
+            }
+            case 86 -> {
+                if (!lastMessage.equals("Vehicle Chip check passed")) return;
+                NativeVehiclePlayerFixture.require(p.getInventory().items.stream().anyMatch(stack ->
+                        NativeVehiclePlayerFixture.CHIP_NAME.equals(com.vandorlabs.neoforge.screen.NativeChipJournal.vehicleName(stack))),
+                        "ordinary Data Chip Mount withdrawal returns the authored Chip");
+                System.out.println("[vandorlabs][vehicle-player] client PASS scan, configure and write a mounted Vehicle Chip");
+                mc.stop();
             }
             case 70 -> {
                 if (!(mc.screen instanceof com.vandorlabs.neoforge.waypoint.NativeWaypointScreen waypoint)) return;
@@ -421,8 +471,11 @@ public final class NativeVehiclePlayerChecks {
     }
 
     private static void useBlock(Minecraft mc,BlockPos pos){
-        var target=Vec3.atCenterOf(pos).add(0,0,-.5);
-        aim(mc,target);mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new BlockHitResult(target,Direction.NORTH,pos,false));
+        useBlock(mc, pos, Direction.NORTH);
+    }
+    private static void useBlock(Minecraft mc, BlockPos pos, Direction face) {
+        var target = pos.getCenter().add(Vec3.atLowerCornerOf(face.getNormal()).scale(.5));
+        aim(mc,target);mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new BlockHitResult(target,face,pos,false));
     }
     private static void aimCockpit(Minecraft mc,boolean throttle){
         var seat=craft.pilotSeat();

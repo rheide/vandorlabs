@@ -19,24 +19,28 @@ final class NativeVehicleScan {
     record Result(NativeTransferSnapshot physical, NativeTransferSnapshot local, BlockPos pilot, Direction facing) {}
 
     static Result scan(ServerLevel world, BlockPos controller, UUID actor) {
+        return scan(world, controller, actor, null);
+    }
+
+    static Result scan(ServerLevel world, BlockPos controller, UUID actor, BlockPos writerMount) {
         if (!world.getServer().isSameThread()) throw new IllegalStateException("Vehicle scan requires its server thread");
         requireLoaded(world, controller);
         if (!(world.getBlockEntity(controller) instanceof NativeVehicleControllerEntity root)) {
             throw new IllegalArgumentException("Missing Vehicle Controller");
         }
-        var captured = capture(world, controller, controller, root.ownerId(), actor, true);
+        var captured = capture(world, controller, controller, root.ownerId(), actor, true, writerMount);
         var local = NativeVehicleStructure.translate(captured.physical, BlockPos.ZERO.subtract(controller), Rotation.NONE);
         NativeVehicleStructure.validate(local, captured.pilot, captured.facing, world.registryAccess());
         return new Result(captured.physical, local, captured.pilot, captured.facing);
     }
 
     static NativeTransferSnapshot trailer(ServerLevel world, BlockPos mate, BlockPos controller, UUID owner, UUID actor) {
-        return capture(world, mate, controller, owner, actor, false).physical;
+        return capture(world, mate, controller, owner, actor, false, null).physical;
     }
 
     private record Capture(NativeTransferSnapshot physical, BlockPos pilot, Direction facing) {}
 
-    private static Capture capture(ServerLevel world, BlockPos start, BlockPos controller, UUID owner, UUID actor, boolean fullCraft) {
+    private static Capture capture(ServerLevel world, BlockPos start, BlockPos controller, UUID owner, UUID actor, boolean fullCraft, BlockPos writerMount) {
         if (!world.getServer().isSameThread()) throw new IllegalStateException("Vehicle scan requires its server thread");
         var visited = new HashSet<BlockPos>();
         var pending = new ArrayDeque<BlockPos>();
@@ -94,7 +98,7 @@ final class NativeVehicleScan {
             for (var side : Direction.values()) {
                 if (!NativeVehicleStructure.connectingFace(state, side)) continue;
                 var other = pos.relative(side);
-                if (visited.contains(other)) continue;
+                if (other.equals(writerMount) || visited.contains(other)) continue;
                 var neighbor = requireLoaded(world, other).getBlockState(other);
                 if (!neighbor.isAir() && NativeVehicleStructure.touches(state, neighbor, side) && visited.add(other)) {
                     pending.add(other);

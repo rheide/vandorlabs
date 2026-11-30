@@ -9,6 +9,8 @@ import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -21,18 +23,24 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 @EventBusSubscriber(modid="vandorlabs",bus=EventBusSubscriber.Bus.MOD,value=Dist.CLIENT)
 public final class NativeVehicleControllerScreen extends AbstractContainerScreen<NativeVehicleMenu> {
     private final DecimalFormat format=new DecimalFormat("#,##0.0",DecimalFormatSymbols.getInstance(Locale.ROOT));
-    private Button action,scan,flightTab;
-    private boolean flight,securityPage;
+    private Button action,scan,flightTab,designTab,writeDesign;
+    private boolean flight,securityPage,designPage;
+    private EditBox name;
+    private String draftName;
     private Button securityControl, emergency;
 
     public NativeVehicleControllerScreen(NativeVehicleMenu menu,Inventory inventory,Component title) {
         super(menu,inventory,title);
         imageWidth=258; imageHeight=187;
+        draftName=menu.designName;
         titleLabelX=12; titleLabelY=10;
     }
     public Button actionButton(){return action;}
     public Button scanButton(){return scan;}
     public Button flightTab(){return flightTab;}
+    public Button designTab(){return designTab;}
+    public Button writeDesignButton(){return writeDesign;}
+    public EditBox designName(){return name;}
 
     @SubscribeEvent public static void register(RegisterMenuScreensEvent event) {
         event.register(NativeVehicleBindings.MENU,NativeVehicleControllerScreen::new);
@@ -41,13 +49,28 @@ public final class NativeVehicleControllerScreen extends AbstractContainerScreen
     @Override protected void init() {super.init(); controls();}
     private void controls() {
         clearWidgets();
-        int tab=menu.controller==null?115:75;
-        tab(12,tab,"Vehicle",b->{flight=securityPage=false;controls();}).active=flight||securityPage;
-        flightTab=tab(16+tab,tab,"Flight",b->{flight=true;securityPage=false;controls();});
+        action=scan=emergency=null;
+        int tab=menu.controller==null?115:55;
+        tab(12,tab,"Vehicle",b->{flight=securityPage=designPage=false;controls();}).active=flight||securityPage||designPage;
+        flightTab=tab(16+tab,tab,"Flight",b->{flight=true;securityPage=designPage=false;controls();});
         securityControl=null;
+        writeDesign=null;
+        name=null;
         if(menu.controller!=null){
-            tab(20+2*tab,tab,"Security",b->{flight=false;securityPage=true;controls();}).active=!securityPage;
+            tab(20+2*tab,tab,"Security",b->{flight=designPage=false;securityPage=true;controls();}).active=!securityPage;
+            designTab=tab(24+3*tab,tab,"Design",b->{flight=securityPage=false;designPage=true;controls();});
+            designTab.active=!designPage;
             if(securityPage)securityControl=button(12,83,234,"Security",b->send(menu.securityEnabled()?NativeVehicleMenu.SECURITY_OFF:NativeVehicleMenu.SECURITY_ON));
+            if(designPage) {
+                name=addRenderableWidget(new EditBox(font,leftPos+12,topPos+78,234,18,Component.literal("Vehicle name")));
+                name.setMaxLength(40);
+                name.setValue(draftName);
+                name.setResponder(value->draftName=value);
+                writeDesign=button(12,148,234,"Write Vehicle Chip",b->PacketDistributor.sendToServer(
+                        new NativeVehicleBindings.WriteDesign(menu.containerId,draftName)));
+                writeDesign.active=menu.mayChangeSecurity()&&menu.blocks()>0;
+                return;
+            }
         }
         flightTab.active=!flight;
         emergency=null;
@@ -66,6 +89,7 @@ public final class NativeVehicleControllerScreen extends AbstractContainerScreen
     @Override protected void containerTick(){
         super.containerTick();
         if(emergency!=null) emergency.visible=menu.offersEmergencyPark();
+        if(writeDesign!=null) writeDesign.active=menu.mayChangeSecurity()&&menu.blocks()>0;
         if(securityControl!=null){
             securityControl.active=menu.mayChangeSecurity();
             securityControl.setMessage(Component.literal("Security: "+(menu.securityEnabled()?"ON":"OFF")));
@@ -89,6 +113,12 @@ public final class NativeVehicleControllerScreen extends AbstractContainerScreen
     }
     @Override protected void renderLabels(GuiGraphics g,int mouseX,int mouseY) {
         g.drawString(font,title,titleLabelX,titleLabelY,0xffe7eff4,false);
+        if(designPage){
+            text(g,65,"Vehicle name");
+            g.drawWordWrap(font,Component.literal("Attach a Data Chip Mount and insert a Vehicle Chip."),12,106,234,0xffc4dbe8);
+            if(menu.blocks()<=0)text(g,130,"Scan the parked craft first.");
+            return;
+        }
         if(securityPage){text(g,57,"Require an accepted Access Card to assemble.");
             text(g,111,"Attach a configured Card Slot to the Controller.");
             return;

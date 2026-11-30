@@ -2,6 +2,7 @@
 
 ## 3.1.0 (in development)
 
+- Name a scanned NeoForge craft and write its construction design and silhouette to a mounted Vehicle Chip from the parked Vehicle Controller.
 - Follow marked Taxi and Hover routes in NeoForge with an Autonavigation Module. The mounted pilot can start or stop from Vehicle Status, configure timed and redstone Waypoint departures, stop in Block mode and reassemble, proceed with Next, and resume a saved route.
 
 - Port the speed-hold Autopilot Module to NeoForge. The Autopilot display on full screens, half screens and programmable glass lets the mounted pilot lock airspeed, adjust the target and engage or disengage speed hold in powered Flight.

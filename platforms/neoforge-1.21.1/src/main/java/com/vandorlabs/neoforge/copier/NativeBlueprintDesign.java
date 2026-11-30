@@ -4,6 +4,9 @@ import com.vandorlabs.copier.core.BlueprintCompression;
 import com.vandorlabs.neoforge.credentials.NativeCredentialItems;
 import com.vandorlabs.neoforge.screen.NativeChipJournal;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
+import com.vandorlabs.programmer.JournalText;
+import com.vandorlabs.vehicle.VehiclePreviewShape;
+import java.util.zip.GZIPOutputStream;
 import java.io.*;
 import java.util.*;
 import net.minecraft.core.*;
@@ -23,6 +26,45 @@ public final class NativeBlueprintDesign {
     }
     public final List<Cell> cells;
     private NativeBlueprintDesign(List<Cell> cells){this.cells=List.copyOf(cells);}
+    /** Authors a complete current construction payload before modifying the physical chip. */
+    public static void write(ItemStack target, String name, CompoundTag design, HolderLookup.Provider registries) {
+        if (!NativeChipJournal.vehicle(target) || target.getCount() != 1)
+            throw new IllegalArgumentException("Insert one Vehicle Chip in the Controller's Data Chip Mount");
+        if (design.sizeInBytes() > BlueprintCompression.MAX_DECODED_BYTES * 4L)
+            throw new IllegalArgumentException("Vehicle design is too large for one chip");
+        var decoded = read(design, registries);
+        int width = 0, height = 0, depth = 0;
+        for (var cell : decoded.cells) {
+            width = Math.max(width, cell.offset.getX() + 1);
+            height = Math.max(height, cell.offset.getY() + 1);
+            depth = Math.max(depth, cell.offset.getZ() + 1);
+        }
+        var shape = new int[VehiclePreviewShape.WORDS];
+        for (var cell : decoded.cells)
+            VehiclePreviewShape.addCell(shape, cell.offset.getX(), cell.offset.getY(), cell.offset.getZ(), width, height, depth);
+        byte[] payload;
+        try {
+            var bytes = new ByteArrayOutputStream();
+            NbtIo.write(design, new DataOutputStream(bytes));
+            if (bytes.size() > BlueprintCompression.MAX_DECODED_BYTES)
+                throw new IllegalArgumentException("Vehicle design exceeds the chip's decoded capacity");
+            var compressed = new ByteArrayOutputStream();
+            try (var gzip = new GZIPOutputStream(compressed)) { bytes.writeTo(gzip); }
+            if (compressed.size() > BlueprintCompression.MAX_STORED_BYTES)
+                throw new IllegalArgumentException("Vehicle design exceeds the chip capacity (768 KiB compressed)");
+            payload = compressed.toByteArray();
+        } catch (IOException failed) {
+            throw new IllegalArgumentException("Cannot encode Vehicle Chip construction data", failed);
+        }
+        NativeChipJournal.writeBlankVehicle(target);
+        var data = target.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        data.putString("VehicleName", JournalText.bounded(name, 40));
+        data.putInt("VehicleDesignCodec", 1);
+        data.putByteArray("VehicleDesign", payload);
+        data.putIntArray("VehicleShape", shape);
+        target.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
+    }
+
     public static NativeBlueprintDesign read(ItemStack stack,HolderLookup.Provider registries){
         try {
         if(!NativeChipJournal.vehicle(stack))throw new IllegalArgumentException("Insert a written Vehicle Chip");

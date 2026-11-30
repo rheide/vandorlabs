@@ -25,6 +25,7 @@ def main():
     mode.add_argument('--waypoint-block', action='store_true', help='Park as blocks and reassemble from a matching Waypoint pulse')
     mode.add_argument('--waypoint-staircase', action='store_true', help='Follow the exact diagonal staircase markers in Taxi')
     parser.add_argument('--cockpit-controls', action='store_true', help='Exercise the carried Cockpit’s mounted touch and throttle')
+    mode.add_argument('--vehicle-chip', action='store_true', help='Write a parked craft to its mounted Vehicle Chip from the Controller')
     args = parser.parse_args()
     if args.cockpit_controls and not args.cockpit_seat:
         parser.error('--cockpit-controls requires --cockpit-seat')
@@ -47,6 +48,8 @@ def main():
         properties.append('vandorlabs.waypointBlock=true')
     if args.waypoint_staircase:
         properties.append('vandorlabs.waypointStaircase=true')
+    if args.vehicle_chip:
+        properties.append('vandorlabs.vehicleChipWrite=true')
     if args.canopies:
         properties.append('vandorlabs.vehicleCanopies=' + args.canopies)
     if args.advanced_seat or args.cockpit_seat:

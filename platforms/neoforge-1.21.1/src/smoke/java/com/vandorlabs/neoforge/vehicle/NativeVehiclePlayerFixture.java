@@ -1,6 +1,11 @@
 package com.vandorlabs.neoforge.vehicle;
 
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
+import com.vandorlabs.neoforge.copier.NativeBlueprintDesign;
+import com.vandorlabs.neoforge.credentials.NativeCredentialItems;
+import com.vandorlabs.neoforge.credentials.NativeCredentialReaderEntity;
+import com.vandorlabs.neoforge.credentials.NativeReaderRegistrations;
+import com.vandorlabs.neoforge.screen.NativeChipJournal;
 import com.vandorlabs.neoforge.canopy.NativeCanopyControl;
 import com.vandorlabs.neoforge.canopy.NativeCanopyEntity;
 import com.vandorlabs.neoforge.canopy.NativeCanopyFootprint;
@@ -51,6 +56,9 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid="vandorlabs")
 public final class NativeVehiclePlayerFixture {
     public static final BlockPos ROOT=new BlockPos(8,67,8);
+    public static final BlockPos CHIP_MOUNT=ROOT.west();
+    public static final String CHIP_NAME="Switchback Survey Ship";
+    private static boolean chipAuthored;
     public static final BlockPos CANOPY=new BlockPos(1,1,0);
     public static final BlockPos NAV_RACK = new BlockPos(2,0,0);
     public static final BlockPos NAV_SCREEN = new BlockPos(1,1,1);
@@ -105,6 +113,8 @@ public final class NativeVehiclePlayerFixture {
     public static boolean waypointBlock() { return Boolean.getBoolean("vandorlabs.waypointBlock"); }
 
     static boolean waypointStaircase() { return Boolean.getBoolean("vandorlabs.waypointStaircase"); }
+
+    public static boolean vehicleChip() { return Boolean.getBoolean("vandorlabs.vehicleChipWrite"); }
 
     public static boolean canopies() { return System.getProperty("vandorlabs.vehicleCanopies") != null; }
 
@@ -223,6 +233,19 @@ public final class NativeVehiclePlayerFixture {
         player.getInventory().selected=0;
         player.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
         player.getInventory().setItem(1,new ItemStack(VandorLabsBootstrap.CONFIGURIZER.get()));
+        if (vehicleChip()) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(NativeReaderRegistrations.DATA_CHIP_SLOT_ITEM.get()));
+            var hit = new BlockHitResult(ROOT.getCenter().add(-.5, 0, 0), Direction.WEST, ROOT, false);
+            require(player.getMainHandItem().useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit)).consumesAction(),
+                    "mount a Data Chip Slot on the actual Controller face");
+            var blank = NativeCredentialItems.dataChip(2);
+            NativeChipJournal.writeBlankVehicle(blank);
+            var tag = blank.get(DataComponents.CUSTOM_DATA).copyTag();
+            tag.putString("ChipFixtureProof", "preserve");
+            blank.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+            player.getInventory().setItem(2, blank);
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        }
         player.inventoryMenu.broadcastChanges();
     }
 
@@ -287,6 +310,10 @@ public final class NativeVehiclePlayerFixture {
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
         if (!enabled() || actor==null || finished) return;
         var world=actor.serverLevel();
+        if (vehicleChip()) {
+            verifyVehicleChip(actor);
+            return;
+        }
         if (canopies() && expectedCanopyCells == 0) {
             var canopy = NativeCanopyLifecycle.at(world, ROOT.offset(CANOPY));
             require(canopy != null, "joined canopy keeps the Pilot upper cell");
@@ -515,6 +542,41 @@ public final class NativeVehiclePlayerFixture {
         }
         require(NativeCanopyLifecycle.at(world, ROOT.offset(CANOPY)) == null, "source canopy did not duplicate");
         System.out.println("[vandorlabs][vehicle-player] joined canopy pose, reservation and entity NBT checks passed");
+    }
+
+    private static void verifyVehicleChip(ServerPlayer actor) {
+        var world = actor.serverLevel();
+        var mount = (NativeCredentialReaderEntity)world.getBlockEntity(CHIP_MOUNT);
+        var chip = mount.getItem(0);
+        if (!chipAuthored && CHIP_NAME.equals(NativeChipJournal.vehicleName(chip))) {
+            var design = NativeBlueprintDesign.read(chip, world.registryAccess());
+            var shape = NativeChipJournal.vehiclePreview(chip);
+            require(design.cells.size() == 9 && shape != null && shape.words().length == 54
+                    && shape.occupied(0, 2, 0) && !shape.occupied(11, 11, 11),
+                    "chip silhouette fits the normalized asymmetrical hull");
+            var serializedController = design.cells.stream().filter(cell -> cell.state.is(NativeVehicleBindings.CONTROLLER))
+                    .findFirst().orElseThrow();
+            require(serializedController.offset.equals(new BlockPos(0, 1, 0))
+                    && CHIP_NAME.equals(serializedController.tile().getString("VehicleName"))
+                    && !serializedController.tile().contains("VehicleOwner"), "construction Chip has no source owner");
+            require(design.cells.stream().noneMatch(cell -> cell.state.getBlock() instanceof com.vandorlabs.neoforge.credentials.NativeCredentialReaderBlock),
+                    "the writer mount and its own Chip stay outside the design");
+            var controller = (NativeVehicleControllerEntity)world.getBlockEntity(ROOT);
+            var restored = new NativeVehicleControllerEntity(ROOT, controller.getBlockState());
+            restored.loadWithComponents(controller.saveWithFullMetadata(world.registryAccess()), world.registryAccess());
+            require(CHIP_NAME.equals(restored.vehicleName()) && actor.getUUID().equals(restored.ownerId()),
+                    "fresh parked Controller preserves both its name and actual owner");
+            require(NativeCredentialItems.company(chip) == 2
+                    && "preserve".equals(chip.get(DataComponents.CUSTOM_DATA).copyTag().getString("ChipFixtureProof")),
+                    "writing preserves the existing physical Chip and unrelated components");
+            chipAuthored = true;
+        }
+        if (chipAuthored && mount.isEmpty()
+                && actor.getInventory().items.stream().filter(stack -> CHIP_NAME.equals(NativeChipJournal.vehicleName(stack))).count() == 1) {
+            finished = true;
+            actor.sendSystemMessage(net.minecraft.network.chat.Component.literal("Vehicle Chip check passed"));
+            System.out.println("[vandorlabs][vehicle-player] server PASS mounted Vehicle Chip, exact normalized payload, silhouette, name and owner isolation");
+        }
     }
 
     private static void verifyWaypointEditors(ServerPlayer player) {
