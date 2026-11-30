@@ -24,7 +24,7 @@ public final class NativeTurntableScreen extends AbstractContainerScreen<NativeT
     private NativeIntegerSlider heightSlider, angleSlider, speedSlider, snapSlider;
     private Button scan, restore, turn, scanChoice, rotationChoice, directionChoice, save;
     private int page, heading, scanMode, rotationMode, snapSteps;
-    private boolean clockwise;
+    private boolean clockwise, observedClockwise;
 
     public NativeTurntableScreen(NativeTurntableMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -40,7 +40,7 @@ public final class NativeTurntableScreen extends AbstractContainerScreen<NativeT
                     settings.directionChannels.toString(), settings.restoreChannels.toString()};
             scanMode = settings.scanMode;
             rotationMode = settings.rotationMode;
-            clockwise = settings.clockwise;
+            clockwise = observedClockwise = settings.clockwise;
             snapSteps = (int)Math.round(settings.snapTolerance * 10);
             heading = Math.floorMod((int)Math.round(menu.angle() / 90), 4);
         }
@@ -163,6 +163,11 @@ public final class NativeTurntableScreen extends AbstractContainerScreen<NativeT
 
     @Override protected void containerTick() {
         super.containerTick();
+        boolean observed = menu.signalSettings().clockwise;
+        if (observed != observedClockwise) {
+            clockwise = observedClockwise = observed;
+            if (directionChoice != null) directionChoice.setMessage(Component.literal(directionLabel(observed)));
+        }
         updateControls();
     }
 

@@ -182,6 +182,8 @@ public final class NativeTurntablePlayerChecks {
                         || menu.signalSettings().clockwise || menu.signalSettings().restoreChannels.first() != 5295
                         || !(mc.level.getBlockEntity(NativeTurntablePlayerFixture.TARGET) instanceof SignBlockEntity sign)
                         || !sign.getFrontText().getMessage(0, false).getString().equals("Turntable player sign")) return;
+                if (screen.children().stream().noneMatch(control -> control instanceof AbstractWidget widget
+                        && widget.getMessage().getString().equals("Counterclockwise"))) return;
                 System.out.println("[vandorlabs][turntable-player] client PASS ordinary/height/Scan/Turn/Restore/Configurator/Redstone");
                 stage++;
                 mc.stop();
