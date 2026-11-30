@@ -83,8 +83,7 @@ final class NativeVehicleResources {
             states.put(cell.pos, cell);
             if (!cell.hasTile()) continue;
             if (!driven.contains(cell.pos)) {
-                var cargo = Endpoint.owned(cell, world);
-                if (cargo != null && cargo.kind == NativePortKind.FLUID) fluidMassMb += cargo.fluid.getAmount();
+                fluidMassMb += storedFluidMass(cell, registries);
                 continue;
             }
             if (NativeVehiclePipez.supports(cell.state)) pipes.add(cell);
@@ -257,19 +256,20 @@ final class NativeVehicleResources {
 
     static double fluidMass(NativeTransferSnapshot snapshot, HolderLookup.Provider registries) {
         long amount = 0;
-        for (var cell : snapshot.cells()) {
-            var block = cell.state.getBlock();
-            if (block instanceof NativeApuBlock) {
-                amount += NativeApuState.read(cell.tile(), registries).fuel();
-            } else if (block instanceof NativeBufferBlock buffer && !buffer.battery) {
-                amount += fluidContents(cell.tile(), "NativeTankFluid", NativeHexTankEntity.CAPACITY, registries).getAmount();
-            } else if (NativeVehicleMekanismTank.supports(cell.state)) {
-                amount += NativeVehicleMekanismTank.contents(cell.tile(), registries).getAmount();
-            } else if (block instanceof NativePortBlock port && port.kind == NativePortKind.FLUID) {
-                amount += fluidContents(cell.tile(), "PortFluid", NativeFluidPortEntity.CAPACITY, registries).getAmount();
-            }
-        }
+        for (var cell : snapshot.cells()) amount += storedFluidMass(cell, registries);
         return amount / 1000D;
+    }
+
+    private static int storedFluidMass(NativeRawCell cell, HolderLookup.Provider registries) {
+        var block = cell.state.getBlock();
+        if (block instanceof NativeApuBlock) return NativeApuState.read(cell.tile(), registries).fuel();
+        if (block instanceof NativeBufferBlock buffer && !buffer.battery)
+            return fluidContents(cell.tile(), "NativeTankFluid", NativeHexTankEntity.CAPACITY, registries).getAmount();
+        if (NativeVehicleMekanismTank.supports(cell.state))
+            return NativeVehicleMekanismTank.contents(cell.tile(), registries).getAmount();
+        if (block instanceof NativePortBlock port && port.kind == NativePortKind.FLUID)
+            return fluidContents(cell.tile(), "PortFluid", NativeFluidPortEntity.CAPACITY, registries).getAmount();
+        return 0;
     }
 
     void tick(NativeGroundVehicle craft) {

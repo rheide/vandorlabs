@@ -164,9 +164,8 @@ public final class NativeVehicleStructure {
     }
 
     /**
-     * Standalone side wheels connect only to their mounting slab and their own members.
-     * A wheel may be collected from the deck under its tire without scanning
-     * from that tire into the roadway.
+     * A side wheel connects to its mounting slab and its own members. A scan from
+     * below can also collect a wheel resting on the deck.
      */
     static boolean touches(BlockState a, BlockState b, Direction fromA) {
         if (a.getBlock() instanceof NativeCouplerBlock && b.getBlock() instanceof NativeCouplerBlock)
