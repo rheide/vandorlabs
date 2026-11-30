@@ -167,6 +167,20 @@ final class LargeDoorIrisChecks {
         require(oldFull>=0,"original Full shutter slot");
         saved.setInteger("DoorFaceTexture",oldFull);legacy.applyItemSettings(saved);
         require(legacy.fullIris(),"old Full shutter opens through the corners");
+        for(com.vandorlabs.tiles.TileEntitySpaceDoor door:new com.vandorlabs.tiles.TileEntitySpaceDoor[]{
+                new com.vandorlabs.tiles.TileEntitySpaceDoor(),new TileEntityLargeProgrammableDoor()}){
+            int closing=door.closingTicks();
+            for(int direction:new int[]{SpaceDoorData.IRIS,SpaceDoorData.IRIS_FULL}){
+                door.configure(2,1,true,direction,true,true,false);
+                int opening=direction==SpaceDoorData.IRIS?closing*3/2:closing*4;
+                require(door.openingTicks()==opening,"shutter opening duration for "+direction);
+                com.vandorlabs.animation.DoorAnimation motion=new com.vandorlabs.animation.DoorAnimation(door.openingTicks(),closing);
+                motion.sample(false,0);motion.sample(true,0);
+                require(motion.sample(true,closing)<1&&motion.sample(true,opening)==1,"slower opening reaches full travel");
+                motion.sample(false,opening);
+                require(motion.sample(false,opening+closing)==0,"shutter closes at the original speed");
+            }
+        }
         root.setIrisBlades(6);
         root.configure(23,1,true,SpaceDoorData.IRIS,true,true,false,0,false);
         root.setFaceTexture(java.util.Arrays.asList(com.vandorlabs.tiles.ScreenHousingTextures.IDS).indexOf("iris_blade_industrial"));

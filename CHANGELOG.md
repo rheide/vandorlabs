@@ -10,7 +10,7 @@
 
 - Read the Forge Long Canopy HUD from the Pilot Seat with clearer vector markings and a dark outline against bright skies.
 
-- Inset Iris doors open about 50% more slowly, and Full Iris doors take four times as long to open. Both retain their original closing speed.
+- Inset Iris doors take about 50% longer to open, and Full Iris doors take four times as long to open. Both retain their original closing speed.
 
 - Full Iris shutters use the same curved blades as Inset shutters, scaled evenly to cover the corners. Inset has straight chamfers, also available through the Frame tab on other Forge doors.
 

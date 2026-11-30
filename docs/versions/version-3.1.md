@@ -6,6 +6,8 @@ Plan a build with the [flight calculator](https://htmlpreview.github.io/?https:/
 
 ## After 3.1.0
 
+- Iris (Inset) takes about 50% longer to open. Iris (Full) takes four times its previous opening time. Both close at their usual speed.
+
 - Choose Navigation on Programmable Glass or Programmable Diagonal Glass to view and control a surveyed map through the pane.
 
 On Forge, an Arm-mounted Survey Dish resumes scanning when its onboard power returns, even after the vehicle reloads. The Long Canopy HUD now uses outlined markings at pilot eye level.
