@@ -41,15 +41,15 @@ python testclient/run_windows.py --focus canopy-animations --animation-filter ca
 python testclient/encode_animations.py <capture-directory> --report engineering/canopy-animation-validation.json
 ```
 
-This records nine scenes using the actual renderer and sixteen-tick canopy clocks. The six narrow-shell scenes cover single Flat, double Angled and triple Long Angled profiles in both opening modes. The remaining scenes show a large top hinge, a 5 × 5 left hinge and an inverted double Canopy. Camera crops include the complete moving geometry. See [the canopy guide](canopies.md) and [2.0 highlights](versions/version-2.0.md).
+This records nine scenes using the actual renderer and sixteen-tick canopy clocks. The six narrow-shell scenes cover single Flat, double Angled and triple Long Angled profiles in both opening modes. The remaining scenes show a large top hinge, a 5 × 5 left hinge and an inverted double Canopy. Camera crops include the complete moving geometry. See [the canopy guide](../docs/canopies.md) and [2.0 highlights](../docs/versions/version-2.0.md).
 
 ## Landing gear animations
 
-The twelve scenes cover standard and Large Extenders and Swing Arms with Plates, Skis and matching Wheels. Each 4.2-second clip uses the real 24-tick gear clock, holds the deployed endpoint and returns to the stowed endpoint. The encoder checks visible motion in both directions, intermediate poses, an unobstructed crop and the returned geometry. See the [combination gallery](modular-landing-gear.md#animated-combinations). Fixed mounts are illustrated separately because they stay deployed.
+The twelve scenes cover standard and Large Extenders and Swing Arms with Plates, Skis and matching Wheels. Each 4.2-second clip uses the real 24-tick gear clock, holds the deployed endpoint and returns to the stowed endpoint. The encoder checks visible motion in both directions, intermediate poses, an unobstructed crop and the returned geometry. See the [combination gallery](../docs/modular-landing-gear.md#animated-combinations). Fixed mounts are illustrated separately because they stay deployed.
 
 ## Joined X-door lift (2.12)
 
-The [2.12 highlights](versions/version-2.12.md#joined-large-doors) clip builds a joined 2×2 horizontal Large Door with Sliding X, and a 6×6 Programmable Surface on four joined Extenders, through the real item and arm paths. Real world ticks drive the door and arms; the client records rendered frames every 100 ms from a fixed camera. To recapture and encode it:
+The [2.12 highlights](../docs/versions/version-2.12.md#joined-large-doors) clip builds a joined 2×2 horizontal Large Door with Sliding X, and a 6×6 Programmable Surface on four joined Extenders, through the real item and arm paths. Real world ticks drive the door and arms; the client records rendered frames every 100 ms from a fixed camera. To recapture and encode it:
 
 ```bash
 JAVA_TOOL_OPTIONS="-Dvandorlabs.xDoorLiftOnly=true -Dvandorlabs.xDoorLiftOut=$PWD/build/x-door-lift" tools/focus.sh utility26
@@ -60,14 +60,14 @@ The encoder crops to the moving area at 4:3, holds the closed and raised endpoin
 
 ## Motion index
 
-- [Modular landing gear](modular-landing-gear.md#animated-combinations): both sizes, Extender/Swing Arm motion and Plate/Ski/Wheel feet.
-- [Canopies](canopies.md): single/double/triple sliding and rear-hinged shells, large-window hinges and ceiling mounting.
+- [Modular landing gear](../docs/modular-landing-gear.md#animated-combinations): both sizes, Extender/Swing Arm motion and Plate/Ski/Wheel feet.
+- [Canopies](../docs/canopies.md): single/double/triple sliding and rear-hinged shells, large-window hinges and ceiling mounting.
 - [Programmable Door](../docs/gallery/doors.md): four motions.
 - [Programmable Trapdoor](../docs/gallery/programmable-trapdoor.md): three in-block motions, two next-block motions and opposing mounts.
 - [Programmable Diagonal Trapdoor](../docs/gallery/programmable-diagonal-trapdoor.md): three motions, all three shapes, rectangular/staggered/partial groups and joined slope orientations.
 - [Ramp Controller](../docs/gallery/ramp-controller.md): four deployment modes, four slope/tread examples, and uphill/downhill escalators controlled by redstone.
-- [Version 1.6 signal levels](versions/version-1.6.md): linked levers, sliders, thrusters and lights.
-- [Version 1.3 highlights](versions/version-1.3.md): selected animations with the new features.
+- [Version 1.6 signal levels](../docs/versions/version-1.6.md): linked levers, sliders, thrusters and lights.
+- [Version 1.3 highlights](../docs/versions/version-1.3.md): selected animations with the new features.
 
 The complete capture set:
 
