@@ -126,8 +126,8 @@ final class IrisDoorArtwork {
 
     private static void drawHousing(com.vandorlabs.tiles.TileEntitySpaceDoor tile,boolean extendRails){
         WRITER.extendRails=extendRails;
-        drawFrameFaces(RAIL,extendRails&&tile.frameAppearance.front>=0?tile.frameAppearance.rail(""):null);
-        drawFrameFaces(WALL,extendRails&&tile.frameAppearance.interior>=0?tile.frameAppearance.interior(""):null);
+        drawFrameFaces(RAIL,tile.frameAppearance.front>=0?tile.frameAppearance.rail(""):null);
+        drawFrameFaces(WALL,tile.frameAppearance.interior>=0?tile.frameAppearance.interior(""):null);
         WRITER.extendRails=false;
     }
     private static void drawFrameFaces(Face[] faces,String sprite){
@@ -143,23 +143,31 @@ final class IrisDoorArtwork {
         if(Math.abs(dy)<1e-12)dy=0;
         double perimeter=16/Math.max(Math.abs(dx),Math.abs(dy));
         double radius=outer?perimeter:IrisShutter.apertureRadius(dx,dy);
-        // The texture's inner cyan rim follows a circle. Lay it along the straight bevels.
-        double uv=outer?perimeter:14.05;
-        return point(dx*radius,dy*radius,z,.5+dx*uv/32,.5-dy*uv/32);
+        double x=dx*radius,y=dy*radius;
+        return point(x,y,z,.5+x/32,.5-y/32);
     }
     private static Face[] housing(boolean walls){
         List<Face> faces=new ArrayList<>();
         for(int i=0;i<64;i++){
             if(walls){
                 for(boolean outer:new boolean[]{false,true})
-                    faces.add(new Face(framePoint(i,outer,.337),framePoint(i+1,outer,.337),
-                            framePoint(i+1,outer,.663),framePoint(i,outer,.663)));
+                    faces.add(wall(i,outer));
             }else for(double z:new double[]{.337,.663}){
                 double[] a=framePoint(i,false,z),b=framePoint(i,true,z),c=framePoint(i+1,true,z),d=framePoint(i+1,false,z);
                 faces.add(z>.5?new Face(a,b,c,d):new Face(d,c,b,a));
             }
         }
         return faces.toArray(new Face[0]);
+    }
+    /** Wall UVs run along the rim and across its thickness. A frontal projection collapses the depth. */
+    private static Face wall(int i,boolean outer){
+        double[] a=framePoint(i,outer,.337),b=framePoint(i+1,outer,.337);
+        double[] c=framePoint(i+1,outer,.663),d=framePoint(i,outer,.663);
+        // Sample an opaque strip at the top of the casting (the centre of the original artwork is empty).
+        double u0=(i%16)/16D,u1=(i%16+1)/16D;
+        a[3]=d[3]=u0;b[3]=c[3]=u1;
+        a[4]=b[4]=.009;c[4]=d[4]=.038;
+        return new Face(a,b,c,d);
     }
     private static final class Writer {
         final BufferBuilder buffer=Tessellator.getInstance().getBuffer();
@@ -185,6 +193,12 @@ final class IrisDoorArtwork {
                     double x=v[0],y=v[1];
                     if(faces==RAIL||faces==WALL){x=framePosition(x,xExtent);y=framePosition(y,yExtent);}
                     p[0]=dx+c*x-s*y;p[1]=dy+s*x+c*y;p[2]=v[2]+dz;p[3]=v[3];p[4]=v[4];
+                    if(faces==RAIL&&sprite!=null){
+                        // Project onto the finished face before clipping either leaf of a joined door.
+                        p[3]=.5+x/(2*xExtent);p[4]=.5-y/(2*yExtent);
+                    }else if(faces==WALL&&sprite!=null){
+                        p[4]=(v[2]-.337)/(.663-.337);
+                    }
                 }
                 int n=clip(4,0,left,1);n=clip(n,0,right,-1);
                 float nx=(float)(c*f.nx-s*f.ny),ny=(float)(s*f.nx+c*f.ny),nz=(float)f.nz;

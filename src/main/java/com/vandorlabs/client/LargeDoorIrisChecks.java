@@ -114,20 +114,49 @@ final class LargeDoorIrisChecks {
             pending=mc.getIntegratedServer().addScheduledTask(()->{
                 WorldServer world=player(mc).getServerWorld();
                 com.vandorlabs.tiles.TileEntitySpaceDoor tile=(com.vandorlabs.tiles.TileEntitySpaceDoor)world.getTileEntity(RESTING);
-                tile.setDiagonalFrame(true);
-                AxisAlignedBB corner=new AxisAlignedBB(.08,.08,-.3,.10,.10,1.3).offset(RESTING);
-                AxisAlignedBB passage=new AxisAlignedBB(.45,.94,-.3,.55,1.06,1.3).offset(RESTING);
-                require(!world.getCollisionBoxes(null,corner).isEmpty()&&world.getCollisionBoxes(null,passage).isEmpty(),
-                        "diagonal frame keeps solid corners and a clear opening");
+                player(mc).openGui(com.vandorlabs.VandorLabs.instance,com.vandorlabs.GuiHandler.GUI_SPACE_DOOR,
+                        world,RESTING.getX(),RESTING.getY(),RESTING.getZ());
             });
             stage=6;return false;
         }
         if(stage==6){
+            if(!(mc.currentScreen instanceof GuiSpaceDoor))return false;
+            GuiSpaceDoor gui=(GuiSpaceDoor)mc.currentScreen;
+            ScreenModeTransitionRuntimeChecks.button(gui,191);
+            ScreenModeTransitionRuntimeChecks.button(gui,3009);
+            stage=7;return false;
+        }
+        if(stage==7){
+            com.vandorlabs.tiles.TileEntitySpaceDoor clientDoor=(com.vandorlabs.tiles.TileEntitySpaceDoor)mc.world.getTileEntity(RESTING);
+            if(clientDoor==null||!clientDoor.diagonalFrame())return false;
+            mc.player.closeScreen();
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                WorldServer world=player(mc).getServerWorld();
+                AxisAlignedBB corner=new AxisAlignedBB(.08,.08,-.3,.10,.10,1.3).offset(RESTING);
+                AxisAlignedBB passage=new AxisAlignedBB(.45,.94,-.3,.55,1.06,1.3).offset(RESTING);
+                require(!world.getCollisionBoxes(null,corner).isEmpty()&&world.getCollisionBoxes(null,passage).isEmpty(),
+                        "regular frame dialog sets solid corners and a clear opening");
+            });
+            stage=8;return false;
+        }
+        if(stage==8){
             look(mc);if(ticks<45)return false;
             com.vandorlabs.tiles.TileEntitySpaceDoor tile=(com.vandorlabs.tiles.TileEntitySpaceDoor)mc.world.getTileEntity(RESTING);
             require(tile!=null&&tile.diagonalFrame()&&tile.chunkState==null,"replicated straight frame leaves the square frame bake");
             BufferedImage diagonal=shot(mc,output,"diagonal-frame");
             require(difference(squareOpening,diagonal)>.3,"straight frame corners visibly change the open doorway");
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                WorldServer world=player(mc).getServerWorld();
+                com.vandorlabs.tiles.TileEntitySpaceDoor door=(com.vandorlabs.tiles.TileEntitySpaceDoor)world.getTileEntity(RESTING);
+                door.frameAppearance.front=com.vandorlabs.tiles.ScreenHousingTextures.screenIndex("frames/frames-door-window/silver-1");
+                door.markDirty();world.notifyBlockUpdate(RESTING,world.getBlockState(RESTING),world.getBlockState(RESTING),3);
+            });
+            stage=9;return false;
+        }
+        if(stage==9){
+            if(ticks<40)return false;
+            BufferedImage custom=shot(mc,output,"diagonal-silver-frame");
+            require(difference(squareOpening,custom)>.3,"custom silver diagonal frame is visible");
         }
         System.out.println("[vandorlabs] large-door-iris PASS closed blocks, blades turn and retract, open blades park outside the opening");
         return true;
@@ -167,14 +196,14 @@ final class LargeDoorIrisChecks {
         require(oldFull>=0,"original Full shutter slot");
         saved.setInteger("DoorFaceTexture",oldFull);legacy.applyItemSettings(saved);
         require(legacy.fullIris(),"old Full shutter opens through the corners");
-        for(com.vandorlabs.tiles.TileEntitySpaceDoor door:new com.vandorlabs.tiles.TileEntitySpaceDoor[]{
+        for(com.vandorlabs.tiles.TileEntitySpaceDoor timingDoor:new com.vandorlabs.tiles.TileEntitySpaceDoor[]{
                 new com.vandorlabs.tiles.TileEntitySpaceDoor(),new TileEntityLargeProgrammableDoor()}){
-            int closing=door.closingTicks();
+            int closing=timingDoor.closingTicks();
             for(int direction:new int[]{SpaceDoorData.IRIS,SpaceDoorData.IRIS_FULL}){
-                door.configure(2,1,true,direction,true,true,false);
+                timingDoor.configure(2,1,true,direction,true,true,false);
                 int opening=direction==SpaceDoorData.IRIS?closing*3/2:closing*4;
-                require(door.openingTicks()==opening,"shutter opening duration for "+direction);
-                com.vandorlabs.animation.DoorAnimation motion=new com.vandorlabs.animation.DoorAnimation(door.openingTicks(),closing);
+                require(timingDoor.openingTicks()==opening,"shutter opening duration for "+direction);
+                com.vandorlabs.animation.DoorAnimation motion=new com.vandorlabs.animation.DoorAnimation(timingDoor.openingTicks(),closing);
                 motion.sample(false,0);motion.sample(true,0);
                 require(motion.sample(true,closing)<1&&motion.sample(true,opening)==1,"slower opening reaches full travel");
                 motion.sample(false,opening);
