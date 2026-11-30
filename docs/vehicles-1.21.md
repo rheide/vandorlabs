@@ -32,7 +32,7 @@ The Vehicle Controller’s owner can write a chip after a successful scan. The c
 
 ## Construction limits
 
-Keep the vehicle and its boundary in loaded chunks. The native scanner requires one Controller and at least one complete pilot station. Its limit is 2,048 cells and 32 blocks from the Controller on each axis. A storage block or machine must have a supported transfer adapter before it can move with the hull. Scanning reports an unsupported block before assembly.
+Keep the vehicle and its boundary in loaded chunks. The native scanner requires a Vehicle Controller and a complete pilot station. Each separately controlled section attached by a Coupler needs its own pilot station and the same owner. Its limit is 2,048 cells and 32 blocks from the Controller on each axis. A storage block or machine must have a supported transfer adapter before it can move with the hull. Scanning reports an unsupported block before assembly.
 Full vanilla glass can move with the hull in its clear, stained or tinted form.
 
 Use a Pilot Seat, Advanced Pilot Chair or Cockpit for the pilot. The station nearest the Controller sets the assembled hull’s facing. A Cockpit
@@ -115,7 +115,4 @@ and the network-based Power Cells must stay in the world.
 
 To assemble two parked sections as one rigid hull, mount matching
 [Vehicle Couplers](couplers.md#neoforge-1211) with their heads facing each other
-and engage both before scanning with the Vehicle Controller. The completed
-hull still needs one Controller and one Pilot Seat. Dynamic pickup, articulated
-joints, moving separation and external-mod conduit networks remain outside the
-current native vehicle adapter set.
+and engage both before scanning with the Vehicle Controller. To drive the sections separately later, give each its own same-owner Vehicle Controller, pilot station and ground support. Stop in Taxi mode at a cardinal heading, center the craft on the grid and dismount everyone. Right-click a locked head with an empty hand to split. A cargo section without its own Controller returns to blocks.
