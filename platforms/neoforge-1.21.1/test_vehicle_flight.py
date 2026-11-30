@@ -17,6 +17,7 @@ def main():
     modes.add_argument('--engine-menu', action='store_true')
     modes.add_argument('--dual-maxwell', action='store_true')
     modes.add_argument('--thrusters', action='store_true')
+    modes.add_argument('--speed-autopilot', action='store_true')
     args = parser.parse_args()
     properties = ['vandorlabs.vehicleFlightChecks=true']
     if args.restart:
@@ -27,6 +28,10 @@ def main():
     elif args.dual_maxwell:
         output = run_connected_player('dual-maxwell', args.xvfb, ['vandorlabs.dualMaxwellChecks=true'])
         print('Native dual Maxwell throttle and Flight envelope passed: ' + str(output), flush=True)
+    elif args.speed_autopilot:
+        output = run_connected_player('vehicle-speed-autopilot', args.xvfb,
+                                      properties + ['vandorlabs.vehicleSpeedAutopilot=true'])
+        print('Native Speed Autopilot passed: ' + str(output), flush=True)
     elif args.thrusters:
         output = run_connected_player('vehicle-flight', args.xvfb, properties + ['vandorlabs.vehicleFlightThrusters=true'])
         print('Native joined thruster Flight and low approach passed: ' + str(output), flush=True)

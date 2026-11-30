@@ -1,8 +1,13 @@
 package com.vandorlabs.neoforge.vehicle.client;
 
+import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
 import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
 import com.vandorlabs.neoforge.vehicle.NativeVehicleFlightFixture;
+import com.vandorlabs.screen.GlassVehicleDisplay;
+import com.vandorlabs.screen.SpeedAutopilotPanel;
+import com.vandorlabs.screen.VehicleInstrument;
 import com.vandorlabs.screen.VehicleStatusLayout;
+import net.minecraft.core.BlockPos;
 import com.vandorlabs.neoforge.vehicle.NativeVehicleScreenRowsFixture;
 import com.vandorlabs.physics.FlightEnvelope;
 import com.vandorlabs.physics.FlightTuning;
@@ -25,6 +30,9 @@ public final class NativeVehicleFlightPlayerChecks {
     private static int stage, ticks, cameraTicks, boardingAim, statusTicks;
     private static double runwayAltitude;
     private static boolean thrusterResult;
+    private static boolean speedResult;
+    private static int speedStep, priorSpeedSetting, lastSpeedClick, speedAimTicks;
+    private static boolean speedClickPending;
     private static NativeGroundVehicle craft;
     private static boolean captured, becameHigh, assembled;
     private static final java.lang.reflect.Method USE_ITEM = useItem();
@@ -46,6 +54,7 @@ public final class NativeVehicleFlightPlayerChecks {
         }
         if (NativeVehicleFlightFixture.enabled()) {
             if (message.equals(NativeVehicleFlightFixture.THRUSTER_PASS)) thrusterResult = true;
+            if (message.equals(NativeVehicleFlightFixture.SPEED_SETTLED)) speedResult = true;
             System.out.println("[vandorlabs][vehicle-flight-player] stage=" + stage + " message=" + message);
         }
     }
@@ -75,7 +84,7 @@ public final class NativeVehicleFlightPlayerChecks {
             case 0 -> {
                 if (!assembled || mc.gameMode.getPlayerMode() != GameType.SURVIVAL || !player.getMainHandItem().isEmpty()) return;
                 var found = mc.level.getEntitiesOfClass(NativeGroundVehicle.class, player.getBoundingBox().inflate(10));
-                if (found.size() != 1 || !found.getFirst().admitted() || found.getFirst().statusPanels().size() != 1) return;
+                if (found.size() != 1 || !found.getFirst().admitted() || found.getFirst().statusPanels().size() != (NativeVehicleFlightFixture.speedAutopilot() ? 3 : 1)) return;
                 craft = found.getFirst();
                 if (player.getVehicle() == craft) {
                     stage++;
@@ -92,7 +101,7 @@ public final class NativeVehicleFlightPlayerChecks {
             }
             case 1 -> {
                 if (player.getVehicle() != craft || !craft.onGround()) return;
-                var panel = craft.statusPanels().getFirst();
+                var panel = craft.statusPanels().stream().filter(p -> p.choice() == VehicleInstrument.STATUS.choice).findFirst().orElseThrow();
                 var at = panel.pos();
                 int height = panel.projection().height;
                 var layout = VehicleStatusLayout.forHeight(height);
@@ -133,6 +142,13 @@ public final class NativeVehicleFlightPlayerChecks {
                 stage++;
             }
             case 3 -> {
+                if (NativeVehicleFlightFixture.speedAutopilot()) {
+                    if (!craft.canHoldSpeed() || craft.flightAltitude() < runwayAltitude + 12 || craft.driveSpeed() < 1.13F) return;
+                    mc.options.keyDown.setDown(false);
+                    mc.options.hideGui = true;
+                    stage = 7;
+                    return;
+                }
                 if (NativeVehicleFlightFixture.thrustersOnly()) {
                     boolean climb = craft.flightAltitude() < runwayAltitude + .25 ||
                             craft.flightAltitude() >= 310 && craft.hullPitch() < 14;
@@ -166,6 +182,7 @@ public final class NativeVehicleFlightPlayerChecks {
                 mc.options.keyUp.setDown(true);
                 stage++;
             }
+            case 7 -> checkSpeedPanel(mc);
             case 4 -> {
                 if (craft.hullPitch() > 1) return;
                 mc.options.keyUp.setDown(false);
@@ -252,6 +269,86 @@ public final class NativeVehicleFlightPlayerChecks {
         return Math.abs((rgba & 255) - (rgb >>> 16 & 255)) <= 9
                 && Math.abs((rgba >>> 8 & 255) - (rgb >>> 8 & 255)) <= 9
                 && Math.abs((rgba >>> 16 & 255) - (rgb & 255)) <= 9;
+    }
+
+    private static void checkSpeedPanel(Minecraft mc) {
+        mc.getToasts().clear();
+        int[] actions = {SpeedAutopilotPanel.CAPTURE, SpeedAutopilotPanel.TOGGLE, SpeedAutopilotPanel.DECREASE,
+                SpeedAutopilotPanel.INCREASE, SpeedAutopilotPanel.DECREASE, SpeedAutopilotPanel.TOGGLE};
+        BlockPos[] places = {NativeVehicleFlightFixture.SPEED_FULL, NativeVehicleFlightFixture.SPEED_HALF,
+                NativeVehicleFlightFixture.SPEED_GLASS, NativeVehicleFlightFixture.SPEED_FULL,
+                NativeVehicleFlightFixture.SPEED_GLASS, NativeVehicleFlightFixture.SPEED_GLASS};
+        NativeVehicleFlightFixture.require(craft.hasSpeedModule() && craft.canHoldSpeed() && mc.player.getVehicle() == craft,
+                "mounted powered aircraft exposes speed controls");
+        if (speedStep == actions.length) {
+            finishSpeedCheck(mc);
+            return;
+        }
+        int setting = craft.speedHoldSetting();
+        if (speedClickPending) {
+            if (setting == priorSpeedSetting) {
+                NativeVehicleFlightFixture.require(ticks - lastSpeedClick < 40, "speed panel click reached authority step=" + speedStep);
+                return;
+            }
+            var expected = switch (speedStep) {
+                case 0 -> setting < -684;
+                case 1, 5 -> setting == -priorSpeedSetting;
+                case 2, 4 -> setting == Math.max(684, priorSpeedSetting - 100);
+                case 3 -> setting == priorSpeedSetting + 100;
+                default -> false;
+            };
+            NativeVehicleFlightFixture.require(expected, "matched shared speed panel action " + speedStep + " target=" + setting);
+            speedStep++;
+            speedAimTicks = 0;
+            speedClickPending = false;
+            return;
+        }
+        if (speedStep == actions.length - 1 && !speedResult) return;
+        var at = places[speedStep];
+        var aim = speedAim(at, actions[speedStep]);
+        aim(mc, craft.position().add(craft.rotateLocalDirection(aim, craft.getYRot(), craft.hullPitch())));
+        if (!at.equals(craft.hit(mc.player)) || !craft.pointsAtMountedControl(mc.player)) {
+            speedAimTicks = 0;
+            if (ticks % 40 == 0) System.out.println("[vandorlabs][vehicle-speed-autopilot-player] step=" + speedStep
+                    + " hit=" + craft.hit(mc.player) + " target=" + at + " aim=" + aim + " eye=" + mc.player.getEyePosition());
+            return;
+        }
+        if (++speedAimTicks < 6) return;
+        if (speedStep <= 2) snapshot(mc, "speed-autopilot-" + speedStep + ".png");
+        priorSpeedSetting = setting;
+        lastSpeedClick = ticks;
+        speedClickPending = true;
+        rightClick(mc);
+    }
+
+    private static void finishSpeedCheck(Minecraft mc) {
+        if (ticks - lastSpeedClick < 12) return;
+        System.out.println("[vandorlabs][vehicle-speed-autopilot-player] client PASS full, half and glass clicks change the mounted speed setting");
+        mc.stop();
+    }
+
+    private static Vec3 speedAim(BlockPos at, int action) {
+        int width = 128;
+        double x = (SpeedAutopilotPanel.left(action) + SpeedAutopilotPanel.right(action)) / (2D * width);
+        if (at.equals(NativeVehicleFlightFixture.SPEED_GLASS)) {
+            var pane = craft.visual().cells().stream().filter(cell -> cell.pos().equals(at)).findFirst().orElseThrow();
+            var display = NativeGlassDisplay.fromSnapshot(at, pane.state(), pane.appearance());
+            var face = display.faces()[0];
+            double y = speedRow(action, GlassVehicleDisplay.HEIGHT);
+            return new Vec3(at.getX() - .5 + Mth.lerp(x, face[1], face[0])/16,
+                    at.getY() + Mth.lerp(y, face[4], face[2])/16,
+                    at.getZ() - .5 + (Mth.lerp(y, face[5], face[3]) + display.depth())/16);
+        }
+        var panel = craft.statusPanels().stream().filter(p -> p.pos().equals(at)).findFirst().orElseThrow();
+        var quad = panel.projection().surface;
+        double y = speedRow(action, panel.projection().height);
+        return new Vec3(at.getX() - .5 + Mth.lerp(x, quad.topRight.x, quad.topLeft.x)/16,
+                at.getY() + Mth.lerp(y, quad.topRight.y, quad.bottomRight.y)/16,
+                at.getZ() - .5 + Mth.lerp(y, quad.topRight.z, quad.bottomRight.z)/16);
+    }
+
+    private static double speedRow(int action, int height) {
+        return (SpeedAutopilotPanel.top(action, height) + SpeedAutopilotPanel.bottom(action, height)) / (2D * height);
     }
 
     static void rightClick(Minecraft mc) {

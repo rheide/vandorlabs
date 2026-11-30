@@ -1,6 +1,6 @@
 # Module Rack
 
-The Module Rack holds four **Blank Modules**, **Autonavigation Modules** (Autopilot Modules on NeoForge), or **Battery Modules**. Forge also accepts flight-speed **Autopilot Modules** in independently selectable horizontal bays. It is available in the Vandor Labs creative tab on Forge 1.12.2 and NeoForge 1.21.1.
+The Module Rack holds four **Blank Modules**, **Autonavigation Modules**, **Battery Modules**, and flight-speed **Autopilot Modules** in independently selectable horizontal bays. It is available in the Vandor Labs creative tab on Forge 1.12.2 and NeoForge 1.21.1.
 
 ![A Module Rack with all four bays populated in Minecraft](images/module-rack/populated.png)
 
@@ -42,9 +42,9 @@ Use the standard transmit-channel list, range slider and **Local Redstone** swit
 
 Housing and transmission settings survive saving and reloading. Dialog packets contain public settings, never the stored module items or their private item data.
 
-## Flight speed control on Forge
+## Flight speed control
 
-Craft an **Autopilot Module** with one Blank Module, one Clock and one Comparator in any arrangement. Insert it in a Module Rack aboard the aircraft. Choose **Vehicle Status → Autopilot** on a full screen or one half of a split display. In powered Flight, **Lock IAS** copies current airspeed to the setpoint, **−10** and **+10** adjust it by 10 kb/h, and the large **Autopilot** button engages or disengages speed hold. Engaging with no prior selection captures current speed. The pilot retains pitch and bank control. The minimum selectable speed is 68.4 kb/h. Altitude, thrust and the throttle lever can limit achievable speed. Touchdown, loss of power or leaving Flight disengages speed hold.
+Craft an **Autopilot Module** with one Blank Module, one Clock and one Comparator in any arrangement. Insert it in a Module Rack aboard the aircraft. Choose **Vehicle Status → Autopilot** on a full screen, one half of a split display, or a Programmable Glass pane. In powered Flight, **Lock IAS** copies current airspeed to the setpoint, **−10** and **+10** adjust it by 10 kb/h, and the large **Autopilot** button engages or disengages speed hold. Engaging with no prior selection captures current speed. The pilot retains pitch and bank control. The minimum selectable speed is 68.4 kb/h. Altitude, thrust and the throttle lever can limit achievable speed. Touchdown, loss of power or leaving Flight disengages speed hold.
 
 ## Autonavigation Module
 
@@ -134,7 +134,7 @@ Insertion and retrieval both slide the cassette through the open front. These na
 
 ![The same module midway through native retrieval](images/module-rack/native-extracting.png)
 
-Vehicle navigation remains a Forge 1.12.2 feature. Native Autopilot Modules preserve their choices and receiving state, but do not convert or drive native vehicles; the module dialog states this limit. The old-computer migration described above applies to Forge worlds.
+Waypoint navigation remains a Forge 1.12.2 feature. Native Autonavigation Modules preserve their choices and receiving state. For speed hold in NeoForge Flight, use the Autopilot Module described above. The old-computer migration described above applies to Forge worlds.
 
 ![The native Autopilot Module dialog with a non-consuming route-marker sample](images/module-rack/native-autopilot-general.png)
 

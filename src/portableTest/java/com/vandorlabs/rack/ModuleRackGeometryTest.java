@@ -25,6 +25,16 @@ public final class ModuleRackGeometryTest {
     }
 
     public static void main(String[] ignored) {
+        int bays = ModuleRackPolicy.flightSlot(0, ModuleRackPolicy.SPEED)
+                | ModuleRackPolicy.flightSlot(1, ModuleRackPolicy.BATTERY)
+                | ModuleRackPolicy.flightSlot(3, ModuleRackPolicy.AUTOPILOT);
+        require(ModuleRackPolicy.flightKind(ModuleRackPolicy.SPEED_ID) == ModuleRackPolicy.SPEED
+                && ModuleRackPolicy.validFlightKinds(bays) && ModuleRackPolicy.flightOccupied(bays) == 11
+                && ModuleRackPolicy.autopilots(bays) == 1, "speed modules coexist with existing physical bays and navigation");
+        require(ModuleRackPolicy.flightSlotKind(bays, 0) == ModuleRackPolicy.SPEED
+                && ModuleRackPolicy.flightSlotKind(bays, 1) == ModuleRackPolicy.BATTERY
+                && !ModuleRackPolicy.validFlightKinds(bays | ModuleRackPolicy.flightSlot(0, ModuleRackPolicy.BLANK)),
+                "speed bits preserve the legacy kind byte and reject two modules in one bay");
         int[] opposite = {3, 2, 5, 4};
         float[] pitches = {-90, -46, -45, 0, 45, 46, 90};
         for (int facing = 2; facing <= 5; facing++) {

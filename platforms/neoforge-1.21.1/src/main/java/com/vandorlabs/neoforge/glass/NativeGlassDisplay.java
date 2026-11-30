@@ -15,6 +15,7 @@ import com.vandorlabs.persistence.WallSettings;
 import com.vandorlabs.render.PanelDepthPolicy;
 import com.vandorlabs.screen.GlassVehicleDisplay;
 import com.vandorlabs.screen.VehicleInstrument;
+import com.vandorlabs.screen.SpeedAutopilotPanel;
 import com.vandorlabs.screen.VehicleStatusLayout;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -53,18 +54,21 @@ public final class NativeGlassDisplay {
         }
 
         public int action(Vec3 start, Vec3 end) {
-            if (choice != VehicleInstrument.STATUS.choice) return -1;
+            if (!VehicleInstrument.interactive(choice)) return -1;
             double[][] faces = faces();
             double[] a = frame(start), b = frame(end);
             var front = GlassVehicleDisplay.hit(faces[0], a, b);
             var back = GlassVehicleDisplay.hit(faces[1], GlassVehicleDisplay.turned(a), GlassVehicleDisplay.turned(b));
             var hit = front == null ? back : back == null || front[2] <= back[2] ? front : back;
-            return hit == null ? -1 : VehicleStatusLayout.forHeight(GlassVehicleDisplay.HEIGHT).target(hit[0], hit[1]);
+            if (hit == null) return -1;
+            return choice == VehicleInstrument.AUTOPILOT.choice
+                    ? SpeedAutopilotPanel.action(GlassVehicleDisplay.HEIGHT, hit[0], hit[1])
+                    : VehicleStatusLayout.forHeight(GlassVehicleDisplay.HEIGHT).target(hit[0], hit[1]);
         }
     }
 
     public static int sanitize(int choice) {
-        return choice == VehicleInstrument.AUTOPILOT.choice ? GlassVehicleDisplay.NONE : GlassVehicleDisplay.clamp(choice);
+        return GlassVehicleDisplay.clamp(choice);
     }
 
     public static void writeChoice(CompoundTag tag, int choice) {

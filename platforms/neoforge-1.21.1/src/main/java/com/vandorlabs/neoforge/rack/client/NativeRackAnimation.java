@@ -47,7 +47,7 @@ public final class NativeRackAnimation {
             if(extracting&&old!=null&&old.waiting&&!old.extracting){entry.poses[slot]=null;continue;}
             double from=old==null?extracting?0:ModuleRackMotion.TRAVEL_BLOCKS:old.offset(time);
             if(entry==null){entry=new Entry(tile);ACTIVE.put(pos.immutable(),entry);}
-            int kind=extracting?old==null?(previousKinds>>>(slot*2)&3):old.kind:tile.kind(slot);
+            int kind=extracting?old==null?com.vandorlabs.rack.ModuleRackPolicy.flightSlotKind(previousKinds,slot):old.kind:tile.kind(slot);
             entry.poses[slot]=new Pose(sequence,time,extracting,from,kind);entry.poses[slot].pixels=extracting?old==null?tile.previousBatteryPixels(slot):old.pixels:tile.batteryPixels(slot);starts++;
         }
         if(entry!=null)for(int slot=0;slot<4;slot++)if(entry.poses[slot]!=null&&!entry.poses[slot].extracting)entry.poses[slot].pixels=tile.batteryPixels(slot);

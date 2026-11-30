@@ -4,6 +4,7 @@ import com.vandorlabs.blocks.BlockPilotSeat;
 import com.vandorlabs.entity.EntityChairSeat;
 import com.vandorlabs.items.ModItems;
 import com.vandorlabs.physics.FlightEnvelope;
+import com.vandorlabs.physics.FlightSpeedHold;
 import com.vandorlabs.physics.AircraftAttitude;
 import com.vandorlabs.physics.FlightTuning;
 import net.minecraft.entity.Entity;
@@ -37,15 +38,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     public int speedHoldSetting(){return dataManager.get(SPEED_HOLD);}
     void speedControl(int action){
         if(!canHoldSpeed())return;
-        int current=speedHoldSetting();
-        int selected=Math.abs(current);
-        if(selected==0||action==com.vandorlabs.screen.SpeedAutopilotPanel.CAPTURE)
-            selected=(int)Math.round(Math.abs(driveSpeed)*720);
-        if(action==com.vandorlabs.screen.SpeedAutopilotPanel.INCREASE)selected+=100;
-        if(action==com.vandorlabs.screen.SpeedAutopilotPanel.DECREASE)selected-=100;
-        selected=MathHelper.clamp(selected,684,10800);
-        boolean on=action==com.vandorlabs.screen.SpeedAutopilotPanel.TOGGLE?current<=0:current>0;
-        dataManager.set(SPEED_HOLD,on?selected:-selected);
+        dataManager.set(SPEED_HOLD,FlightSpeedHold.change(speedHoldSetting(),action,driveSpeed));
     }
     private void disengageSpeedHold(){if(speedHoldSetting()>0)dataManager.set(SPEED_HOLD,-speedHoldSetting());}
     NBTTagCompound occupiedSeatAssignments(){return dataManager.get(PILOT_SEATS).copy();}
@@ -228,8 +221,8 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     }
     void readFlightMode(NBTTagCompound tag){
         flightPhase=MathHelper.clamp(tag.getByte("MaxwellFlightPhase"),NO_FLIGHT,GLIDING_FLIGHT);
-        int hold=tag.getInteger("SpeedHold");
-        dataManager.set(SPEED_HOLD,Math.abs((long)hold)>=684&&Math.abs((long)hold)<=10800 ? (flightPhase==POWERED_FLIGHT?hold:-Math.abs(hold)) : 0);
+        int hold=FlightSpeedHold.stored(tag.getInteger("SpeedHold"));
+        dataManager.set(SPEED_HOLD,flightPhase==POWERED_FLIGHT?hold:-Math.abs(hold));
         flightRollRate=0;
         float savedViewYaw=tag.hasKey("MaxwellFlightViewYaw",5)?tag.getFloat("MaxwellFlightViewYaw"):rotationYaw;
         flightViewYaw=flying()?MathHelper.wrapDegrees(Float.isFinite(savedViewYaw)?savedViewYaw:rotationYaw):Float.NaN;
@@ -981,7 +974,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
             double approach=FlightEnvelope.approachSpeed(speed,approachClearance,motionY>.05&&pitch>2);
             approaching=approach<speed;speed=approach;
         }else{approachClearance=Double.NaN;approaching=false;}
-        if(canHoldSpeed()&&speedHoldSetting()>0)speed=Math.min(speed,speedHoldSetting()/720D);
+        if(canHoldSpeed())speed=FlightSpeedHold.limit(speed,speedHoldSetting());
         double acceleration=gliding?FlightTuning.GLIDE_ACCELERATION:FlightEnvelope.acceleration(flightReadout.effectiveMass,flightReadout.thrust)
                 *AircraftAttitude.propulsion(pitch)*(1+speed/10);
         // Existing airspeed bleeds off gradually when the throttle or supported altitude falls.

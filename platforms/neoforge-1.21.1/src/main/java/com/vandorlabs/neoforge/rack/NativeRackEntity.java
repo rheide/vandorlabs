@@ -50,7 +50,7 @@ public final class NativeRackEntity extends BlockEntity {
     public int occupied(){return occupied;}
     public int kinds(){return kinds;}
     public int visible(){return visible;}
-    public int kind(int slot){return ModuleRackPolicy.slotKind(kinds,slot);}
+    public int kind(int slot){return ModuleRackPolicy.flightSlotKind(kinds,slot);}
     public long sequence(int slot){return ModuleRackGeometry.validSlot(slot)?inserted[slot]:0;}
     public long incarnation(){return receivedEpoch>0?receivedEpoch:epoch;}
     public NativeRackData.Transmission transmission(){return transmission;}
@@ -97,7 +97,7 @@ public final class NativeRackEntity extends BlockEntity {
     }
     private boolean held(){return com.vandorlabs.neoforge.ramp.NativeRampHeldOwners.blocked(level,worldPosition)||com.vandorlabs.neoforge.transfer.NativeTransferHolds.reserved(level,worldPosition)||com.vandorlabs.neoforge.gear.NativeGearHolds.reserved(level,worldPosition)||com.vandorlabs.neoforge.placement.NativeStationaryPlacement.mutating(level,worldPosition); }
     private static long next(long current){return current==Long.MAX_VALUE?1:current+1;}
-    private void derive(){occupied=kinds=0;for(int slot=0;slot<4;slot++)if(!items[slot].isEmpty()){occupied|=1<<slot;kinds|=NativeRackData.kind(items[slot])<<(slot*2);publicModules[slot]=kind(slot)==2?NativeRackData.settings(items[slot]):null;}visible=occupied;}
+    private void derive(){occupied=kinds=0;for(int slot=0;slot<4;slot++)if(!items[slot].isEmpty()){occupied|=1<<slot;kinds|=ModuleRackPolicy.flightSlot(slot,NativeRackData.kind(items[slot]));publicModules[slot]=kind(slot)==2?NativeRackData.settings(items[slot]):null;}visible=occupied;}
     private void publish(){visual=new Visual(occupied,kinds,visible,housing,inert,level!=null&&level.isClientSide?publicBatteryLevels:batteryLevels(),powerOut);model=ModelData.builder().with(VISUAL,visual).build();if(level!=null&&level.isClientSide&&level.getBlockEntity(worldPosition)==this)requestModelDataUpdate();}
     private void changed(){pendingBatterySync=false;revision=next(revision);setChanged();publish();visualPackets++;if(level!=null&&!level.isClientSide)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);}
     public boolean insert(int slot,ItemStack held,boolean creative){
@@ -188,7 +188,7 @@ public final class NativeRackEntity extends BlockEntity {
         if(!replacement&&receivedEpoch>0&&incoming==revision)return;
         int previous=replacement?0:occupied,previousKinds=replacement?0:kinds;long[] before=replacement?new long[4]:inserted.clone();
         previousBatteryPixels=publicBatteryLevels;
-        occupied=tag.getInt("ModuleMask")&15;kinds=tag.contains("ModuleKinds")?tag.getInt("ModuleKinds")&255:ModuleRackPolicy.blankKinds(occupied);visible=initial?occupied:visible&occupied;housing=tag.getInt("RackHousing");emit=tag.getBoolean("RackEmit");powerOut=tag.getBoolean("RackPowerOut");inert=tag.getBoolean("NativeRackInert");transmission=NativeRackData.transmission(tag);revision=incoming;if(incomingEpoch>0)receivedEpoch=incomingEpoch;
+        occupied=tag.getInt("ModuleMask")&15;kinds=tag.contains("ModuleKinds")?tag.getInt("ModuleKinds")&4095:ModuleRackPolicy.blankKinds(occupied);visible=initial?occupied:visible&occupied;housing=tag.getInt("RackHousing");emit=tag.getBoolean("RackEmit");powerOut=tag.getBoolean("RackPowerOut");inert=tag.getBoolean("NativeRackInert");transmission=NativeRackData.transmission(tag);revision=incoming;if(incomingEpoch>0)receivedEpoch=incomingEpoch;
         publicBatteryLevels=0;publicBatteryEnergy=0;
         for(int slot=0;slot<4;slot++)if(kind(slot)==3){
             int charge=tag.getInt("BatteryCharge"+slot);

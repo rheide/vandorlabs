@@ -82,6 +82,10 @@ On NeoForge, stationary Diagonal Glass with static atlas artwork renders with th
 
 The Long Canopy HUD keeps a horizon and aiming mark with three readings: speed on the left, altitude on the right and heading below. The small projection is half the width and height of the large one. On NeoForge, the HUD shows live readings on carried Long Canopies. Joined canopies keep their settled pose through assembly and parking. See [Canopies](../canopies.md).
 
+## Speed Autopilot
+
+On Forge and NeoForge, install an Autopilot Module in the Module Rack and select **Vehicle Status → Autopilot** on a full screen, half screen or glass pane. In powered Flight, **Lock IAS** captures your current airspeed and **−10** and **+10** adjust the target in kb/h. Toggle **Autopilot** to hold that speed while you steer. See [Module Rack](../module-rack.md#flight-speed-control).
+
 ## Maxwell Drive engine sound
 
 On Forge and NeoForge, running Maxwell Drives make a generated engine sound: **Rocket** or **Sci-Fi**, with **Tone**, **Rumble** and **Volume** sliders and a **Preview** button in the Engine tab. Fueled drives in flight-demand mode idle audibly in Block and Taxi. Tone changes the colour of the rocket roar or the pitch of the layered Sci-Fi hum. Rumble adds low-frequency pressure and overtones. Bigger drives are louder and carry farther. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).

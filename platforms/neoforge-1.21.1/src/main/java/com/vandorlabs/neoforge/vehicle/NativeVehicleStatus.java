@@ -12,6 +12,8 @@ import com.vandorlabs.persistence.FrameSettings;
 import com.vandorlabs.persistence.SaveSchema;
 import com.vandorlabs.screen.ScreenControlLayout;
 import com.vandorlabs.screen.ScreenFamily;
+import com.vandorlabs.screen.SpeedAutopilotPanel;
+import com.vandorlabs.screen.VehicleInstrument;
 import com.vandorlabs.screen.VehicleStatusLayout;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,13 +27,15 @@ import net.minecraft.world.phys.Vec3;
 public final class NativeVehicleStatus {
     public static final int SURFACE = -3;
 
-    public record Panel(BlockPos pos, int facing, ScreenControlLayout.Projection projection) {
+    public record Panel(BlockPos pos, int facing, ScreenControlLayout.Projection projection, int choice) {
         int action(Vec3 from, Vec3 to) {
             Vec3 base = Vec3.atLowerCornerOf(pos).add(-.5, 0, -.5);
             var start = from.subtract(base);
             var end = to.subtract(base);
             var sample = projection.sample(start.x, start.y, start.z, end.x, end.y, end.z);
-            return VehicleStatusLayout.forHeight(projection.height).target(sample.column, sample.line);
+            return choice == VehicleInstrument.AUTOPILOT.choice
+                    ? SpeedAutopilotPanel.action(projection.height, sample.column, sample.line)
+                    : VehicleStatusLayout.forHeight(projection.height).target(sample.column, sample.line);
         }
     }
 
@@ -57,7 +61,7 @@ public final class NativeVehicleStatus {
             if(block.family().supportsSlot(slot)&&raw.getCompound(rows).getBoolean("Enabled")){
                 NativeVehicleMeters.project(raw,result,rows,block.family().standaloneControlRows(slot));
                 result.putInt(tag,-2);
-            } else if (selected < -1 && selected!=com.vandorlabs.screen.VehicleInstrument.RESERVES.choice && !com.vandorlabs.screen.VehicleInstrument.flightFace(selected) && !selected(block.family(), settings, raw, slot)) result.putInt(tag, -1);
+            } else if (selected < -1 && selected != VehicleInstrument.RESERVES.choice && !VehicleInstrument.flightFace(selected) && !selected(block.family(), settings, raw, slot)) result.putInt(tag, -1);
         }
         return result;
     }
@@ -65,7 +69,7 @@ public final class NativeVehicleStatus {
     private static boolean selected(ScreenFamily family, NativeScreenSettings settings, CompoundTag raw, int slot) {
         String key = slot == 0 ? "RedstonePrimary" : "RedstoneSecondary";
         if (!family.supportsSlot(slot) || raw.getCompound(key).getBoolean("Enabled")) return false;
-        return (slot == 0 ? settings.primarySurface() : settings.secondarySurface()) == SURFACE;
+        return VehicleInstrument.interactive(slot == 0 ? settings.primarySurface() : settings.secondarySurface());
     }
 
     public static List<Panel> panels(BlockPos pos, BlockState state, CompoundTag raw) {
@@ -82,7 +86,7 @@ public final class NativeVehicleStatus {
             var projection = arm == null ? ScreenControlLayout.of(block.family(), shape, slot, data.smallInput, data.wallPosition,
                     settings.ceilingMounted(), settings.ceilingPosition(), false) : ScreenControlLayout.forArm(arm, slot);
             if (projection == null) continue;
-            result.add(new Panel(pos, shape.facing, projection));
+            result.add(new Panel(pos, shape.facing, projection, slot == 0 ? settings.primarySurface() : settings.secondarySurface()));
         }
         return List.copyOf(result);
     }

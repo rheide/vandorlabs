@@ -6,6 +6,8 @@ import com.vandorlabs.neoforge.builders.NativeBuilderCoreBlock;
 import com.vandorlabs.neoforge.builders.NativeBuilderEntity;
 import com.vandorlabs.neoforge.builders.NativeBuilderFormation;
 import com.vandorlabs.neoforge.builders.NativeBuilderTransactions;
+import com.vandorlabs.neoforge.rack.NativeRackBindings;
+import com.vandorlabs.neoforge.rack.NativeRackEntity;
 import com.vandorlabs.neoforge.screen.NativeScreenEntity;
 import com.vandorlabs.neoforge.screen.NativeScreenRegistrations;
 import com.vandorlabs.neoforge.seating.NativeSeatBindings;
@@ -13,7 +15,10 @@ import com.vandorlabs.neoforge.seating.NativeSeatBlock;
 import com.vandorlabs.neoforge.seating.NativeSeatKind;
 import com.vandorlabs.physics.FlightEnvelope;
 import com.vandorlabs.physics.FlightTuning;
+import com.vandorlabs.rack.ModuleRackPolicy;
+import com.vandorlabs.screen.GlassVehicleDisplay;
 import com.vandorlabs.screen.ScreenFamily;
+import com.vandorlabs.screen.VehicleInstrument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -22,6 +27,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -58,6 +64,13 @@ public final class NativeVehicleFlightFixture {
     private static boolean reachedTarget;
     private static boolean aheadReady;
     private static float priorPitch, priorBank;
+    public static final BlockPos SPEED_FULL = new BlockPos(0, 1, 2);
+    public static final BlockPos SPEED_HALF = new BlockPos(2, 1, 2);
+    public static final BlockPos SPEED_GLASS = new BlockPos(2, 2, 2);
+    public static final String SPEED_SETTLED = "Speed hold reached the selected airspeed";
+    private static boolean speedReduced, savedSpeedHold;
+    private static double speedBeforeHold;
+    private static int heldTicks;
     public static final String THRUSTER_PASS = "Thruster Flight check passed";
 
     private static int wheelWallZ, wheelWait;
@@ -71,9 +84,12 @@ public final class NativeVehicleFlightFixture {
     public static String impact() { return System.getProperty("vandorlabs.vehicleFlightImpact", ""); }
     public static boolean normalTerrain() { return Boolean.getBoolean("vandorlabs.vehicleFlightNormalTerrain"); }
 
+    public static boolean speedAutopilot() { return Boolean.getBoolean("vandorlabs.vehicleSpeedAutopilot"); }
+
     public static boolean thrustersOnly() { return Boolean.getBoolean("vandorlabs.vehicleFlightThrusters"); }
 
     private static int initialFuel() {
+        if (speedAutopilot()) return 150;
         return impact().isEmpty() && restartPhase().isEmpty() && !NativeVehicleEngineMenuFixture.enabled() ? 32 : 20;
     }
 
@@ -146,6 +162,7 @@ public final class NativeVehicleFlightFixture {
         config.putInt("PrimarySurfaceTexture", NativeVehicleStatus.SURFACE);
         monitor.loadWithComponents(config, world.registryAccess());
         monitor.setChanged();
+        if (speedAutopilot()) installSpeedPanels(player);
         if (thrustersOnly()) {
             var engine = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("vandorlabs:impulse_engine"));
             for (int x = 3; x <= 4; x++) {
@@ -169,6 +186,61 @@ public final class NativeVehicleFlightFixture {
         player.getInventory().clearContent();
         player.teleportTo(root.getX() + 2.5, root.getY() - 1, root.getZ() - 1.5);
         stage = Stage.FORM;
+    }
+
+    private static void installSpeedPanels(ServerPlayer player) {
+        var world = player.serverLevel();
+        var rackPos = root.offset(SPEED_FULL).below();
+        world.setBlockAndUpdate(rackPos, NativeRackBindings.BLOCK.defaultBlockState());
+        var rack = (NativeRackEntity)world.getBlockEntity(rackPos);
+        var module = new ItemStack(NativeRackBindings.SPEED);
+        require(world.getRecipeManager().byKey(ResourceLocation.parse("vandorlabs:speed_autopilot_module")).isPresent(), "real module recipe is registered");
+        require(rack.insert(2, module, false) && module.isEmpty() && rack.kind(2) == ModuleRackPolicy.SPEED
+                && ModuleRackPolicy.autopilots(rack.visual().kinds()) == 0, "ordinary Survival module insertion leaves navigation bays off");
+        world.setBlockAndUpdate(root.offset(SPEED_HALF).below(), Blocks.STONE.defaultBlockState());
+        for (var offset : new BlockPos[]{SPEED_FULL, SPEED_HALF}) {
+            var family = offset.equals(SPEED_FULL) ? ScreenFamily.SCREEN : ScreenFamily.HALF_DIAGONAL;
+            var block = NativeScreenRegistrations.BLOCKS.get(family).get();
+            var pos = root.offset(offset);
+            world.setBlockAndUpdate(pos, block.state(new ScreenFamily.State(Direction.NORTH.get3DDataValue(), false, false, false)));
+            var screen = (NativeScreenEntity)world.getBlockEntity(pos);
+            var tag = screen.saveWithFullMetadata(world.registryAccess());
+            tag.putInt("PrimarySurfaceTexture", VehicleInstrument.AUTOPILOT.choice);
+            screen.loadWithComponents(tag, world.registryAccess());
+            screen.setChanged();
+        }
+        var glass = com.vandorlabs.neoforge.glass.NativeGlassRegistrations.BLOCK.get();
+        var pos = root.offset(SPEED_GLASS);
+        world.setBlockAndUpdate(pos, glass.defaultBlockState());
+        var panel = world.getBlockEntity(pos);
+        var tag = panel.saveWithFullMetadata(world.registryAccess());
+        tag.putInt(GlassVehicleDisplay.TAG, VehicleInstrument.AUTOPILOT.choice);
+        panel.loadWithComponents(tag, world.registryAccess());
+        panel.setChanged();
+    }
+
+    private static void tickSpeedHold() {
+        int setting = craft.speedHoldSetting();
+        if (!craft.canHoldSpeed()) return;
+        if (!speedReduced && setting <= 0) speedBeforeHold = Math.max(speedBeforeHold, craft.driveSpeed());
+        if (!speedReduced && setting > 0 && speedBeforeHold - setting / 720D >= .09) {
+            heldTicks++;
+            if (heldTicks >= 20 && Math.abs(craft.driveSpeed() - setting / 720D) < .025) {
+                speedReduced = true;
+                var saved = craft.saveWithoutId(new CompoundTag());
+                var restored = new NativeGroundVehicle(NativeVehicleBindings.VEHICLE, craft.level());
+                restored.load(saved);
+                require(restored.hasSpeedModule() && restored.canHoldSpeed() && restored.speedHoldSetting() == setting,
+                        "saved aircraft restores the active speed setting and actual module ownership");
+                savedSpeedHold = true;
+                actor.sendSystemMessage(net.minecraft.network.chat.Component.literal(SPEED_SETTLED));
+            }
+        }
+        if (speedReduced && setting < 0 && savedSpeedHold) {
+            require(craft.driveSpeed() > 0 && actor.getVehicle() == craft, "original pilot remains in control after disengaging");
+            System.out.println("[vandorlabs][vehicle-speed-autopilot-player] server PASS speed target controls Flight and survives entity save");
+            landed = true;
+        }
     }
 
     @SubscribeEvent public static void load(ChunkEvent.Load event) {
@@ -208,7 +280,7 @@ public final class NativeVehicleFlightFixture {
                 var hull = NativeVehicleScan.scan(world, root, actor.getUUID());
                 var admissionProbe = new NativeGroundVehicle(NativeVehicleBindings.VEHICLE, world);
                 admissionProbe.install(hull.local(), hull.pilot(), hull.facing());
-                require(admissionProbe.statusPanels().size() == 1, "Flight monitor present in verified assembly preview");
+                require(admissionProbe.statusPanels().size() == (speedAutopilot() ? 3 : 1), "Flight monitor present in verified assembly preview");
                 NativeVehicleTransfer.assemble(actor, root);
                 stage = Stage.ASSEMBLE;
             }
@@ -225,7 +297,7 @@ public final class NativeVehicleFlightFixture {
                     require(telemetry.drives() == 1 && telemetry.fuel() == initialFuel() && telemetry.ceiling() > 1000,
                             "formed Maxwell carried at the measured takeoff weight");
                 }
-                require(craft.statusPanels().size() == 1, "carried Vehicle Status");
+                require(craft.statusPanels().size() == (speedAutopilot() ? 3 : 1), "carried Vehicle Status");
                 expectedRoll = FlightEnvelope.runwayLength(telemetry.effectiveMass(), telemetry.thrust());
                 if (NativeVehicleEngineMenuFixture.enabled()) NativeVehicleEngineMenuFixture.prepare(actor, craft);
                 stage = Stage.BOARD;
@@ -249,6 +321,7 @@ public final class NativeVehicleFlightFixture {
                 stage = Stage.LOW;
             }
             case LOW -> {
+                if (speedAutopilot()) { tickSpeedHold(); return; }
                 if (thrustersOnly()) {
                     tickThrusterFlight(world);
                     return;

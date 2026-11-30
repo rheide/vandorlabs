@@ -2,6 +2,8 @@
 
 ## 3.1.0 (in development)
 
+- Port the speed-hold Autopilot Module to NeoForge. The Autopilot display on full screens, half screens and programmable glass lets the mounted pilot lock airspeed, adjust the target and engage or disengage speed hold in powered Flight.
+
 - Preserve the selected finish on Forge Iris doors, add Inset and Full openings with four to eight visible pivoting blades, and replace the frame and three blade finishes with higher-resolution artwork.
 - Restore walking depth adjustments in Alignifier Position mode and open the Display Arm dialog on Displays.
 - Apply glass tint to Vehicle Status instruments and omit the panel background on translucent glass. Reduce both Long Canopy HUD sizes and simplify their flight readouts.

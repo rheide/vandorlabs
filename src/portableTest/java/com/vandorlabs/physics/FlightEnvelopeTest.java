@@ -1,5 +1,7 @@
 package com.vandorlabs.physics;
 
+import com.vandorlabs.screen.SpeedAutopilotPanel;
+
 /** Thresholds and continuous terrain contact used by both normal and cruise Flight. */
 public final class FlightEnvelopeTest {
     private static void require(boolean valid,String message) {
@@ -7,6 +9,16 @@ public final class FlightEnvelopeTest {
     }
 
     public static void main(String[] args) {
+        int selected = FlightSpeedHold.change(0, SpeedAutopilotPanel.CAPTURE, 1.25);
+        require(selected == -900 && FlightSpeedHold.change(selected, SpeedAutopilotPanel.TOGGLE, 2) == 900,
+                "capture records signed deci-kb/h without engaging until toggled");
+        require(FlightSpeedHold.change(900, SpeedAutopilotPanel.DECREASE, 2) == 800
+                && FlightSpeedHold.change(700, SpeedAutopilotPanel.DECREASE, 2) == 684
+                && FlightSpeedHold.change(-10800, SpeedAutopilotPanel.INCREASE, 2) == -10800,
+                "step size and limits are identical for the two loaders");
+        require(FlightSpeedHold.limit(2, 900) == 1.25 && FlightSpeedHold.limit(1, 900) == 1
+                && FlightSpeedHold.limit(2, -900) == 2 && FlightSpeedHold.stored(Integer.MIN_VALUE) == 0,
+                "speed hold obeys the power envelope and rejects an invalid saved setting");
         require(FlightEnvelope.weightEquation(230,200).equals("Weight: 230 actual - 30 hover plates = 200"),"displayed lift reduction");
         double limit=FlightEnvelope.takeoffMass(1);
         // Masses below were chosen against the original 512 takeoff limit; keep them proportional.

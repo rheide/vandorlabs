@@ -203,7 +203,6 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
  private void buildInstruments(){
   int count=0;
   for(var instrument:com.vandorlabs.screen.VehicleInstrument.values()){
-   if(instrument==com.vandorlabs.screen.VehicleInstrument.AUTOPILOT)continue;
    int width=(panel.width-30)/2;
    option(3600-instrument.choice,panel.left+12+(count%2)*(width+4),panel.top+57+(count/2)*23,width,instrument.label,surfaces[slot]!=instrument.choice);
    count++;

@@ -20,7 +20,7 @@ public final class NativeRackData {
         public static Transmission fresh(){return new Transmission(ChannelList.EMPTY,16,true,false);}
     }
     private NativeRackData() { }
-    public static int kind(ItemStack stack){return stack.isEmpty()?0:ModuleRackPolicy.kind(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());}
+    public static int kind(ItemStack stack){return stack.isEmpty()?0:ModuleRackPolicy.flightKind(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());}
     public static CompoundTag data(ItemStack module){return module.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();}
     private static void data(ItemStack module,CompoundTag tag){module.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));}
     public static CompoundTag state(ItemStack module){return data(module).getCompound(AutopilotModuleSettings.KEY).copy();}
@@ -37,8 +37,8 @@ public final class NativeRackData {
     public static CompoundTag appearance(CompoundTag raw){
         if(raw.contains("ModuleMask")&&!raw.contains("ModuleMask",Tag.TAG_INT)||raw.contains("ModuleKinds")&&!raw.contains("ModuleKinds",Tag.TAG_INT)||raw.contains("RackHousing")&&!raw.contains("RackHousing",Tag.TAG_INT))throw new IllegalArgumentException("Rack appearance field type");
         int mask=raw.getInt("ModuleMask"),kinds=raw.contains("ModuleKinds")?raw.getInt("ModuleKinds"):ModuleRackPolicy.blankKinds(mask),housing=raw.contains("RackHousing")?raw.getInt("RackHousing"):-1;
-        if((mask&~15)!=0||!ModuleRackPolicy.validKinds(kinds)||ModuleRackPolicy.occupied(kinds)!=mask||housing< -1||housing>=0&&!com.vandorlabs.neoforge.ModernFinishCatalog.validChoice(housing))throw new IllegalArgumentException("Rack appearance bounds");
-        var result=new CompoundTag();result.putBoolean("RackPublic",true);result.putInt("ModuleMask",mask);if(kinds!=ModuleRackPolicy.blankKinds(mask))result.putInt("ModuleKinds",kinds);result.putInt("RackHousing",housing);for(int slot=0;slot<4;slot++)if(ModuleRackPolicy.slotKind(kinds,slot)==3){String key="BatteryCharge"+slot;if(raw.contains(key)&&(!raw.contains(key,Tag.TAG_INT)||raw.getInt(key)<0||raw.getInt(key)>NativeBatteryModule.CAPACITY))throw new IllegalArgumentException("Battery display charge");result.putInt(key,raw.getInt(key));}return result;
+        if((mask&~15)!=0||!ModuleRackPolicy.validFlightKinds(kinds)||ModuleRackPolicy.flightOccupied(kinds)!=mask||housing< -1||housing>=0&&!com.vandorlabs.neoforge.ModernFinishCatalog.validChoice(housing))throw new IllegalArgumentException("Rack appearance bounds");
+        var result=new CompoundTag();result.putBoolean("RackPublic",true);result.putInt("ModuleMask",mask);if(kinds!=ModuleRackPolicy.blankKinds(mask))result.putInt("ModuleKinds",kinds);result.putInt("RackHousing",housing);for(int slot=0;slot<4;slot++)if(ModuleRackPolicy.flightSlotKind(kinds,slot)==3){String key="BatteryCharge"+slot;if(raw.contains(key)&&(!raw.contains(key,Tag.TAG_INT)||raw.getInt(key)<0||raw.getInt(key)>NativeBatteryModule.CAPACITY))throw new IllegalArgumentException("Battery display charge");result.putInt(key,raw.getInt(key));}return result;
     }
     public static ItemStack marker(AutopilotModuleSettings settings,HolderLookup.Provider registries){
         var id=ResourceLocation.tryParse(settings.marker);if(id==null)return ItemStack.EMPTY;
@@ -79,7 +79,7 @@ public final class NativeRackData {
         if(raw.contains("Count")){
             if(raw.contains("ForgeCaps")&&(!raw.contains("ForgeCaps",Tag.TAG_COMPOUND)||!raw.getCompound("ForgeCaps").isEmpty()))throw new IllegalArgumentException("Unsupported Source module capabilities");
             // Like the credential adapter, retain the complete old stack in the one physical item.
-            String id=raw.getString("id");if(ModuleRackPolicy.kind(id)==0||raw.getByte("Count")!=1||raw.getShort("Damage")!=0)throw new IllegalArgumentException("Unsupported Source Rack item");
+            String id=raw.getString("id");if(ModuleRackPolicy.flightKind(id)==0||raw.getByte("Count")!=1||raw.getShort("Damage")!=0)throw new IllegalArgumentException("Unsupported Source Rack item");
             var key=ResourceLocation.tryParse(id);if(key==null||!BuiltInRegistries.ITEM.containsKey(key))throw new IllegalArgumentException("Missing Rack module");
             result=new ItemStack(BuiltInRegistries.ITEM.get(key));var custom=raw.getCompound("tag").copy();custom.put(LEGACY_ITEM,raw.copy());result.set(DataComponents.CUSTOM_DATA,CustomData.of(custom));
             var display=raw.getCompound("tag").getCompound("display");if(display.contains("Name",Tag.TAG_STRING))result.set(DataComponents.CUSTOM_NAME,Component.literal(display.getString("Name")));
