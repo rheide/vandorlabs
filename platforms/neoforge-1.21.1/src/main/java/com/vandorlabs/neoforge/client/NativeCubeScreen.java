@@ -4,8 +4,6 @@ import com.vandorlabs.neoforge.*;
 import com.vandorlabs.ui.*;
 import java.util.*;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
@@ -71,9 +69,8 @@ public final class NativeCubeScreen extends AbstractContainerScreen<Programmable
         else if(shapeState==null&&wallState==null&&porthole==null)
             controls=NativeTextureJoinControls.add(controls,textureJoin,panel);
         for(var control:controls){
-            if(control.tab)continue;
             if(shapeState!=null&&control.id==SlabStairDialog.TREAD){treadSlider=new NativeIntegerSlider(control.x,control.y,control.width,control.height,0,3,SlabStairDialog.treadIndex(shapeState.tread),value->Component.literal(SlabStairDialog.treadLabel(shapeState.tread)),value->{shapeState=shapeState.chooseTread(value);state=shapeState.housing;send();treadSlider.setMessage(Component.literal(SlabStairDialog.treadLabel(shapeState.tread)));}).sourceForge();treadSlider.active=control.enabled;addRenderableWidget(treadSlider);continue;}
-            Button button=com.vandorlabs.neoforge.client.NativeDialogButton.builder(Component.literal(control.label),ignored->action(control.id,1)).bounds(control.x,control.y,control.width,control.height).build();button.active=control.enabled;addRenderableWidget(button);
+            addRenderableWidget(NativeDialogWidgets.button(control,ignored->action(control.id,1)));
         }
         if(picker!=null){picker.select(selectedTexture(),false);picker.layout(panel.listX,porthole!=null?PortholeDialog.listY(panel):wallState!=null?PlainWallDialog.listY(panel):shapeState==null?ProgrammableBlockDialog.listY(panel,state):SlabStairDialog.listY(panel),porthole!=null?porthole.listWidth(panel):wallState!=null?PlainWallDialog.listWidth(panel,wallState):panel.listWidth,porthole!=null?porthole.listRows(panel):wallState!=null?PlainWallDialog.listRows(panel,wallState):shapeState==null?ProgrammableBlockDialog.listRows(panel,state):SlabStairDialog.listRows(panel),center);addRenderableWidget(picker.searchField());}
         if(porthole!=null&&porthole.showNavigation())addRenderableWidget(porthole.navigation().create(font,panel));
@@ -114,7 +111,6 @@ public final class NativeCubeScreen extends AbstractContainerScreen<Programmable
     @Override protected void renderBg(GuiGraphics graphics,float partial,int mouseX,int mouseY){
         com.vandorlabs.neoforge.client.NativeDialogVisuals.panel(graphics,font,title,panel.left,panel.top,panel.width,panel.height,WallVariantDialog.SHELL);
         if(picker!=null&&selectedTexture()>=ModernFinishCatalog.ENTRIES.size()&&ModernFinishCatalog.renderChoice(selectedTexture())==0)graphics.drawString(font,"Saved artwork unavailable",panel.left+panel.width-font.width("Saved artwork unavailable")-12,panel.top+8,0xFFFFCF70,false);
-        for(var control:controls)if(control.tab){com.vandorlabs.neoforge.client.NativeDialogVisuals.tab(graphics,font,control.label,control.x,control.y,control.width,control.height,control.enabled,mouseX,mouseY);}
         if(picker!=null)picker.render(graphics,mouseX,mouseY);
         if(porthole!=null&&porthole.showNavigation())porthole.navigation().label(graphics,font,panel);
     }
