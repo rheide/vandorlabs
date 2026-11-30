@@ -448,6 +448,10 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if (ray == null) return InteractionResult.PASS;
         BlockPos target = hit(ray, actor);
         if (target == null) return InteractionResult.PASS;
+        if (hull.isCoupler(target) && actor.getItemInHand(hand).isEmpty() && !actor.isPassenger()) {
+            if (actor instanceof ServerPlayer server) NativeVehicleTransfer.toggleCoupler(server, this, target);
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         int action = statusAction(actor, ray, target);
         if (action == VehicleStatusLayout.EMERGENCY) {
             if (actor instanceof ServerPlayer rider) requestEmergencyPark(rider);

@@ -27,11 +27,22 @@
    resulting rigid hull needs one Vehicle Controller, one Pilot Seat and the
    usual support for its selected mode.
 
-### Moving sections
+### Attaching and releasing a parked section
 
-NeoForge 1.21.1 supports this rigid connection during initial assembly.
-Automatic pickup, release from a moving hull and articulated joints are
-available in Forge 1.12.2.
+1. Stop the assembled vehicle in Taxi mode on a level loading area. Center it
+   on the block grid at a cardinal heading and dismount.
+2. Align a matching parked head in the adjacent block space. The parked section
+   must have its own mounting blocks, with a gap everywhere else along the
+   seam. Keep the Vehicle Controller and Pilot Seat on the vehicle.
+3. As the owner, right-click the carried head with an empty hand to attach the
+   parked section. Both heads lock and the vehicle carries the section and its
+   contents together.
+4. Stop, align and dismount again to restore the section to blocks. Clear the
+   destination cells, then right-click either of the
+   locked heads with an empty hand. The section keeps its cargo and both heads
+   open.
+
+Forge 1.12.2 also supports articulated joints and signal-driven transitions.
 
 ## Forge 1.12.2
 

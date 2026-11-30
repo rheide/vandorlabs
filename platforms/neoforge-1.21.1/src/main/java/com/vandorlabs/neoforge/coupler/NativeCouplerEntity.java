@@ -133,6 +133,13 @@ public final class NativeCouplerEntity extends BlockEntity implements NativeChan
         input.read(tag.getBoolean(OVERRIDE), tag.getBoolean(MANUAL));
     }
 
+    /** Carries the player's explicit lock or release through an ownership transfer. */
+    public static CompoundTag manualState(CompoundTag tag, boolean locked) {
+        tag.putBoolean(OVERRIDE, true);
+        tag.putBoolean(MANUAL, locked);
+        return tag;
+    }
+
     private void write(CompoundTag tag) {
         tag.putIntArray(CHANNELS, channels.toArray());
         tag.putBoolean(INVERTED, inverted);

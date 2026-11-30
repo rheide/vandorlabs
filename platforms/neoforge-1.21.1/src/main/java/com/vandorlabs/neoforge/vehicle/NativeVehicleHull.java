@@ -1,11 +1,14 @@
 package com.vandorlabs.neoforge.vehicle;
 
+import com.vandorlabs.neoforge.coupler.NativeCouplerBlock;
 import com.vandorlabs.physics.OrientedBounds;
 import com.vandorlabs.physics.RigidTransform;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -36,6 +39,7 @@ final class NativeVehicleHull {
 
     private final List<Group> groups;
     private final List<Target> targets;
+    private final Set<BlockPos> couplers;
     private final AABB bounds;
     private final double radius;
     private final Map<BlockPos, NativeTaxiWheels.Wheel> wheels;
@@ -47,6 +51,10 @@ final class NativeVehicleHull {
     private List<Group> mechanicalGroups = List.of();
     private AABB mechanicalBounds;
 
+    boolean isCoupler(BlockPos at) {
+        return couplers.contains(at);
+    }
+
     NativeVehicleHull(Map<BlockPos, BlockState> cells, Supplier<List<AABB>> mechanism) {
         this(cells,mechanism,Map.of());
     }
@@ -57,6 +65,7 @@ final class NativeVehicleHull {
         var view = new SnapshotBlocks(Map.copyOf(cells));
         var clusters = new LinkedHashMap<Cluster, List<AABB>>();
         var selection = new ArrayList<Target>();
+        var couplers = new HashSet<BlockPos>();
         var wheelBounds = new LinkedHashMap<BlockPos, AABB>();
         double lowest = Double.POSITIVE_INFINITY;
         AABB envelope = null;
@@ -65,6 +74,7 @@ final class NativeVehicleHull {
             BlockPos at = cell.getKey();
             BlockState state = cell.getValue();
             if (state.isAir()) continue;
+            if (state.getBlock() instanceof NativeCouplerBlock) couplers.add(at);
             // An entity is centered in the controller cell horizontally. The cell's base remains local Y=0.
             AABB volume = new AABB(at).move(-.5, 0, -.5);
             envelope = envelope == null ? volume : envelope.minmax(volume);
@@ -87,6 +97,7 @@ final class NativeVehicleHull {
                 clusters.computeIfAbsent(new Cluster(cluster, wheel), key -> new ArrayList<>()).add(box);
             }
         }
+        this.couplers = Set.copyOf(couplers);
         if (envelope == null || count == 0) throw new IllegalArgumentException("Vehicle has no collision shape");
         var assembled = new ArrayList<Group>(clusters.size());
         for (var entry : clusters.entrySet()) {
