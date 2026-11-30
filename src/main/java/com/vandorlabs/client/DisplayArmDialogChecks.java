@@ -44,6 +44,8 @@ final class DisplayArmDialogChecks {
     private static volatile boolean serverDone, published;
     private static volatile Throwable failure;
     private static LiveGallery gallery;
+    private static int dragFrame;
+    private static DisplayArmSettings dragStart;
 
     private DisplayArmDialogChecks() { }
 
@@ -146,9 +148,49 @@ final class DisplayArmDialogChecks {
                 }
                 if (!gallery.tick(mc, output)) return false;
                 gallery = null;
-                server(mc, (world, player) -> world.setBlockToAir(DIALOG));
-                stage = 6;
-                return false;
+                server(mc,(world,player)->{
+                    TileEntityDisplayArm arm=(TileEntityDisplayArm)world.getTileEntity(DIALOG);
+                    arm.setArmSettings(DisplayArmSettings.DEFAULT);
+                    player.inventory.currentItem=0;
+                    player.setHeldItem(EnumHand.MAIN_HAND,new ItemStack(ModItems.ALIGNIFIER));
+                    player.inventoryContainer.detectAndSendChanges();
+                    player.connection.setPlayerLocation(DIALOG.getX()-1.65,DIALOG.getY()+.5-player.getEyeHeight(),
+                            DIALOG.getZ()+.5,-90,0);
+                });
+                stage=50;wait=0;return false;
+            case 50:
+                if(!serverDone||++wait<15)return false;
+                mc.setRenderViewEntity(mc.player);mc.gameSettings.hideGUI=false;
+                mc.gameSettings.fovSetting=53;
+                mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);mc.getToastGui().clear();
+                net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindUseItem.getKeyCode(),true);
+                require(mc.playerController.processRightClick(mc.player,mc.world,EnumHand.MAIN_HAND)==EnumActionResult.SUCCESS,
+                        "player begins a first-person Alignifier drag");
+                dragStart=((TileEntityDisplayArm)mc.world.getTileEntity(DIALOG)).getArmSettings();
+                stage=51;wait=0;return false;
+            case 51:
+                if(!serverDone||++wait<8)return false;
+                if(dragFrame==8){
+                    DisplayArmSettings pose=((TileEntityDisplayArm)mc.world.getTileEntity(DIALOG)).getArmSettings();
+                    require(pose.right!=dragStart.right&&pose.height!=dragStart.height,"visible screen follows the held drag");
+                }
+                ImageIO.write(ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),
+                        "png",new File(output,String.format(java.util.Locale.ROOT,"display-arm-drag-%02d.png",dragFrame)));
+                if(++dragFrame<=16){
+                    final int frame=dragFrame;
+                    server(mc,(world,player)->{
+                        // Traverse the available translation, then drop the screen towards the opposite side.
+                        float yaw=-90+(frame<9?frame*1.7F:(16-frame)*1.7F);
+                        float pitch=frame<9?-frame*1.6F:-12.8F+(frame-8)*2.6F;
+                        player.connection.setPlayerLocation(player.posX,player.posY,player.posZ,yaw,pitch);
+                        ModItems.ALIGNIFIER.onUsingTick(player.getHeldItemMainhand(),player,71999-frame);
+                    });
+                    wait=0;return false;
+                }
+                net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindUseItem.getKeyCode(),false);
+                mc.gameSettings.fovSetting=70;
+                server(mc,(world,player)->{player.stopActiveHand();world.setBlockToAir(DIALOG);});
+                stage=6;return false;
             case 6:
                 if (!serverDone) return false;
                 if (gallery == null) gallery = new LiveGallery("display-arm", ORIGIN)

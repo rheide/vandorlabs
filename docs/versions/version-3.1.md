@@ -119,3 +119,5 @@ Craft without Maxwell Drives or three lift blocks have no sampled weight, so the
 ## Alignifier
 
 Craft a Configurizer with shears. Sneak-right-click to cycle Position, Aim and Depth / Roll, then hold Use on the screen and drag. Both the tool and dialog allow eight pixels of travel per axis. The Displays tab offers Full and Small widths independently of the Arm tab’s height setting. See [Programmable Display Arm](../display-arm.md).
+
+![Adjusting the Display Arm with the Alignifier in Position mode](../images/gallery/version-3.1/alignifier-drag.webp)
