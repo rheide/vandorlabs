@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.blockentity.*;
 import net.minecraft.core.*;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.Level;
 
 /** One renderer per assembled controller, using the original authored parts and shared motion kernel. */
 public final class NativeGearRenderer implements BlockEntityRenderer<NativeGearEntity> {
@@ -14,13 +15,15 @@ public final class NativeGearRenderer implements BlockEntityRenderer<NativeGearE
     public static boolean visible(NativeGearEntity tile){var visual=tile.visual();return tile.getLevel()!=null&&(visual.owner()==null||visual.owner().equals(tile.getBlockPos())||tile.controllerEntity()==null)&&tile.getBlockState().getValue(NativeGearBlock.PART)==0;}
     @Override public void render(NativeGearEntity tile,float partial,PoseStack stack,MultiBufferSource buffers,int light,int overlay){if(!visible(tile))return;var mesh=NativeGearResources.bake();if(mesh==null)return;var publication=tile.visual();double phase=publication.inert()?1:NativeGearVisualClock.pose(tile);emit(tile,phase,(name,transform,cache)->mesh.draw(name,transform,cache,stack.last(),buffers.getBuffer(RenderType.cutout()),light,overlay));NativeGearPayloadRenderer.draw(tile,phase,partial,stack,buffers,light,overlay);}
     /** The Vehicle owns the render transform and the public pose of this detached visual tile. */
-    public static void renderCarried(NativeGearEntity tile,int packedPose,PoseStack stack,MultiBufferSource buffers,int light,int overlay) {
+    public static void renderCarried(NativeGearEntity tile,int packedPose,Level level,BlockPos context,float partial,PoseStack stack,MultiBufferSource buffers,int light,int overlay) {
         if (!tile.controller() || tile.inert() || tile.getLevel()!=null) return;
         var mesh = NativeGearResources.bake();
         if (mesh==null) return;
         if (packedPose>=0) tile.carriedPose((packedPose&65535)/65535D,(packedPose&(1<<16))!=0,(packedPose&(1<<17))!=0,false,false);
         var buffer = buffers.getBuffer(RenderType.cutout());
-        emit(tile,NativeGearVisualClock.pose(tile),(name,transform,cache)->mesh.draw(name,transform,cache,stack.last(),buffer,light,overlay));
+        double phase = NativeGearVisualClock.pose(tile);
+        emit(tile,phase,(name,transform,cache)->mesh.draw(name,transform,cache,stack.last(),buffer,light,overlay));
+        NativeGearPayloadRenderer.draw(tile,level,context,phase,partial,stack,buffers,light,overlay);
     }
 
     public interface Draw {void part(String name,NativeGearAffine transform,boolean cache);}

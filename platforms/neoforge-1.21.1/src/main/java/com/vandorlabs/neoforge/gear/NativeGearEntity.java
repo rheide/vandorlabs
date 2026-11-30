@@ -80,6 +80,15 @@ public class NativeGearEntity extends BlockEntity implements NativeChannelMember
     static java.util.function.BiConsumer<NativeGearEntity,ClientboundBlockEntityDataPacket> packetProbe;
     private NativeGearPayload sentPayload;private UUID sentHeader;private CompoundTag sentDescriptor;
     public NativeGearPayloadView payloadView(){return payloadView;}
+
+    /** A vehicle supplies only the public projection to its detached client-side Arm. */
+    public void loadCarriedView(CompoundTag appearance, HolderLookup.Provider registries) {
+        if (level != null || !controller()) throw new IllegalStateException("Expected detached Arm controller");
+        if (appearance.contains("CarriedArmView")) {
+            payloadView = NativeGearPayloadView.read(appearance.getCompound("CarriedArmView"), registries);
+            if (payloadView.materialized()) throw new IllegalArgumentException("Expected captured Arm view");
+        }
+    }
     private void refreshView(HolderLookup.Provider registries){payloadView=payload==null||payload.materialized()?null:payload.view(worldPosition,registries);}
     public NativeGearPayload payload(){return payload;}
     public boolean ownsCaptured(){return storedSections!=null||payload!=null&&!payload.materialized()||inert&&(retained.contains("NativeGearPayload")||retained.contains("ArmPayload")||retained.contains("ArmStoredSections")||retained.contains("NativeGearStoredSections"));}

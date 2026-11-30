@@ -29,6 +29,7 @@ final class NativeVehicleArms {
         "GearTargetDeployed", ArmResource.SAVED, ArmResource.SAVED_OUT);
     private final List<Arm> arms;
     private final Map<BlockPos, Arm> roots;
+    private final Set<BlockPos> payloadRoots;
     private final Map<BlockPos, NativeRawCell> hull;
     private int revision, collisionRevision = -1;
     private List<AABB> collision = List.of();
@@ -54,6 +55,9 @@ final class NativeVehicleArms {
         var owners = new HashMap<BlockPos, Arm>();
         for (var arm : arms) owners.put(arm.cell.pos, arm);
         roots = Map.copyOf(owners);
+        var payloads = new HashSet<BlockPos>();
+        for (var arm : arms) if (arm.gear.payloadView() != null) payloads.add(arm.cell.pos);
+        payloadRoots = Set.copyOf(payloads);
     }
 
     static boolean block(BlockState state) {
@@ -179,6 +183,13 @@ final class NativeVehicleArms {
         }
         return collision;
     }
+    Set<BlockPos> payloadRoots() { return payloadRoots; }
+
+    NativeGearEntity gearAt(BlockPos root) {
+        var arm = roots.get(root);
+        return arm == null ? null : arm.gear;
+    }
+
     int revision() { return revision; }
     List<Arm> arms() { return arms; }
 

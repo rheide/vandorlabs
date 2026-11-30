@@ -8,6 +8,7 @@ import com.vandorlabs.neoforge.apu.NativeApuState;
 import com.vandorlabs.neoforge.rack.NativeRackBlock;
 import com.vandorlabs.gear.core.ArmResource;
 import com.vandorlabs.neoforge.gear.NativeGearResourceTransfer;
+import com.vandorlabs.neoforge.gear.NativeGearEntity;
 import com.vandorlabs.neoforge.builders.*;
 import com.vandorlabs.neoforge.ports.*;
 import com.vandorlabs.neoforge.redstone.NativeRedstoneChannels;
@@ -307,6 +308,8 @@ final class NativeVehicleResources {
     }
 
     boolean armsReadyToPark() { return arms.readyToPark(); }
+    java.util.Set<BlockPos> armPayloadRoots() { return arms.payloadRoots(); }
+    NativeGearEntity armAt(BlockPos root) { return arms.gearAt(root); }
     int armRevision() { return arms.revision(); }
     CompoundTag armPoses() { return arms.poses(); }
     List<net.minecraft.world.phys.AABB> armCollision() { return arms.collision(); }

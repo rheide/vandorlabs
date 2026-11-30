@@ -12,6 +12,9 @@ import com.vandorlabs.neoforge.builders.NativeDriveDesign;
 import com.vandorlabs.neoforge.builders.NativeBuilderCoreBlock;
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
 import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
+import com.vandorlabs.neoforge.gear.NativeGearBlock;
+import com.vandorlabs.neoforge.gear.NativeGearEntity;
+import com.vandorlabs.neoforge.gear.NativeGearPayloadTrace;
 import com.vandorlabs.neoforge.seating.NativeCarriedSeat;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
 import com.vandorlabs.persistence.ChairSettings;
@@ -118,6 +121,23 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         return (meterSurface(pos,slot)&NativeVehicleMeters.COCKPIT_VISIBLE)!=0;
     }
     private NativeVehicleVisual visual;
+    private Map<BlockPos, NativeGearEntity> visualArms = Map.of();
+
+    private Set<BlockPos> visualPayloadRoots = Set.of();
+    Set<BlockPos> armPayloadRoots() { return resources == null ? visualPayloadRoots : resources.armPayloadRoots(); }
+
+    public NativeGearEntity visualArm(BlockPos root) { return visualArms.get(root); }
+
+    NativeVehicleHull.TargetHit closerArmPayload(BlockPos root, Vec3 start, Vec3 end, NativeVehicleHull.TargetHit previous) {
+        var arm = resources == null ? visualArms.get(root) : resources.armAt(root);
+        if (arm == null || arm.payloadView() == null) return previous;
+        int packed = armPose(root);
+        double phase = packed < 0 ? arm.progress() : (packed & 65535) / 65535.0;
+        var hit = NativeGearPayloadTrace.trace(arm, start.add(.5, 0, .5), end.add(.5, 0, .5), phase);
+        return hit != null && hit.distanceSquared() < previous.distance()
+                ? new NativeVehicleHull.TargetHit(root, hit.distanceSquared()) : previous;
+    }
+
     private List<NativeVehicleStatus.Panel> status = List.of();
     private Set<BlockPos> clientApuCells = Set.of();
     private final Map<Integer, Integer> clientApuFlags = new HashMap<>();
@@ -1392,8 +1412,19 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             var customCollision=new HashMap<BlockPos,List<AABB>>();
             var glassPanels=new HashMap<BlockPos,NativeGlassDisplay.Panel>();
             var seatSettings = new HashMap<BlockPos, CompoundTag>();
+            var arms = new HashMap<BlockPos, NativeGearEntity>();
+            var payloads = new HashSet<BlockPos>();
             for (var cell : appearance.cells()) {
                 states.put(cell.pos(), cell.state());
+                if (cell.state().getBlock() instanceof NativeGearBlock block) {
+                    var data = cell.appearance();
+                    if (data.getBoolean("GearController") && block.newBlockEntity(cell.pos(),cell.state()) instanceof NativeGearEntity arm) {
+                        arm.loadWithComponents(data, buffer.registryAccess());
+                        arm.loadCarriedView(data, buffer.registryAccess());
+                        arms.put(cell.pos(), arm);
+                        if (arm.payloadView() != null) payloads.add(cell.pos());
+                    }
+                }
                 if (NativeCarriedSeat.root(cell.state())) seatSettings.put(cell.pos(), cell.appearance());
                 if(NativeGlassDisplay.block(cell.state()))addGlass(cell.pos(),cell.state(),cell.appearance(),customCollision,glassPanels);
                 var block = cell.state().getBlock();
@@ -1414,12 +1445,16 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             for (var cell : appearance.cells()) panels.addAll(NativeVehicleStatus.panels(cell.pos(), cell.state(), cell.appearance()));
             status = List.copyOf(panels);
             glassStatus=Map.copyOf(glassPanels);
+            visualArms = Map.copyOf(arms);
+            visualPayloadRoots = Set.copyOf(payloads);
             visual = appearance;
             meters = NativeVehicleMeters.client(appearance);
             meters.receive(entityData.get(METER_LEVELS));
             setBoundingBox(makeBoundingBox());
         } catch (RuntimeException invalidAppearance) {
             hull = null;
+            visualArms = Map.of();
+            visualPayloadRoots = Set.of();
             visual = null;
         }
     }

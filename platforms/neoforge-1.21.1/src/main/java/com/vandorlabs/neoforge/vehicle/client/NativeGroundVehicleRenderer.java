@@ -99,10 +99,9 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
         int bytes = 256 + visual.cells().size() * 96;
         int quadBytes = 0;
         for (var cell : visual.cells()) {
-            if (cell.state().getBlock() instanceof NativeGearBlock block) {
-                if (cell.appearance().getBoolean("GearController")
-                    && block.newBlockEntity(cell.pos(), cell.state()) instanceof NativeGearEntity arm) {
-                    arm.loadWithComponents(cell.appearance(), craft.level().registryAccess());
+            if (cell.state().getBlock() instanceof NativeGearBlock) {
+                var arm = craft.visualArm(cell.pos());
+                if (arm != null) {
                     cells.add(new Cell(cell.pos(), null, arm, null));
                     bytes += 1024;
                 }
@@ -187,7 +186,7 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
                         continue;
                     }
                     if (cell.arm != null) {
-                        NativeGearRenderer.renderCarried(cell.arm, craft.armPose(cell.pos), poses, buffers, cellLight, OverlayTexture.NO_OVERLAY);
+                        NativeGearRenderer.renderCarried(cell.arm, craft.armPose(cell.pos), world, at, partial, poses, buffers, cellLight, OverlayTexture.NO_OVERLAY);
                         continue;
                     }
                     if (palette.state().getBlock() instanceof NativeSideWheel
