@@ -68,48 +68,37 @@ public final class NativeCanopyScreen extends AbstractContainerScreen<NativeCano
     private boolean resizable(){return CanopySettingsData.supports(menu.tile.kind());}
     private boolean opening(){return menu.tile.kind().equals("canopy")||menu.tile.kind().equals("long_canopy");}
     @Override protected void init(){super.init();panel=new ProgrammableDialogLayout(width,height);imageWidth=panel.width;imageHeight=panel.height;leftPos=panel.left;topPos=panel.top;rebuild(true);}
-    private void option(int id,int x,int y,int w,String label,boolean enabled){Button button=(id==90||id==91||id==93)?new com.vandorlabs.neoforge.client.NativeDialogTabButton(x,y,w,20,Component.literal(label),ignored->action(id,1)):com.vandorlabs.neoforge.client.NativeDialogButton.builder(Component.literal(label),ignored->action(id,1)).bounds(x,y,w,20).build();button.active=enabled;buttons.put(id,button);addRenderableWidget(button);}
-    private void control(int id,int y,String label){option(id,panel.controlsX,panel.top+y,154,label,true);}
-    private void tab(int id,int index,int count,String label,boolean enabled){
-        int width=(panel.width-24)/count;
-        option(id,panel.left+12+index*width,panel.top+28,width-2,label,enabled);
-    }
+    private com.vandorlabs.ui.DialogControl channelLabel;
     private void rebuild(boolean center){
-        String text=channels==null?draft.data().channels.toString():channels.getValue();ready=false;clearWidgets();buttons.clear();
-        boolean redstone=resizable()||opening();
-        int tabs=1+(panelTabs()?1:0)+(redstone?1:0);
-        tab(90,0,tabs,panelTabs()?"Main":"Canopy",page!=0);
-        if(panelTabs())tab(93,1,tabs,"Side",!side());
-        if(redstone)tab(91,tabs-1,tabs,"Redstone",page!=1);
-        var d=draft.data();int y=54;
-        if(page==0){
-            if(resizable()){
-                addRenderableWidget(new NativeIntegerSlider(panel.controlsX,panel.top+y,154,20,0,80,d.depth,n->Component.literal("Depth: "+n+" px"),n->slider("CanopyDepth",n)));y+=22;
-                addRenderableWidget(new NativeIntegerSlider(panel.controlsX,panel.top+y,154,20,10,100,d.scale,n->Component.literal("Inner size: "+n+"%"),n->slider("CanopyScale",n)));y+=22;
+        String text=channels==null?draft.data().channels.toString():channels.getValue();
+        ready=false;clearWidgets();buttons.clear();channels=null;channelLabel=null;
+        var data=draft.data();
+        var resolved=com.vandorlabs.ui.CanopyDialog.page(panel,page,data,panelTabs(),resizable(),opening(),text);
+        for(var c:resolved.controls()){
+            switch(c.kind){
+                case PICKER -> {
+                    var picker=picker();picker.select(selected(side()),false);
+                    picker.layout(c.x,c.y,c.width,c.height/ProgrammableDialogLayout.ROW_HEIGHT,center);
+                    addRenderableWidget(picker.searchField());
+                }
+                case SLIDER -> {
+                    boolean depth=c.id==0;
+                    addRenderableWidget(new NativeIntegerSlider(c.x,c.y,c.width,c.height,depth?0:10,depth?80:100,depth?data.depth:data.scale,
+                            n->Component.literal(depth?"Depth: "+n+" px":"Inner size: "+n+"%"),n->slider(depth?"CanopyDepth":"CanopyScale",n)).sourceForge());
+                }
+                case FIELD -> {
+                    channels=addRenderableWidget(NativeDialogWidgets.field(c,font,ChannelList.MAX_TEXT_LENGTH));
+                    channels.setResponder(value->{channels.setTextColor(ChannelList.parse(value)==null?0xff8888:0xffffff);apply();});
+                }
+                case LABEL -> channelLabel=c;
+                default -> {
+                    Button.OnPress press=b->action(c.id,1);
+                    Button button=c.id==7?new NativeActivationButton(c.x,c.y,c.width,c.height,Component.literal(c.label),press):NativeDialogWidgets.button(c,press);
+                    buttons.put(c.id,button);addRenderableWidget(button);
+                }
             }
-            control(2,y,"Tint: "+GlassTextures.tintLabel(d.tint));y+=22;
-            control(12,y,"Texture: "+com.vandorlabs.render.TextureLayoutMode.label(d.textureLayout()));y+=22;
-            if(opening()){
-                control(3,y,"Opening: "+(d.motion==0?"Sliding":"Rear hinge"));y+=22;
-                if(d.motion==0){control(11,y,"Slide: "+(d.slideForward?"Forward":"Backward"));y+=22;}
-                control(4,y,"Front: "+new String[]{"Flat","Angled","Long Angled","Extra Long Angled"}[d.angle]);
-            }else if(resizable()){
-                control(5,y,"Openable: "+(d.openable?"On":"Off"));y+=22;
-                control(6,y,"Hinge: "+new String[]{"Left","Right","Top","Bottom"}[d.hinge]);
-            }
         }
-        if(side()){
-            control(2,y,"Tint: "+GlassTextures.tintLabel(d.tint(true)));y+=22;
-            control(12,y,"Texture: "+com.vandorlabs.render.TextureLayoutMode.label(d.textureLayout(true)));
-        }
-        if(materials()){
-            var picker=picker();
-            picker.select(selected(side()),false);picker.layout(panel.listX,panel.top+54,panel.listWidth,Math.max(2,(panel.height-88)/22),center);addRenderableWidget(picker.searchField());channels=null;
-        }else{
-            channels=new EditBox(font,panel.left+12,panel.top+68,panel.width-24,18,Component.literal("Receive channels"));channels.setMaxLength(ChannelList.MAX_TEXT_LENGTH);channels.setValue(text);channels.setResponder(ignored->{channels.setTextColor(ChannelList.parse(channels.getValue())==null?0xFF8888:0xFFFFFF);apply();});addRenderableWidget(channels);
-            option(7,panel.left+12,panel.top+96,panel.width-24,"Activation: "+(!d.redstone?"Manual":d.activateOnPower?"Powered":"Unpowered"),true);
-        }
-        option(8,panel.left+panel.width-166,panel.doneY,154,Component.translatable("gui.done").getString(),true);ready=true;
+        ready=true;
     }
     private void slider(String key,int value){var next=tag(draft);if(next.getInt(key)==value)return;next.putInt(key,value);draft=NativeCanopySettings.read(next);sliderDirty=true;}
     public boolean apply(){
@@ -156,7 +145,7 @@ public final class NativeCanopyScreen extends AbstractContainerScreen<NativeCano
     @Override public boolean keyPressed(int key,int scan,int modifiers){return materials()&&picker().keyPressed(key,scan,modifiers)||super.keyPressed(key,scan,modifiers);}
     @Override public void onClose(){apply();super.onClose();}
     @Override public void renderBackground(GuiGraphics graphics,int x,int y,float partial){graphics.fillGradient(0,0,width,height,0xC0101010,0xD0101010);renderBg(graphics,partial,x,y);}
-    @Override protected void renderBg(GuiGraphics graphics,float partial,int x,int y){if(panel==null)return;com.vandorlabs.neoforge.client.NativeDialogVisuals.panel(graphics,font,title,panel.left,panel.top,panel.width,panel.height,com.vandorlabs.ui.DialogStyle.CANOPY);if(materials())picker().render(graphics,x,y);else graphics.drawString(font,"Receive channels",panel.left+12,panel.top+54,0xFFFFFF,false);if(!error.isEmpty()){if(panel.height<300)graphics.drawString(font,font.plainSubstrByWidth(error,panel.width-24),panel.left+12,panel.top+18,0xFFFFAA88,false);else graphics.drawWordWrap(font,Component.literal(error),panel.controlsX,panel.doneY-34,154,0xFFFFAA88);}}
+    @Override protected void renderBg(GuiGraphics graphics,float partial,int x,int y){if(panel==null)return;com.vandorlabs.neoforge.client.NativeDialogVisuals.panel(graphics,font,title,panel.left,panel.top,panel.width,panel.height,com.vandorlabs.ui.DialogStyle.CANOPY);if(materials())picker().render(graphics,x,y);else if(channelLabel!=null)graphics.drawString(font,channelLabel.label,channelLabel.x,channelLabel.y,0xFFFFFF,false);if(!error.isEmpty()){if(panel.height<300)graphics.drawString(font,font.plainSubstrByWidth(error,panel.width-24),panel.left+12,panel.top+18,0xFFFFAA88,false);else graphics.drawWordWrap(font,Component.literal(error),panel.controlsX,panel.doneY-34,154,0xFFFFAA88);}}
     @Override protected void renderLabels(GuiGraphics graphics,int x,int y){}
     @Override public boolean isPauseScreen(){return false;}
 }

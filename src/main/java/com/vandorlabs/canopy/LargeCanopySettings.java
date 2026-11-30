@@ -29,6 +29,11 @@ public final class LargeCanopySettings {
     public void sideFinish(int material,int shade,int tint,int layout){
         separateSide=true;sideMaterial=material;sideShade=shade;sideTint=tint;sideLayout=layout;
     }
+    public com.vandorlabs.persistence.CanopySettingsData snapshot(){
+        return new com.vandorlabs.persistence.CanopySettingsData(depth,scale,shade,tint,mount,motion,hinge,angle,material,
+                openable,redstone,slideForward,tileMaterial,activateOnPower,textureLayout(),channels,
+                separateSide?new com.vandorlabs.persistence.CanopySettingsData.SideFinish(sideMaterial,sideShade,sideTint,sideLayout):null);
+    }
     public boolean hasDisplay(){
         return VehicleInstrument.includes(material)||separateSide&&VehicleInstrument.includes(sideMaterial);
     }

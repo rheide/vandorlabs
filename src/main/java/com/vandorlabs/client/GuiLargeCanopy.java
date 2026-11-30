@@ -30,47 +30,36 @@ public final class GuiLargeCanopy extends GuiMaterialPicker {
     @Override public void initGui(){
         String text=channels==null?draft.channels.toString():channels.getText();
         ProgrammableDialogLayout layout=new ProgrammableDialogLayout(width,height);xSize=layout.width;ySize=layout.height;super.initGui();buttonList.clear();ready=false;
-        int leftWidth=layout.controlsX-guiLeft-31;
-        if(materials()){
-            textures=HousingTextureList.forCanopy(guiLeft+12,guiTop+54,leftWidth,side()?draft.shade(true):shade,draft.material(side()))
-                    .visibleRows(Math.max(2,(ySize-88)/HousingTextureList.ROW_HEIGHT)).custom(this::choose);
-            if(panelTabs())textures.vehicle(this::choose);
-            textures.keepView(side()?sideView:mainView);
-            if(side())sideView=textures;else mainView=textures;
+        draft.depth=depth;draft.scale=scale;draft.tint=tint;
+        com.vandorlabs.ui.DialogPage resolved=com.vandorlabs.ui.CanopyDialog.page(layout.shared(),page,draft.snapshot(),
+                panelTabs(),tile.resizable(),tile.block().opening(),text);
+        channels=null;
+        for(com.vandorlabs.ui.DialogControl c:resolved.controls()){
+            switch(c.kind){
+                case PICKER:
+                    textures=HousingTextureList.forCanopy(c.x,c.y,c.width,side()?draft.shade(true):shade,draft.material(side()))
+                            .visibleRows(c.height/HousingTextureList.ROW_HEIGHT).custom(this::choose);
+                    if(panelTabs())textures.vehicle(this::choose);
+                    textures.keepView(side()?sideView:mainView);
+                    if(side())sideView=textures;else mainView=textures;
+                    break;
+                case SLIDER:
+                    boolean depthSlider=c.id==0;
+                    buttonList.add(new GuiSlider(c.id,c.x,c.y,c.width,c.height,depthSlider?"Depth: ":"Inner size: ",
+                            depthSlider?" px":"%",depthSlider?0:10,depthSlider?80:100,depthSlider?depth:scale,false,true,
+                            slider->sliderChanged(c.id,slider)));
+                    break;
+                case FIELD:
+                    channels=ForgeDialogWidgets.field(c,fontRenderer,com.vandorlabs.redstone.ChannelList.MAX_TEXT_LENGTH);
+                    ChannelFields.configure(channels);break;
+                case LABEL:channelLabelX=c.x;channelLabelY=c.y;break;
+                default:
+                    GuiButton button=ForgeDialogWidgets.button(c);
+                    if(c.id==7)button=RedstoneActivationButton.from(button,!draft.redstone?0:draft.activateOnPower?1:2);
+                    buttonList.add(button);
+            }
         }
-        boolean redstoneControls=tile.resizable()||tile.block().opening();
-        int tabs=1+(panelTabs()?1:0)+(redstoneControls?1:0);
-        buttonList.add(layout.fullTab(90,0,tabs,panelTabs()?"Main":"Canopy"));
-        if(panelTabs())buttonList.add(layout.fullTab(93,1,tabs,"Side"));
-        if(redstoneControls)buttonList.add(layout.fullTab(91,tabs-1,tabs,"Redstone"));
-        for(GuiButton button:buttonList)if(button.id==(side()?93:90+page))button.enabled=false;
-        int y=54;
-        if(page==0){
-        if(tile.resizable()){
-            buttonList.add(new GuiSlider(0,layout.controlsX,guiTop+y,154,20,"Depth: "," px",0,80,depth,false,true,slider->sliderChanged(0,slider)));y+=22;
-            buttonList.add(new GuiSlider(1,layout.controlsX,guiTop+y,154,20,"Inner size: ","%",10,100,scale,false,true,slider->sliderChanged(1,slider)));y+=22;
-        }
-        buttonList.add(layout.control(2,y,"Tint: "+GlassTextures.tintLabel(tint)));y+=22;
-        buttonList.add(layout.control(12,y,"Texture: "+com.vandorlabs.render.TextureLayoutMode.label(draft.textureLayout())));y+=22;
-        if(tile.block().opening()){
-            buttonList.add(layout.control(3,y,"Opening: "+(draft.motion==0?"Sliding":"Rear hinge")));y+=22;
-            if(draft.motion==0){buttonList.add(layout.control(11,y,"Slide: "+(draft.slideForward?"Forward":"Backward")));y+=22;}
-            buttonList.add(layout.control(4,y,"Front: "+new String[]{"Flat","Angled","Long Angled","Extra Long Angled"}[draft.angle]));y+=22;
-        }else if(tile.resizable()){
-            buttonList.add(layout.control(5,y,"Openable: "+(draft.openable?"On":"Off")));y+=22;
-            buttonList.add(layout.control(6,y,"Hinge: "+new String[]{"Left","Right","Top","Bottom"}[draft.hinge]));y+=22;
-        }
-        }
-        if(side()){
-            buttonList.add(layout.control(2,y,"Tint: "+GlassTextures.tintLabel(draft.tint(true))));y+=22;
-            buttonList.add(layout.control(12,y,"Texture: "+com.vandorlabs.render.TextureLayoutMode.label(draft.textureLayout(true))));
-        }
-        if(page==1 && (tile.resizable() || tile.block().opening())){
-            buttonList.add(new RedstoneActivationButton(7,guiLeft+12,guiTop+96,xSize-24,!draft.redstone?0:draft.activateOnPower?1:2));y+=22;
-            channelLabelX=guiLeft+12;channelLabelY=guiTop+54;channels=new GuiTextField(10,fontRenderer,guiLeft+12,guiTop+68,xSize-24,18);ChannelFields.configure(channels);channels.setText(text);
-
-        }else channels=null;
-        buttonList.add(layout.done(8));ready=true;
+        ready=true;
     }
     void choose(int choice){
         if(panelTabs())draft.separateSide();
