@@ -1,11 +1,13 @@
 package com.vandorlabs.vehicle;
 
 import com.vandorlabs.blocks.BlockAnimatedScreenSelector;
+import com.vandorlabs.blocks.BlockAPU;
 import com.vandorlabs.blocks.BlockWheel;
 import com.vandorlabs.blocks.ModBlocks;
 import com.vandorlabs.drives.MaxwellRuntimeChecks;
 import com.vandorlabs.tiles.DeferredTileLoad;
 import com.vandorlabs.tiles.TileEntityConstructor;
+import com.vandorlabs.tiles.TileEntityAPU;
 import com.vandorlabs.tiles.TileEntityHexTank;
 import com.vandorlabs.tiles.TileEntityVehicleController;
 import net.minecraft.block.Block;
@@ -13,8 +15,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
@@ -36,6 +40,8 @@ import java.lang.invoke.MethodType;
 @SideOnly(Side.CLIENT)
 public final class VehicleDuctFuelLiveChecks {
     private static final BlockPos ROOT=new BlockPos(229,122,149),CONTROL=ROOT.east();
+    private static final BlockPos[] APU_TANKS={ROOT.add(3,0,3),ROOT.add(3,0,6),ROOT.add(3,0,9),ROOT.add(3,0,1)};
+    private static final int APU_TANK_SAMPLE=1200;
     private static Future<Boolean> pending;
     private static int stage,ticks,round;
     private static BlockPos engine,tank,origin,blocked;
@@ -103,6 +109,7 @@ public final class VehicleDuctFuelLiveChecks {
             world.setBlockState(ducts[1].up(),Blocks.REDSTONE_BLOCK.getDefaultState(),3);
             totalFuel=8000;
             require(((TileEntityHexTank)world.getTileEntity(tank)).fill(new FluidStack(fuel(),totalFuel),true)==totalFuel,"filled the carried Hex Tank with fuel");
+            placeApuRoutes(world,actor,fuelTank,fluiduct,servo);
             DeferredTileLoad.flush(world);
             next();return false;
         }
@@ -138,13 +145,30 @@ public final class VehicleDuctFuelLiveChecks {
             int carried=0;
             for(VehicleStructure.Cell cell:craft.structure.cells){
                 TileEntity tile=craft.view.getTileEntity(cell.pos);
-                if(tile instanceof TileEntityHexTank)carried+=((TileEntityHexTank)tile).tank.getFluidAmount();
+                if(tile instanceof TileEntityHexTank&&cell.pos.equals(tank.subtract(origin)))carried+=((TileEntityHexTank)tile).tank.getFluidAmount();
                 if(tile instanceof TileEntityConstructor&&((TileEntityConstructor)tile).maxwell())carried+=((TileEntityConstructor)tile).maxwellFuel();
             }
             require(carried>0&&carried<=totalFuel,"round "+round+" carried fuel stays bounded by the loaded amount: "+carried);
+            if(round==0)for(BlockPos at:APU_TANKS)
+                require(apuTank(at).fill(new FluidStack(fuel(),APU_TANK_SAMPLE),true)==APU_TANK_SAMPLE,"fill carried APU supply tank");
             next();return false;
         }
         if(stage==3){
+            if(round==0){
+                TileEntityAPU active=apu(APU_TANKS[0]);
+                active.supply(40,false);
+                if(ticks==30){
+                    require(active.running()&&active.fuel()>0&&apuTank(APU_TANKS[0]).tank.getFluidAmount()<APU_TANK_SAMPLE,
+                        "powered Resonant Servo transfers Refined Fuel into a carried APU under RF demand");
+                    require(active.energy()>0&&active.fuel()+apuTank(APU_TANKS[0]).tank.getFluidAmount()<=APU_TANK_SAMPLE,
+                        "the APU generates RF and fuel is conserved");
+                    for(int i=1;i<APU_TANKS.length;i++)
+                        require(apu(APU_TANKS[i]).fuel()==0&&apuTank(APU_TANKS[i]).tank.getFluidAmount()==APU_TANK_SAMPLE,
+                            "disabled, rejecting or fitted filter leaves its Tank and APU untouched, route "+i);
+                    System.out.println("[vandorlabs] vehicle-duct-fuel APU demand PASS fuel="+active.fuel()+" rf="+active.energy()
+                        +" source="+apuTank(APU_TANKS[0]).tank.getFluidAmount()+" disabled/rejecting/filter inventory unchanged");
+                }
+            }
             if(ticks<30||!craft.onGround||!craft.stopped()||visualVehicle!=craft.getEntityId())return false;
             if(round==1){
                 NBTTagCompound saved=craft.writeToNBT(new NBTTagCompound());
@@ -169,6 +193,47 @@ public final class VehicleDuctFuelLiveChecks {
             return true;
         }
         return false;
+    }
+
+    private static TileEntityHexTank apuTank(BlockPos at){return (TileEntityHexTank)craft.view.getTileEntity(at.subtract(origin));}
+    private static TileEntityAPU apu(BlockPos tank){return (TileEntityAPU)craft.view.getTileEntity(tank.east(2).subtract(origin));}
+
+    private static void placeApuRoutes(WorldServer world,EntityPlayerMP actor,Block tank,Block duct,net.minecraft.item.Item servo){
+        Block apu=Block.getBlockFromName("vandorlabs:apu");
+        for(int i=0;i<APU_TANKS.length;i++){
+            BlockPos supply=APU_TANKS[i],pipe=supply.east(),receiver=pipe.east();
+            world.setBlockState(supply,tank.getDefaultState().withProperty(BlockAnimatedScreenSelector.FACING,EnumFacing.EAST),3);
+            world.setBlockState(pipe,duct.getStateFromMeta(0),3);
+            world.setBlockState(receiver,apu.getDefaultState().withProperty(BlockAPU.FACING,EnumFacing.NORTH),3);
+            actor.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND,new ItemStack(servo,1,4));
+            require(servo.onItemUse(actor,world,supply,net.minecraft.util.EnumHand.MAIN_HAND,EnumFacing.EAST,.5F,.5F,.5F)
+                ==net.minecraft.util.EnumActionResult.SUCCESS,"fit real Resonant Servo for APU route "+i);
+            configureServo(world.getTileEntity(pipe),i==1,i==2,i==3);
+        }
+        actor.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND,ItemStack.EMPTY);
+    }
+
+    private static void configureServo(TileEntity pipe,boolean requireSignal,boolean rejectAll,boolean occupiedFilter){
+        try{
+            ClassLoader loader=pipe.getClass().getClassLoader();
+            Class<?> tile=loader.loadClass("cofh.thermaldynamics.duct.tiles.TileGrid");
+            Class<?> part=loader.loadClass("cofh.thermaldynamics.duct.Attachment");
+            MethodHandles.Lookup lookup=MethodHandles.publicLookup();
+            Object servo=lookup.findVirtual(tile,"getAttachment",MethodType.methodType(part,int.class)).invoke(pipe,EnumFacing.WEST.getIndex());
+            NBTTagCompound saved=new NBTTagCompound();
+            MethodType nbt=MethodType.methodType(void.class,NBTTagCompound.class);
+            lookup.findVirtual(part,"writeToNBT",nbt).invoke(servo,saved);
+            saved.setByte("rsMode",(byte)(requireSignal?2:0));
+            if(rejectAll)saved.setByte("Flags",(byte)(saved.getByte("Flags")&~1));
+            if(occupiedFilter){
+                NBTTagCompound item=new ItemStack(Items.WATER_BUCKET).writeToNBT(new NBTTagCompound());
+                item.setInteger("Slot",0);
+                NBTTagList inventory=new NBTTagList();
+                inventory.appendTag(item);
+                saved.setTag("Inventory",inventory);
+            }
+            lookup.findVirtual(part,"readFromNBT",nbt).invoke(servo,saved);
+        }catch(Throwable failed){throw new IllegalStateException("Cannot configure native test Servo",failed);}
     }
 
     private static void sampleVisuals(Minecraft client){
