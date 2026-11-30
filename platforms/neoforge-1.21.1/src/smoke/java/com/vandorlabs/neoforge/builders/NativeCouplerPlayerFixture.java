@@ -65,7 +65,7 @@ final class NativeCouplerPlayerFixture {
             case 2 -> {
                 var square = owner(player, SQUARE);
                 need(player.containerMenu == player.inventoryMenu && square.engaged()
-                        && square.getRedstoneChannels().equals(BANK) && !square.inverted(),
+                        && square.getRedstoneChannels().equals(BANK) && !square.inverted() && square.articulated(),
                         "ordinary dialog committed channels, two polarity cycles and real Engage button");
                 equip(player, new ItemStack(VandorLabsBootstrap.CONFIGURIZER.get()), SQUARE, false);
             }

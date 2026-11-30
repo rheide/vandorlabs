@@ -71,6 +71,9 @@ public final class NativeCouplerPlayerChecks {
                 field.setValue(NativeCouplerPlayerFixture.BANK.toString());
                 click(dialog, "Lock when signal is on", 0);
                 click(dialog, "Lock when signal is off", 1);
+                click(dialog, "Joint: Rigid", 0);
+                click(dialog, "Joint: Articulated", 1);
+                click(dialog, "Joint: Rigid", 0);
                 click(dialog, "Engage Coupler", 0);
                 advance();
             }
@@ -85,7 +88,7 @@ public final class NativeCouplerPlayerChecks {
             case 8 -> {
                 if (dialog == null) return;
                 var owner = dialog.getMenu().owner;
-                need(owner.getBlockPos().equals(square) && owner.engaged()
+                need(owner.getBlockPos().equals(square) && owner.engaged() && owner.articulated()
                         && owner.getRedstoneChannels().equals(NativeCouplerPlayerFixture.BANK),
                         "Configurizer opens the same engaged owner and displays the committed settings");
                 capture = "native-coupler-menu";

@@ -22,11 +22,12 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class NativeCouplerEntity extends BlockEntity implements NativeChannelMember {
     private static final String CHANNELS = "RedstoneChannels";
     private static final String INVERTED = "CouplerInverted";
+    public static final String ARTICULATION = "CouplerArticulation";
     private static final String OVERRIDE = "CouplerManualOverride";
     private static final String MANUAL = "CouplerManualRequested";
     private final CouplerInput input = new CouplerInput();
     private ChannelList channels = ChannelList.EMPTY;
-    private boolean inverted, received, inert, inputReady;
+    private boolean inverted, articulated, received, inert, inputReady;
     private CompoundTag retained = new CompoundTag();
 
     NativeCouplerEntity(BlockPos pos, BlockState state) {
@@ -35,6 +36,7 @@ public final class NativeCouplerEntity extends BlockEntity implements NativeChan
 
     public boolean inert() { return inert; }
     public boolean inverted() { return inverted; }
+    public boolean articulated() { return articulated; }
     public boolean engaged() { return !inert && getBlockState().getValue(NativeCouplerBlock.LOCKED); }
     public boolean paired() {
         if (!engaged() || level == null) return false;
@@ -95,9 +97,16 @@ public final class NativeCouplerEntity extends BlockEntity implements NativeChan
             setChanged();
         }
     }
-    boolean configure(ChannelList bank, boolean invert) {
+    boolean configure(ChannelList bank, boolean invert, boolean hinge) {
         if (!inputReady || !available()) return false;
-        if (channels.equals(bank) && inverted == invert) return true;
+        if (channels.equals(bank) && inverted == invert) {
+            if (articulated != hinge) {
+                articulated = hinge;
+                publish();
+            }
+            return true;
+        }
+        articulated = hinge;
         channels = bank;
         inverted = invert;
         input.clearOverride();
@@ -123,13 +132,14 @@ public final class NativeCouplerEntity extends BlockEntity implements NativeChan
         if ((tag.contains(CHANNELS) && !tag.contains(CHANNELS, Tag.TAG_INT_ARRAY))
                 || (tag.contains("RedstoneChannel") && !tag.contains("RedstoneChannel", Tag.TAG_INT)))
             throw new IllegalArgumentException("Coupler channel data");
-        for (var key : List.of(INVERTED, OVERRIDE, MANUAL))
+        for (var key : List.of(INVERTED, ARTICULATION, OVERRIDE, MANUAL))
             if (tag.contains(key) && (!tag.contains(key, Tag.TAG_BYTE) || tag.getByte(key) < 0 || tag.getByte(key) > 1))
                 throw new IllegalArgumentException("Coupler control data");
         var bank = ChannelList.of(tag.getIntArray(CHANNELS));
         if (bank.isEmpty() && tag.contains("RedstoneChannel", Tag.TAG_INT)) bank = ChannelList.of(tag.getInt("RedstoneChannel"));
         channels = bank;
         inverted = tag.getBoolean(INVERTED);
+        articulated = tag.getBoolean(ARTICULATION);
         input.read(tag.getBoolean(OVERRIDE), tag.getBoolean(MANUAL));
     }
 
@@ -143,6 +153,7 @@ public final class NativeCouplerEntity extends BlockEntity implements NativeChan
     private void write(CompoundTag tag) {
         tag.putIntArray(CHANNELS, channels.toArray());
         tag.putBoolean(INVERTED, inverted);
+        if (articulated) tag.putBoolean(ARTICULATION, true); else tag.remove(ARTICULATION);
         tag.putBoolean(OVERRIDE, input.overridden());
         tag.putBoolean(MANUAL, input.manualRequested());
     }
@@ -154,7 +165,7 @@ public final class NativeCouplerEntity extends BlockEntity implements NativeChan
             if (tag.contains("ForgeCaps") && (!tag.contains("ForgeCaps", Tag.TAG_COMPOUND)
                     || !tag.getCompound("ForgeCaps").isEmpty()))
                 throw new IllegalArgumentException("Unsupported legacy Coupler capabilities");
-            if (tag.getBoolean("CouplerArticulation") || tag.contains("CouplerFrameUp")
+            if (tag.contains("CouplerFrameUp")
                     || tag.contains("VehicleArmCouplerAssociation") || tag.getBoolean("VehicleArmCouplerReleased"))
                 throw new IllegalArgumentException("Coupler belongs to an unsupported moving assembly");
             read(tag);
@@ -162,7 +173,7 @@ public final class NativeCouplerEntity extends BlockEntity implements NativeChan
                 super.loadAdditional(tag, registries);
                 guard.requireSuccessful();
             }
-            for (var key : List.of("id", "x", "y", "z", CHANNELS, "RedstoneChannel", INVERTED, OVERRIDE, MANUAL, "ForgeCaps"))
+            for (var key : List.of("id", "x", "y", "z", CHANNELS, "RedstoneChannel", INVERTED, ARTICULATION, OVERRIDE, MANUAL, "ForgeCaps"))
                 retained.remove(key);
             NativePlatformComponents.forgetLoadedFields(retained);
             inert = false;

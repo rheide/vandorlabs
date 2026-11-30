@@ -21,8 +21,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 @EventBusSubscriber(modid = "vandorlabs", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class NativeCouplerScreen extends AbstractContainerScreen<NativeCouplerMenu> {
     private EditBox channels;
-    private Button polarity, latch;
-    private boolean inverted;
+    private Button polarity, joint, latch;
+    private boolean inverted, articulated;
 
     @SubscribeEvent public static void register(RegisterMenuScreensEvent event) {
         event.register(NativeCouplerBindings.MENU, NativeCouplerScreen::new);
@@ -31,8 +31,9 @@ public final class NativeCouplerScreen extends AbstractContainerScreen<NativeCou
     public NativeCouplerScreen(NativeCouplerMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         imageWidth = 260;
-        imageHeight = 171;
+        imageHeight = 195;
         inverted = menu.owner.inverted();
+        articulated = menu.owner.articulated();
     }
 
     @Override protected void init() {
@@ -43,13 +44,21 @@ public final class NativeCouplerScreen extends AbstractContainerScreen<NativeCou
         channels.setValue(menu.owner.getRedstoneChannels().toString());
         polarity = addRenderableWidget(NativeDialogButton.builder(polarity(), ignored -> changePolarity())
                 .bounds(x, topPos + 69, w, 20).build());
+        joint = addRenderableWidget(NativeDialogButton.builder(jointLabel(), ignored -> changeJoint())
+                .bounds(x, topPos + 94, w, 20).build());
         latch = addRenderableWidget(NativeDialogButton.builder(latch(), ignored -> {
             if (send() && minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 0);
-        }).bounds(x, topPos + 94, w, 20).build());
+        }).bounds(x, topPos + 118, w, 20).build());
         addRenderableWidget(NativeDialogButton.builder(Component.translatable("gui.done"), ignored -> onClose())
-                .bounds(x, topPos + 138, w, 20).build());
+                .bounds(x, topPos + 162, w, 20).build());
     }
 
+    private Component jointLabel() { return Component.literal(articulated ? "Joint: Articulated" : "Joint: Rigid"); }
+    private void changeJoint() {
+        articulated = !articulated;
+        if (!send()) articulated = !articulated;
+        joint.setMessage(jointLabel());
+    }
     private Component polarity() { return Component.literal(inverted ? "Lock when signal is off" : "Lock when signal is on"); }
     private Component latch() { return Component.literal(menu.owner.engaged() ? "Release Coupler" : "Engage Coupler"); }
     private void changePolarity() {
@@ -61,7 +70,7 @@ public final class NativeCouplerScreen extends AbstractContainerScreen<NativeCou
         var bank = ChannelList.parse(channels.getValue());
         channels.setTextColor(bank == null ? 0xff7777 : 0xffffff);
         if (bank == null) return false;
-        PacketDistributor.sendToServer(new NativeCouplerBindings.Edit(menu.owner.getBlockPos(), menu.containerId, bank, inverted));
+        PacketDistributor.sendToServer(new NativeCouplerBindings.Edit(menu.owner.getBlockPos(), menu.containerId, bank, inverted, articulated));
         return true;
     }
 
@@ -70,6 +79,10 @@ public final class NativeCouplerScreen extends AbstractContainerScreen<NativeCou
         latch.setMessage(latch());
     }
     @Override public boolean mouseClicked(double x, double y, int button) {
+        if (button == 1 && joint.isMouseOver(x, y)) {
+            changeJoint();
+            return true;
+        }
         if (button == 1 && polarity.isMouseOver(x, y)) {
             changePolarity();
             return true;
@@ -81,7 +94,7 @@ public final class NativeCouplerScreen extends AbstractContainerScreen<NativeCou
         NativeDialogVisuals.panel(graphics, font, title, leftPos, topPos, imageWidth, imageHeight, DialogStyle.LANDING);
         graphics.drawString(font, "Receive channels", leftPos + 12, topPos + 32, 0xb7cadb, false);
         String state = menu.owner.paired() ? "Connected" : menu.owner.engaged() ? "Waiting for an opposing head" : "Released";
-        graphics.drawString(font, state, leftPos + 12, topPos + 123, 0xabcfe8, false);
+        graphics.drawString(font, state, leftPos + 12, topPos + 147, 0xabcfe8, false);
     }
     @Override protected void renderLabels(GuiGraphics graphics, int x, int y) {}
     @Override public boolean isPauseScreen() { return false; }

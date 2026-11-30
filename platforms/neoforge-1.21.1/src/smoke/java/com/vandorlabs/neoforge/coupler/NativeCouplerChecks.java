@@ -59,10 +59,10 @@ public final class NativeCouplerChecks {
             var secondMenu = new NativeCouplerMenu(NativeCouplerBindings.MENU, 77, second);
             var bank = ChannelList.of(182, 204);
             actor.containerMenu = firstMenu;
-            check.accept(!NativeCouplerBindings.apply(actor, new NativeCouplerBindings.Edit(head, 77, bank, true))
+            check.accept(!NativeCouplerBindings.apply(actor, new NativeCouplerBindings.Edit(head, 77, bank, true, false))
                             && !secondMenu.clickMenuButton(actor, 0),
                     "stale menu IDs cannot configure or engage a Coupler");
-            check.accept(NativeCouplerBindings.apply(actor, new NativeCouplerBindings.Edit(head, 76, bank, false)),
+            check.accept(NativeCouplerBindings.apply(actor, new NativeCouplerBindings.Edit(head, 76, bank, false, true)),
                     "open authorized menu applies Coupler settings");
             check.accept(firstMenu.clickMenuButton(actor, 0) && first.engaged() && !first.paired(),
                     "authorized Engage latches exactly one Coupler head");

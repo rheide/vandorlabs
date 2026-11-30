@@ -84,7 +84,7 @@ public final class NativeCouplerBindings {
         return true;
     }
 
-    public record Edit(BlockPos pos, int window, ChannelList bank, boolean inverted) implements CustomPacketPayload {
+    public record Edit(BlockPos pos, int window, ChannelList bank, boolean inverted, boolean articulated) implements CustomPacketPayload {
         private static final Type<Edit> TYPE = new Type<>(id("vehicle_coupler_settings"));
         private static final StreamCodec<RegistryFriendlyByteBuf, Edit> CODEC = new StreamCodec<>() {
             @Override public Edit decode(RegistryFriendlyByteBuf buffer) {
@@ -92,16 +92,16 @@ public final class NativeCouplerBindings {
                     throw new IllegalArgumentException("Coupler edit size");
                 var pos = buffer.readBlockPos();
                 int window = buffer.readInt(), flags = buffer.readUnsignedByte(), count = buffer.readUnsignedByte();
-                if (flags > 1 || count > ChannelList.MAX_CHANNELS || buffer.readableBytes() != 4 * count)
+                if (flags > 3 || count > ChannelList.MAX_CHANNELS || buffer.readableBytes() != 4 * count)
                     throw new IllegalArgumentException("Coupler edit shape");
                 int[] channels = new int[count];
                 for (int i = 0; i < count; i++) channels[i] = buffer.readInt();
-                return new Edit(pos, window, ChannelList.of(channels), flags == 1);
+                return new Edit(pos, window, ChannelList.of(channels), (flags & 1) != 0, (flags & 2) != 0);
             }
             @Override public void encode(RegistryFriendlyByteBuf buffer, Edit edit) {
                 buffer.writeBlockPos(edit.pos);
                 buffer.writeInt(edit.window);
-                buffer.writeBoolean(edit.inverted);
+                buffer.writeByte((edit.inverted ? 1 : 0) | (edit.articulated ? 2 : 0));
                 buffer.writeByte(edit.bank.size());
                 for (int channel : edit.bank.toArray()) buffer.writeInt(channel);
             }
@@ -112,7 +112,7 @@ public final class NativeCouplerBindings {
     static boolean apply(ServerPlayer player, Edit edit) {
         return player.getServer().isSameThread() && player.containerMenu instanceof NativeCouplerMenu menu
                 && menu.containerId == edit.window && menu.owner.getBlockPos().equals(edit.pos) && menu.stillValid(player)
-                && menu.owner.configure(edit.bank, edit.inverted);
+                && menu.owner.configure(edit.bank, edit.inverted, edit.articulated);
     }
 
     @SubscribeEvent public static void network(RegisterPayloadHandlersEvent event) {
