@@ -15,7 +15,7 @@ from test_transmitter import ROOT, command, jdk_home, run
 @retain_artifacts
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--group', choices=('all', 'roundtrip', 'arms', 'glass', 'assembly-recovery', 'parking-recovery'), default='all')
+    parser.add_argument('--group', choices=('all', 'roundtrip', 'arms', 'arm-parking-recovery', 'glass', 'assembly-recovery', 'parking-recovery'), default='all')
     parser.add_argument('--mekanism', type=Path, help='Use this installed Mekanism JAR in the optional tank and Cube cases')
     parser.add_argument('--ethanol-mod', type=Path, help='Use registered Immersive Engineering ethanol from this installed JAR')
     parser.add_argument('--rftools', nargs=3, type=Path, metavar=('POWER', 'BASE', 'MCJTYLIB'),
@@ -69,7 +69,7 @@ def main():
             opts += ' -Dvandorlabs.vehicleRegisteredEthanol=true'
         if arguments.rftools:
             opts += ' -Dvandorlabs.vehicleRftoolsCell=true'
-    groups = {'roundtrip': ('roundtrip',), 'arms': ('arms',), 'glass': ('glass',), 'assembly-recovery': ('crash-assemble', 'read-assemble'),
+    groups = {'roundtrip': ('roundtrip',), 'arms': ('arms', 'read-arms'), 'arm-parking-recovery': ('crash-arm-park', 'read-arm-park'), 'glass': ('glass',), 'assembly-recovery': ('crash-assemble', 'read-assemble'),
               'parking-recovery': ('crash-park', 'read-park')}
     for name, phases in groups.items():
         if arguments.group not in ('all', name):

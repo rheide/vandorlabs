@@ -211,6 +211,24 @@ final class NativeVehicleArmFixture {
             && ItemStack.matches(barrel.getItem(0), parcel()), "rotated native cargo barrel retains exact item components");
     }
 
+    static void checkCargoRollback(ServerLevel world, NativeGroundVehicle vehicle) {
+        var root = new BlockPos(0, 1, 2);
+        var snapshot = vehicle.snapshot();
+        var arm = snapshot.cells().stream().filter(row -> row.pos.equals(root)).findFirst().orElseThrow().tile();
+        var captured = arm.getCompound("NativeGearPayload");
+        need(!captured.getBoolean("Materialized") && captured.getList("Cells", Tag.TAG_COMPOUND).size() == 1,
+            "restored actor exclusively owns one payload");
+        var items = captured.getList("Cells", Tag.TAG_COMPOUND).getCompound(0).getCompound("Tile").getList("Items", Tag.TAG_COMPOUND);
+        need(ItemStack.matches(ItemStack.parseOptional(world.registryAccess(), items.getCompound(0)), parcel()),
+            "restored actor retains exact barrel item");
+        var hidden = arm.getCompound("NativeGearStoredSections").getList("Cells", Tag.TAG_COMPOUND);
+        need(hidden.size() == 1 && hidden.getCompound(0).getCompound("Tile")
+            .getCompound("NeoForgeData").getString("ArmSectionFixture").equals("exact hidden owner"),
+            "restored actor retains the original concealed section");
+        need(snapshot.cells().stream().noneMatch(row -> row.pos.equals(root.above()) || row.pos.equals(root.above(2))),
+            "restored actor contains no hull duplicate");
+    }
+
     private BlockPos rotate(BlockPos at, BlockPos target) {
         return target.offset(at.subtract(root).rotate(Rotation.CLOCKWISE_90));
     }

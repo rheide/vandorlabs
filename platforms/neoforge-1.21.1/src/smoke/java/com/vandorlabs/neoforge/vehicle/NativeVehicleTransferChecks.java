@@ -142,7 +142,7 @@ public final class NativeVehicleTransferChecks {
                 stageMaxwell();
                 stageSecurity();
             }
-            if (phase().equals("arms")) arms = new NativeVehicleArmFixture(world, ROOT);
+            if (phase().equals("arms") || phase().equals("crash-arm-park")) arms = new NativeVehicleArmFixture(world, ROOT);
             if (phase().equals("glass")) glass = new NativeVehicleGlassFixture(world, ROOT);
             event.getServer().saveEverything(true, true, true);
             NativeBuilderJournalFault.set(NativeVehicleTransferChecks::fault);
@@ -167,6 +167,24 @@ public final class NativeVehicleTransferChecks {
                 require(actors() == 0 && !NativeTransferHolds.active(world), "nothing carried after cold assembly rollback");
                 requireInventory(BARREL);
                 pass("partialTerrainFlush/asyncRollback/exactBarrelComponents/onePhysicalOwner");
+                return;
+            }
+            if (phase().equals("read-arms")) {
+                require(actors() == 0 && world.getBlockState(ROOT).isAir(), "cold park has one native owner");
+                NativeVehicleArmFixture.checkCargoParking(world, PARK, null);
+                requireNoDrops();
+                pass("coldNativeEndpoint/quarterTurn/exactBarrelAndRestoredStrut");
+                return;
+            }
+            if (phase().equals("read-arm-park")) {
+                if (actors() == 0 && ticks < 60) return;
+                require(actors() == 1 && world.getBlockState(PARK).isAir()
+                    && world.getBlockState(PARK.west(2).above(3)).isAir() && !NativeTransferHolds.active(world),
+                    "cold Arm parking rollback restored only the carried owner");
+                var vehicle = world.getEntitiesOfClass(NativeGroundVehicle.class, VOLUME).getFirst();
+                requireCarried(vehicle);
+                NativeVehicleArmFixture.checkCargoRollback(world, vehicle);
+                pass("coldRollback/oneCapturedBarrel/oneConcealedStrut");
                 return;
             }
             if (phase().equals("read-park")) {
@@ -270,7 +288,7 @@ public final class NativeVehicleTransferChecks {
             requireInventory(parked(BARREL));
             if (arms != null) {
                 arms.parked(PARK);
-                pass("realArmPlacement/settledRF/movingAndFoldedGate/reverseFluid/componentItems/rotatedParking");
+                pass("realArmPlacement/settledRF/movingAndFoldedGate/reverseFluid/componentItems/exactCapturedBarrelAndHiddenStrut/rotatedParking");
                 return;
             }
             if (glass != null) {
@@ -331,6 +349,11 @@ public final class NativeVehicleTransferChecks {
                     abrupt("realArmed/partialSourceChunkOnly/noGracefulShutdown");
                 });
             throw new IllegalStateException("Deliberate abrupt partial terrain save");
+        }
+        if (phase().equals("crash-arm-park") && point.equals("checkpoint-durable") && header.root().equals(PARK)) {
+            require(actors() == 0, "parking transferred the actor before commit");
+            NativeVehicleArmFixture.checkCargoParking(world, PARK, null);
+            abrupt("realArmed/terrainAndEntityCheckpoint/exactBarrelAndStrut/noGracefulShutdown");
         }
         if (phase().equals("crash-park") && point.equals("checkpoint-durable") && header.root().equals(PARK)) {
             require(actors() == 0, "park publishes terrain and writes entity removal before commitment");
