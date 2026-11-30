@@ -42,28 +42,29 @@ public final class NativeTrapdoorScreen extends AbstractContainerScreen<NativeTr
         if(picker==null)picker=new NativeMaterialPicker(settings.choices().texture,id->selectable(ModernFinishCatalog.option(id)),this::choose).presentation(NativeDoorAssets::preview);
         rebuild(true);
     }
-    private void option(int id,int x,int y,int width,String label,boolean enabled){
-        Button button=(id==100||id==101)?new com.vandorlabs.neoforge.client.NativeDialogTabButton(x,y,width,20,Component.literal(label),ignored->action(id,1)):com.vandorlabs.neoforge.client.NativeDialogButton.builder(Component.literal(label),ignored->action(id,1)).bounds(x,y,width,20).build();button.active=enabled;buttons.put(id,button);addRenderableWidget(button);
-    }
+    private com.vandorlabs.ui.DialogControl channelLabel;
     private void rebuild(boolean center){
-        if(channels!=null)draft=channels.getValue();clearWidgets();buttons.clear();var c=settings.choices();
-        option(100,panel.left+12,panel.top+30,110,"General",page!=0);option(101,panel.left+126,panel.top+30,110,"Redstone",page!=1);
-        if(page==0){int x=panel.controlsX,y=panel.top+64,w=ProgrammableDialogLayout.CONTROLS_WIDTH,half=(w-2)/2;
-            option(1,x,y,w,TrapdoorOptions.motionLabel(diagonal(),c.sliding,c.cover,c.intoWall,c.overSurface),true);y+=22;
-            option(2,x,y,diagonal()?half:w,TrapdoorOptions.positionLabel(diagonal(),c.position),!diagonal()||c.position!=2);
-            if(diagonal())option(7,x+(w+2)/2,y,half,TrapdoorOptions.heightLabel(c.position),true);y+=22;
-            option(6,x,y,w,"Texture: "+TextureLayoutMode.label(c.layout()),true);y+=22;
-            boolean joined=!diagonal()&&menu.tile.group().size()>1;
-            String hinge=joined?TrapdoorOptions.groupOpeningLabel(groupOpening<0?menu.tile.groupOpening():groupOpening)
-                    :"Hinge: "+net.minecraft.core.Direction.from2DDataValue(settings.facing()).getName();
-            option(diagonal()?5:joined?11:8,x,y,diagonal()?half:w,diagonal()?"Flip slope":hinge,diagonal()||joined||menu.tile.canOffsetClosedLeaf());
-            if(diagonal())option(10,x+(w+2)/2,y,half,TrapdoorOptions.hingeLabel(settings.hingeSide()),!c.sliding);y+=22;
-            if(diagonal())option(9,x,y,w,TrapdoorOptions.rotationLabel(settings.rotationFlipped()),!c.sliding);
-            picker.layout(panel.listX,panel.top+64,panel.listWidth,Math.max(2,(panel.height-92)/ProgrammableDialogLayout.ROW_HEIGHT),center);addRenderableWidget(picker.searchField());
+        if(channels!=null)draft=channels.getValue();
+        clearWidgets();buttons.clear();channelLabel=null;
+        var c=settings.choices();
+        var resolved=com.vandorlabs.ui.TrapdoorDialog.page(panel,page,c,diagonal(),!diagonal()&&menu.tile.group().size()>1,
+                menu.tile.canOffsetClosedLeaf(),net.minecraft.core.Direction.from2DDataValue(settings.facing()).getName(),
+                groupOpening<0?menu.tile.groupOpening():groupOpening,settings.hingeSide(),settings.rotationFlipped(),draft,ChannelList.parse(draft)!=null);
+        channels=NativeDialogWidgets.field(com.vandorlabs.ui.TrapdoorDialog.channels(panel,draft),font,ChannelList.MAX_TEXT_LENGTH);
+        channels.visible=channels.active=page==1;channels.setResponder(value->{draft=value;apply();});
+        for(var control:resolved.controls()){
+            switch(control.kind){
+                case PICKER -> {picker.layout(control.x,control.y,control.width,control.height/22,center);addRenderableWidget(picker.searchField());}
+                case LABEL -> channelLabel=control;
+                case FIELD -> addRenderableWidget(channels);
+                default -> {
+                    Button.OnPress press=b->action(control.id,1);
+                    Button button=control.id==3?new NativeActivationButton(control.x,control.y,control.width,control.height,Component.literal(control.label),press):NativeDialogWidgets.button(control,press);
+                    buttons.put(control.id,button);addRenderableWidget(button);
+                }
+            }
         }
-        channels=new EditBox(font,panel.left+12,panel.top+68,panel.width-24,18,Component.literal("Redstone channels"));channels.setMaxLength(ChannelList.MAX_TEXT_LENGTH);channels.setValue(draft);channels.visible=channels.active=page==1;channels.setResponder(value->{draft=value;apply();});addRenderableWidget(channels);
-        if(page==1)option(3,panel.left+12,panel.top+96,panel.width-24,"Activation: "+com.vandorlabs.ui.RedstoneActivation.label(c.trigger),true);
-        option(4,panel.controlsX,panel.top+panel.height-26,154,Component.translatable("gui.done").getString(),true);validate();
+        validate();
     }
     private boolean validate(){boolean valid=ChannelList.parse(channels==null?draft:channels.getValue())!=null;var done=buttons.get(4);if(done!=null)done.active=valid;if(channels!=null)channels.setTextColor(valid?0xE0E0E0:0xFF7777);return valid;}
     public NativeTrapdoorEdit edit(){var c=settings.choices();return new NativeTrapdoorEdit(menu.containerId,new NativeTrapdoorSettings(new TrapdoorData(c.texture,c.position,c.layout(),c.trigger,c.layout()==1,c.cover,c.sliding,c.intoWall,c.overSurface),lastValidChannels,settings.facing(),settings.hingeSide(),settings.rotationFlipped(),diagonal()),inverted,groupOpening);}
@@ -98,7 +99,7 @@ public final class NativeTrapdoorScreen extends AbstractContainerScreen<NativeTr
     @Override public boolean mouseReleased(double x,double y,int button){picker.release();return super.mouseReleased(x,y,button);}
     @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){return page==0&&picker.wheel(x,y,vertical)||super.mouseScrolled(x,y,horizontal,vertical);}
     @Override public void renderBackground(GuiGraphics g,int x,int y,float partial){g.fillGradient(0,0,width,height,0xC0101010,0xD0101010);renderBg(g,partial,x,y);}
-    @Override protected void renderBg(GuiGraphics g,float partial,int x,int y){com.vandorlabs.neoforge.client.NativeDialogVisuals.panel(g,font,title,panel.left,panel.top,panel.width,panel.height,com.vandorlabs.ui.DialogStyle.PROGRAMMABLE);if(page==0)picker.render(g,x,y);else g.drawString(font,"Channels",panel.left+12,panel.top+54,0xFFCBD6E2,false);}
+    @Override protected void renderBg(GuiGraphics g,float partial,int x,int y){com.vandorlabs.neoforge.client.NativeDialogVisuals.panel(g,font,title,panel.left,panel.top,panel.width,panel.height,com.vandorlabs.ui.DialogStyle.PROGRAMMABLE);if(page==0)picker.render(g,x,y);else g.drawString(font,channelLabel.label,channelLabel.x,channelLabel.y,0xFFCBD6E2,false);}
     @Override protected void renderLabels(GuiGraphics g,int x,int y){}
     @Override public boolean isPauseScreen(){return false;}
 }

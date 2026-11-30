@@ -38,7 +38,7 @@ public final class GuiProgrammableTrapdoor extends GuiMaterialPicker {
         inverted=diagonal() && ((TileEntityProgrammableDiagonalTrapdoor)tile).isInverted();
         xSize=360;ySize=240;
     }
-    private int controlsX, channelLabelY;
+    private com.vandorlabs.ui.DialogControl channelLabel;
     private int groupOpening=-1;
     @Override protected HousingTextureList materialPicker(){return page==0?textures:null;}
     @Override public void initGui() {
@@ -47,32 +47,26 @@ public final class GuiProgrammableTrapdoor extends GuiMaterialPicker {
         xSize=layout.width;ySize=layout.height;
         super.initGui();
         Keyboard.enableRepeatEvents(true);buttonList.clear();
-        int controlsWidth=ProgrammableDialogLayout.CONTROLS_WIDTH;
-        controlsX=guiLeft+xSize-controlsWidth-12;
-        textures=HousingTextureList.forTrapdoors(doorDetail,guiLeft+12,guiTop+64,controlsX-guiLeft-31,HousingTextureList.doorSizeChoice(tile.getHousingTexture(),0))
-                .visibleRows(Math.max(2,(ySize-92)/HousingTextureList.ROW_HEIGHT)).custom(value->send());
-        int y=guiTop+64;
-        buttonList.add(new GuiButton(1,controlsX,y,controlsWidth,20,motionLabel()));y+=22;
-        GuiButton positionButton=new GuiButton(2,controlsX,y,diagonal()?(controlsWidth-2)/2:controlsWidth,20,positionLabel());
-        positionButton.enabled=!diagonal() || position!=2;buttonList.add(positionButton);
-        if(diagonal())buttonList.add(new GuiButton(7,controlsX+(controlsWidth+2)/2,y,(controlsWidth-2)/2,20,heightLabel()));
-        y+=22;
-        buttonList.add(new GuiButton(6,controlsX,y,controlsWidth,20,layoutLabel()));y+=22;
-        boolean joined=!diagonal()&&tile.group().size()>1;
-        GuiButton direction=new GuiButton(diagonal()?5:joined?11:8,controlsX,y,diagonal()?(controlsWidth-2)/2:controlsWidth,20,diagonal()?"Flip slope":joined?TrapdoorOptions.groupOpeningLabel(groupOpening<0?tile.groupOpening():groupOpening):facingLabel());
-        direction.enabled=diagonal() || joined || tile.canOffsetClosedLeaf();buttonList.add(direction);
-        if(diagonal()){GuiButton hinge=new GuiButton(10,controlsX+(controlsWidth+2)/2,y,(controlsWidth-2)/2,20,hingeLabel());hinge.enabled=!sliding;buttonList.add(hinge);}y+=22;
-        if(diagonal()){GuiButton rotation=new GuiButton(9,controlsX,y,controlsWidth,20,rotationLabel());rotation.enabled=!sliding;buttonList.add(rotation);y+=22;}
-        buttonList.add(new RedstoneActivationButton(3,controlsX,y,controlsWidth,trigger));y+=22;
-        channelLabelY=y;
-        channelField=new GuiTextField(0,fontRenderer,controlsX,y+11,controlsWidth,18);
-        ChannelFields.configure(channelField);
-        channelField.setText(channelText);
-        done=new GuiButton(4,controlsX,guiTop+ySize-26,controlsWidth,20,"Done");done.enabled=parsedChannel()>=0;buttonList.add(done);
-        for(GuiButton button:buttonList)if(button.id!=4){button.visible=button.id==3?page==1:page==0;if(button.id==3){button.x=guiLeft+12;button.y=guiTop+96;button.width=xSize-24;}}
-        channelLabelY=guiTop+54;channelField.x=guiLeft+12;channelField.width=xSize-24;channelField.y=guiTop+68;channelField.setVisible(page==1);channelField.setFocused(false);
-        buttonList.add(new DialogTabButton(100,guiLeft+12,guiTop+30,110,20,"General"));buttonList.add(new DialogTabButton(101,guiLeft+126,guiTop+30,110,20,"Redstone"));for(GuiButton button:buttonList)if(button.id>=100)button.enabled=button.id!=100+page;
+        com.vandorlabs.ui.ProgrammableDialogLayout p=layout.shared();
 
+        com.vandorlabs.ui.DialogControl list=com.vandorlabs.ui.TrapdoorDialog.picker(p);
+        textures=HousingTextureList.forTrapdoors(doorDetail,list.x,list.y,list.width,HousingTextureList.doorSizeChoice(tile.getHousingTexture(),0))
+                .visibleRows(list.height/22).custom(value->send());
+        channelField=ForgeDialogWidgets.field(com.vandorlabs.ui.TrapdoorDialog.channels(p,channelText),fontRenderer,com.vandorlabs.redstone.ChannelList.MAX_TEXT_LENGTH);
+        ChannelFields.configure(channelField);channelField.setVisible(page==1);
+        com.vandorlabs.persistence.TrapdoorData settings=new com.vandorlabs.persistence.TrapdoorData(
+                tile.getHousingTexture(),position,textureLayout,trigger,tileTexture,cover,sliding,slideIntoWall,slideOverSurface);
+        com.vandorlabs.ui.DialogPage resolved=com.vandorlabs.ui.TrapdoorDialog.page(p,page,settings,diagonal(),!diagonal()&&tile.group().size()>1,
+                tile.canOffsetClosedLeaf(),facing.getName(),groupOpening<0?tile.groupOpening():groupOpening,hingeSide,rotationFlipped,channelText,parsedChannel()>=0);
+        for(com.vandorlabs.ui.DialogControl c:resolved.controls()){
+            if(c.kind==com.vandorlabs.ui.DialogControl.Kind.LABEL){channelLabel=c;continue;}
+            if(c.tab||c.kind==com.vandorlabs.ui.DialogControl.Kind.BUTTON){
+                GuiButton button=ForgeDialogWidgets.button(c);
+                if(c.id==3)button=RedstoneActivationButton.from(button,trigger);
+                if(c.id==4)done=button;
+                buttonList.add(button);
+            }
+        }
     }
     private String hingeLabel(){return TrapdoorOptions.hingeLabel(hingeSide);}
     private String rotationLabel(){return TrapdoorOptions.rotationLabel(rotationFlipped);}
@@ -133,7 +127,7 @@ public final class GuiProgrammableTrapdoor extends GuiMaterialPicker {
     @Override protected void drawGuiContainerForegroundLayer(int x,int y) {
         fontRenderer.drawString(diagonal()?"Programmable Diagonal Trapdoor":"Programmable Trapdoor",12,8,0xFFFFFF);
         if(page==0)fontRenderer.drawString("Block texture",12,54,0xDAE8F0);
-        if(page==1)fontRenderer.drawString("Receive channels",12,channelLabelY-guiTop,0xDAE8F0);
+        if(page==1)fontRenderer.drawString(channelLabel.label,channelLabel.x-guiLeft,channelLabel.y-guiTop,0xDAE8F0);
     }
     @Override public void drawScreen(int x,int y,float partial){drawDefaultBackground();super.drawScreen(x,y,partial);DialogOverlay.prepare();channelField.drawTextBox();}
 }
