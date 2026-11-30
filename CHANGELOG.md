@@ -8,7 +8,7 @@
 
 - NeoForge Turntables can carry riders and dropped items across a chunk boundary when the destination is ticking.
 
-- Pair two Vehicle Status instruments on a full-height NeoForge screen and operate each half independently in Block and Vehicle modes.
+- Pair two Vehicle Status instruments or program up to four Redstone rows per half on a full-height NeoForge screen. Each half keeps its controls and output levels aboard a vehicle and after parking.
 
 - Name a scanned NeoForge craft and write its construction design and silhouette to a mounted Vehicle Chip from the parked Vehicle Controller. The Copy Controller can rebuild supported hulls with a Pilot Seat, Advanced Pilot Chair, or settled Cockpit from the written chip, including Screens, Consoles and complete fuel-free Maxwell Drives.
 - Follow marked Taxi and Hover routes in NeoForge with an Autonavigation Module. The mounted pilot can start or stop from Vehicle Status, configure timed and redstone Waypoint departures, stop in Block mode and reassemble, proceed with Next, and resume a saved route.

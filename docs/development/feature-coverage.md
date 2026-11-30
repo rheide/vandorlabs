@@ -20,6 +20,8 @@ Tile mode repeats artwork once per module of a joined Large Door. A resting ordi
 
 Grounded, grid-aligned vehicles can attach and release a parked rigid section through matching Couplers. Each section retains its cargo across parking and restart. Moving articulation and multi-controller splits remain open. [Coupler guide](../couplers.md#neoforge-1211)
 
+Full-height Screens can pair two instruments or configure four independent Redstone controls on each half, both on a block and aboard a vehicle. Supported canopies have separate Main and Side finish and flight instrument selections.
+
 ## Remaining player-visible differences
 
 | Feature | Current NeoForge 1.21.1 limit |
@@ -28,8 +30,6 @@ Grounded, grid-aligned vehicles can attach and release a parked rigid section th
 | Seats | The pilot can use a Pilot Seat, Advanced Pilot Chair or Cockpit. Extra riders in passenger chairs and group cruise are pending. |
 | Carried Arms | Complete independent and joined bare columns travel with their hull and retain their resource endpoints. Arm-owned payloads and hidden sections remain pending. |
 | Turntable riders | An upward disc can turn a stopped, unoccupied Taxi. Riders can cross into an adjacent entity-ticking chunk. A turn is refused if the destination cannot tick the rider. |
-| Screen splits | A full-height Screen can pair two instruments, including clickable Status and Autopilot. Independently programmable Redstone rows for each half remain pending. |
-| Canopy glazing | The Main and Side tabs select flight gauges, HUDs and glazing finishes independently. On a Long Angled Long Canopy, Main controls the windshield and Side controls the roof and side panes. |
 
 The [vehicle guide](../vehicles-1.21.md) describes the supported flight modes, Waypoint stops, mounted controls and Vehicle Chip construction. The [Turntable guide](native-turntable.md) covers capture and restore.
 
