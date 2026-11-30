@@ -179,6 +179,17 @@ public final class NativeCockpitFrameClient {
                     "Configurer opens the dedicated cockpit editor with its six shared tabs");
                 game.getToasts().clear();
                 game.gui.getChat().clearMessages(true);
+                tab(editor,203,"Pilot");
+                tab(editor,10,"Taxi on boarding: On");
+                stage=110;
+            }
+            case 110 -> {
+                if(!(game.screen instanceof NativeCockpitScreen editor)||owner.cockpitPilot().taxi())return;
+                tab(editor,10,"Taxi on boarding: Off");
+                stage=111;
+            }
+            case 111 -> {
+                if(!(game.screen instanceof NativeCockpitScreen editor)||!owner.cockpitPilot().taxi())return;
                 prepareGallery();
                 stage=74;
             }

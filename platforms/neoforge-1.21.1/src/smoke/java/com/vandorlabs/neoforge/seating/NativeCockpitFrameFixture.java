@@ -83,6 +83,15 @@ public final class NativeCockpitFrameFixture {
                 &&controls.settings(2).artwork()==NativeCockpitSurfaceEdit.ORIGINAL,
                 "the Center Controls picker saves artwork independently after visiting Rows");
             var saved=seat.saveWithoutMetadata(level.registryAccess());
+            check(saved.getBoolean("TaxiMode"),"Pilot dialog On reaches server save");
+            var pilotSave=saved.copy();
+            pilotSave.remove("TaxiMode");
+            check(NativeCockpitPilot.read(pilotSave).taxi(),"missing TaxiMode defaults to On");
+            pilotSave.putBoolean("TaxiMode",false);
+            var off=NativeCockpitPilot.read(pilotSave);
+            var written=new net.minecraft.nbt.CompoundTag();
+            off.write(written);
+            check(written.contains("TaxiMode")&&!NativeCockpitPilot.read(written).taxi(),"explicit Off survives save and reload");
             var restored=new NativeChairEntity(ROOT,seat.getBlockState());
             restored.loadWithComponents(saved,level.registryAccess());
             check(!restored.inert()&&restored.cockpitTouch().settings(NativeCockpitTouch.CENTER).equals(center),

@@ -3,6 +3,12 @@ package com.vandorlabs.persistence;
 /** Source chair style, height and eight-angle settings; platform ownership is adapter-owned. */
 public final class ChairSettings {
     public static final String STYLE="ChairStyle",HEIGHT="ChairHeight",ANGLE="ChairAngle",JOIN="SeatJoin",PILOT_HEIGHT="PilotHeight";
+    public static final boolean DEFAULT_TAXI_ON_BOARDING = true;
+
+    public static boolean taxiOnBoarding(boolean present, boolean value) {
+        return present ? value : DEFAULT_TAXI_ON_BOARDING;
+    }
+
     private static final double[] CUSHIONS={12D/16,11D/16,12D/16,11D/16,10D/16};
     private static final double[] BACKS={24D/16,21D/16,23D/16,23.5D/16,18.5D/16};
     public final int style,height,angle;

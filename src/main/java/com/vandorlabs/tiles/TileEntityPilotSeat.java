@@ -9,13 +9,14 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.network.NetworkManager;
 import java.util.UUID;
+import com.vandorlabs.persistence.ChairSettings;
 
 /** Receiver-only seat: channel edges survive conversion and do not feed the redstone bus. */
 public class TileEntityPilotSeat extends TileEntity implements RedstoneChannelMember,ITickable {
     private ChannelList channels=ChannelList.EMPTY;
     private boolean high,baselineAfterLoad;
     private long readyAt;
-    private boolean taxiMode=true;
+    private boolean taxiMode=ChairSettings.DEFAULT_TAXI_ON_BOARDING;
     private int redstoneMode=1,height;
     private final ChannelList[] modeChannels={ChannelList.EMPTY,ChannelList.EMPTY,ChannelList.EMPTY};
     private final boolean[] modeHigh=new boolean[3];
@@ -69,7 +70,7 @@ public class TileEntityPilotSeat extends TileEntity implements RedstoneChannelMe
     public void update(){if(this instanceof TileEntityVehicleController && world!=null && !world.isRemote){int mode=pollMode(world);if(mode>=0)VehicleService.modeSignal(this,null,mode);else if(poll(world)==1)VehicleService.signal(this,null);}}
     private void sync(){if(world!=null && (!world.isRemote||world instanceof VehicleWorld))world.notifyBlockUpdate(pos,world.getBlockState(pos),world.getBlockState(pos),2);}
     public NBTTagCompound writeToNBT(NBTTagCompound tag){super.writeToNBT(tag);ChannelData.write(tag,channels);for(int i=0;i<3;i++){NBTTagCompound mode=new NBTTagCompound();ChannelData.write(mode,modeChannels[i]);mode.setBoolean("High",modeHigh[i]);tag.setTag("VehicleModeChannels"+i,mode);}tag.setBoolean("TaxiMode",taxiMode);tag.setInteger("PilotRedstoneMode",redstoneMode);tag.setInteger("PilotHeight",height);tag.setBoolean("VehicleSignalHigh",high);if(owner!=null)tag.setUniqueId("VehicleOwner",owner);return tag;}
-    public void readFromNBT(NBTTagCompound tag){WorldActionAuthorization.reading(this);super.readFromNBT(tag);channels=ChannelData.read(tag,0);for(int i=0;i<3;i++){NBTTagCompound mode=tag.getCompoundTag("VehicleModeChannels"+i);modeChannels[i]=ChannelData.read(mode,0);modeHigh[i]=mode.getBoolean("High");}redstoneMode=tag.hasKey("PilotRedstoneMode",3)?Math.max(0,Math.min(2,tag.getInteger("PilotRedstoneMode"))):1;height=Math.max(0,Math.min(3,tag.getInteger("PilotHeight")));taxiMode=!tag.hasKey("TaxiMode",1) || tag.getBoolean("TaxiMode");high=tag.getBoolean("VehicleSignalHigh");owner=tag.hasUniqueId("VehicleOwner")?tag.getUniqueId("VehicleOwner"):null;}
+    public void readFromNBT(NBTTagCompound tag){WorldActionAuthorization.reading(this);super.readFromNBT(tag);channels=ChannelData.read(tag,0);for(int i=0;i<3;i++){NBTTagCompound mode=tag.getCompoundTag("VehicleModeChannels"+i);modeChannels[i]=ChannelData.read(mode,0);modeHigh[i]=mode.getBoolean("High");}redstoneMode=tag.hasKey("PilotRedstoneMode",3)?Math.max(0,Math.min(2,tag.getInteger("PilotRedstoneMode"))):1;height=Math.max(0,Math.min(3,tag.getInteger("PilotHeight")));taxiMode=ChairSettings.taxiOnBoarding(tag.hasKey("TaxiMode",1),tag.getBoolean("TaxiMode"));high=tag.getBoolean("VehicleSignalHigh");owner=tag.hasUniqueId("VehicleOwner")?tag.getUniqueId("VehicleOwner"):null;}
     public NBTTagCompound getUpdateTag(){return writeToNBT(new NBTTagCompound());}
     public SPacketUpdateTileEntity getUpdatePacket(){return new SPacketUpdateTileEntity(pos,0,getUpdateTag());}
     public void onDataPacket(NetworkManager manager,SPacketUpdateTileEntity packet){readFromNBT(packet.getNbtCompound());setHeight(height);}

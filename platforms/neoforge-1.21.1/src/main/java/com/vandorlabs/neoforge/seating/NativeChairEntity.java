@@ -339,7 +339,7 @@ public final class NativeChairEntity extends BlockEntity {
 
     void repairUpper(){if(inert||kind()!=NativeSeatKind.PILOT||NativeSeatBlock.proxy(getBlockState())||!(level instanceof ServerLevel server)||!server.getServer().isSameThread()||isRemoved()||!NativeSeatBlock.loaded(server,worldPosition)||server.getBlockEntity(worldPosition)!=this)return;var upper=worldPosition.above();if(!NativeSeatBlock.loaded(server,upper)||server.isOutsideBuildHeight(upper)||!server.getBlockState(upper).isAir()||server.getBlockEntity(upper)!=null||com.vandorlabs.neoforge.ramp.NativeRampHeldOwners.blocked(server,upper))return;server.setBlock(upper,getBlockState().setValue(NativeSeatBlock.UPPER,true),3);}
     public boolean proxyShareable(){return NativeSeatBlock.proxy(getBlockState())&&!inert&&!opaqueProxy&&!hasAttachments()&&components().isEmpty()&&getPersistentData().isEmpty();}
-    public boolean taxiMode(){return !retained.contains("TaxiMode",Tag.TAG_BYTE)||retained.getBoolean("TaxiMode");}
+    public boolean taxiMode(){return ChairSettings.taxiOnBoarding(retained.contains("TaxiMode",Tag.TAG_BYTE),retained.getBoolean("TaxiMode"));}
     public ChairSettings settings(){return settings;}public int pilotHeight(){return pilotHeight;}public boolean inert(){return inert;}public View view(){return view;}
     private void publish(){view=inert?new View(kind(),0,1,0,true,0,0,0):new View(kind(),settings.style,settings.height,settings.angle,settings.join,pilotHeight,part,arms,left.level(),right.level(),kind()==NativeSeatKind.COCKPIT&&throttleCount==1);requestModelDataUpdate();}
     public net.minecraft.world.phys.Vec3 cushionOffset(){

@@ -51,7 +51,7 @@ positions. Aim the Configurizer at the throttle to edit its channel bank and
 limits or switch between one centered throttle and two independent throttles. The [seat-slide button](#moving-screens-and-exit-clearance) is directly behind the throttle slots.
 
 To use the Cockpit as a pilot station, place its complete footprint on a hull
-with a Vehicle Controller. Let the monitor bank and seat finish moving before
+with a Vehicle Controller. **Pilot → Taxi on boarding** defaults to On on both versions. Turn it Off to board without requesting Taxi. Let the monitor bank and seat finish moving before
 assembling the vehicle. The seat can be forward or withdrawn for Taxi.
 Right-click the carried Cockpit to board. Parking restores the screen settings
 and the seat position, including the four reserved rear cells when withdrawn.

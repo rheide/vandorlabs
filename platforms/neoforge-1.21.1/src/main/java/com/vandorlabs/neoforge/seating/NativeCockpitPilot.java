@@ -2,11 +2,12 @@ package com.vandorlabs.neoforge.seating;
 
 import com.vandorlabs.redstone.ChannelList;
 import java.util.List;
+import com.vandorlabs.persistence.ChairSettings;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 
 public record NativeCockpitPilot(boolean taxi, int activation, List<ChannelList> banks) {
-    public static final NativeCockpitPilot DEFAULT = new NativeCockpitPilot(false, 1,
+    public static final NativeCockpitPilot DEFAULT = new NativeCockpitPilot(ChairSettings.DEFAULT_TAXI_ON_BOARDING, 1,
         List.of(ChannelList.EMPTY, ChannelList.EMPTY, ChannelList.EMPTY, ChannelList.EMPTY));
 
     public NativeCockpitPilot {
@@ -16,7 +17,7 @@ public record NativeCockpitPilot(boolean taxi, int activation, List<ChannelList>
     }
 
     static NativeCockpitPilot read(CompoundTag tag) {
-        return new NativeCockpitPilot(tag.getBoolean("TaxiMode"),
+        return new NativeCockpitPilot(ChairSettings.taxiOnBoarding(tag.contains("TaxiMode", Tag.TAG_BYTE), tag.getBoolean("TaxiMode")),
             tag.contains("PilotRedstoneMode", Tag.TAG_INT) ? Math.clamp(tag.getInt("PilotRedstoneMode"),0,2) : 1,
             List.of(bank(tag), bank(tag.getCompound("VehicleModeChannels0")),
                 bank(tag.getCompound("VehicleModeChannels1")), bank(tag.getCompound("VehicleModeChannels2"))));
@@ -32,7 +33,6 @@ public record NativeCockpitPilot(boolean taxi, int activation, List<ChannelList>
     }
 
     void write(CompoundTag tag) {
-        if (!tag.contains("TaxiMode") && !taxi && equals(DEFAULT)) return;
         tag.putBoolean("TaxiMode",taxi);
         tag.putInt("PilotRedstoneMode",activation);
         tag.putIntArray("RedstoneChannels",banks.getFirst().toArray());

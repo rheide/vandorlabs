@@ -35,6 +35,20 @@ final class CockpitDialogRuntimeChecks {
                 require(tile!=null,"fixture synchronized");GuiCockpit gui=new GuiCockpit(new ContainerCockpit(tile,null));gui.inventorySlots.windowId=-77;mc.displayGuiScreen(gui);
                 int firstCategory=999,selectedCategory=-1;for(Object raw:(List<?>)buttons.get(gui)){GuiButton button=(GuiButton)raw;if(button.id>=200&&button.id<206){firstCategory=Math.min(firstCategory,button.id);if(!button.enabled)selectedCategory=button.id;}}
                 require(firstCategory==selectedCategory,"new "+tile.design()+" dialog opens leftmost available category");
+                if(standalone && tile.data().seat!=null){
+                    page.setInt(gui,0);
+                    gui.setWorldAndResolution(mc,427,240);
+                    for(String state:new String[]{"On","Off"}){
+                        GuiButton taxi=null;
+                        for(Object raw:(List<?>)buttons.get(gui)){
+                            GuiButton button=(GuiButton)raw;
+                            if(button.id==10 && button.visible)taxi=button;
+                        }
+                        require(taxi!=null && taxi.displayString.equals("Taxi on boarding: "+state),
+                            "fresh Pilot dialog boarding toggle "+state);
+                        gui.mouseClicked(taxi.x+2,taxi.y+2,0);
+                    }
+                }
                 checkControls(mc,gui,tile,page,surfacePage,rowsField,buttons);
                 int count=(tile.data().seat==null?0:1)+1+tile.displays.size()+tile.controls.size();
                 for(int[] size:new int[][]{{320,240},{460,340},{new ScaledResolution(mc).getScaledWidth(),new ScaledResolution(mc).getScaledHeight()}})for(int index=0;index<=count;index++)for(int variant=0;variant<=CockpitDialogLayout.CONTROLS;variant++){
