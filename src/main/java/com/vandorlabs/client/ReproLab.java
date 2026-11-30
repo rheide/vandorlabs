@@ -750,6 +750,7 @@ public class ReproLab {
         if(Boolean.getBoolean("vandorlabs.transmissionChecksOnly")){try{if(TransmissionRuntimeChecks.tick(mc,outDir))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Transmission settings checks",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.artwork27ChecksOnly")){try{if(Artwork27RuntimeChecks.tick(mc,outDir))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Artwork 2.7 focused checks",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.signChecksOnly")){try{if(VehicleSignRenderChecks.tick(mc,outDir))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Carried sign rendering",failure);}return;}
+        if(Boolean.getBoolean("vandorlabs.vehicleArmObserverChecksOnly")){try{if(com.vandorlabs.vehicle.VehicleArmObserverLiveChecks.tick(mc))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Vehicle Arm observer",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.rackBatteryObserverChecksOnly")){try{if(com.vandorlabs.vehicle.RackBatteryObserverLiveChecks.tick(mc))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Rack battery observers",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.copyCompatChecksOnly")){
             if(++holdTicks<40||mc.getIntegratedServer()==null)return;

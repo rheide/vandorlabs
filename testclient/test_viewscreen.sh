@@ -342,6 +342,9 @@ case "${1:-}" in
             PREFIX=coupling_
             export VANDOR_LABS_UTILITY26_CHECKS_ONLY=true
             export VANDOR_LABS_COUPLING_CHECKS_ONLY=true
+        elif [ "$TARGET" = vehicle-arm-observer ]; then
+            PREFIX=vehicle_arm_observer_
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.vehicleArmObserverChecksOnly=true"
         elif [ "$TARGET" = rack-battery-observers ]; then
             PREFIX=rack_battery_observers_
             export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.rackBatteryObserverChecksOnly=true"
@@ -1289,6 +1292,11 @@ PYIMAGE
     if [ "$TARGET" = coupling ]; then
         grep -q "coupling-focused PASS" "$RUN_OUT/client.log"
         echo "Live coupling checks passed: $RUN_OUT"
+        exit 0
+    fi
+    if [ "$TARGET" = vehicle-arm-observer ]; then
+        grep -q "vehicle-arm-observer PASS" "$RUN_OUT/client.log"
+        echo "Vehicle Arm observer checks passed: $RUN_OUT"
         exit 0
     fi
     if [ "$TARGET" = rack-battery-observers ]; then
