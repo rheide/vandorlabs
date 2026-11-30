@@ -1,10 +1,17 @@
 package com.vandorlabs.neoforge.door;
+import com.vandorlabs.neoforge.gear.NativeGearTargets;
+import com.vandorlabs.render.LargeDoorJoin;
 import net.minecraft.core.*;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.*;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.BlockEvent;
 /** Loaded 3x3 roles. No query or repair loads a neighboring chunk. */
+@EventBusSubscriber(modid = "vandorlabs")
 public final class NativeLargeDoorLifecycle {
     private NativeLargeDoorLifecycle(){}
     private record Removal(Level level,BlockPos anchor){}private static final ThreadLocal<Removal> REMOVING=new ThreadLocal<>();
@@ -124,6 +131,33 @@ public final class NativeLargeDoorLifecycle {
             else if(!com.vandorlabs.neoforge.ramp.NativeRampHeldOwners.blocked(level,anchor))level.destroyBlock(anchor,true);
         }else if(!settled)root.localInputChanged();
     }
+    private static boolean armPassesThrough(Level level, LargeDoorJoin.Group<NativeLargeDoorEntity> group) {
+        if (level.isClientSide) return false;
+        for (var member : group.members) {
+            var start = member.getBlockPos();
+            var face = member.getBlockState().getValue(NativeLargeDoorBlock.FACING);
+            var end = cell(start, face, member.isHorizontal(), 2, 2);
+            var aperture = new AABB(start).minmax(new AABB(end)).deflate(1e-7);
+            boolean[] occupied = {false};
+            NativeGearTargets.visit(level, aperture, arm -> {
+                if (!occupied[0]) occupied[0] = arm.collisionBoxes().stream().anyMatch(aperture::intersects);
+            });
+            if (occupied[0]) return true;
+        }
+        return false;
+    }
+
+    @SubscribeEvent public static void breaking(BlockEvent.BreakEvent event) {
+        if (!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level)
+                || !(event.getState().getBlock() instanceof NativeLargeDoorBlock)) return;
+        var door = root(level, event.getPos());
+        if (door != null && armPassesThrough(level, NativeLargeDoorJoins.group(door))) {
+            event.setCanceled(true);
+            event.getPlayer().displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    "Remove the arm from the doorway before breaking this Large Door"), true);
+        }
+    }
+
     /** Shared structural state after every physical owner has passed loaded and transfer-hold checks. */
     public static boolean setState(Level level,NativeLargeDoorEntity root,boolean powered,boolean open){
         return setGroupState(level,NativeLargeDoorJoins.group(root),powered,open);
@@ -131,6 +165,8 @@ public final class NativeLargeDoorLifecycle {
     private static boolean setGroupState(Level level,com.vandorlabs.render.LargeDoorJoin.Group<NativeLargeDoorEntity> group,
                                          boolean powered,boolean open){
         for(var member:group.members)if(!NativeLargeDoorJoins.mutable(level,member))return false;
+        boolean heldOpen = !open && group.anchor.getBlockState().getValue(NativeLargeDoorBlock.OPEN) && armPassesThrough(level, group);
+        if (heldOpen) open = true;
         boolean changed=false;
         for(var member:group.members)changed|=writeState(level,member,powered,open);
         if(changed)level.playSound(null,group.anchor.getBlockPos(),open?net.minecraft.sounds.SoundEvents.IRON_DOOR_OPEN:
@@ -144,7 +180,7 @@ public final class NativeLargeDoorLifecycle {
                     part.refreshFluidGeometry();
                 }
         }
-        return true;
+        return !heldOpen;
     }
     private static boolean writeState(Level level,NativeLargeDoorEntity root,boolean powered,boolean open){
         var anchor=root.getBlockPos();
@@ -196,7 +232,10 @@ public final class NativeLargeDoorLifecycle {
         var group=NativeLargeDoorJoins.group(root);
         if(player!=null)for(var member:group.members)if(!permitted(level,member,player))return false;
         var state=group.anchor.getBlockState();
-        return setGroupState(level,group,state.getValue(NativeLargeDoorBlock.POWERED),!state.getValue(NativeLargeDoorBlock.OPEN));
+        boolean toggled = setGroupState(level,group,state.getValue(NativeLargeDoorBlock.POWERED),!state.getValue(NativeLargeDoorBlock.OPEN));
+        if (!toggled && player != null && state.getValue(NativeLargeDoorBlock.OPEN) && armPassesThrough(level, group))
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("An arm is occupying the Large Door opening"), true);
+        return toggled;
     }
 
 }

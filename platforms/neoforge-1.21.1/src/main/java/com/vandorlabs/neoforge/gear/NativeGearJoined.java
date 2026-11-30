@@ -21,7 +21,14 @@ public final class NativeGearJoined {
             for(var local:SIDES){if(first.definition().kind==NativeGearDefinition.Kind.ROTATING&&(local.getAxis()==Direction.Axis.X?GearMotion.Direction.values()[first.settings().direction()].axisX()==0:GearMotion.Direction.values()[first.settings().direction()].axisZ()==0))continue;var step=NativeGearOrientation.vector(first.mount(),local.getStepX(),0,local.getStepZ());
                 for(int distance=1;distance<=source.settings().joinRange();distance++){
                     var at=current.offset((int)step.x*distance,(int)step.y*distance,(int)step.z*distance);if(!NativeGearFormation.loaded(world,at))break;var partner=NativeGearFormation.at(world,at);if(partner==null||partner.definition()!=first.definition()||partner.mount()!=first.mount()||!partner.settings().join()||distance>partner.settings().joinRange())continue;var control=partner.controllerEntity();if(control==null)control=partner;var firstControl=first.controllerEntity();if(firstControl==null)firstControl=first;if(!matching(firstControl.settings(),control.settings()))continue;
-                    var above=NativeGearFormation.at(world,at.relative(first.mount().getOpposite()));if(above!=null&&above.definition().arm()&&above.mount()==first.mount())continue;boolean valid=true;for(int n=0;n<height;n++){var part=NativeGearFormation.at(world,at.relative(first.mount(),n));if(part==null||part.definition()!=first.definition()||part.mount()!=first.mount()){valid=false;break;}}if(!valid)continue;var tip=at.relative(first.mount(),height);if(!NativeGearFormation.loaded(world,tip))continue;var foot=NativeGearFormation.at(world,tip);if(foot!=null&&(foot.definition().foot()||foot.definition().arm()&&foot.mount()==first.mount()))continue;
+                    var above = NativeGearFormation.at(world, NativeGearFormation.nextSection(world, at, first.mount().getOpposite(), partner));
+                    if (above != null && above.definition().arm() && above.mount() == first.mount()) continue;
+                    try { NativeGearFormation.columnMembers(world, at, first, height); }
+                    catch (IllegalArgumentException incompatible) { continue; }
+                    var tip = NativeGearFormation.nextSection(world, at.relative(first.mount(), height - 1), first.mount(), partner);
+                    if (!NativeGearFormation.loaded(world, tip)) continue;
+                    var foot = NativeGearFormation.at(world, tip);
+                    if (foot != null && (foot.definition().foot() || foot.definition().arm() && foot.mount() == first.mount())) continue;
                     if(seen.add(at)){if(seen.size()>64)throw new IllegalArgumentException("Join at most 64 arms");pending.addLast(at);}break;
                 }
             }
