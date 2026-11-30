@@ -107,7 +107,8 @@ public final class TECanopy extends TileEntitySpecialRenderer<TileEntityCanopy> 
         GlStateManager.disableBlend();GlStateManager.depthMask(true);
         if(pass!=1){
             drawCached(opaque,prepared.solidBuffer,prepared.solidDirty);prepared.solidDirty=!OpenGlHelper.useVbo();
-            if(CanopyDisplayRenderer.draw(tile,prepared.displays))bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
+            boolean pilotHud=LongCanopyHudRenderer.draw(tile,prepared.displays,partial,progress);
+            if(CanopyDisplayRenderer.draw(tile,prepared.displays,pilotHud)||pilotHud)bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
         }
         GlStateManager.enableBlend();
         GlStateManager.blendFunc(

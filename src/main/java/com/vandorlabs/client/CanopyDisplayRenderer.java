@@ -77,7 +77,7 @@ public final class CanopyDisplayRenderer {
         for(Display display:displays)if(display!=null)display.delete();
     }
 
-    static boolean draw(TileEntityCanopy tile,List<CanopyMesh.Face> faces){
+    static boolean draw(TileEntityCanopy tile,List<CanopyMesh.Face> faces,boolean pilotHud){
         if(faces.isEmpty()||!OpenGlHelper.isFramebufferEnabled())return false;
         Display[] displays=DISPLAYS.computeIfAbsent(tile,key->new Display[2]);
         if(DISPLAYS.size()>MAX_DISPLAYS/2){
@@ -91,6 +91,7 @@ public final class CanopyDisplayRenderer {
         }
         boolean drawn=false;
         for(int side=0;side<displays.length;side++){
+            if(side==0&&pilotHud)continue;
             Display display=displays[side];
             if(display==null||display.frame==null||display.rendered!=display.requested)continue;
             boolean hud=display.rendered!=null&&display.rendered.isHud();
