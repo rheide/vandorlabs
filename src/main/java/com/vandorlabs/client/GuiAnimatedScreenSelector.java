@@ -109,7 +109,6 @@ public class GuiAnimatedScreenSelector extends GuiContainer {
         this.fullInput = te.getWorld() != null && te.getWorld().getBlockState(pos)
                 .getBlock() instanceof BlockProgrammableFullInput;
         this.displayArm = te instanceof com.vandorlabs.tiles.TileEntityDisplayArm;
-        if (displayArm) textureTab = 11;
         this.xSize = 420;
         this.ySize = 240;
         this.redstoneEnabled = te.isRedstoneEnabled();

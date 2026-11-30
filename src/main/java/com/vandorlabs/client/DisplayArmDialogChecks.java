@@ -124,8 +124,8 @@ final class DisplayArmDialogChecks {
                 return false;
             case 40:
                 if (!serverDone || !(mc.currentScreen instanceof GuiAnimatedScreenSelector)) return false;
-                require(page((GuiAnimatedScreenSelector) mc.currentScreen) == 11,
-                        "survival Configurizer opens the same Arm page");
+                require(page((GuiAnimatedScreenSelector) mc.currentScreen) == 0,
+                        "survival Configurizer opens the first screen page");
                 if (++wait < 12) return false;
                 ImageIO.write(ScreenShotHelper.createScreenshot(mc.displayWidth, mc.displayHeight,
                         mc.getFramebuffer()), "png", new File(output, "display-arm-dialog.png"));
@@ -295,7 +295,9 @@ final class DisplayArmDialogChecks {
             GuiAnimatedScreenSelector gui = new GuiAnimatedScreenSelector(mc.player.inventory, tile);
             mc.displayGuiScreen(gui);
             gui.setWorldAndResolution(mc, size[0], size[1]);
-            require(page(gui) == 11 && !button(gui, 199).enabled, "Arm is the initial page");
+            require(page(gui) == 0, "first screen page opens by default");
+            gui.actionPerformed(button(gui, 199));
+            require(page(gui) == 11 && !button(gui, 199).enabled, "Arm tab selects the pose controls");
             rectangles(gui);
             GuiButton direction = button(gui, DisplayArmPane.FACING);
             EnumFacing before = tile.getScreenFacing();
@@ -330,6 +332,7 @@ final class DisplayArmDialogChecks {
         tile.readFromNBT(original);
         GuiAnimatedScreenSelector gui = new GuiAnimatedScreenSelector(mc.player.inventory, tile);
         mc.displayGuiScreen(gui);
+        gui.actionPerformed(button(gui, 199));
         if (!tile.getArmSettings().half) gui.actionPerformed(button(gui, DisplayArmPane.SIZE));
         if (!tile.getArmSettings().input) gui.actionPerformed(button(gui, DisplayArmPane.INPUT));
         int[] values = {EDITED.right, EDITED.height, EDITED.forward, EDITED.yaw, EDITED.pitch, EDITED.roll};
