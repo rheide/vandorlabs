@@ -75,10 +75,10 @@ public class GuiProgrammableHalfConsole extends GuiContainer {
         left=right=layout.listX;top=guiTop+54;
         topList=new ScreenTextureList(left,top,layout.listWidth,8,topPanel,TileEntityAnimatedScreenSelector.INPUT_PANELS,null,true).visibleRows(rows).restore(te.getSurfaceTexture(1)).custom(value->chooseArtwork(topList,1)).redstone(te.getPos(),1,()->openRows(1)).chip(te,1);
         bottomList=new ScreenTextureList(left,top,layout.listWidth,8,bottomPanel,TileEntityAnimatedScreenSelector.INPUT_PANELS,null,true).visibleRows(rows).restore(te.getSurfaceTexture(0)).custom(value->chooseArtwork(bottomList,0)).redstone(te.getPos(),0,()->openRows(0));
-        for(int i=0;i<3;i++) {
-            buttonList.add(layout.choice(1+i,i,3,66,I18n.format(new String[]{"gui.vandorlabs.selector.off","gui.vandorlabs.selector.static","gui.vandorlabs.selector.animated"}[i])));
-            buttonList.add(layout.choice(10+i,i,3,100,I18n.format(new String[]{"gui.vandorlabs.selector.slow","gui.vandorlabs.selector.normal","gui.vandorlabs.selector.fast"}[i])));
-        }
+        com.vandorlabs.ui.DialogPage playback=com.vandorlabs.ui.ScreenEditorDialog.playback(layout.shared(),
+                displayMode,speedIndex,key->I18n.format("gui.vandorlabs.selector."+key));
+        for(com.vandorlabs.ui.DialogControl c:playback.controls())if(c.kind==com.vandorlabs.ui.DialogControl.Kind.BUTTON)
+            buttonList.add(ForgeDialogWidgets.button(c));
         buttonList.add(layout.control(4,98,""));
         buttonList.add(receiver.button());
         buttonList.add(layout.control(32,142,sidesLabel()));
@@ -88,7 +88,7 @@ public class GuiProgrammableHalfConsole extends GuiContainer {
         channelField.setText(receiverDraft);
         housingList=new HousingTextureList(layout.listX,guiTop+54,layout.listWidth,housingTexture)
                 .visibleRows(rows).custom(value->{housingTexture=value;te.setHousingTexture(value);sendUpdate();});
-        buttonList.add(layout.done(20));refreshButtons();refreshTabs();if(framePage()){for(GuiButton b:buttonList)if(b.id!=20&&b.id!=197&&(b.id<90||b.id>93))b.visible=false;channelField.setVisible(false);if(framePane==null)framePane=new FrameAppearancePane(this,te);framePane.init(54,buttonList);}else if(rowsPage()){for(GuiButton b:buttonList)if(b.id!=20&&b.id!=197&&(b.id<90||b.id>93))b.visible=false;channelField.setVisible(false);rowEditors[rowSlot].init(buttonList);}
+        buttonList.add(ForgeDialogWidgets.button(com.vandorlabs.ui.ScreenEditorDialog.done(layout.shared())));refreshButtons();refreshTabs();if(framePage()){for(GuiButton b:buttonList)if(b.id!=20&&b.id!=197&&(b.id<90||b.id>93))b.visible=false;channelField.setVisible(false);if(framePane==null)framePane=new FrameAppearancePane(this,te);framePane.init(54,buttonList);}else if(rowsPage()){for(GuiButton b:buttonList)if(b.id!=20&&b.id!=197&&(b.id<90||b.id>93))b.visible=false;channelField.setVisible(false);rowEditors[rowSlot].init(buttonList);}
         if(activationPane==null)activationPane=new DisplayActivationPane(this,te,true);activationPane.init(layout,buttonList,textureTab,3);
     }
     private void refreshTabs(){for(GuiButton b:buttonList)if(b.id==197)b.enabled=!framePage();for(GuiButton b:buttonList)if(b.id>=90 && b.id<=93)b.enabled=b.id-90!=textureTab;}
