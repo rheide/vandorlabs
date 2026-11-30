@@ -612,22 +612,39 @@ final class NativeVehicleHull {
 
     record TargetHit(BlockPos pos, double distance) {}
 
-    TargetHit trace(Vec3 start, Vec3 end, Set<BlockPos> riddenSeat) {
+    TargetHit trace(NativeGroundVehicle craft, NativeGroundVehicle.Ray rootRay, Set<BlockPos> riddenSeat) {
         BlockPos result = null;
-        double distance = start.distanceToSqr(end);
+        double distance = rootRay.start().distanceToSqr(rootRay.end());
+        var rays = craft.bodyCount() > 1 ? new NativeGroundVehicle.Ray[craft.bodyCount()] : null;
+        if (rays != null) rays[0] = rootRay;
         for (var target : targets) {
             if (riddenSeat.contains(target.pos)) continue;
+            var ray = targetRay(craft, rootRay, rays, target.pos);
             for (var shape : target.shapes) {
-                var hit = shape.clip(start, end);
+                var hit = shape.clip(ray.start(), ray.end());
                 if (hit.isEmpty()) continue;
-                double next = start.distanceToSqr(hit.get());
+                // Every body pose is rigid, so squared distances can be compared across bodies.
+                double next = ray.start().distanceToSqr(hit.get());
                 if (next < distance) {
                     distance = next;
                     result = target.pos;
                 }
             }
         }
-        return new TargetHit(result, distance);
+        var closest = new TargetHit(result, distance);
+        for (var root : craft.armPayloadRoots()) {
+            var ray = targetRay(craft, rootRay, rays, root);
+            closest = craft.closerArmPayload(root, ray.start(), ray.end(), closest);
+        }
+        return closest;
+    }
+
+    private static NativeGroundVehicle.Ray targetRay(NativeGroundVehicle craft, NativeGroundVehicle.Ray rootRay,
+                                                      NativeGroundVehicle.Ray[] rays, BlockPos owner) {
+        if (rays == null) return rootRay;
+        int body = craft.bodyAt(owner);
+        if (rays[body] == null) rays[body] = rootRay.inBody(craft.bodyTransform(body, 1F));
+        return rays[body];
     }
 
     private static boolean blocked(List<Contact> contacts, Vec3 travel, double fraction) {

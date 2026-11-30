@@ -3,6 +3,7 @@ package com.vandorlabs.neoforge.vehicle.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.vandorlabs.drives.MaxwellEngine;
+import com.vandorlabs.physics.RigidTransform;
 import com.vandorlabs.neoforge.apu.NativeApuBlock;
 import com.vandorlabs.neoforge.NativeCanopyHud;
 import com.vandorlabs.neoforge.NativeCanopyRenderer;
@@ -46,6 +47,9 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 /** Uses the public snapshot and the same baked palette as other native moving blocks. */
 @EventBusSubscriber(modid = "vandorlabs", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -58,19 +62,21 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
     private record Key(BlockState state, BlockPos tile, CompoundTag appearance) {}
     private record Cell(BlockPos pos, Palette palette, NativeGearEntity arm, NativeVehicleCanopies.Visual canopy) {}
     private static final class Mesh {
-        final List<Cell> cells;
+        final List<List<Cell>> bodies;
         final int bytes;
         int lastExhaustTick = Integer.MIN_VALUE;
 
-        Mesh(List<Cell> cells, int bytes) {
-            this.cells = cells;
+        Mesh(List<List<Cell>> bodies, int bytes) {
+            this.bodies = bodies;
             this.bytes = bytes;
         }
     }
 
     private final NativeVehicleStatusRenderer status;
     private final BlockPos.MutableBlockPos lightPosition=new BlockPos.MutableBlockPos();
-    private final org.joml.Matrix3f hullRotation=new org.joml.Matrix3f();
+    private final Matrix3f hullRotation = new Matrix3f();
+    private final Matrix3f bodyRotation = new Matrix3f();
+    private final Matrix4f bodyMatrix = new Matrix4f();
 
     public NativeGroundVehicleRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -95,10 +101,13 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
         var existing = MESHES.get(visual);
         if (existing != null) return existing;
         var materials = new HashMap<Key, Palette>();
-        var cells = new ArrayList<Cell>(visual.cells().size());
+        int bodyCount = craft.bodyCount();
+        var bodies = new ArrayList<List<Cell>>(bodyCount);
+        for (int body = 0; body < bodyCount; body++) bodies.add(new ArrayList<>());
         int bytes = 256 + visual.cells().size() * 96;
         int quadBytes = 0;
         for (var cell : visual.cells()) {
+            var cells = bodies.get(craft.bodyAt(cell.pos()));
             if (cell.state().getBlock() instanceof NativeGearBlock) {
                 var arm = craft.visualArm(cell.pos());
                 if (arm != null) {
@@ -126,7 +135,7 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
             }
             cells.add(new Cell(cell.pos(), palette, null, null));
         }
-        var built = new Mesh(List.copyOf(cells), bytes);
+        var built = new Mesh(bodies.stream().map(List::copyOf).toList(), bytes);
         int used = MESHES.values().stream().mapToInt(value -> value.bytes).sum();
         while (used + bytes > MAX_CACHE && !MESHES.isEmpty()) {
             var iterator = MESHES.entrySet().iterator();
@@ -160,94 +169,114 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
         poses.pushPose();
         try {
             poses.mulPose(Axis.YP.rotationDegrees(-yaw));
-            if (pitch != 0) poses.mulPose(Axis.of(new org.joml.Vector3f(-craft.facing().getStepZ(), 0, craft.facing().getStepX())).rotationDegrees(pitch));
-            if (bank != 0) poses.mulPose(Axis.of(new org.joml.Vector3f(craft.facing().getStepX(), 0, craft.facing().getStepZ())).rotationDegrees(bank));
-            poses.translate(-.5, 0, -.5);
-            for (var cell : mesh.cells) {
-                var palette = cell.palette;
-                // A deck can rest half a cell above its logical owner. Sample its drawn center so
-                // floor rounding cannot borrow the light inside the opaque road beneath it.
-                double x=cell.pos.getX(),y=cell.pos.getY()+.5,z=cell.pos.getZ();
-                var at=lightPosition.set(originX+hullRotation.m00()*x+hullRotation.m10()*y+hullRotation.m20()*z,
-                    originY+hullRotation.m01()*x+hullRotation.m11()*y+hullRotation.m21()*z,
-                    originZ+hullRotation.m02()*x+hullRotation.m12()*y+hullRotation.m22()*z);
-                int cellLight = !craft.highFlight() && world.hasChunkAt(at) ? LevelRenderer.getLightColor(world, at) : light;
+            if (pitch != 0) poses.mulPose(Axis.of(new Vector3f(-craft.facing().getStepZ(), 0, craft.facing().getStepX())).rotationDegrees(pitch));
+            if (bank != 0) poses.mulPose(Axis.of(new Vector3f(craft.facing().getStepX(), 0, craft.facing().getStepZ())).rotationDegrees(bank));
+            for (int body = 0; body < mesh.bodies.size(); body++) {
+                var cells = mesh.bodies.get(body);
+                if (cells.isEmpty()) continue;
+                var pose = craft.bodyTransform(body, partial);
+                double worldX = originX + hullRotation.m00()*pose.x + hullRotation.m10()*pose.y + hullRotation.m20()*pose.z;
+                double worldY = originY + hullRotation.m01()*pose.x + hullRotation.m11()*pose.y + hullRotation.m21()*pose.z;
+                double worldZ = originZ + hullRotation.m02()*pose.x + hullRotation.m12()*pose.y + hullRotation.m22()*pose.z;
+                bodyRotation.set(hullRotation);
                 poses.pushPose();
                 try {
-                    poses.translate(cell.pos.getX(), cell.pos.getY(), cell.pos.getZ());
-                    if (cell.canopy != null) {
-                        var canopy = cell.canopy;
-                        var bake = NativeCanopyRenderer.currentBake();
-                        if (bake != null) {
-                            var draw = bake.draw(canopy.canopy(), canopy.progress());
-                            draw.emit(poses.last(), buffers, cellLight, OverlayTexture.NO_OVERLAY, true, true);
-                            NativeCanopyHud.draw(draw, canopy.canopy(), craft, cell.pos, partial, poses, buffers);
-                        }
-                        continue;
+                    if (pose != RigidTransform.IDENTITY) {
+                        setBodyMatrix(bodyMatrix, pose);
+                        poses.mulPose(bodyMatrix);
+                        bodyRotation.set(bodyMatrix);
+                        hullRotation.mul(bodyRotation, bodyRotation);
                     }
-                    if (cell.arm != null) {
-                        NativeGearRenderer.renderCarried(cell.arm, craft.armPose(cell.pos), world, at, partial, poses, buffers, cellLight, OverlayTexture.NO_OVERLAY);
-                        continue;
-                    }
-                    if (palette.state().getBlock() instanceof NativeSideWheel
-                            && palette.state().getValue(NativeSideWheel.PART) == 0) {
-                        float steering = craft.wheelSteering(cell.pos);
-                        if (steering != 0) {
-                            var centre = craft.wheelCentre(cell.pos);
-                            poses.translate(centre.x, 0, centre.z);
-                            poses.mulPose(Axis.YP.rotationDegrees(steering));
-                            poses.translate(-centre.x, 0, -centre.z);
+                    poses.translate(-.5, 0, -.5);
+                    for (var cell : cells) {
+                        var palette = cell.palette;
+                        // A deck can rest half a cell above its logical owner. Sample its drawn center so
+                        // floor rounding cannot borrow the light inside the opaque road beneath it.
+                        double x=cell.pos.getX(),y=cell.pos.getY()+.5,z=cell.pos.getZ();
+                        var at=lightPosition.set(worldX + bodyRotation.m00()*x + bodyRotation.m10()*y + bodyRotation.m20()*z,
+                            worldY + bodyRotation.m01()*x + bodyRotation.m11()*y + bodyRotation.m21()*z,
+                            worldZ + bodyRotation.m02()*x + bodyRotation.m12()*y + bodyRotation.m22()*z);
+                        int cellLight = !craft.highFlight() && world.hasChunkAt(at) ? LevelRenderer.getLightColor(world, at) : light;
+                        poses.pushPose();
+                        try {
+                            poses.translate(cell.pos.getX(), cell.pos.getY(), cell.pos.getZ());
+                            if (cell.canopy != null) {
+                                var canopy = cell.canopy;
+                                var bake = NativeCanopyRenderer.currentBake();
+                                if (bake != null) {
+                                    var draw = bake.draw(canopy.canopy(), canopy.progress());
+                                    draw.emit(poses.last(), buffers, cellLight, OverlayTexture.NO_OVERLAY, true, true);
+                                    NativeCanopyHud.draw(draw, canopy.canopy(), craft, cell.pos, partial, poses, buffers);
+                                }
+                                continue;
+                            }
+                            if (cell.arm != null) {
+                                NativeGearRenderer.renderCarried(cell.arm, craft.armPose(cell.pos), world, at, partial, poses, buffers, cellLight, OverlayTexture.NO_OVERLAY);
+                                continue;
+                            }
+                            if (palette.state().getBlock() instanceof NativeSideWheel
+                                    && palette.state().getValue(NativeSideWheel.PART) == 0) {
+                                float steering = craft.wheelSteering(cell.pos);
+                                if (steering != 0) {
+                                    var centre = craft.wheelCentre(cell.pos);
+                                    poses.translate(centre.x, 0, centre.z);
+                                    poses.mulPose(Axis.YP.rotationDegrees(steering));
+                                    poses.translate(-centre.x, 0, -centre.z);
+                                }
+                            }
+                            if (palette.state().getBlock() instanceof NativeApuBlock) {
+                                int flags = craft.apuFlags(cell.pos);
+                                var state = flags < 0 ? palette.state() : palette.state().setValue(NativeApuBlock.RUNNING, (flags & 1) != 0)
+                                        .setValue(NativeApuBlock.INLET, (flags & 2) != 0);
+                                if (state != palette.state()) {
+                                    client.getBlockRenderer().renderSingleBlock(state, poses, buffers, cellLight,
+                                            OverlayTexture.NO_OVERLAY, palette.data(), null);
+                                    continue;
+                                }
+                            }
+                            if (palette.fallback()) {
+                                client.getBlockRenderer().renderSingleBlock(palette.state(), poses, buffers, cellLight,
+                                        OverlayTexture.NO_OVERLAY, palette.data(), null);
+                            } else for (var layer : palette.layers()) {
+                                var buffer = buffers.getBuffer(layer.type());
+                                for (var quad : layer.quads()) {
+                                    int tint = quad.isTinted() ? client.getBlockColors().getColor(palette.state(), world, at, quad.getTintIndex()) : 0xffffff;
+                                    float shade = world.getShade(quad.getDirection(), quad.isShade());
+                                    buffer.putBulkData(poses.last(), quad, (tint >> 16 & 255) / 255F * shade,
+                                            (tint >> 8 & 255) / 255F * shade, (tint & 255) / 255F * shade,
+                                            1, cellLight, OverlayTexture.NO_OVERLAY);
+                                }
+                            }
+                            var tile = palette.tile();
+                            if (tile instanceof NativeBuilderEntity builder && builder.maxwell()) {
+                                builder.updateCarriedMaxwellEngine(craft.maxwellSettings(cell.pos).engine());
+                                int gauge = craft.maxwellGauge(cell.pos);
+                                if (gauge >= 0) builder.updateCarriedMaxwellVisual(gauge >>> 4, gauge & 15);
+                                if (emitExhaust && builder.driveLevel() == 15 && world instanceof ClientLevel level) {
+                                    exhaust(level, builder, cell.pos, new Vec3(worldX, worldY, worldZ), bodyRotation);
+                                }
+                                // The entity already passed culling. Render the detached engine at
+                                // the hull pose with current light, independent of its cached block position.
+                                client.getBlockEntityRenderDispatcher().renderItem(builder, poses, buffers, cellLight,
+                                        OverlayTexture.NO_OVERLAY);
+                            } else if (tile instanceof NativeScreenEntity screen) {
+                                status.renderScreen(craft, cell.pos, screen, poses, buffers, cellLight, OverlayTexture.NO_OVERLAY);
+                            } else if (tile instanceof com.vandorlabs.neoforge.glass.NativeGlassEntity glass) {
+                                com.vandorlabs.neoforge.client.NativeGlassBlockEntityRenderer.renderGlass(glass,craft,poses,buffers,cellLight,
+                                        OverlayTexture.NO_OVERLAY);
+                            } else if (tile instanceof com.vandorlabs.neoforge.shape.NativeWallEntity wall && wall.isGlass()) {
+                                com.vandorlabs.neoforge.NativePanelPlaybackRenderer.renderWall(wall,craft,poses,buffers,cellLight,
+                                        OverlayTexture.NO_OVERLAY);
+                            } else if (tile instanceof com.vandorlabs.neoforge.seating.NativeChairEntity seat
+                                    && seat.kind() == com.vandorlabs.neoforge.seating.NativeSeatKind.COCKPIT
+                                    && client.getBlockEntityRenderDispatcher().getRenderer(seat) instanceof com.vandorlabs.neoforge.NativeCockpitLiftRenderer cockpit) {
+                                cockpit.renderCarried(seat, craft, cell.pos, poses, buffers, cellLight, OverlayTexture.NO_OVERLAY);
+                            } else if (tile != null && client.getBlockEntityRenderDispatcher().getRenderer(tile) != null) {
+                                client.getBlockEntityRenderDispatcher().render(tile, partial, poses, buffers);
+                            }
+                        } finally {
+                            poses.popPose();
                         }
-                    }
-                    if (palette.state().getBlock() instanceof NativeApuBlock) {
-                        int flags = craft.apuFlags(cell.pos);
-                        var state = flags < 0 ? palette.state() : palette.state().setValue(NativeApuBlock.RUNNING, (flags & 1) != 0)
-                                .setValue(NativeApuBlock.INLET, (flags & 2) != 0);
-                        if (state != palette.state()) {
-                            client.getBlockRenderer().renderSingleBlock(state, poses, buffers, cellLight,
-                                    OverlayTexture.NO_OVERLAY, palette.data(), null);
-                            continue;
-                        }
-                    }
-                    if (palette.fallback()) {
-                        client.getBlockRenderer().renderSingleBlock(palette.state(), poses, buffers, cellLight,
-                                OverlayTexture.NO_OVERLAY, palette.data(), null);
-                    } else for (var layer : palette.layers()) {
-                        var buffer = buffers.getBuffer(layer.type());
-                        for (var quad : layer.quads()) {
-                            int tint = quad.isTinted() ? client.getBlockColors().getColor(palette.state(), world, at, quad.getTintIndex()) : 0xffffff;
-                            float shade = world.getShade(quad.getDirection(), quad.isShade());
-                            buffer.putBulkData(poses.last(), quad, (tint >> 16 & 255) / 255F * shade,
-                                    (tint >> 8 & 255) / 255F * shade, (tint & 255) / 255F * shade,
-                                    1, cellLight, OverlayTexture.NO_OVERLAY);
-                        }
-                    }
-                    var tile = palette.tile();
-                    if (tile instanceof NativeBuilderEntity builder && builder.maxwell()) {
-                        builder.updateCarriedMaxwellEngine(craft.maxwellSettings(cell.pos).engine());
-                        int gauge = craft.maxwellGauge(cell.pos);
-                        if (gauge >= 0) builder.updateCarriedMaxwellVisual(gauge >>> 4, gauge & 15);
-                        if (emitExhaust && builder.driveLevel() == 15 && world instanceof ClientLevel level) {
-                            exhaust(level, craft, builder, cell.pos, partial, yaw, pitch, bank);
-                        }
-                        // The entity already passed culling. Render the detached engine at
-                        // the hull pose with current light, independent of its cached block position.
-                        client.getBlockEntityRenderDispatcher().renderItem(builder, poses, buffers, cellLight,
-                                OverlayTexture.NO_OVERLAY);
-                    } else if (tile instanceof NativeScreenEntity screen) {
-                        status.renderScreen(craft, cell.pos, screen, poses, buffers, cellLight, OverlayTexture.NO_OVERLAY);
-                    } else if (tile instanceof com.vandorlabs.neoforge.glass.NativeGlassEntity glass) {
-                        com.vandorlabs.neoforge.client.NativeGlassBlockEntityRenderer.renderGlass(glass,craft,poses,buffers,cellLight,
-                                OverlayTexture.NO_OVERLAY);
-                    } else if (tile instanceof com.vandorlabs.neoforge.shape.NativeWallEntity wall && wall.isGlass()) {
-                        com.vandorlabs.neoforge.NativePanelPlaybackRenderer.renderWall(wall,craft,poses,buffers,cellLight,
-                                OverlayTexture.NO_OVERLAY);
-                    } else if (tile instanceof com.vandorlabs.neoforge.seating.NativeChairEntity seat
-                            && seat.kind() == com.vandorlabs.neoforge.seating.NativeSeatKind.COCKPIT
-                            && client.getBlockEntityRenderDispatcher().getRenderer(seat) instanceof com.vandorlabs.neoforge.NativeCockpitLiftRenderer cockpit) {
-                        cockpit.renderCarried(seat, craft, cell.pos, poses, buffers, cellLight, OverlayTexture.NO_OVERLAY);
-                    } else if (tile != null && client.getBlockEntityRenderDispatcher().getRenderer(tile) != null) {
-                        client.getBlockEntityRenderDispatcher().render(tile, partial, poses, buffers);
                     }
                 } finally {
                     poses.popPose();
@@ -258,8 +287,16 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
         }
     }
 
-    private static void exhaust(ClientLevel world, NativeGroundVehicle craft, NativeBuilderEntity builder,
-                                BlockPos local, float partial, float yaw, float pitch, float bank) {
+    private static void setBodyMatrix(Matrix4f matrix, RigidTransform transform) {
+        var r = transform.r;
+        matrix.set((float) r[0], (float) r[3], (float) r[6], 0,
+                (float) r[1], (float) r[4], (float) r[7], 0,
+                (float) r[2], (float) r[5], (float) r[8], 0,
+                (float) transform.x, (float) transform.y, (float) transform.z, 1);
+    }
+
+    private static void exhaust(ClientLevel world, NativeBuilderEntity builder, BlockPos local, Vec3 origin,
+                                Matrix3f rotation) {
         var camera = Minecraft.getInstance().getCameraEntity();
         if (camera == null) return;
         var layout = builder.layout();
@@ -267,10 +304,16 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
         var outlet = NativeBuilderBindings.world(builder, layout.width * .5, layout.height * .55, layout.depth - .05)
                 .add(local.getX() - original.getX() - .5, local.getY() - original.getY(),
                         local.getZ() - original.getZ() - .5);
-        var nozzle = craft.getPosition(partial).add(craft.rotateLocalDirection(outlet, yaw, pitch, bank));
+        var nozzle = origin.add(rotated(rotation, outlet));
         if (camera.distanceToSqr(nozzle) > 64 * 64) return;
-        var up = craft.rotateLocalDirection(new Vec3(0, 1, 0), yaw, pitch, bank);
-        var rear = craft.rotateLocalDirection(Vec3.atLowerCornerOf(builder.facing().getOpposite().getNormal()), yaw, pitch, bank);
+        var up = new Vec3(rotation.m10(), rotation.m11(), rotation.m12());
+        var rear = rotated(rotation, Vec3.atLowerCornerOf(builder.facing().getOpposite().getNormal()));
         NativePropulsionParticles.carriedMaxwell(world, nozzle, up, rear, .95F * layout.width / MaxwellEngine.BASE_WIDTH);
+    }
+
+    private static Vec3 rotated(Matrix3f rotation, Vec3 vector) {
+        return new Vec3(rotation.m00()*vector.x + rotation.m10()*vector.y + rotation.m20()*vector.z,
+                rotation.m01()*vector.x + rotation.m11()*vector.y + rotation.m21()*vector.z,
+                rotation.m02()*vector.x + rotation.m12()*vector.y + rotation.m22()*vector.z);
     }
 }

@@ -96,7 +96,7 @@ public final class NativeMaxwellSound {
             for (var engine : visual.maxwellEngines()) {
                 var settings = craft.maxwellSettings(engine.core());
                 int gauge = Math.max(0, craft.maxwellGauge(engine.core()));
-                var position = craft.position().add(craft.rotateLocalDirection(engine.center(), craft.getYRot(), craft.hullPitch()));
+                var position = craft.toWorld(engine.core(), engine.center());
                 consider(candidates, listener, new Carried(craft, engine.core()), settings.engine(), engine.width(), position,
                         MaxwellSoundSynth.engineLevel(gauge & 15, gauge >>> 4 > 0, settings.redstone()), preview, previewSettings);
             }

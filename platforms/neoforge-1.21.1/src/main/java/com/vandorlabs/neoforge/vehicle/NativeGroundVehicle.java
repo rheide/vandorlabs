@@ -99,6 +99,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private static final EntityDataAccessor<org.joml.Vector3f> SEAT_SHIFT = SynchedEntityData.defineId(
             NativeGroundVehicle.class, EntityDataSerializers.VECTOR3);
     private NativeVehicleSeats seats = NativeVehicleSeats.EMPTY;
+    private AABB previousClientBounds;
     private Player boardingRider;
     private NativeVehicleSeats.Seat boardingSeat;
     private NativeWaypointDeparture parkedWaypoint;
@@ -607,18 +608,24 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     @Override protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
         var seat = assignedSeat(passenger);
-        if (seat != null) return rotateLocalDirection(seat.cushion(), getYRot(), hullPitch());
+        if (seat != null) return bodyOffset(seat.root(), seat.cushion());
         if (!level().isClientSide) return Vec3.ZERO;
         var at = pilotSeat();
         var shift = entityData.get(SEAT_SHIFT);
         var fallback = new Vec3(at.getX() + shift.x(), at.getY() + entityData.get(CUSHION), at.getZ() + shift.z());
-        return rotateLocalDirection(fallback, getYRot(), hullPitch());
+        return bodyOffset(at, fallback);
     }
 
     @Override public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
         if (admitted() && mode()==TAXI && onGround()) {
             var seat=BlockPos.containing(passenger.position());
             var heading=Direction.fromYRot(getYRot()+facing().toYRot());
+            var assigned = assignedSeat(passenger);
+            if (assigned != null && bodyAt(assigned.root()) != 0) {
+                var forward = Vec3.atLowerCornerOf(assigned.facing().getNormal());
+                var worldForward = bodyOffset(assigned.root(), forward).subtract(bodyOffset(assigned.root(), Vec3.ZERO));
+                heading = Direction.getNearest(worldForward.x, 0, worldForward.z);
+            }
             var offsets=net.minecraft.world.entity.vehicle.DismountHelper.offsetsForDirection(heading);
             for(int radius=1;radius<=4;radius++)for(var direction:offsets){
                 var at=seat.offset(direction[0]*radius,0,direction[1]*radius);
@@ -712,7 +719,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             if (actor instanceof ServerPlayer server) NativeVehicleTransfer.toggleCoupler(server, this, target);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
-        int action = statusAction(actor, ray, target);
+        var targetRay = ray.inBody(bodyTransform(bodyAt(target), 1F));
+        int action = statusAction(actor, targetRay, target);
         if (action == VehicleStatusLayout.EMERGENCY) {
             if (actor instanceof ServerPlayer rider) requestEmergencyPark(rider);
             return InteractionResult.sidedSuccess(level().isClientSide);
@@ -753,7 +761,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
-        var row = meterHit(actor, ray, target);
+        var row = meterHit(actor, targetRay, target);
         if (row != null) {
             if (actor instanceof ServerPlayer rider && level().mayInteract(rider, BlockPos.containing(toWorld(target)))) {
                 meters.activate(target, row, level().getGameTime());
@@ -773,7 +781,21 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     Vec3 toWorld(BlockPos local) {
-        return position().add(rotateLocalDirection(new Vec3(local.getX(), local.getY() + .5, local.getZ()), getYRot(), hullPitch()));
+        return toWorld(local, new Vec3(local.getX(), local.getY() + .5, local.getZ()));
+    }
+
+    /** Maps a controller-relative point owned by a carried cell to its current physical position. */
+    public Vec3 toWorld(BlockPos owner, Vec3 point) {
+        return position().add(bodyOffset(owner, point));
+    }
+
+    private Vec3 bodyOffset(BlockPos owner, Vec3 point) {
+        int body = bodyAt(owner);
+        if (body != 0) {
+            var posed = bodyTransform(body, 1F).point(point.x, point.y, point.z);
+            point = new Vec3(posed[0], posed[1], posed[2]);
+        }
+        return rotateLocalDirection(point, getYRot(), hullPitch());
     }
 
     private boolean isEngineCell(BlockPos target) {
@@ -814,21 +836,34 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var traced = trace(ray, actor);
         if (cockpitHit(actor, ray, traced.distance()) != null) return true;
         BlockPos target = traced.pos();
-        return target != null && (isEngineCell(target) || canUseApu(actor, target) || controllerHit(actor, target) || statusAction(actor, ray, target) >= 0
-                || meterHit(actor, ray, target) != null);
+        if (target == null) return false;
+        if (isEngineCell(target) || canUseApu(actor, target) || controllerHit(actor, target)) return true;
+        var targetRay = ray.inBody(bodyTransform(bodyAt(target), 1F));
+        return statusAction(actor, targetRay, target) >= 0 || meterHit(actor, targetRay, target) != null;
     }
 
     private NativeVehicleMeters.CockpitClick cockpitHit(Player actor, Ray ray, double obstruction) {
         var seat = isPilot(actor) ? assignedSeat(actor) : null;
-        return meters == null || seat == null || actor.isShiftKeyDown() || !actor.getMainHandItem().isEmpty()
-                ? null : meters.cockpitHit(seat.root(), ray.start, ray.end, obstruction);
+        if (meters == null || seat == null || actor.isShiftKeyDown() || !actor.getMainHandItem().isEmpty()) return null;
+        var seatRay = ray.inBody(bodyTransform(bodyAt(seat.root()), 1F));
+        return meters.cockpitHit(seat.root(), seatRay.start, seatRay.end, obstruction);
     }
 
     private NativeVehicleMeters.Click meterHit(Player actor, Ray ray, BlockPos target) {
         return meters == null || actor.isShiftKeyDown() ? null : meters.hit(target, ray.start, ray.end);
     }
 
-    private record Ray(Vec3 start, Vec3 end) {}
+    record Ray(Vec3 start, Vec3 end) {
+        Ray inBody(RigidTransform pose) {
+            if (pose == RigidTransform.IDENTITY) return this;
+            return new Ray(inverse(pose, start), inverse(pose, end));
+        }
+
+        private static Vec3 inverse(RigidTransform pose, Vec3 point) {
+            var local = pose.inverse(point.x, point.y, point.z);
+            return new Vec3(local[0], local[1], local[2]);
+        }
+    }
 
     private Ray localRay(Player actor) {
         if (hull == null) return null;
@@ -845,7 +880,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     private NativeVehicleHull.TargetHit trace(Ray ray, Player actor) {
         var seat = actor.getVehicle() == this ? assignedSeat(actor) : null;
-        return hull.trace(ray.start, ray.end, seat == null ? Set.of() : seat.cells());
+        return hull.trace(this, ray, seat == null ? Set.of() : seat.cells());
     }
 
     public BlockPos hit(Player actor) {
@@ -914,6 +949,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         super.tick();
         if (!admitted()) return;
         if (level().isClientSide) {
+            previousClientBounds = bodyCount() > 1 ? getBoundingBox() : null;
             previousClientPitch = clientPitch;
             clientPitch = hullPitch();
             previousClientBank = clientBank;
@@ -946,6 +982,11 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             publishFlightReadout();
             if (!status.isEmpty()) entityData.set(CLEARANCE, hull.clearance(this));
         }
+    }
+
+    @Override public AABB getBoundingBoxForCulling() {
+        var current = getBoundingBox();
+        return previousClientBounds == null ? current : current.minmax(previousClientBounds);
     }
 
     private void drive() {

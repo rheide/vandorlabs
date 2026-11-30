@@ -1,6 +1,7 @@
 package com.vandorlabs.neoforge.vehicle;
 
 import com.vandorlabs.neoforge.seating.NativeCarriedSeat;
+import com.vandorlabs.neoforge.seating.NativeSeatBlock;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -8,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.level.block.state.BlockState;
@@ -19,7 +21,7 @@ final class NativeVehicleSeats {
     static final String ASSIGNMENTS = "SeatAssignments";
     static final NativeVehicleSeats EMPTY = new NativeVehicleSeats(Map.of(), Map.of());
 
-    record Seat(BlockPos root, boolean pilot, Set<BlockPos> cells, Vec3 cushion) {}
+    record Seat(BlockPos root, boolean pilot, Set<BlockPos> cells, Vec3 cushion, Direction facing) {}
 
     private final Map<BlockPos, Seat> roots, clickTargets;
 
@@ -43,7 +45,7 @@ final class NativeVehicleSeats {
             var raw = settings.get(root);
             var cells = Set.copyOf(NativeCarriedSeat.cells(root, state, raw));
             var cushion = NativeCarriedSeat.cushion(state, raw).add(root.getX() - .5, root.getY(), root.getZ() - .5);
-            var seat = new Seat(root, NativeCarriedSeat.pilot(state), cells, cushion);
+            var seat = new Seat(root, NativeCarriedSeat.pilot(state), cells, cushion, state.getValue(NativeSeatBlock.FACING));
             roots.put(root, seat);
             for (var at : cells) {
                 clickTargets.put(at, seat);
