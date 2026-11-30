@@ -6,7 +6,6 @@ import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.ui.CockpitDialogLayout;
 import com.vandorlabs.ui.DialogControl;
 import net.minecraft.client.gui.*;
-import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.nbt.NBTTagCompound;
 import java.io.IOException;
 import java.util.*;
@@ -18,7 +17,8 @@ public final class GuiCockpit extends GuiMaterialPicker {
     private final List<GuiTextField> fields=new ArrayList<>();
     private HousingTextureList textures;
     private ReceiverPane receiverPane;
-    private boolean surfaceRedstone,surfaceControls,bottom;
+    private int surfacePage=CockpitDialogLayout.ARTWORK;
+    private boolean bottom;
     private RedstoneRowsPane rowsPane;
     @Override protected HousingTextureList materialPicker(){return textures;}
     private int page;
@@ -60,19 +60,28 @@ public final class GuiCockpit extends GuiMaterialPicker {
                 }else widget(option);
             }
         }else if(d<tile.displays.size()){
-            TileEntityCockpit.Display screen=tile.displays.get(d);boolean input="touch".equals(screen.role);
-            for(DialogControl option:layout.surfaceTabs(surfaceRedstone?CockpitDialogLayout.RECEIVE:surfaceControls?CockpitDialogLayout.CONTROLS:CockpitDialogLayout.ARTWORK).controls())widget(option);
+            TileEntityCockpit.Display screen=tile.displays.get(d);boolean touch="touch".equals(screen.role);
+            for(DialogControl option:layout.surfaceTabs(surfacePage).controls())widget(option);
             if(!screen.split)bottom=false;
-            if(surfaceControls){net.minecraft.nbt.NBTTagList values=new net.minecraft.nbt.NBTTagList();for(int row=0;row<screen.count(bottom);row++)values.appendTag(tile.control(screen.id+"/"+((bottom?3:0)+row)).write());final int display=d;rowsPane=new RedstoneRowsPane(fontRenderer,screen.panelCapacity(),values,rows->applyRows(display,rows));rowsPane.layout(x,guiTop+98,w,ySize-124,buttonList);}
-            else if(surfaceRedstone){receiverPane=new ReceiverPane(fontRenderer,layout.receive(screen.activation()),screen.receiveChannels(),screen.activation());buttonList.add(receiverPane.button());}
-            else{
-                for(DialogControl option:layout.artwork(!input,screen.split,bottom,screen.animated,new String[]{"Slow","Normal","Fast"}[screen.speed]).controls()){
+            if(surfacePage==CockpitDialogLayout.ROWS){
+                net.minecraft.nbt.NBTTagList values=new net.minecraft.nbt.NBTTagList();
+                for(int row=0;row<screen.count(bottom);row++)values.appendTag(tile.control(screen.id+"/"+((bottom?3:0)+row)).write());
+                rowsPane=new RedstoneRowsPane(fontRenderer,screen.panelCapacity(),values,rows->applyRows(d,rows));
+                rowsPane.layout(x,guiTop+98,w,ySize-124,buttonList);
+            }else if(surfacePage==CockpitDialogLayout.RECEIVE){
+                receiverPane=new ReceiverPane(fontRenderer,layout.receive(screen.activation()),screen.receiveChannels(),screen.activation());
+                buttonList.add(receiverPane.button());
+            }else if(CockpitDialogLayout.isArtworkPage(surfacePage)){
+                boolean input=CockpitDialogLayout.inputArtwork(surfacePage,touch);
+                for(DialogControl option:layout.artwork(!touch,screen.split,bottom,screen.animated,new String[]{"Slow","Normal","Fast"}[screen.speed]).controls()){
                     if(option.kind==DialogControl.Kind.PICKER){
                         int count=Math.max(2,option.height/HousingTextureList.ROW_HEIGHT);
                         textures=new HousingTextureList(option.x,option.y,option.width,screen.choice(bottom),count,null,
                                 value->HousingTextureList.generalTexture(value)||ScreenTextureList.artwork(value,input)).visibleRows(count).custom(this::choose);
                         if(screen.split)textures.redstoneHalf(this::redstone).vehicleHalf(this::choose);
                         else textures.redstone(this::redstone).vehicle(this::choose);
+                        if(surfacePage==CockpitDialogLayout.CONTROLS&&!ScreenTextureList.artwork(screen.choice(bottom),true))
+                            textures.focusCategory(CockpitDialogLayout.CONTROL_ARTWORK_CATEGORY);
                     }else widget(option);
                 }
             }
@@ -104,11 +113,11 @@ public final class GuiCockpit extends GuiMaterialPicker {
     int inlineTransmitterSelector(){return 0;}
     private void text(int id,int x,int y,int width,String value){GuiTextField field=new GuiTextField(id,fontRenderer,x,y,width,18);field.setMaxStringLength(id==0?128:256);field.setText(value);fields.add(field);}
     private void packet(int op,NBTTagCompound values){com.vandorlabs.network.PacketHandler.INSTANCE.sendToServer(new com.vandorlabs.network.MessageCockpit(inventorySlots.windowId,op,values));}
-    private void redstone(){choose(com.vandorlabs.tiles.TileEntityAnimatedScreenSelector.REDSTONE_SURFACE);surfaceControls=true;surfaceRedstone=false;initGui();}
+    private void redstone(){choose(com.vandorlabs.tiles.TileEntityAnimatedScreenSelector.REDSTONE_SURFACE);surfacePage=CockpitDialogLayout.ROWS;initGui();}
     private void applyRows(int display,net.minecraft.nbt.NBTTagList rows){if(!tile.configureRows(display,rows,bottom))return;NBTTagCompound tag=new NBTTagCompound();tag.setBoolean("Bottom",bottom);tag.setInteger("RedstoneDisplay",display);tag.setTag("Rows",rows);packet(0,tag);}
     private void choose(int value){if(sidePage())tile.setSideTexture(value);else tile.displays.get(displayIndex()).setChoice(bottom,value);save();}
     private void save(){
-        if(rowsPane!=null){rowsPane.save();return;}if(redstonePage)return;
+        if(rowsPane!=null||redstonePage)return;
         int d=displayIndex(),c=controlIndex();NBTTagCompound tag;
         if(pilotPage()){if(fields.size()!=4)return;for(GuiTextField f:fields)if(ChannelList.parse(f.getText())==null){f.setTextColor(0xff7777);return;}tag=new NBTTagCompound();tag.setBoolean("Pilot",true);tag.setString("Channels",fields.get(0).getText());tag.setBoolean("Taxi",tile.isTaxiMode());tag.setInteger("Trigger",tile.getRedstoneMode());for(int i=0;i<3;i++)tag.setString("Mode"+i,fields.get(i+1).getText());
         }else if(sidePage()){
@@ -123,9 +132,9 @@ public final class GuiCockpit extends GuiMaterialPicker {
         for(GuiTextField f:fields)f.setTextColor(0xe0e0e0);packet(0,tag);
     }
     @Override protected void actionPerformed(GuiButton button){
-        if(button.id>=400&&button.id<=402){save();surfaceRedstone=button.id==401;surfaceControls=button.id==402;initGui();return;}
-        if(button.id>=200&&button.id<206){save();surfaceRedstone=false;surfaceControls=false;bottom=false;int category=button.id-200;redstonePage=category==5;if(!redstonePage){java.util.List<Integer> children=categoryPages(category);if(!children.isEmpty())page=children.get(0);}initGui();return;}
-        if(button.id>=300&&button.id<400){save();surfaceRedstone=false;surfaceControls=false;bottom=false;redstonePage=false;page=button.id-300;initGui();return;}
+        if(button.id>=400&&button.id<=400+CockpitDialogLayout.CONTROLS){save();surfacePage=button.id-400;initGui();return;}
+        if(button.id>=200&&button.id<206){save();surfacePage=CockpitDialogLayout.ARTWORK;bottom=false;int category=button.id-200;redstonePage=category==5;if(!redstonePage){java.util.List<Integer> children=categoryPages(category);if(!children.isEmpty())page=children.get(0);}initGui();return;}
+        if(button.id>=300&&button.id<400){save();surfacePage=CockpitDialogLayout.ARTWORK;bottom=false;redstonePage=false;page=button.id-300;initGui();return;}
         if(rowsPane!=null&&rowsPane.action(button))return;
         if(button.id==90)return;
         if(button.id==2){save();mc.player.closeScreen();return;}
@@ -149,7 +158,12 @@ public final class GuiCockpit extends GuiMaterialPicker {
         else if(button.id==41){NBTTagCompound tag=new NBTTagCompound();tag.setInteger("Control",c);tag.setDouble("Column",tile.controls.get(c).nextColumn());packet(1,tag);return;}
         save();initGui();
     }
-    @Override protected void keyTyped(char ch,int key)throws IOException{boolean consumed=rowsPane!=null&&rowsPane.keyTyped(ch,key)||receiverPane!=null&&receiverPane.keyTyped(ch,key);for(GuiTextField f:fields)consumed|=f.textboxKeyTyped(ch,key);if(consumed)save();else super.keyTyped(ch,key);}
+    @Override protected void keyTyped(char ch,int key)throws IOException{
+        if(textures!=null&&textures.searchKey(ch,key)||rowsPane!=null&&rowsPane.keyTyped(ch,key))return;
+        boolean consumed=receiverPane!=null&&receiverPane.keyTyped(ch,key);
+        for(GuiTextField field:fields)consumed|=field.textboxKeyTyped(ch,key);
+        if(consumed)save();else super.keyTyped(ch,key);
+    }
     @Override protected void mouseClicked(int x,int y,int button)throws IOException{if(GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,0,1,10,11,12,13,30,31,32,35,36,40,42,43,604,605,606))return;if(rowsPane!=null)rowsPane.mouseClicked(x,y,button);if(receiverPane!=null)receiverPane.mouseClicked(x,y,button);for(GuiTextField f:fields)if(f.getVisible())f.mouseClicked(x,y,button);HousingTextureList clickedTextures=textures;if(clickedTextures!=null && clickedTextures.click(x,y,button)){if(textures==clickedTextures && clickedTextures.picked())choose(clickedTextures.selected());return;}super.mouseClicked(x,y,button);}
     @Override public void updateScreen(){if(rowsPane!=null)rowsPane.update();if(receiverPane!=null)receiverPane.field().updateCursorCounter();for(GuiTextField f:fields)f.updateCursorCounter();}
     @Override public void onGuiClosed(){org.lwjgl.input.Keyboard.enableRepeatEvents(false);super.onGuiClosed();}

@@ -224,6 +224,16 @@ final class HousingTextureList {
     HousingTextureList revealSelected(){
         query="";if(search!=null)search.setText("");setSelected(selected());return this;
     }
+    HousingTextureList focusCategory(String category){
+        int index=categories.indexOf(category);
+        if(index>=0){
+            TextureListLayout.expandAncestors(expanded,category);
+            rebuild();
+            int row=rows.indexOf(TextureListLayout.categoryRow(index));
+            if(row>=0)scroll=Math.min(row,maxScroll());
+        }
+        return this;
+    }
     private void ensureSelectedVisible(){
         int index=rows.indexOf(selected);
         // The first row is replaced by its pinned category heading.

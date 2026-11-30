@@ -1,7 +1,10 @@
 package com.vandorlabs.client;
 
 import com.vandorlabs.container.ContainerCockpit;
+import com.vandorlabs.screen.VehicleInstrument;
+import com.vandorlabs.tiles.ScreenHousingTextures;
 import com.vandorlabs.tiles.TileEntityCockpit;
+import com.vandorlabs.ui.CockpitDialogLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
 import net.minecraft.util.ScreenShotHelper;
@@ -21,7 +24,7 @@ final class CockpitDialogRuntimeChecks {
             capturePages(mc,output);
             captureAdvanced(mc,output);
         }
-        Field redstone=GuiCockpit.class.getDeclaredField("redstonePage"),surfaceRedstone=GuiCockpit.class.getDeclaredField("surfaceRedstone"),receiverField=GuiCockpit.class.getDeclaredField("receiverPane"),rowsField=GuiCockpit.class.getDeclaredField("rowsPane");redstone.setAccessible(true);surfaceRedstone.setAccessible(true);receiverField.setAccessible(true);rowsField.setAccessible(true);
+        Field redstone=GuiCockpit.class.getDeclaredField("redstonePage"),surfacePage=GuiCockpit.class.getDeclaredField("surfacePage"),receiverField=GuiCockpit.class.getDeclaredField("receiverPane"),rowsField=GuiCockpit.class.getDeclaredField("rowsPane");redstone.setAccessible(true);surfacePage.setAccessible(true);receiverField.setAccessible(true);rowsField.setAccessible(true);
         Field page=GuiCockpit.class.getDeclaredField("page"),fields=GuiCockpit.class.getDeclaredField("fields");page.setAccessible(true);fields.setAccessible(true);
         Field buttons;try{buttons=GuiScreen.class.getDeclaredField("buttonList");}catch(NoSuchFieldException mapped){buttons=GuiScreen.class.getDeclaredField("field_146292_n");}buttons.setAccessible(true);
         try{
@@ -32,18 +35,10 @@ final class CockpitDialogRuntimeChecks {
                 require(tile!=null,"fixture synchronized");GuiCockpit gui=new GuiCockpit(new ContainerCockpit(tile,null));gui.inventorySlots.windowId=-77;mc.displayGuiScreen(gui);
                 int firstCategory=999,selectedCategory=-1;for(Object raw:(List<?>)buttons.get(gui)){GuiButton button=(GuiButton)raw;if(button.id>=200&&button.id<206){firstCategory=Math.min(firstCategory,button.id);if(!button.enabled)selectedCategory=button.id;}}
                 require(firstCategory==selectedCategory,"new "+tile.design()+" dialog opens leftmost available category");
-                page.setInt(gui,(tile.data().seat==null?0:1)+1);gui.initGui();
-                Field pickerField=GuiCockpit.class.getDeclaredField("textures");pickerField.setAccessible(true);
-                HousingTextureList picker=(HousingTextureList)pickerField.get(gui);
-                Field pickerRows=HousingTextureList.class.getDeclaredField("rows"),scroll=HousingTextureList.class.getDeclaredField("scroll"),redstoneRow=HousingTextureList.class.getDeclaredField("REDSTONE_ROW");
-                pickerRows.setAccessible(true);scroll.setAccessible(true);redstoneRow.setAccessible(true);
-                int row=((List<?>)pickerRows.get(picker)).indexOf(redstoneRow.get(null));require(row>=0,"Redstone picker row exists");
-                scroll.setInt(picker,Math.max(0,row-value(picker,"count")+1));
-                gui.mouseClicked(value(picker,"x")+4,value(picker,"y")+(row-scroll.getInt(picker))*HousingTextureList.ROW_HEIGHT+4,0);
-                require(mc.currentScreen==gui&&rowsField.get(gui) instanceof RedstoneRowsPane,"Redstone artwork selection edits shared rows in the original screen");require(gui.inventorySlots.windowId==-77,"inline controls retain original authenticated window");
+                checkControls(mc,gui,tile,page,surfacePage,rowsField,buttons);
                 int count=(tile.data().seat==null?0:1)+1+tile.displays.size()+tile.controls.size();
-                for(int[] size:new int[][]{{320,240},{460,340},{new ScaledResolution(mc).getScaledWidth(),new ScaledResolution(mc).getScaledHeight()}})for(int index=0;index<=count;index++)for(int variant=0;variant<3;variant++){
-                    int display=index-(tile.data().seat==null?0:1)-1;if(variant>0&&(display<0||display>=tile.displays.size()))continue;surfaceRedstone.setBoolean(gui,variant==1);Field controls=GuiCockpit.class.getDeclaredField("surfaceControls");controls.setAccessible(true);controls.setBoolean(gui,variant==2);
+                for(int[] size:new int[][]{{320,240},{460,340},{new ScaledResolution(mc).getScaledWidth(),new ScaledResolution(mc).getScaledHeight()}})for(int index=0;index<=count;index++)for(int variant=0;variant<=CockpitDialogLayout.CONTROLS;variant++){
+                    int display=index-(tile.data().seat==null?0:1)-1;if(variant>0&&(display<0||display>=tile.displays.size()))continue;surfacePage.setInt(gui,variant);
                     redstone.setBoolean(gui,index==count);page.setInt(gui,index==count?0:index);gui.setWorldAndResolution(mc,size[0],size[1]);
                     if(size[0]==320)checkDrag(gui);
                     ReceiverPane receiver=(ReceiverPane)receiverField.get(gui);if(variant==1){require(receiver!=null&&receiver.getClass()==ReceiverPane.class&&receiver.button().getClass()==RedstoneActivationButton.class,"cockpit reuses native receiver pane and activation button");int mode=tile.displays.get(display).activation();GuiButton activation=receiver.button();gui.mouseClicked(activation.x+2,activation.y+2,0);require(tile.displays.get(display).activation()==(mode+1)%3,"shared receiver left-cycle");activation=((ReceiverPane)receiverField.get(gui)).button();gui.mouseClicked(activation.x+2,activation.y+2,1);require(tile.displays.get(display).activation()==mode,"shared receiver right-cycle");receiver=(ReceiverPane)receiverField.get(gui);}
@@ -55,12 +50,73 @@ final class CockpitDialogRuntimeChecks {
                     if(receiver!=null){GuiTextField field=receiver.field();add(occupied,new Rectangle(field.x,field.y,field.width,field.height),size);}
                     for(Object raw:(List<?>)fields.get(gui)){GuiTextField field=(GuiTextField)raw;add(occupied,new Rectangle(field.x,field.y,field.width,field.height),size);}
                     mc.getFramebuffer().bindFramebuffer(true);net.minecraft.client.renderer.GlStateManager.clear(16640);mc.entityRenderer.setupOverlayRendering();gui.drawScreen(-1,-1,0);
-                    if(index==0 || index==(tile.data().seat==null?0:1) || index==(tile.data().seat==null?0:1)+1 || index==(tile.data().seat==null?0:1)+1+tile.displays.size())javax.imageio.ImageIO.write(ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),"png",new File(output,"shot_utility22_cockpit_dialog_"+model+"_"+size[0]+"_"+index+".png"));
+                    if(variant==CockpitDialogLayout.ARTWORK&&(index==0 || index==(tile.data().seat==null?0:1) || index==(tile.data().seat==null?0:1)+1 || index==(tile.data().seat==null?0:1)+1+tile.displays.size()))javax.imageio.ImageIO.write(ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),"png",new File(output,"shot_utility22_cockpit_dialog_"+model+"_"+size[0]+"_"+index+".png"));
                     checked++;
                 }
             }
         }finally{mc.displayGuiScreen(previous);if(previous==null)mc.player.openContainer=mc.player.inventoryContainer;}
         System.out.println("[vandorlabs][reprolab] cockpit-dialog PASS "+checked+" pages/resolutions visible control bounds and overlap checks");
+    }
+
+    private static void checkControls(Minecraft mc,GuiCockpit gui,TileEntityCockpit tile,Field page,
+                                      Field surfacePage,Field rowsField,Field buttons)throws Exception{
+        page.setInt(gui,(tile.data().seat==null?0:1)+1);
+        TileEntityCockpit.Display first=tile.displays.get(0);
+        first.setChoice(false,VehicleInstrument.COMPASS.choice);
+        gui.initGui();
+        clickTab(gui,buttons,CockpitDialogLayout.ROWS);
+        require(rowsField.get(gui) instanceof RedstoneRowsPane,"Rows exposes the inline editor");
+        clickTab(gui,buttons,CockpitDialogLayout.CONTROLS);
+        require(first.choice(false)==VehicleInstrument.COMPASS.choice,"visiting Rows preserves the selected artwork");
+        require(surfacePage.getInt(gui)==CockpitDialogLayout.CONTROLS&&rowsField.get(gui)==null,"Controls opens its own picker page");
+        HousingTextureList picker=gui.materialPicker();
+        require(picker!=null,"Controls exposes the texture list");
+        List<Integer> visible=pickerRows(picker);
+        int scroll=value(picker,"scroll"),end=Math.min(visible.size(),scroll+value(picker,"count"));
+        require(visible.subList(scroll,end).stream().anyMatch(choice->choice>=0
+                &&ScreenHousingTextures.menuCategory(choice).equals(CockpitDialogLayout.CONTROL_ARTWORK_CATEGORY)),
+                "Controls initially shows actual control artwork while an instrument remains selected");
+        gui.mouseClicked(value(picker,"x")+4,value(picker,"y")-HousingTextureList.ROW_HEIGHT+4,0);
+        for(char character:"biology".toCharArray())gui.keyTyped(character,0);
+        int artwork=pickerRows(picker).stream().filter(choice->choice>=0&&ScreenHousingTextures.category(choice).startsWith("Controls/")
+                &&HousingTextureList.name(choice).toLowerCase(Locale.ROOT).contains("biology")).findFirst()
+                .orElseThrow(()->new IllegalStateException("Cockpit Controls search can't find Biology Controls artwork"));
+        clickRow(gui,picker,artwork);
+        require(first.choice(false)==ScreenHousingTextures.choiceAt(artwork),"actual Controls artwork reaches the selected surface");
+        clickTab(gui,buttons,CockpitDialogLayout.ARTWORK);
+        clickTab(gui,buttons,CockpitDialogLayout.CONTROLS);
+        picker=gui.materialPicker();
+        gui.mouseClicked(value(picker,"x")+4,value(picker,"y")-HousingTextureList.ROW_HEIGHT+4,0);
+        for(char character:"compass".toCharArray())gui.keyTyped(character,0);
+        clickRow(gui,picker,VehicleInstrument.COMPASS.choice);
+        require(first.choice(false)==VehicleInstrument.COMPASS.choice,"Controls picker saves an instrument");
+        Field redstoneRow=HousingTextureList.class.getDeclaredField("REDSTONE_ROW");redstoneRow.setAccessible(true);
+        clickRow(gui,picker,redstoneRow.getInt(null));
+        require(mc.currentScreen==gui&&rowsField.get(gui) instanceof RedstoneRowsPane
+                &&surfacePage.getInt(gui)==CockpitDialogLayout.ROWS,"explicit Redstone artwork opens the inline Rows editor");
+        require(gui.inventorySlots.windowId==-77,"inline controls retain original authenticated window");
+    }
+
+    private static void clickTab(GuiCockpit gui,Field buttons,int page)throws Exception{
+        for(Object raw:(List<?>)buttons.get(gui)){
+            GuiButton button=(GuiButton)raw;
+            if(button.id==400+page){gui.mouseClicked(button.x+2,button.y+2,0);return;}
+        }
+        throw new IllegalStateException("Missing cockpit surface tab "+page);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Integer> pickerRows(HousingTextureList picker)throws Exception{
+        Field field=HousingTextureList.class.getDeclaredField("rows");field.setAccessible(true);
+        return (List<Integer>)field.get(picker);
+    }
+
+    private static void clickRow(GuiCockpit gui,HousingTextureList picker,int choice)throws Exception{
+        int row=pickerRows(picker).indexOf(choice);
+        require(row>=0,"interactive picker row is present for "+choice);
+        Field scroll=HousingTextureList.class.getDeclaredField("scroll");scroll.setAccessible(true);
+        scroll.setInt(picker,Math.max(0,row-value(picker,"count")+1));
+        gui.mouseClicked(value(picker,"x")+4,value(picker,"y")+(row-scroll.getInt(picker))*HousingTextureList.ROW_HEIGHT+4,0);
     }
     private static void capturePages(Minecraft mc,File output)throws Exception {
         TileEntityCockpit tile=new TileEntityCockpit("cockpit") {
@@ -72,9 +128,8 @@ final class CockpitDialogRuntimeChecks {
         gui.inventorySlots.windowId=-77;
         Field page=GuiCockpit.class.getDeclaredField("page");
         Field redstone=GuiCockpit.class.getDeclaredField("redstonePage");
-        Field receive=GuiCockpit.class.getDeclaredField("surfaceRedstone");
-        Field rows=GuiCockpit.class.getDeclaredField("surfaceControls");
-        for(Field field:new Field[]{page,redstone,receive,rows})field.setAccessible(true);
+        Field surfacePage=GuiCockpit.class.getDeclaredField("surfacePage");
+        for(Field field:new Field[]{page,redstone,surfacePage})field.setAccessible(true);
         String[] ids={"touch_right_keyboard","screen_center","screen_left","screen_right","touch_left_forward",
                 "touch_center_keyboard","touch_right_forward"};
         for (int i=0;i<tile.displays.size();i++) {
@@ -85,22 +140,24 @@ final class CockpitDialogRuntimeChecks {
             int artwork=display.choice(false);
             tile.configureRows(i,new net.minecraft.nbt.NBTTagList(),false);
             display.setChoice(false,artwork);
-            for(int variant=0;variant<=2;variant++){
-                receive.setBoolean(gui,variant==1);
-                rows.setBoolean(gui,variant==2);
+            for(int variant=0;variant<=CockpitDialogLayout.CONTROLS;variant++){
+                surfacePage.setInt(gui,variant);
                 capturePage(mc,gui,output,"cockpit-editor-"+("touch".equals(display.role)?"touch":"display")+"-"+slot+"-"+variant);
             }
         }
-        receive.setBoolean(gui,false);
-        rows.setBoolean(gui,false);
         Field bottom=GuiCockpit.class.getDeclaredField("bottom");bottom.setAccessible(true);
         for(int i=0;i<tile.displays.size();i++)if(tile.displays.get(i).id.equals("screen_right")){
             page.setInt(gui,2+i);
             TileEntityCockpit.Display display=tile.displays.get(i);
             display.split=true;
-            capturePage(mc,gui,output,"cockpit-editor-split-top");
-            bottom.setBoolean(gui,true);
-            capturePage(mc,gui,output,"cockpit-editor-split-bottom");
+            for(boolean lower:new boolean[]{false,true}){
+                bottom.setBoolean(gui,lower);
+                String name="cockpit-editor-split-"+(lower?"bottom":"top");
+                for(int variant=0;variant<=CockpitDialogLayout.CONTROLS;variant++){
+                    surfacePage.setInt(gui,variant);
+                    capturePage(mc,gui,output,name+(variant==CockpitDialogLayout.ARTWORK?"":"-"+variant));
+                }
+            }
             display.split=false;
             bottom.setBoolean(gui,false);
             break;
@@ -132,16 +189,17 @@ final class CockpitDialogRuntimeChecks {
         int artwork=touch.choice(false);
         tile.configureRows(0,new net.minecraft.nbt.NBTTagList(),false);touch.setChoice(false,artwork);
         GuiCockpit gui=new GuiCockpit(new ContainerCockpit(tile,null));gui.inventorySlots.windowId=-77;
-        Field page=GuiCockpit.class.getDeclaredField("page"),receive=GuiCockpit.class.getDeclaredField("surfaceRedstone"),
-            rows=GuiCockpit.class.getDeclaredField("surfaceControls"),redstone=GuiCockpit.class.getDeclaredField("redstonePage");
-        for(Field field:new Field[]{page,receive,rows,redstone})field.setAccessible(true);
+        Field page=GuiCockpit.class.getDeclaredField("page"),surfacePage=GuiCockpit.class.getDeclaredField("surfacePage"),
+            redstone=GuiCockpit.class.getDeclaredField("redstonePage");
+        for(Field field:new Field[]{page,surfacePage,redstone})field.setAccessible(true);
         page.setInt(gui,2);
         capturePage(mc,gui,output,"advanced-chair-touch-editor");
-        receive.setBoolean(gui,true);
+        surfacePage.setInt(gui,CockpitDialogLayout.RECEIVE);
         capturePage(mc,gui,output,"advanced-chair-receive-editor");
-        receive.setBoolean(gui,false);rows.setBoolean(gui,true);
+        surfacePage.setInt(gui,CockpitDialogLayout.ROWS);
         capturePage(mc,gui,output,"advanced-chair-rows-editor");
-        rows.setBoolean(gui,false);
+        surfacePage.setInt(gui,CockpitDialogLayout.CONTROLS);
+        capturePage(mc,gui,output,"advanced-chair-controls-editor");
         page.setInt(gui,0);
         capturePage(mc,gui,output,"advanced-chair-pilot-editor");
         page.setInt(gui,1);
