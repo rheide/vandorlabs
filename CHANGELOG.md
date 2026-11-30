@@ -1,15 +1,11 @@
 # Changelog
 
-## Unreleased
-
-- Forge Iris doors seal at the center when viewed from an angle. Opening a shutter computes collision only for its current position.
-- Updated all four- through eight-blade MCTrek finishes and added Observation Window. Saved Plain doors use Pressure Seal and saved Industrial doors use Hazard Shutter.
-
 ## 3.1.0
 
-- On Forge, a vehicle refresh keeps the latest onboard screen, Arm and door settings when multiple vehicle snapshots arrive together.
+- Forge Iris doors seal at the center when viewed from an angle. Opening a shutter computes collision only for its current position.
+- Choose Hazard Shutter, Pressure Seal, Sensor Interlock or Observation Window under **Doors → Iris**. Each finish has its own artwork for four through eight blades. Saved Plain doors use Pressure Seal and saved Industrial doors use Hazard Shutter.
 
-- Choose Hazard Shutter, Pressure Seal or Sensor Interlock under **Doors → Iris**. Each finish has its own artwork for four through eight blades.
+- On Forge, a vehicle refresh keeps the latest onboard screen, Arm and door settings when multiple vehicle snapshots arrive together.
 
 - Choose Navigation on Programmable Glass or Programmable Diagonal Glass to view and control a surveyed map through the pane.
 
