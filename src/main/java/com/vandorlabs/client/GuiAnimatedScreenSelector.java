@@ -79,6 +79,7 @@ public class GuiAnimatedScreenSelector extends GuiContainer {
     private boolean draggingInputScrollbar;
 
     private GuiButton redstoneButton;
+    private com.vandorlabs.ui.DialogPage playbackPage;
     private GuiButton modeOffButton;
     private GuiButton modeStaticButton;
     private GuiButton modeAnimatedButton;
@@ -204,12 +205,14 @@ public class GuiAnimatedScreenSelector extends GuiContainer {
         if(console)inputList=new ScreenTextureList(listLeft,listTop,layout.listWidth,8,inputPanel,TileEntityAnimatedScreenSelector.INPUT_PANELS,null,true).visibleRows(rows).restore(te.getSurfaceTexture(1)).custom(value->chooseArtwork(inputList,1)).redstone(pos,1,()->openRows(1));
         housingList=new HousingTextureList(listLeft,listTop,layout.listWidth,housingTexture)
                 .visibleRows(rows).custom(value->{housingTexture=value;te.setHousingTexture(value);sendUpdate();});
-        modeOffButton=layout.choice(1,0,3,66,I18n.format("gui.vandorlabs.selector.off"));
-        modeStaticButton=layout.choice(2,1,3,66,I18n.format("gui.vandorlabs.selector.static"));
-        modeAnimatedButton=layout.choice(3,2,3,66,I18n.format("gui.vandorlabs.selector.animated"));
-        slowButton=layout.choice(10,0,3,100,I18n.format("gui.vandorlabs.selector.slow"));
-        normalButton=layout.choice(11,1,3,100,I18n.format("gui.vandorlabs.selector.normal"));
-        fastButton=layout.choice(12,2,3,100,I18n.format("gui.vandorlabs.selector.fast"));
+        playbackPage=com.vandorlabs.ui.ScreenEditorDialog.playback(layout.shared(),displayMode,speedIndex,
+                key->I18n.format("gui.vandorlabs.selector."+key));
+        modeOffButton=ForgeDialogWidgets.button(playbackPage.control(1));
+        modeStaticButton=ForgeDialogWidgets.button(playbackPage.control(2));
+        modeAnimatedButton=ForgeDialogWidgets.button(playbackPage.control(3));
+        slowButton=ForgeDialogWidgets.button(playbackPage.control(10));
+        normalButton=ForgeDialogWidgets.button(playbackPage.control(11));
+        fastButton=ForgeDialogWidgets.button(playbackPage.control(12));
         frameButton=layout.control(4,98,"");redstoneButton=receiver.button();
         java.util.Collections.addAll(buttonList,modeOffButton,modeStaticButton,modeAnimatedButton,slowButton,normalButton,fastButton,frameButton,redstoneButton);
         buttonList.add(layout.control(32,142,sidesLabel()));
@@ -218,7 +221,7 @@ public class GuiAnimatedScreenSelector extends GuiContainer {
         channelField=receiver.field();
         ChannelFields.configure(channelField);
         channelField.setText(receiverDraft);
-        buttonList.add(layout.done(20));refreshButtons();refreshTabs();if(framePage()){for(GuiButton b:buttonList)if(b.id!=20&&b.id!=197&&(b.id<90||b.id>93))b.visible=false;channelField.setVisible(false);if(framePane==null)framePane=new FrameAppearancePane(this,te).splitRedstone(this::openRows);framePane.init(54,buttonList);}else if(rowsPage()){for(GuiButton b:buttonList)if(b.id!=20&&b.id!=197&&(b.id<90||b.id>93))b.visible=false;channelField.setVisible(false);rowEditors[rowSlot].init(buttonList);}
+        buttonList.add(ForgeDialogWidgets.button(com.vandorlabs.ui.ScreenEditorDialog.done(layout.shared())));refreshButtons();refreshTabs();if(framePage()){for(GuiButton b:buttonList)if(b.id!=20&&b.id!=197&&(b.id<90||b.id>93))b.visible=false;channelField.setVisible(false);if(framePane==null)framePane=new FrameAppearancePane(this,te).splitRedstone(this::openRows);framePane.init(54,buttonList);}else if(rowsPage()){for(GuiButton b:buttonList)if(b.id!=20&&b.id!=197&&(b.id<90||b.id>93))b.visible=false;channelField.setVisible(false);rowEditors[rowSlot].init(buttonList);}
         if(textureTab==0&&!rowsPage()){if(framePane==null)framePane=new FrameAppearancePane(this,te).splitRedstone(this::openRows);framePane.initDisplay(buttonList);}
         if(activationPane==null)activationPane=new DisplayActivationPane(this,te,false);activationPane.init(layout,buttonList,textureTab,console?3:2);
         if(displayArm){
@@ -493,8 +496,8 @@ public class GuiAnimatedScreenSelector extends GuiContainer {
         if(rowsPage())rowEditors[rowSlot].draw();else if(textureTab==0&&!splitPage())screenList.draw(fontRenderer,mouseX,mouseY);
         else if(console && textureTab==1)inputList.draw(fontRenderer,mouseX,mouseY);
         else if(textureTab==(console?2:1))housingList.draw(fontRenderer,mouseX,mouseY);
-        if(!rowsPage()&&textureTab<(console?2:1))fontRenderer.drawString(I18n.format("gui.vandorlabs.selector.display"),layout.controlsX,guiTop+54,0xDAE8F0);
-        if(!rowsPage()&&textureTab<(console?2:1))fontRenderer.drawString(I18n.format("gui.vandorlabs.selector.speed"),layout.controlsX,guiTop+88,0xDAE8F0);
+        if(!rowsPage()&&textureTab<(console?2:1))for(com.vandorlabs.ui.DialogControl c:playbackPage.controls())
+            if(c.kind==com.vandorlabs.ui.DialogControl.Kind.LABEL)fontRenderer.drawString(c.label,c.x,c.y,0xDAE8F0);
         }
         if(textureTab==(console?3:2))receiver.drawLabel();
         if(framePage()||splitPage())framePane.draw(mouseX,mouseY);

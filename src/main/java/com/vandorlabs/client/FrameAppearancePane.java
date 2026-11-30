@@ -63,13 +63,14 @@ public final class FrameAppearancePane {
         displayPage=true;buttons=hostButtons;contentTop=54;if(page<2)page=2;
         buttons.removeIf(b->b.id>=3000&&b.id<=3009);
         int left=host.getGuiLeft(),top=host.getGuiTop(),controls=left+host.getXSize()-166;
-        buttons.add(new GuiButton(3004,controls,top+124,154,20,"Texture: "+(appearance.displayFit?"Fit (Aspect)":"Tile")));
-        buttons.add(new GuiButton(3007,controls,top+148,154,20,"Split display: "+(appearance.split?"On":"Off")));
+        com.vandorlabs.ui.ProgrammableDialogLayout panel=new com.vandorlabs.ui.ProgrammableDialogLayout(
+                host.width,host.height,host.getXSize(),host.getYSize());
+        for(com.vandorlabs.ui.DialogControl c:com.vandorlabs.ui.ScreenEditorDialog.displayFrame(panel,appearance.displayFit,appearance.split).controls())
+            buttons.add(ForgeDialogWidgets.button(c));
         textures=null;
         if(appearance.split){
-            int span=(controls-left-31)/2;
-            buttons.add(new DialogTabButton(3005,left+12,top+54,span-2,18,"Top"));buttons.add(new DialogTabButton(3006,left+12+span,top+54,span-2,18,"Bottom"));
-            for(GuiButton b:buttons)if(b.id==3005||b.id==3006)b.enabled=b.id!=(page==2?3005:3006);
+            for(com.vandorlabs.ui.DialogControl c:com.vandorlabs.ui.ScreenEditorDialog.splitTabs(panel,page!=2).controls())
+                buttons.add(ForgeDialogWidgets.button(c));
             textures=HousingTextureList.forCategory("Screens",left+12,top+78,controls-left-31,page==2?appearance.splitTop:appearance.splitBottom,8).visibleRows(Math.max(2,(host.getYSize()-110)/HousingTextureList.ROW_HEIGHT));
             if(RedstoneScreenInteractions.supportsSplitVehiclePanel(owner.getBlockType())){
                 textures.vehicleHalf(this::selectSplit);
