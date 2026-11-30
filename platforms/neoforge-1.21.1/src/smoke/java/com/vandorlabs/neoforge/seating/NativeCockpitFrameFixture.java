@@ -1,5 +1,6 @@
 package com.vandorlabs.neoforge.seating;
 
+import com.vandorlabs.neoforge.screen.NativeScreenCatalog;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,9 +25,10 @@ public final class NativeCockpitFrameFixture {
     static final BlockPos MINE=ROOT.east();
     static final int TOUCH_CHANNEL=8641,CENTER_CHANNEL=8642,DISPLAY_CHANNEL=8643,EXTRA_CHANNEL=8644,THROTTLE_CHANNEL=8645,SPLIT_CHANNEL=8646;
     private static ServerPlayer player;
-    private static boolean sawSignal,sawCenter,sawIndependent,sawThrottle,sawTransmission,sawDormant;
+    private static boolean sawSignal,sawCenter,sawIndependent,sawThrottle,sawTransmission,sawDormant,sawControlArtwork;
     static boolean enabled(){return Boolean.getBoolean("vandorlabs.cockpitFrameCheck");}
     static void check(boolean pass,String message){if(!pass)throw new AssertionError("Stationary Cockpit: "+message);}
+    static int centerControlArtwork(){return NativeScreenCatalog.INSTANCE.inputArtwork("console_controls_navigation_controls");}
 
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if(!enabled()||!(event.getEntity() instanceof ServerPlayer actor))return;
@@ -69,8 +71,23 @@ public final class NativeCockpitFrameFixture {
     }
 
     @SubscribeEvent public static void tick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event){
-        if(!enabled()||player==null||(sawSignal&&sawCenter&&sawIndependent&&sawThrottle&&sawTransmission&&sawDormant))return;
+        if(!enabled()||player==null||(sawSignal&&sawCenter&&sawIndependent&&sawThrottle&&sawTransmission&&sawDormant&&sawControlArtwork))return;
         var level=player.serverLevel();
+        if(!sawControlArtwork&&level.getBlockEntity(ROOT) instanceof NativeChairEntity seat
+                &&seat.cockpitTouch().settings(NativeCockpitTouch.CENTER).playback()==1){
+            var controls=seat.cockpitTouch();
+            var center=controls.settings(NativeCockpitTouch.CENTER);
+            check(center.artwork()==centerControlArtwork()&&controls.controls(NativeCockpitTouch.CENTER).rows().isEmpty()
+                &&!controls.controls(NativeCockpitTouch.CENTER).enabled()
+                &&controls.settings(2).artwork()==NativeCockpitSurfaceEdit.ORIGINAL,
+                "the Center Controls picker saves artwork independently after visiting Rows");
+            var restored=new NativeChairEntity(ROOT,seat.getBlockState());
+            restored.loadWithComponents(seat.saveWithoutMetadata(level.registryAccess()),level.registryAccess());
+            check(!restored.inert()&&restored.cockpitTouch().settings(NativeCockpitTouch.CENTER).equals(center),
+                "center control artwork survives the authoritative save and reload");
+            sawControlArtwork=true;
+            System.out.println("[vandorlabs][cockpit-frame] Center Controls artwork and save PASS");
+        }
         if(!sawDormant&&level.getBlockEntity(ROOT) instanceof NativeChairEntity seat
                 &&seat.cockpitTouch().dormantRows(1).size()==3&&seat.cockpitTouch().controls(1).rows().size()==2){
             var restored=new NativeChairEntity(ROOT,seat.getBlockState());
@@ -145,7 +162,8 @@ public final class NativeCockpitFrameFixture {
             if(stack.is(item))drops+=stack.getCount();
         }
         check(drops==1,"one Cockpit item after teardown from a side");
-        check(sawSignal&&sawCenter&&sawIndependent&&sawThrottle&&sawTransmission&&sawDormant&&com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.level(level,ROOT,TOUCH_CHANNEL)==0,
+        check(sawSignal&&sawCenter&&sawIndependent&&sawThrottle&&sawTransmission&&sawDormant&&sawControlArtwork
+            &&com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.level(level,ROOT,TOUCH_CHANNEL)==0,
             "seated touch operated actual shared wireless Redstone and teardown withdrew its source");
         System.out.println("[vandorlabs][cockpit-frame] completed PASS");
         System.out.println("[vandorlabs][cockpit-frame] logout PASS");

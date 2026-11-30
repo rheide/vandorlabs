@@ -99,6 +99,15 @@ public final class NativeMaterialPicker {
     public List<Integer> rows(){return rows;}
     public EditBox searchField(){return search;}
     public void select(int choice,boolean center){selected=choice;reveal();if(search!=null){rebuildRows();if(center)center();}}
+    /** Open a starting section without selecting one of its materials. */
+    public void focusCategory(String category){
+        int index=categories.indexOf(category);
+        if(index<0||search==null||!search.getValue().isBlank())return;
+        TextureListLayout.expandAncestors(expanded,category);
+        rebuildRows();
+        int row=rows.indexOf(TextureListLayout.categoryRow(index));
+        if(row>=0)scroll=Math.min(row,maximum());
+    }
     private void reveal(){if(selected<0&&!special.containsKey(selected))return;TextureListLayout.expandAncestors(expanded,special.containsKey(selected)?category(selected):ModernFinishCatalog.entry(selected).category());}
     private void center(){int index=rows.indexOf(com.vandorlabs.tiles.MaterialChoicePolicy.isCustom(selected)?CUSTOM_ROW:selected);if(index>=0)scroll=TextureListLayout.centeredScroll(index,visible(),maximum());}
     public void closeInventory(){inventoryPicker=null;if(search!=null){search.visible=true;search.active=true;}}

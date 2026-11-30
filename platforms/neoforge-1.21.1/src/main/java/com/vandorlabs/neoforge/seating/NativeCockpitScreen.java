@@ -1,5 +1,6 @@
 package com.vandorlabs.neoforge.seating.client;
 
+import com.vandorlabs.neoforge.ModernFinishCatalog;
 import com.vandorlabs.neoforge.client.NativeActivationButton;
 import com.vandorlabs.neoforge.client.NativeDialogButton;
 import com.vandorlabs.neoforge.client.NativeDialogTabButton;
@@ -54,6 +55,8 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     private static final DialogStyle.Shell SHELL = new DialogStyle.Shell(
         DialogStyle.PROGRAMMABLE.body, DialogStyle.PROGRAMMABLE.header, HEADER, 12, 12, HEADER);
 
+    private record ArtworkPickerKey(int slot, int subpage, boolean split) {}
+
     private final NativeChairEntity owner;
     private final boolean cockpit;
     private final NativeCockpitSurfaceEdit[] surfaces;
@@ -64,7 +67,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     private final int[] low = new int[2], high = new int[2];
     private final int[] armrestKinds=new int[2];
     private final Map<Integer, Button> buttons = new LinkedHashMap<>();
-    private final Map<Integer, NativeMaterialPicker> pickers = new LinkedHashMap<>();
+    private final Map<ArtworkPickerKey, NativeMaterialPicker> pickers = new LinkedHashMap<>();
     private NativeCockpitOptions options;
     private NativeCockpitPilot pilot;
     private final List<EditBox> pilotFields = new ArrayList<>();
@@ -74,7 +77,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     private List<DialogControl> redstoneLabels = List.of();
     private NativeInlineTransmissionWidget transmitter;
     private CockpitDialogLayout layout;
-    private NativeMaterialPicker picker;
+    private NativeMaterialPicker picker, casingPicker;
     private EditBox channels, label;
     private int category, slot, subpage = ARTWORK, row, side, throttleCount, splits, pilotHeight;
     private int editedSlot = -1, editedRow = -1, rowScroll;
@@ -155,19 +158,21 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
         int x = layout.left + 12;
         for (var option : layout.children(slots, labels, NativeCockpitTouch.baseSurface(slot)).controls()) widget(option);
         for (var option : layout.surfaceTabs(subpage).controls()) widget(option);
-        if (subpage == ARTWORK) buildArtwork(center);
-        else if (subpage == CONTROLS) buildRows(x);
+        if (isArtworkPage(subpage)) buildArtwork(center);
+        else if (subpage == ROWS) buildRows(x);
         else buildReceive();
     }
 
     private void buildArtwork(boolean center) {
         var current = surfaces[slot];
         boolean split = NativeCockpitTouch.monitorSplit(splits, slot);
+        boolean monitor = menu.cockpitTouch().monitor(slot);
+        boolean input = inputArtwork(subpage, !monitor);
         // A monitor's top slot serves both a full face and a split face, with different labels.
-        int pickerKey = split ? 200 + slot : slot;
+        var pickerKey = new ArtworkPickerKey(slot, subpage, split);
         picker = pickers.computeIfAbsent(pickerKey, ignored -> {
             var materials = new NativeMaterialPicker(current.artwork(),
-            choice -> NativeScreenPickerPolicy.selectable(choice, !menu.cockpitTouch().monitor(slot)), this::artwork)
+            choice -> NativeScreenPickerPolicy.selectable(choice, input), this::artwork)
             .specialMaterial(NativeCockpitSurfaceEdit.ORIGINAL, "Original artwork", "Screens", "vandorlabs:models/cockpits/blank")
             .specialMaterial(NativeCockpitSurfaceEdit.BLACK, "Black", "Screens", "minecraft:block/black_concrete")
             .specialMaterial(NativeCockpitSurfaceEdit.REDSTONE, "Redstone controls", "Screens", "minecraft:block/redstone_block");
@@ -176,12 +181,18 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
                     com.vandorlabs.ui.ScreenEditorDialog.INSTRUMENT_FOLDER,11,0xFFD8D8D8));
             return materials;
         });
+        boolean controls = subpage == CONTROLS;
+        boolean firstControls = controls && picker.searchField() == null;
         int displayed = current.artwork()==NativeCockpitSurfaceEdit.ORIGINAL?menu.cockpitTouch().originalArtwork(slot):current.artwork();
-        picker.select(displayed<0?current.artwork():displayed, false);
-        for (var option : layout.artwork(menu.cockpitTouch().monitor(slot), split,
-                slot >= NativeCockpitTouch.AUTHORED_SURFACES, current.playback() == 2, SPEED[current.speed()]).controls())
-            if (option.kind == DialogControl.Kind.PICKER) layoutPicker(option, center);
+        displayed = displayed < 0 ? current.artwork() : displayed;
+        picker.select(displayed, false);
+        for (var option : layout.artwork(monitor, split,
+                slot >= NativeCockpitTouch.AUTHORED_SURFACES, current.playback() == 2, SPEED[current.speed()]).controls()) {
+            if (option.kind == DialogControl.Kind.PICKER) layoutPicker(option, center && !controls);
             else widget(option);
+        }
+        if (firstControls && (displayed < 0 || !ModernFinishCatalog.option(displayed).category().startsWith("Controls/")))
+            picker.focusCategory(CONTROL_ARTWORK_CATEGORY);
     }
 
     private void buildReceive() {
@@ -245,8 +256,9 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     }
 
     private void buildCasing(boolean center) {
-        picker = pickers.computeIfAbsent(100, ignored -> new NativeMaterialPicker(options.casing(), NativeCockpitOptions::validCasing,
-            this::casing).sampling(false));
+        if (casingPicker == null) casingPicker = new NativeMaterialPicker(options.casing(), NativeCockpitOptions::validCasing,
+            this::casing).sampling(false);
+        picker = casingPicker;
         picker.select(options.casing()<0?NativeCockpitOptions.defaultCasingPreview():options.casing(), false);
         for (var option : layout.casing(cockpit, throttleCount, !cockpit, pilotHeight*2, EDITABLE).controls())
             if (option.kind == DialogControl.Kind.PICKER) layoutPicker(option, center);
@@ -278,7 +290,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     private void artwork(int choice) {
         var old = surfaces[slot];
         surface(new NativeCockpitSurfaceEdit(choice, old.playback(), old.speed(), old.activation(), old.channels()));
-        if (choice == NativeCockpitSurfaceEdit.REDSTONE) subpage = CONTROLS;
+        if (choice == NativeCockpitSurfaceEdit.REDSTONE) subpage = ROWS;
         rebuild(false);
     }
 
@@ -350,7 +362,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
         } else if (subpage == RECEIVE) {
             var old = surfaces[slot];
             surface(new NativeCockpitSurfaceEdit(old.artwork(), old.playback(), old.speed(), old.activation(), bank));
-        } else if (subpage == CONTROLS) {
+        } else if (subpage == ROWS) {
             var selected=rows.get(editedSlot).get(editedRow);
             int limit=selected.slider()?com.vandorlabs.screen.ScreenControlLayout.SLIDER_LABEL_WIDTH
                 :RedstoneRowsLayout.LABEL_WIDTH;
@@ -467,7 +479,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
             }
         }
         if(category==THROTTLE&&(id==40||id==42||id==43))publishArmrest();
-        rebuild(id >= CATEGORY && id < SURFACE + 3);
+        rebuild(id >= CATEGORY && id <= SURFACE + CONTROLS);
     }
 
     private void rowChoice(List<NativeScreenRowEdit.Row> values, int id, int direction) {

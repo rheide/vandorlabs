@@ -1,5 +1,7 @@
 package com.vandorlabs.neoforge.seating;
 
+import com.vandorlabs.neoforge.ModernFinishCatalog;
+import com.vandorlabs.neoforge.screen.NativeScreenCatalog;
 import com.vandorlabs.neoforge.seating.client.NativeCockpitScreen;
 import com.vandorlabs.ui.CockpitDialogLayout;
 import com.vandorlabs.screen.VehicleInstrument;
@@ -51,10 +53,24 @@ public final class NativeCockpitFrameClient {
         var button=editor.button(id);
         if(button!=null&&button.active)control(editor,id,0);
     }
+    private static void tab(NativeCockpitScreen editor,int id,String caption){
+        var button=editor.button(id);
+        check(button!=null&&button.getMessage().getString().equals(caption),"Cockpit tab label "+caption);
+        if(button.active)control(editor,id,0);
+    }
+    private static void controlArtworkStartsVisible(NativeCockpitScreen editor){
+        var picker=editor.activePicker();
+        check(picker!=null&&picker.selected()==NativeCockpitSurfaceEdit.choice(VehicleInstrument.STATUS),
+            "opening Controls keeps the selected Vehicle Status artwork");
+        var visible=picker.rows().subList(picker.scroll(),Math.min(picker.scroll()+picker.visible(),picker.rows().size()));
+        check(visible.stream().anyMatch(choice->choice>=0
+                &&ModernFinishCatalog.option(choice).category().equals(CockpitDialogLayout.CONTROL_ARTWORK_CATEGORY)),
+            "fresh center Controls opens with actual control artwork thumbnails visible");
+    }
     private static void prepareGallery(){
         for(int slot:new int[]{2,1,3,0,4,6,5}){
             int category=slot>=1&&slot<=3?200:201;
-            for(int tab:new int[]{0,2,1})
+            for(int tab:new int[]{CockpitDialogLayout.ARTWORK,CockpitDialogLayout.CONTROLS,CockpitDialogLayout.ROWS,CockpitDialogLayout.RECEIVE})
                 gallery.add(new GalleryPage(category,slot,tab,"cockpit-editor-"+(category==200?"display":"touch")+"-"+slot+"-"+tab+".png"));
         }
         gallery.add(new GalleryPage(202,0,-1,"cockpit-editor-throttle-left.png"));
@@ -162,10 +178,48 @@ public final class NativeCockpitFrameClient {
                 clickEnabled(editor,page.category());
                 if(page.child()>=0)clickEnabled(editor,300+page.child());
                 if(page.subpage()>=0)clickEnabled(editor,400+page.subpage());
+                if(page.child()==NativeCockpitTouch.CENTER&&page.subpage()==CockpitDialogLayout.CONTROLS)
+                    controlArtworkStartsVisible(editor);
                 screenshot=page.name();
             }
             case 75 -> {
                 if(!(game.screen instanceof NativeCockpitScreen editor))return;
+                tab(editor,NativeCockpitScreen.CATEGORY+CockpitDialogLayout.DISPLAYS,"Displays");
+                tab(editor,NativeCockpitScreen.CHILD+NativeCockpitTouch.CENTER,"center");
+                tab(editor,NativeCockpitScreen.SURFACE+CockpitDialogLayout.ARTWORK,"Displays");
+                int displayOnly=NativeScreenCatalog.INSTANCE.screenArtwork("bridge_bare_pilot");
+                var displayPicker=editor.activePicker();
+                displayPicker.searchField().setValue("Pilot (Classic/Full)");
+                check(displayPicker.rows().contains(displayOnly),"Displays includes the authored full Pilot display");
+                tab(editor,NativeCockpitScreen.SURFACE+CockpitDialogLayout.CONTROLS,"Controls");
+                var controlsPicker=editor.activePicker();
+                check(controlsPicker!=displayPicker&&controlsPicker.searchField().getValue().isEmpty(),"independent Controls picker cache");
+                controlArtworkStartsVisible(editor);
+                controlsPicker.searchField().setValue("Pilot (Classic/Full)");
+                check(!controlsPicker.rows().contains(displayOnly),"Controls uses input artwork rather than the display catalog");
+                choose(editor,"Navigation Controls",centerControlArtwork());
+                stage=100;
+            }
+            case 100 -> {
+                if(!(game.screen instanceof NativeCockpitScreen editor)
+                    ||owner.cockpitTouch().settings(NativeCockpitTouch.CENTER).artwork()!=centerControlArtwork())return;
+                tab(editor,NativeCockpitScreen.SURFACE+CockpitDialogLayout.ROWS,"Rows");
+                check(editor.activePicker()==null&&editor.button(NativeCockpitScreen.ADD_ROW).active,"Rows opens its separate editor");
+                wait=ticks;stage=101;
+            }
+            case 101 -> {
+                if(!(game.screen instanceof NativeCockpitScreen editor)||ticks<wait+8)return;
+                check(owner.cockpitTouch().settings(NativeCockpitTouch.CENTER).artwork()==centerControlArtwork(),
+                    "visiting Rows without edits keeps the synchronized control artwork");
+                tab(editor,NativeCockpitScreen.SURFACE+CockpitDialogLayout.CONTROLS,"Controls");
+                check(editor.activePicker().selected()==centerControlArtwork()
+                    &&editor.activePicker().searchField().getValue().equals("Navigation Controls"),"Controls retains the search and selection");
+                control(editor,30,0);
+                stage=102;
+            }
+            case 102 -> {
+                if(!(game.screen instanceof NativeCockpitScreen editor)
+                    ||owner.cockpitTouch().settings(NativeCockpitTouch.CENTER).playback()!=1)return;
                 selectSurface(editor,3,CockpitDialogLayout.ARTWORK);
                 var picker=editor.activePicker();
                 picker.searchField().setValue("Vehicle Status");
@@ -177,6 +231,7 @@ public final class NativeCockpitFrameClient {
             case 90 -> {
                 if(!(game.screen instanceof NativeCockpitScreen editor)||owner.cockpitTouch().settings(3).instrument()!=VehicleInstrument.STATUS)return;
                 control(editor,35,0);
+                check(editor.activePicker().searchField().getValue().isEmpty(),"split top has its own picker cache");
                 choose(editor,"Compass (Half)",NativeCockpitSurfaceEdit.choice(VehicleInstrument.COMPASS));
                 screenshot="cockpit-editor-split-top.png";
                 stage=76;
@@ -184,6 +239,7 @@ public final class NativeCockpitFrameClient {
             case 76 -> {
                 if(!(game.screen instanceof NativeCockpitScreen editor)||screenshot!=null)return;
                 control(editor,36,0);
+                check(editor.activePicker().searchField().getValue().isEmpty(),"split bottom has its own picker cache");
                 screenshot="cockpit-editor-split-bottom.png";
                 stage=77;
             }
@@ -192,20 +248,20 @@ public final class NativeCockpitFrameClient {
                 choose(editor,"Redstone controls",NativeCockpitSurfaceEdit.REDSTONE);
                 control(editor,NativeCockpitScreen.ADD_ROW,0);
                 editor.labelField().setValue("Lower half");
-                selectSurface(editor,0,CockpitDialogLayout.CONTROLS);
+                selectSurface(editor,0,CockpitDialogLayout.ROWS);
                 for(int row=0;row<3;row++)control(editor,NativeCockpitScreen.ADD_ROW,0);
                 check(!editor.button(NativeCockpitScreen.ADD_ROW).active,"authored three-row touch capacity");
                 editor.labelField().setValue("Trim");
                 editor.channelField().setValue(Integer.toString(TOUCH_CHANNEL));
                 control(editor,NativeCockpitScreen.ROW_KIND,0);
-                selectSurface(editor,1,CockpitDialogLayout.CONTROLS);
+                selectSurface(editor,1,CockpitDialogLayout.ROWS);
                 for(int row=0;row<6;row++)control(editor,NativeCockpitScreen.ADD_ROW,0);
                 check(!editor.button(NativeCockpitScreen.ADD_ROW).active,"six center rows");
                 editor.labelField().setValue("Last");
                 editor.channelField().setValue(Integer.toString(CENTER_CHANNEL));
                 selectSurface(editor,1,CockpitDialogLayout.ARTWORK);
                 control(editor,35,0);
-                control(editor,402,0);
+                control(editor,NativeCockpitScreen.SURFACE+CockpitDialogLayout.ROWS,0);
                 control(editor,NativeCockpitScreen.REMOVE_ROW,0);
                 stage=82;
             }
@@ -224,7 +280,8 @@ public final class NativeCockpitFrameClient {
                 control(editor,32,1);
                 selectSurface(editor,6,CockpitDialogLayout.ARTWORK);
                 choose(editor,"Redstone controls",NativeCockpitSurfaceEdit.REDSTONE);
-                check(!editor.button(402).active,"choosing Redstone artwork keeps the same window on Controls");
+                check(!editor.button(NativeCockpitScreen.SURFACE+CockpitDialogLayout.ROWS).active,
+                    "choosing Redstone artwork keeps the same window on Rows");
                 control(editor,NativeCockpitScreen.ADD_ROW,0);
                 editor.labelField().setValue("Sensors");
                 editor.channelField().setValue(Integer.toString(EXTRA_CHANNEL));

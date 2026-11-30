@@ -285,7 +285,8 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
     }
 
     private boolean validArtwork(int slot,int artwork){
-        return artwork<0||NativeScreenPickerPolicy.selectable(artwork,!monitor(slot));
+        return artwork<0||NativeScreenPickerPolicy.selectable(artwork,true)
+            ||monitor(slot)&&NativeScreenPickerPolicy.selectable(artwork,false);
     }
 
     boolean read(CompoundTag tag,boolean fromClientUpdate){
