@@ -1500,6 +1500,10 @@ PYIMAGE
     fi
     if [ "$TARGET" = glass-navigation ]; then
         grep -q 'glass-navigation PASS' "$RUN_OUT/client.log"
+        for scene in parked-regular parked-wide-half carried-regular carried-wide-half; do
+            for state in blank map; do test -s "$RUN_OUT/glass_navigation-$scene-$state.png"; done
+        done
+        exit 0
     fi
     if [ "$TARGET" = glass-status ]; then
         grep -q 'glass-status PASS' "$RUN_OUT/client.log"
