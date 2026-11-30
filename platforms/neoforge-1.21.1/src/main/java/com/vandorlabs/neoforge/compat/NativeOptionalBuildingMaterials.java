@@ -1,16 +1,18 @@
-package com.vandorlabs.neoforge.builders;
+package com.vandorlabs.neoforge.compat;
 
 import java.util.HashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
 /** Reviewed stock building items. Optional mods require no runtime linkage. */
-final class NativeOptionalChipMaterials {
+public final class NativeOptionalBuildingMaterials {
     private static final Set<String> MEKANISM_MATERIALS = Set.of(
             "block_osmium", "block_bronze", "block_refined_obsidian", "block_charcoal", "block_refined_glowstone",
             "block_steel", "steel_casing", "block_tin", "block_salt", "osmium_ore", "tin_ore",
@@ -30,13 +32,19 @@ final class NativeOptionalChipMaterials {
             "airlock_sign", "bio_hazard_sign", "big_scp_logo", "big_scp_logo_2", "biological_containment_sign",
             "auxiliary_containment_sign", "alpha_warhead_control_sign", "alert_supervisor_poster", "ask_yourself_poster");
 
-    static boolean supports(ResourceLocation id, BlockItem item, ItemStack stack) {
+    public static boolean canDigitize(BlockState state, BlockItem item, ItemStack stack) {
         var block = item.getBlock();
         if (block.asItem() != item || !stack.getComponentsPatch().isEmpty()) return false;
-        String path = id.getPath();
+        var id = BuiltInRegistries.BLOCK.getKey(block);
         // The native glass has a separate item from the Laser Focus Matrix. Only its pristine item is admitted.
-        if (id.getNamespace().equals("mekanismgenerators")) return path.equals("reactor_glass");
-        if (block.defaultBlockState().hasBlockEntity()) return false;
+        if (id.getNamespace().equals("mekanismgenerators")) return id.getPath().equals("reactor_glass");
+        return canCarry(state, id);
+    }
+
+    public static boolean canCarry(BlockState state, ResourceLocation id) {
+        if (state.hasBlockEntity() || !state.getFluidState().isEmpty()) return false;
+        var block = state.getBlock();
+        String path = id.getPath();
         return switch (id.getNamespace()) {
             case "mekanism" -> MEKANISM_MATERIALS.contains(path);
             case "mekanismadditions" -> PLASTICS.contains(path);
@@ -59,5 +67,5 @@ final class NativeOptionalChipMaterials {
         return Set.copyOf(ids);
     }
 
-    private NativeOptionalChipMaterials() {}
+    private NativeOptionalBuildingMaterials() {}
 }

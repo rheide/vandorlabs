@@ -3,6 +3,7 @@ package com.vandorlabs.neoforge.turntable;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
+import com.vandorlabs.neoforge.compat.NativeOptionalTransferSamples;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import net.minecraft.client.renderer.LightTexture;
@@ -116,6 +117,11 @@ public final class NativeTurntablePlayerChecks {
                                 instanceof com.vandorlabs.neoforge.ProgrammableBlockEntity cube) || cube.settings().mainTexture != 9
                         || !(mc.level.getBlockEntity(NativeTurntablePlayerFixture.TARGET) instanceof SignBlockEntity sign)
                         || !sign.getFrontText().getMessage(0, false).getString().equals("Turntable player sign")) return;
+                if (NativeTurntablePlayerFixture.optional()) {
+                    if (mc.level.getBlockState(NativeTurntablePlayerFixture.CUBE)
+                            != NativeOptionalTransferSamples.hatch().clockwise()) return;
+                    System.out.println("[vandorlabs][turntable-player] optional hatch PASS native rotated open state");
+                }
                 click(screen, "Done", .5);
                 mc.player.getInventory().selected = 1;
                 mc.player.connection.send(new ServerboundSetCarriedItemPacket(1));
@@ -162,10 +168,14 @@ public final class NativeTurntablePlayerChecks {
         }
         int[] vertices = {0};
         boolean[] cube = {false};
+        boolean[] foreign = {false};
         VertexConsumer sink = (VertexConsumer) Proxy.newProxyInstance(VertexConsumer.class.getClassLoader(),
                 new Class<?>[]{VertexConsumer.class}, (proxy, method, args) -> {
-                    if (method.getName().equals("putBulkData") && args != null && args.length > 1 && args[1] instanceof BakedQuad quad
-                            && quad.getSprite().contents().name().toString().equals("vandorlabs:housing/industrial_block")) cube[0] = true;
+                    if (method.getName().equals("putBulkData") && args != null && args.length > 1 && args[1] instanceof BakedQuad quad) {
+                        var sprite = quad.getSprite().contents().name();
+                        if (sprite.toString().equals("vandorlabs:housing/industrial_block")) cube[0] = true;
+                        if (sprite.getNamespace().equals("industrialrenewal")) foreign[0] = true;
+                    }
                     if (method.isDefault()) return InvocationHandler.invokeDefault(proxy, method, args);
                     if (method.getName().equals("addVertex")) vertices[0]++;
                     return method.getReturnType() == VertexConsumer.class ? proxy : null;
@@ -173,6 +183,9 @@ public final class NativeTurntablePlayerChecks {
         turntable.render(root, 0, new PoseStack(), layer -> sink, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
         if (vertices[0] < 24 || !cube[0]) {
             throw new AssertionError("Expected captured Sign geometry and configured block artwork: " + vertices[0] + "/" + cube[0]);
+        }
+        if (NativeTurntablePlayerFixture.optional() && !foreign[0]) {
+            throw new AssertionError("Expected emitted Industrial Renewal Hatch artwork");
         }
         System.out.println("[vandorlabs][turntable-player] captured geometry PASS vertices=" + vertices[0]);
     }

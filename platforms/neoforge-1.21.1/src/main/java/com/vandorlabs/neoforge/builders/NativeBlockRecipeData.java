@@ -2,6 +2,7 @@ package com.vandorlabs.neoforge.builders;
 
 import com.mojang.serialization.Dynamic;
 import com.vandorlabs.credentials.CatalogChipPolicy;
+import com.vandorlabs.neoforge.compat.NativeOptionalBuildingMaterials;
 import com.vandorlabs.neoforge.credentials.*;
 import com.vandorlabs.neoforge.inventory.NativeInventoryItems;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
@@ -38,7 +39,7 @@ public final class NativeBlockRecipeData {
    }else if(id.getNamespace().equals("minecraft")){
     if(block instanceof DoorBlock||block instanceof BedBlock||block instanceof BushBlock||block instanceof CactusBlock||block instanceof SugarCaneBlock||block instanceof VineBlock||block instanceof HugeMushroomBlock||block instanceof PumpkinBlock||block instanceof CarvedPumpkinBlock||block==Blocks.MELON||block instanceof PistonHeadBlock||block instanceof MovingPistonBlock||state.is(BlockTags.LOGS)||state.is(BlockTags.LEAVES)||state.getRenderShape()!=RenderShape.MODEL)return false;
     if(!(block instanceof SlabBlock||block instanceof TrapDoorBlock)){var shape=state.getShape(EmptyBlockGetter.INSTANCE,BlockPos.ZERO);if(shape.isEmpty())return false;var b=shape.bounds();if(b.minX!=0||b.minY!=0||b.minZ!=0||b.maxX!=1||b.maxY!=1||b.maxZ!=1)return false;}
-   }else if(!NativeOptionalChipMaterials.supports(id,item,stack))return false;
+   }else if(!NativeOptionalBuildingMaterials.canDigitize(state,item,stack))return false;
    for(var entry:stack.getComponentsPatch().entrySet()){
     var key=entry.getKey();if(entry.getValue().isEmpty())return false;
     if(key==DataComponents.BLOCK_STATE){var p=stack.get(DataComponents.BLOCK_STATE);for(var property:p.properties().entrySet()){var definition=block.getStateDefinition().getProperty(property.getKey());if(definition==null||definition.getValue(property.getValue()).isEmpty()||property.getKey().equals("formed")&&!property.getValue().equals("false"))return false;}}

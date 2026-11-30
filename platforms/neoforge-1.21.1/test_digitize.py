@@ -17,12 +17,12 @@ OPTIONAL_MOD_FIXTURES = {
     'securitycraft': ('[1.21.1] SecurityCraft v1.10.2.1.jar', '75ac9e73c60caf58df7069f167dbacc00a640e1418207dff654f56a5fdb5f229'),
 }
 
-def optional_properties(out, directory):
+def optional_properties(out, directory, fixtures=OPTIONAL_MOD_FIXTURES):
     build = ROOT / 'platforms/neoforge-1.21.1/build'
     mods = {'vandorlabs': os.pathsep.join(str(build / path) for path in (
         'classes/java/main', 'resources/main', 'classes/java/smoke', 'resources/smoke'))}
     hashes = []
-    for mod_id, (name, expected) in OPTIONAL_MOD_FIXTURES.items():
+    for mod_id, (name, expected) in fixtures.items():
         path = (directory / name).resolve()
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         if digest != expected:
@@ -32,7 +32,7 @@ def optional_properties(out, directory):
     properties = out / 'dev-mod-folders.properties'
     properties.write_text(''.join(key+'='+value.replace('\\','\\\\')+'\n' for key,value in mods.items()))
     (out / 'optional-mods.sha256').write_text('\n'.join(hashes)+'\n')
-    return f' -Dvandorlabs.tower31Optional=true -Dfml.modFoldersFile="{properties.resolve()}"'
+    return properties.resolve()
 
 @retain_artifacts
 def main():
@@ -42,7 +42,9 @@ def main():
  out=Path(artifact_directory(prefix='digitize-',dir=base));saved=out/'saved-world';fixture_world(saved,0);frozen=snapshot(out,'before')
  env=dict(os.environ,JAVA_HOME=str(jdk_home(21)),JAVA_TOOL_OPTIONS=os.environ.get('JAVA_TOOL_OPTIONS','')+' -Dvandorlabs.digitizeChecks=true')
  if options.tower_31:env['JAVA_TOOL_OPTIONS']+=' -Dvandorlabs.tower31Checks=true'
- if options.optional_mods_dir:env['JAVA_TOOL_OPTIONS']+=optional_properties(out,options.optional_mods_dir)
+ if options.optional_mods_dir:
+  properties=optional_properties(out,options.optional_mods_dir)
+  env['JAVA_TOOL_OPTIONS']+=f' -Dvandorlabs.tower31Optional=true -Dfml.modFoldersFile="{properties}"'
  for phase in ('tower31',) if options.tower_31 else ('save','read'):
   phase_env=dict(env,JAVA_TOOL_OPTIONS=env['JAVA_TOOL_OPTIONS']+' -Dvandorlabs.digitizePhase='+phase)
   run(command('runServer','-PmodernServerRunDirectory='+str(saved),'-x','compileJava','-x','compileSmokeJava','-x','processResources'),out/(phase+'.log'),'[vandorlabs][digitize] '+phase+' PASS',phase_env)

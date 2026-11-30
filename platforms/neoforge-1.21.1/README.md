@@ -136,3 +136,5 @@ The Production preview shows the selected design's RF cost. A learned Core costs
 Run `test_digitize.py` for dedicated save/restart, admission, malformed-data retention, recipe immutability and durable mining checks. `test_builder_client.py --xvfb` exercises actual Survival enclosure interactions, both tabs, mode changes and reverse animation; `test_builder_render.py --xvfb` checks emitted geometry and resource reloads. Existing `test_builder_runtime.py` and `test_builder_recovery.py` cover adjacent formation, production and abrupt partial-save recovery. These focused checks use frozen production inputs matching the standard JAR; they are separate from a full release gate.
 
 Use `test_digitize.py --tower-31` for learned Core pricing. Add `--optional-mods-dir <folder>` to exercise current optional-mod block items. The runner lists and verifies the required fixture JARs.
+
+`test_optional_building_movement.py --optional-mods-dir <folder>` checks installed decorative blocks through durable vehicle parking and Turntable restoration. Add `--focus client --xvfb` on Linux to use the ordinary Turntable controls and check emitted Industrial Renewal Hatch artwork.

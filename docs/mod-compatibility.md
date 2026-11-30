@@ -33,6 +33,8 @@ On NeoForge 1.21.1, the Synthesis Tower learns stock Mekanism osmium, bronze, re
 
 The NeoForge Tower also learns SCP Foundation Requisites stairs, slabs, selected coloured floors, wall panels and signs, and SecurityCraft's ordinary Crystal Quartz building blocks and variants. Reinforced SecurityCraft blocks with ownership data are ineligible.
 
+NeoForge vehicles and floor-mounted Turntables carry the supported tile-free Mekanism, SCP Foundation Requisites and Crystal Quartz building blocks. They also carry tile-free structural blocks from Industrial Renewal Neoforged 0.23.0B02, including catwalks, stairs, columns, handrails, braces, and the single-cell Catwalk Gate and Hatch. Rotation preserves configured rail sides and gate or hatch position. Wall-mounted Turntables require a valid sideways state. Linked doors, reinforced security blocks, transfer equipment and Reactor Glass with block-entity data remain outside this support.
+
 The Synthesis Tower learns selected vanilla, Vandor and optional-mod building items, including the pristine, single-cell decorative items identified in the chart. The scanner rejects foreign block-entity data and capability payloads.
 
 <!-- Keep this page current: update it in the same change as any optional-mod adapter, copy, transfer or rendering integration (see agent-notes/feature-regressions.md, Optional mod adapters). -->

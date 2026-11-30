@@ -3,6 +3,8 @@ package com.vandorlabs.neoforge.vehicle;
 import com.vandorlabs.neoforge.ProgrammableBlockEntity;
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
 import com.vandorlabs.neoforge.builders.*;
+import com.vandorlabs.neoforge.compat.NativeIndustrialRenewal;
+import com.vandorlabs.neoforge.compat.NativeOptionalBuildingMaterials;
 import com.vandorlabs.neoforge.NativeMountedSwitchBlock;
 import com.vandorlabs.neoforge.credentials.NativeCredentialReaderBlock;
 import com.vandorlabs.neoforge.credentials.NativeCredentialReaderEntity;
@@ -192,7 +194,9 @@ public final class NativeVehicleStructure {
             || NativeVehicleRftoolsCell.supports(state) || NativeVehicleArms.block(state) || NativeVehicleStatus.supports(state)
             || identity.getNamespace().equals("vandorlabs") && Set.of("battery_block", "hexagonal_fuel_tank", "module_rack", "programmable_storage").contains(identity.getPath())
             || programmable(state);
-        if ((!plainVanilla && !nativeBlock && !NativeVehicleMekanismTank.supports(state) && !NativeVehicleMekanismCube.supports(state)) || state.isAir() || !state.getFluidState().isEmpty()
+        boolean optionalBuilding = NativeOptionalBuildingMaterials.canCarry(state, identity)
+            || NativeIndustrialRenewal.carries(state, identity);
+        if ((!plainVanilla && !nativeBlock && !optionalBuilding && !NativeVehicleMekanismTank.supports(state) && !NativeVehicleMekanismCube.supports(state)) || state.isAir() || !state.getFluidState().isEmpty()
             || block instanceof ChestBlock && state.getValue(BlockStateProperties.CHEST_TYPE) != ChestType.SINGLE) {
             throw new IllegalArgumentException("Vehicle cannot move " + identity);
         }
@@ -307,7 +311,7 @@ public final class NativeVehicleStructure {
         if (state.getBlock() instanceof NativeObserverCoreBlock) {
             return state.setValue(NativeObserverCoreBlock.FACING, rotation.rotate(state.getValue(NativeObserverCoreBlock.FACING)));
         }
-        var rotated = state.rotate(rotation);
+        var rotated = NativeIndustrialRenewal.rotate(state, rotation);
         if (state.getBlock() instanceof NativeCredentialReaderBlock reader
             && reader.supportDirection(state).getAxis().isVertical()) {
             var old = Direction.from2DDataValue(state.getValue(NativeMountedSwitchBlock.ROTATION));

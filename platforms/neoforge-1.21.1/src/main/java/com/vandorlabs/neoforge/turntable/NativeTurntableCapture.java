@@ -2,6 +2,8 @@ package com.vandorlabs.neoforge.turntable;
 
 import com.vandorlabs.neoforge.ProgrammableBlockEntity;
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
+import com.vandorlabs.neoforge.compat.NativeIndustrialRenewal;
+import com.vandorlabs.neoforge.compat.NativeOptionalBuildingMaterials;
 import com.vandorlabs.neoforge.surface.NativeSurfaceBlock;
 import com.vandorlabs.neoforge.surface.NativeSurfaceEntity;
 import com.vandorlabs.neoforge.surface.NativeSurfaceLayout;
@@ -24,6 +26,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SlabBlock;
@@ -182,7 +185,7 @@ public record NativeTurntableCapture(NativeSurfaceLayout surface, NativeSurfaceP
     private BlockState rotatedState(BlockState state, int heading) {
         var face = surface.normal;
         if (face.getAxis() == Direction.Axis.Y) {
-            return state.rotate(switch (Math.floorMod(heading * face.getStepY(), 4)) {
+            return NativeIndustrialRenewal.rotate(state, switch (Math.floorMod(heading * face.getStepY(), 4)) {
                 case 1 -> Rotation.CLOCKWISE_90;
                 case 2 -> Rotation.CLOCKWISE_180;
                 case 3 -> Rotation.COUNTERCLOCKWISE_90;
@@ -196,7 +199,8 @@ public record NativeTurntableCapture(NativeSurfaceLayout surface, NativeSurfaceP
                     surface.geometry.face, heading * 90);
             return state.setValue(RotatedPillarBlock.AXIS, Direction.getNearest(vector[0], vector[1], vector[2]).getAxis());
         }
-        if (state.isAir() || state.getBlock().getClass() == net.minecraft.world.level.block.Block.class) return state;
+        if (state.isAir() || state.getBlock().getClass() == net.minecraft.world.level.block.Block.class
+                || optionalBuilding(state) && statelessFullBlock(state)) return state;
         throw new IllegalArgumentException("No native sideways orientation for the captured block");
     }
 
@@ -208,6 +212,10 @@ public record NativeTurntableCapture(NativeSurfaceLayout surface, NativeSurfaceP
         if (state.is(VandorLabsBootstrap.PROGRAMMABLE_BLOCK.get()) && normal.getAxis() == Direction.Axis.Y) return;
         var block = state.getBlock();
         var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block);
+        if (optionalBuilding(state)) {
+            if (normal.getAxis() == Direction.Axis.Y || block instanceof RotatedPillarBlock || statelessFullBlock(state)) return;
+            throw new IllegalArgumentException("No native sideways orientation for " + id);
+        }
         boolean simple = block.getClass() == net.minecraft.world.level.block.Block.class
                 || block instanceof RotatedPillarBlock || block instanceof SlabBlock || block instanceof StairBlock
                 || block instanceof net.minecraft.world.level.block.SignBlock
@@ -216,6 +224,15 @@ public record NativeTurntableCapture(NativeSurfaceLayout surface, NativeSurfaceP
         if (!id.getNamespace().equals("minecraft") || !simple || !state.getFluidState().isEmpty()) {
             throw new IllegalArgumentException("No Turntable capture adapter for " + id);
         }
+    }
+
+    private static boolean optionalBuilding(BlockState state) {
+        var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        return NativeOptionalBuildingMaterials.canCarry(state, id) || NativeIndustrialRenewal.carries(state, id);
+    }
+
+    private static boolean statelessFullBlock(BlockState state) {
+        return state.getProperties().isEmpty() && state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
     }
 
     private static void permission(ServerLevel world, ServerPlayer actor, BlockPos pos) {

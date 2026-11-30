@@ -10,6 +10,8 @@ Choose **Fuel and Battery** in the Vehicle Status folder on a full or half displ
 
 The [Forge mod compatibility chart](../mod-compatibility.md) lists which decorative blocks can be installed on a vehicle, rotated on a Turntable and digitized in the Tower. Industrial Renewal catwalks retain their configured rail openings, and their gates and hatches retain their position when the structure rotates.
 
+NeoForge vehicles and floor-mounted Turntables rotate selected decorative blocks from Industrial Renewal Neoforged, Mekanism, SCP Foundation Requisites and SecurityCraft. [Supported families](../mod-compatibility.md)
+
 ## Synthesis Tower
 
 The Production tab shows the RF cost of the selected design on Forge and NeoForge. Each Core currently costs 16,000 RF, including a Core learned from a chip. A scan costs 8,000 RF. NeoForge supports stock items from Mekanism, Mekanism Additions, Mekanism Generators, SCP Foundation Requisites and SecurityCraft. [Tower operation](../universal-constructors.md#digitize-a-block)

@@ -3,6 +3,7 @@ package com.vandorlabs.neoforge.turntable;
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
 import com.vandorlabs.neoforge.ProgrammableBlock;
 import com.vandorlabs.neoforge.ProgrammableBlockEntity;
+import com.vandorlabs.neoforge.compat.NativeOptionalTransferSamples;
 import com.vandorlabs.ui.ProgrammableBlockDialog;
 import com.vandorlabs.neoforge.redstone.NativeRedstoneChannels;
 import com.vandorlabs.neoforge.redstone.NativeTransmitterItem;
@@ -46,6 +47,7 @@ public final class NativeTurntablePlayerFixture {
     }
 
     static boolean enabled() { return ENABLED; }
+    static boolean optional() { return Boolean.getBoolean("vandorlabs.optionalTurntablePlayer"); }
 
     @SubscribeEvent public static void started(ServerStartedEvent event) {
         if (!enabled()) return;
@@ -68,6 +70,7 @@ public final class NativeTurntablePlayerFixture {
                 new ProgrammableBlockDialog.State(9, 1, false, new int[]{-1,-1,-1,-1,-1,-1}, -1));
         ((SignBlockEntity) world.getBlockEntity(SOURCE)).updateText(
                 line -> line.setMessage(0, Component.literal("Turntable player sign")), true);
+        if (optional()) world.setBlock(TARGET, NativeOptionalTransferSamples.hatch().original(), Block.UPDATE_KNOWN_SHAPE);
     }
 
     @SubscribeEvent public static void joined(PlayerEvent.PlayerLoggedInEvent event) {
