@@ -70,6 +70,8 @@ def main():
     parser.add_argument('--forge-maxwell', type=Path, help='Forge maxwell-drive focus screenshots')
     parser.add_argument('--cockpit', nargs=2, type=Path, metavar=('FORGE', 'NEO'),
                         help='Directories containing corresponding cockpit-editor-* captures')
+    parser.add_argument('--advanced-chair', nargs=2, type=Path, metavar=('FORGE', 'NEO'),
+                        help='Directories containing matching advanced-chair-*-editor screenshots')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     source, native = read(args.forge), read(args.neo)
@@ -79,17 +81,16 @@ def main():
             (name, args.forge_maxwell / ('shot_maxwell-' + name.lower() + '-dialog.png'))
             for name in ('Engine', 'Redstone')
         ]
-    if args.cockpit:
-        def cockpit_pages(directory):
-            return [(p.stem, p) for p in sorted(directory.glob('cockpit-editor-*.png'))]
-        left, right = (cockpit_pages(directory) for directory in args.cockpit)
-        if not left or not right:
-            parser.error('--cockpit requires cockpit editor screenshots from both clients')
-        # Indexed monitors on the cockpit must retain their identifiers when pairing.
-        by_name = dict(right)
-        pairs = [(name, path, by_name.pop(name, None)) for name, path in left]
-        pairs.extend((name, None, path) for name, path in by_name.items())
-        grouped.append(('Cockpit', pairs))
+    for family, directories, pattern in (
+        ('Cockpit', args.cockpit, 'cockpit-editor-*.png'),
+        ('Advanced Pilot Chair', args.advanced_chair, 'advanced-chair-*-editor.png'),
+    ):
+        if directories:
+            left, right = ({p.stem: p for p in directory.glob(pattern)} for directory in directories)
+            if not left or not right:
+                parser.error(f'{family} requires editor screenshots from both clients')
+            paired_pages = [(name, left.get(name), right.get(name)) for name in sorted(left.keys() | right.keys())]
+            grouped.append((family, paired_pages))
     for family, forge in FAMILIES.items():
         targets = native.pop(('' if family == 'Transmitter' else 'Native') + family + 'Screen', [])
         grouped.append((forge, list(pair(source.pop('Gui' + forge, []), targets))))
