@@ -38,7 +38,16 @@ public final class DoorWorldClientChecks {
      if(!NativeDoorRenderer.terrainVisible(tile)){need(ticks<wait+240,"resting door reached actual uploaded terrain");return;}
      need(tile.getModelData().get(NativeProgrammableDoorEntity.TERRAIN)!=null,"section contains actual door geometry");
    }else need(!NativeDoorRenderer.terrainVisible(tile),"upper door crossing section stays dynamic");
-   if(DoorWorldClientFixture.POS.getY()%16==15){mode(0);stage=2;}else{mode(7);stage=21;}}
+   if(DoorWorldClientFixture.POS.getY()%16==15){mode(0);stage=2;}else{mode(9);stage=23;}}
+   case 23->{
+     if(tile.settings().door().design!=0||!NativeDoorRenderer.terrainVisible(tile))return;
+     var model=mc.getBlockRenderer().getBlockModel(tile.getBlockState());
+     var pane=model.getQuads(tile.getBlockState(),null,net.minecraft.util.RandomSource.create(0),tile.getModelData(),net.minecraft.client.renderer.RenderType.translucent());
+     if(pane.isEmpty())return;
+     need(pane.stream().noneMatch(q->q.getSprite().contents().name().getPath().contains("missingno")),"resting door publishes its actual glazed pane in the translucent layer");
+     mode(10);stage=24;
+   }
+   case 24->{if(tile.settings().door().design!=com.vandorlabs.render.SpaceDoorModels.DEFAULT_DESIGN)return;mode(7);stage=21;}
    case 21,22->{boolean open=stage==21;
      if(tile==null||tile.getBlockState().getValue(NativeProgrammableDoorBlock.OPEN)!=open)return;
      if(!NativeDoorRenderer.terrainVisible(tile))sawDynamic=true;

@@ -19,7 +19,7 @@ import net.neoforged.neoforge.client.model.data.ModelData;
 final class NativeDoorTerrain extends BakedModelWrapper<BakedModel> {
     private static final class Handoff {
         NativeProgrammableDoorEntity.Visual source;
-        List<BakedQuad> mesh;
+        Layers mesh;
         NativeSectionUpload upload;
         boolean removing,visible;
         long bytes;
@@ -30,18 +30,41 @@ final class NativeDoorTerrain extends BakedModelWrapper<BakedModel> {
     private static final long BUDGET=32L*1024*1024;
     private static long tick=Long.MIN_VALUE;
     NativeDoorTerrain(BakedModel parent){super(parent);}
-    record Snapshot(NativeProgrammableDoorEntity.Visual source,List<BakedQuad> quads){}
+    record Layers(List<BakedQuad> body,List<BakedQuad> glass) {
+        Layers {
+            body=List.copyOf(body);
+            glass=List.copyOf(glass);
+        }
+        boolean fits(BlockPos pos) {
+            return contained(pos,body) && (glass.isEmpty() || contained(pos,glass));
+        }
+        int size(){return body.size()+glass.size();}
+    }
+    record Snapshot(NativeProgrammableDoorEntity.Visual source,Layers mesh){}
 
     @Override public ChunkRenderTypeSet getRenderTypes(BlockState state,RandomSource random,ModelData data){
         var parent=super.getRenderTypes(state,random,data);
-        return snapshot(data)==null?parent:ChunkRenderTypeSet.union(parent,ChunkRenderTypeSet.of(RenderType.cutout()));
+        var snapshot=snapshot(data);
+        if(snapshot==null)return parent;
+        var layers=snapshot.mesh.glass.isEmpty()?ChunkRenderTypeSet.of(RenderType.cutout())
+                :ChunkRenderTypeSet.of(RenderType.cutout(),RenderType.translucent());
+        return ChunkRenderTypeSet.union(parent,layers);
     }
     @Override public List<BakedQuad> getQuads(BlockState state,Direction side,RandomSource random,ModelData data,RenderType layer){
         var base=super.getQuads(state,side,random,data,layer);
-        Snapshot snapshot=snapshot(data);
-        if(side!=null||snapshot==null||layer!=null&&layer!=RenderType.cutout())return base;
-        if(base.isEmpty())return snapshot.quads;
-        var combined=new ArrayList<>(base);combined.addAll(snapshot.quads);return combined;
+        var snapshot=snapshot(data);
+        if(side!=null||snapshot==null)return base;
+        var mesh=snapshot.mesh;
+        if(layer==RenderType.cutout())return append(base,mesh.body);
+        if(layer==RenderType.translucent())return append(base,mesh.glass);
+        return layer==null?append(append(base,mesh.body),mesh.glass):base;
+    }
+    private static List<BakedQuad> append(List<BakedQuad> first,List<BakedQuad> second){
+        if(first.isEmpty())return second;
+        if(second.isEmpty())return first;
+        var all=new ArrayList<BakedQuad>(first.size()+second.size());
+        all.addAll(first);all.addAll(second);
+        return all;
     }
     static boolean animationTarget(NativeProgrammableDoorEntity tile,NativeProgrammableDoorEntity.Visual visual,boolean requested){
         var hand=owners.get(tile);
@@ -76,7 +99,7 @@ final class NativeDoorTerrain extends BakedModelWrapper<BakedModel> {
         owners.clear();retained=0;tick=Long.MIN_VALUE;
     }
     static boolean covered(NativeProgrammableDoorEntity tile,NativeProgrammableDoorEntity.Visual visual,boolean resting,
-                           java.util.function.Supplier<List<BakedQuad>> prepare){
+                           java.util.function.Supplier<Layers> prepare){
         var world=Minecraft.getInstance().level;
         if(world==null||tile.getLevel()!=world||world.getBlockEntity(tile.getBlockPos())!=tile)return false;
         if(world.getGameTime()!=tick){
@@ -105,7 +128,7 @@ final class NativeDoorTerrain extends BakedModelWrapper<BakedModel> {
             hand=new Handoff();hand.source=visual;owners.put(tile,hand);
             var mesh=prepare.get();
             long bytes=128L+mesh.size()*224L;
-            if(bytes>BUDGET-retained||!contained(tile.getBlockPos(),mesh))return false;
+            if(bytes>BUDGET-retained||!mesh.fits(tile.getBlockPos()))return false;
             retained+=bytes;hand.bytes=bytes;
             hand.mesh=mesh;hand.upload=new NativeSectionUpload(tile.getBlockPos());
             tile.terrain(new Snapshot(visual,mesh));hand.upload.dirty();

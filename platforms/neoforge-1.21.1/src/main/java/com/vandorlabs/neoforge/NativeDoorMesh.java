@@ -43,6 +43,9 @@ public final class NativeDoorMesh {
     }
     /** World-free terrain vertices use the same transformed coordinates and atlas UVs as the moving mesh. */
     void terrain(List<BakedQuad> quads,Direction face,double depth,double[] move,double size,double offset){
+        terrain(quads,face,depth,move,size,offset,1);
+    }
+    void terrain(List<BakedQuad> quads,Direction face,double depth,double[] move,double size,double offset,float opacity){
         int[] transformed=source.clone();
         DoorMeshTransform.write(source,8,transformed,panel,false,face.get3DDataValue(),0,0,0,depth,0,
             move[0],move[1],move[2],move[3],move[4],size,offset);
@@ -55,7 +58,11 @@ public final class NativeDoorMesh {
             double x=face==Direction.NORTH?-rx:face==Direction.EAST?rz:face==Direction.WEST?-rz:rx;
             double z=face==Direction.NORTH?-rz:face==Direction.EAST?-rx:face==Direction.WEST?rx:rz;
             int normal=((byte)Math.round(x*127)&255)|(((byte)Math.round(ny*127)&255)<<8)|(((byte)Math.round(z*127)&255)<<16);
-            for(int i=0;i<32;i+=8){vertices[i+6]=0;vertices[i+7]=normal;}
+            for(int i=0;i<32;i+=8){
+                int rgba=vertices[i+3];
+                vertices[i+3]=(rgba&0xffffff)|((int)((rgba>>>24)*opacity)<<24);
+                vertices[i+6]=0;vertices[i+7]=normal;
+            }
             quads.add(new BakedQuad(vertices,-1,Direction.getNearest((float)x,(float)ny,(float)z),sprites[q],shade[q],false));
         }
     }
