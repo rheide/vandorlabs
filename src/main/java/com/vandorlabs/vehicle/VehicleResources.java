@@ -32,6 +32,7 @@ public final class VehicleResources {
     private long tick=Long.MIN_VALUE;
     private final List<ResourcePortTile> ports=new ArrayList<>();
     private final List<TileEntityConstructor> observers=new ArrayList<>();
+    private final List<GearTileEntity> arms=new ArrayList<>();
     private final List<TileEntityModuleRack> racks=new ArrayList<>();
     private final List<TileEntityAPU> apus=new ArrayList<>();
     private final List<Channel> channels=new ArrayList<>();
@@ -171,6 +172,8 @@ public final class VehicleResources {
             if(!racks.isEmpty()||!apus.isEmpty())supplyObserversFromRacks(view);
             if(!apus.isEmpty()&&!racks.isEmpty())rechargeRacks();
             for(TileEntityConstructor observer:observers)if(live(observer))observer.sampleCarriedObserver();
+            for(GearTileEntity arm:arms)
+                if(arm.payload()!=null&&arm.isOperational()&&live(arm))arm.payload().sampleVehicleObservers(arm);
         }finally{
             view.controlUpdates=controlUpdates;
         }
@@ -179,15 +182,16 @@ public final class VehicleResources {
     void flushChanges(Set<BlockPos> dirty,boolean force){
         if(indexed==craft.view&&(force||tick%SYNC_INTERVAL==0)){dirty.addAll(changed);changed.clear();}
     }
-    void close(){changed.clear();indexed=null;ports.clear();observers.clear();racks.clear();apus.clear();channels.clear();direct.clear();powerRoutes.clear();fluidRoutes.clear();}
+    void close(){changed.clear();indexed=null;ports.clear();observers.clear();arms.clear();racks.clear();apus.clear();channels.clear();direct.clear();powerRoutes.clear();fluidRoutes.clear();}
 
     private void index(VehicleWorld view){
         if(indexed!=view)changed.clear();
         indexed=view;revision=view.tileRevision;
-        ports.clear();observers.clear();racks.clear();apus.clear();channels.clear();direct.clear();powerRoutes.clear();fluidRoutes.clear();
+        ports.clear();observers.clear();arms.clear();racks.clear();apus.clear();channels.clear();direct.clear();powerRoutes.clear();fluidRoutes.clear();
         nextChannel=nextRoute=0;
         for(TileEntity tile:view.tiles.values()){
             if(tile instanceof ResourcePortTile)ports.add((ResourcePortTile)tile);
+            if(tile instanceof GearTileEntity&&((GearTileEntity)tile).isController())arms.add((GearTileEntity)tile);
             if(tile instanceof TileEntityModuleRack)racks.add((TileEntityModuleRack)tile);
             if(tile instanceof TileEntityAPU&&view.structure.isActive(tile.getPos()))apus.add((TileEntityAPU)tile);
             if(tile instanceof TileEntityConstructor){

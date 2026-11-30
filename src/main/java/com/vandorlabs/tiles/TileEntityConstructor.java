@@ -4,6 +4,7 @@ import com.vandorlabs.blocks.*;
 import com.vandorlabs.drives.MaxwellEngine;
 import com.vandorlabs.drives.MaxwellTank;
 import com.vandorlabs.machines.CoreLayout;
+import com.vandorlabs.navigation.NavigationVehicle;
 import com.vandorlabs.navigation.ObserverScale;
 import com.vandorlabs.vehicle.EntityGroundVehicle;
 import com.vandorlabs.vehicle.VehicleWorld;
@@ -176,7 +177,7 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
                 &&(member==null||member.machineOwner()==this&&!com.vandorlabs.gear.ArmTransactions.locked(world,inlet));
     }
     public boolean observerPowered(){
-        if(world instanceof VehicleWorld)return ((VehicleWorld)world).parent.isRemote?observerPowerVisual:observerPower.powered(world.getTotalWorldTime());
+        if(world instanceof VehicleWorld)return NavigationVehicle.physicalWorld(world).isRemote?observerPowerVisual:observerPower.powered(world.getTotalWorldTime());
         return world!=null&&(world.isRemote?observerPowerVisual:observerConnection());
     }
     private boolean observerConnection(){
@@ -196,14 +197,15 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
     }
     public boolean observerScanEnabled(){return activity!=1;}
     public void setObserverScanEnabled(boolean enabled){if(authoritative()&&observer()){activity=enabled?2:1;publish();}}
-    public boolean observerScanning(){return world!=null&&((world instanceof VehicleWorld?((VehicleWorld)world).parent:world).isRemote
+    public boolean observerScanning(){return world!=null&&(NavigationVehicle.physicalWorld(world).isRemote
             ?observerScanningVisual:observerPowered()&&screenOn()&&activity!=1&&observerPower.powered(world.getTotalWorldTime()));}
 
     private boolean carriedObserverStatePresent;
-    public void sampleCarriedObserver(){
+    public boolean sampleCarriedObserver(){
         boolean powered=observerPowered(),scanning=observerScanning();
-        if(powered==observerPowerVisual&&scanning==observerScanningVisual)return;
+        if(powered==observerPowerVisual&&scanning==observerScanningVisual)return false;
         observerPowerVisual=powered;observerScanningVisual=scanning;carriedObserverStatePresent=true;publish();
+        return true;
     }
     private <T>T machineCapability(net.minecraftforge.common.capabilities.Capability<T> cap,BlockPos at,EnumFacing side){
         if(cap==net.minecraftforge.energy.CapabilityEnergy.ENERGY&&side==EnumFacing.DOWN&&acceptsObserverPower(null)){
@@ -554,7 +556,14 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
         if(maxwellActiveLevel!=0)tag.setInteger("MaxwellActiveLevel",maxwellActiveLevel);else tag.removeTag("MaxwellActiveLevel");
         maxwellTank.write(tag);
         if(isDrive()||driveConfigPresent){driveSettings().write(tag);tag.setInteger("DriveLevel",driveLevel);}
-        if(carriedObserverStatePresent){tag.setBoolean("CarriedObserverPowered",observerPowerVisual);tag.setBoolean("CarriedObserverScanning",observerScanningVisual);}
+        return writeCarriedObserverState(tag);
+    }
+    /** Preserve the surrounding Arm snapshot when publishing just the observer's status. */
+    public NBTTagCompound writeCarriedObserverState(NBTTagCompound tag){
+        if(carriedObserverStatePresent){
+            tag.setBoolean("CarriedObserverPowered",observerPowerVisual);
+            tag.setBoolean("CarriedObserverScanning",observerScanningVisual);
+        }
         return tag;
     }
     @Override public void readFromNBT(NBTTagCompound tag){readingSynthesis=true;synthesisInputsReady=false;renderAppearance=false;super.readFromNBT(tag);synthesisDataPresent=tag.hasKey("Synthesis");synthesisSequencesPresent=tag.hasKey("SynthesisBatterySequences");synthesisActivationPresent=tag.hasKey("SynthesisActivation");synthesisRuntime.read(tag);java.util.Arrays.fill(batterySequences,0);NBTTagCompound sequences=tag.getCompoundTag("SynthesisBatterySequences");for(int bay=0;bay<4;bay++)batterySequences[bay]=Math.max(0,sequences.getLong("Bay"+bay));synthesisActivation=Math.max(0,Math.min(2,tag.getInteger("SynthesisActivation")));driveConfigPresent=tag.hasKey("DriveParticles",3);drive=com.vandorlabs.drives.DriveSettings.read(tag);driveLevel=com.vandorlabs.drives.DriveSettings.clamp(tag.hasKey("DriveLevel",3)?tag.getInteger("DriveLevel"):15);maxwellWidth=tag.getInteger(MaxwellEngine.WIDTH_TAG);

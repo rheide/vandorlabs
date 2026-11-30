@@ -1,5 +1,6 @@
 package com.vandorlabs.gear;
 
+import com.vandorlabs.tiles.TileEntityConstructor;
 import com.vandorlabs.vehicle.*;
 import java.util.*;
 import net.minecraft.block.state.IBlockState;
@@ -222,13 +223,35 @@ public final class ArmPayload {
         R result;
         try{result=action.apply(handler);}
         finally{current.controlUpdates=previous;}
+        persistVehicleChanges(arm,current,changed,false);
+        return result;
+    }
+
+    /** The hull's resource tick also samples the observers which the Arm now owns. */
+    public void sampleVehicleObservers(GearTileEntity arm){
+        if(materialized||hasOwnershipJournal()||coreEndpointAlignment==null||arm.payload()!=this)return;
+        List<TileEntityConstructor> observers;
+        try{observers=navigationObservers(arm);}
+        catch(RuntimeException|LinkageError unavailable){arm.quarantinePayload();return;}
+        List<BlockPos> changed=Collections.emptyList();
+        for(TileEntityConstructor observer:observers){
+            if(!VehicleResources.live(observer)||!observer.sampleCarriedObserver())continue;
+            if(changed.isEmpty())changed=new ArrayList<>();
+            changed.add(observer.getPos());
+        }
+        if(!changed.isEmpty())persistVehicleChanges(arm,view(arm),changed,true);
+    }
+
+    private void persistVehicleChanges(GearTileEntity arm,VehicleWorld current,Collection<BlockPos> changed,boolean observerStatusOnly){
         List<VehicleStructure.Cell> rows=new ArrayList<>(blocks.cells);
         List<VehicleStructure.Cell> positioned=placedBlocks==null?null:new ArrayList<>(placedBlocks.cells);
         boolean modified=false;
         for(BlockPos at:changed){
             VehicleStructure.Cell original=blocks.at(at);TileEntity installed=current.getTileEntity(at);
             if(original==null||installed==null)continue;
-            NBTTagCompound before=original.tileData(),after=VehicleTileData.retainCapabilities(before,installed.writeToNBT(new NBTTagCompound()));
+            NBTTagCompound before=original.tileData();
+            NBTTagCompound after=observerStatusOnly?((TileEntityConstructor)installed).writeCarriedObserverState(before.copy())
+                    :VehicleTileData.retainCapabilities(before,installed.writeToNBT(new NBTTagCompound()));
             if(after.equals(before))continue;
             modified=true;int i=rows.indexOf(original);rows.set(i,new VehicleStructure.Cell(at,original.state,after));
             if(positioned!=null){
@@ -246,9 +269,9 @@ public final class ArmPayload {
             ArmPayload next=preserveAlignment(new ArmPayload(VehicleStructure.display(rows),offset,false,placedOffset));
             if(positioned!=null)next.placedBlocks=VehicleStructure.display(positioned);
             next.localCollision=localCollision;next.collisionCellEnds=collisionCellEnds;next.view=current;
+            next.navigationObservers=navigationObservers;
             arm.installCapturedCoupler(this,next);current.structure=next.blocks;arm.markDirty();
         }
-        return result;
     }
     private ArmPayload preserveAlignment(ArmPayload next){next.retainedHeader=retainedHeader;next.gridAligned=gridAligned;next.placedBlocks=placedBlocks;next.gridTileBasis=gridTileBasis==null?null:gridTileBasis.clone();next.couplerFrames=couplerFrames;return next;}
     private java.util.List<com.vandorlabs.tiles.TileEntityConstructor> navigationObservers;
