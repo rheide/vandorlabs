@@ -2,7 +2,9 @@ package com.vandorlabs.client;
 
 import com.vandorlabs.blocks.BlockAnimatedScreenSelector;
 import com.vandorlabs.display.DisplayArmSettings;
-import static com.vandorlabs.display.AlignifierMotion.MAX_OFFSET;
+import com.vandorlabs.ui.DisplayArmDialog;
+import com.vandorlabs.ui.DialogPage;
+import com.vandorlabs.ui.DialogControl;
 import com.vandorlabs.network.MessageDisplayArm;
 import com.vandorlabs.network.PacketHandler;
 import com.vandorlabs.tiles.TileEntityDisplayArm;
@@ -21,56 +23,41 @@ import java.util.List;
 /** Screen-relative pose controls; mounting is captured by placement, never by these sliders. */
 @SideOnly(Side.CLIENT)
 final class DisplayArmPane {
-    static final int SIZE = 710, INPUT = 711, FACING = 712, RESET = 713;
+    static final int SIZE = DisplayArmDialog.SIZE, INPUT = DisplayArmDialog.INPUT, FACING = DisplayArmDialog.FACING, RESET = DisplayArmDialog.RESET;
     private static final EnumFacing[] DIRECTIONS = {
             EnumFacing.NORTH, EnumFacing.EAST, EnumFacing.SOUTH, EnumFacing.WEST
     };
-    private static final String[] LABELS = {"Right", "Height", "Forward", "Yaw", "Tilt", "Roll"};
-    private static final int[] MINIMUM = {-MAX_OFFSET, -MAX_OFFSET, -MAX_OFFSET, -180, -90, -180};
-    private static final int[] MAXIMUM = {MAX_OFFSET, MAX_OFFSET, MAX_OFFSET, 180, 90, 180};
-
     private final TileEntityDisplayArm tile;
     private final GuiTextField[] fields = new GuiTextField[6];
     private final GuiSlider[] sliders = new GuiSlider[6];
     private DisplayArmSettings settings;
     private EnumFacing facing;
-    private ProgrammableDialogLayout layout;
     private GuiButton sizeButton, inputButton, facingButton;
-    private int columnWidth, controlsTop, rowGap;
+    private DialogPage page;
 
     DisplayArmPane(TileEntityDisplayArm tile) {
         this.tile = tile;
     }
 
     void init(ProgrammableDialogLayout layout, List<GuiButton> buttons) {
-        this.layout = layout;
         settings = tile.getArmSettings();
         facing = tile.getWorld().getBlockState(tile.getPos()).getValue(BlockAnimatedScreenSelector.FACING);
         if (facing.getAxis().isVertical()) facing = EnumFacing.NORTH;
-        int left = layout.left + 12, top = layout.top + 54;
-        int choiceWidth = (layout.width - 28) / 3;
-        sizeButton = new GuiButton(SIZE, left, top, choiceWidth - 2, 20, "");
-        inputButton = new GuiButton(INPUT, left + choiceWidth, top, choiceWidth - 2, 20, "");
-        facingButton = new GuiButton(FACING, left + choiceWidth * 2, top,
-                layout.width - 24 - choiceWidth * 2, 20, "");
+        page = DisplayArmDialog.page(layout.shared(), settings, facing.getName(), tile.getMountFace().getName());
+        sizeButton = ForgeDialogWidgets.button(page.control(SIZE));
+        inputButton = ForgeDialogWidgets.button(page.control(INPUT));
+        facingButton = ForgeDialogWidgets.button(page.control(FACING));
         buttons.add(sizeButton);
         buttons.add(inputButton);
         buttons.add(facingButton);
-        columnWidth = (layout.width - 32) / 2;
-        controlsTop = layout.top + 93;
-        rowGap = Math.max(20, Math.min(25, (layout.doneY - controlsTop - 14) / 3));
         for (int index = 0; index < fields.length; index++) {
             final int setting = index;
-            int x = left + (index / 3) * (columnWidth + 8);
-            int y = controlsTop + (index % 3) * rowGap;
-            int fieldWidth = 34, sliderWidth = columnWidth - fieldWidth - 4;
-            fields[index] = new GuiTextField(730 + index, Minecraft.getMinecraft().fontRenderer,
-                    x + sliderWidth + 4, y + 1, fieldWidth, 18);
-            fields[index].setMaxStringLength(4);
+            DialogControl sliderBounds = page.control(DisplayArmDialog.SLIDER + index);
+            fields[index] = ForgeDialogWidgets.field(page.control(DisplayArmDialog.VALUE + index), Minecraft.getMinecraft().fontRenderer, 4);
             fields[index].setValidator(value -> value.matches("-?[0-9]*"));
             fields[index].setText(Integer.toString(value(index)));
-            sliders[index] = new GuiSlider(720 + index, x, y, sliderWidth, 20, "", "",
-                    MINIMUM[index], MAXIMUM[index], value(index), false, true, slider -> {
+            sliders[index] = new GuiSlider(sliderBounds.id, sliderBounds.x, sliderBounds.y, sliderBounds.width, sliderBounds.height, "", "",
+                    -DisplayArmDialog.limit(index), DisplayArmDialog.limit(index), value(index), false, true, slider -> {
                         int next = slider.getValueInt();
                         slider.setValue(next);
                         slider.displayString = label(setting, next);
@@ -84,8 +71,7 @@ final class DisplayArmPane {
             sliders[index].displayString = label(index, value(index));
             buttons.add(sliders[index]);
         }
-        buttons.add(new GuiButton(RESET, left, layout.doneY,
-                Math.max(60, layout.controlsX - left - 8), 20, "Reset pose"));
+        buttons.add(ForgeDialogWidgets.button(page.control(RESET)));
         refreshChoices();
     }
 
@@ -101,7 +87,7 @@ final class DisplayArmPane {
     }
 
     private static String label(int index, int value) {
-        return LABELS[index] + ": " + value + (index < 3 ? " px" : "\u00b0");
+        return DisplayArmDialog.label(index, value);
     }
 
     private int value(int index) {
@@ -173,7 +159,7 @@ final class DisplayArmPane {
     private Integer parsed(int index) {
         try {
             int value = Integer.parseInt(fields[index].getText());
-            return value >= MINIMUM[index] && value <= MAXIMUM[index] ? value : null;
+            return value >= -DisplayArmDialog.limit(index) && value <= DisplayArmDialog.limit(index) ? value : null;
         } catch (NumberFormatException invalid) {
             return null;
         }
@@ -231,20 +217,13 @@ final class DisplayArmPane {
 
     void draw() {
         net.minecraft.client.gui.FontRenderer font = Minecraft.getMinecraft().fontRenderer;
-        font.drawString("Position (pixels)", layout.left + 12, layout.top + 81, 0xDAE8F0);
-        font.drawString("Rotation (degrees)", layout.left + 20 + columnWidth, layout.top + 81, 0xDAE8F0);
-        int hintY = controlsTop + rowGap * 2 + 28;
-        if (hintY + 20 < layout.doneY) {
-            font.drawString("Offsets follow facing; right is viewer's right.",
-                    layout.left + 12, hintY, 0xAFC1CD);
-            String mount = tile.getMountFace() == EnumFacing.UP ? "top of support"
-                    : tile.getMountFace() == EnumFacing.DOWN ? "underside of support"
-                    : tile.getMountFace().getName() + " side of support";
-            boolean valid = true;
-            for (int index = 0; index < fields.length; index++) if (parsed(index) == null) valid = false;
-            font.drawString(valid ? "Mount: " + mount
-                    : "Ranges: \u00b132 px; tilt \u00b190\u00b0; yaw/roll \u00b1180\u00b0",
-                    layout.left + 12, hintY + 11, valid ? 0xAFC1CD : 0xFF7777);
+        boolean valid = true;
+        for (int index = 0; index < fields.length; index++) if (parsed(index) == null) valid = false;
+        for (DialogControl control : page.controls()) {
+            if (control.kind != DialogControl.Kind.LABEL) continue;
+            boolean invalid = control.id == DisplayArmDialog.MOUNT && !valid;
+            font.drawString(invalid ? DisplayArmDialog.ranges() : control.label, control.x, control.y,
+                    invalid ? 0xFF7777 : control.id >= DisplayArmDialog.HINT ? 0xAFC1CD : 0xDAE8F0);
         }
     }
 

@@ -20,8 +20,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /** Dedicated standalone editor. All publication goes through bounded, current-menu commands. */
 public final class NativeScreenScreen extends AbstractContainerScreen<NativeScreenMenu> {
  private static final int ARM_PAGE=11,ARM_TAB=95;
- private static final String[] ARM_AXES={"Right","Height","Forward","Yaw","Tilt","Roll"};
- private static final int[] ARM_LIMITS={AlignifierMotion.MAX_OFFSET,AlignifierMotion.MAX_OFFSET,AlignifierMotion.MAX_OFFSET,180,90,180};
+ private DialogPage armPage;
+ private final Set<Integer> invalidArmFields=new HashSet<>();
  private DialogPage playbackPage;
  private boolean displayBottom;
  private void bind(DialogControl c){
@@ -62,7 +62,7 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
  private EditBox field(int x,int y,int width,String text,int max){var value=new EditBox(font,x,y,width,18,Component.empty());value.setMaxLength(max);value.setValue(text);addRenderableWidget(value);return value;}
  @Override protected void init(){saveDrafts();super.init();panel=new ProgrammableDialogLayout(width,height);imageWidth=panel.width;imageHeight=panel.height;leftPos=panel.left;topPos=panel.top;rebuild(true);}
  private void saveDrafts(){if(channels!=null)channelDraft=channels.getValue();if(titleField!=null){titles[slot]=titleField.getValue();var old=rows.get(slot);for(int i=0;i<labels.size();i++){var parsed=ChannelList.parse(rowChannels.get(i).getValue());var row=old.get(i+rowOffset);if(parsed!=null&&NativeScreenControls.validLabel(labels.get(i).getValue()))old.set(i+rowOffset,new NativeScreenRowEdit.Row(labels.get(i).getValue(),parsed,row.slider(),row.pulse(),row.min(),row.max(),row.status()));}}}
- private void rebuild(boolean center){playbackPage=null;if(picker!=null)picker.closeInventory();if(transmission!=null)transmission.hide();clearWidgets();buttons.clear();labels.clear();rowChannels.clear();picker=null;channels=null;titleField=null;transmission=null;
+ private void rebuild(boolean center){armPage=null;invalidArmFields.clear();playbackPage=null;if(picker!=null)picker.closeInventory();if(transmission!=null)transmission.hide();clearWidgets();buttons.clear();labels.clear();rowChannels.clear();picker=null;channels=null;titleField=null;transmission=null;
   if(menu.cockpit()){buildCockpit(center);return;}
   if(menu.rowsOnly()){
    page=5;
@@ -200,27 +200,31 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
   }
  }
  private void buildArm(){
-  int x=panel.left+12,y=panel.top+54,w=panel.width-24,button=(w-8)/3;
   var pose=arm.pose();
-  option(1700,x,y,button,pose.half?"Half height":"Full height",true);
-  option(1701,x+button+4,y,button,pose.input?"Input: On":"Input: Off",true);
-  option(1702,x+2*(button+4),y,w-2*(button+4),"Faces: "+armFacing.getName(),true);
+  var mount=menu.tile.getBlockState().getValue(com.vandorlabs.neoforge.screen.NativeDisplayArmBlock.MOUNT);
+  armPage=DisplayArmDialog.page(panel,pose,armFacing.getName(),mount.getName());
+  for(var c:armPage.controls()){
+   if(c.kind!=DialogControl.Kind.BUTTON)continue;
+   int actionId=1700+c.id-DisplayArmDialog.SIZE;
+   var button=NativeDialogWidgets.button(c,ignored->action(actionId,1));
+   buttons.put(actionId,button);addRenderableWidget(button);
+  }
   int[] values={pose.right,pose.height,pose.forward,pose.yaw,pose.pitch,pose.roll};
-  int first=panel.height<265?20:24,row=Math.max(18,Math.min(23,(panel.doneY-y-56)/6));
   for(int axis=0;axis<values.length;axis++){
-   int index=axis,at=y+first+axis*row,limit=ARM_LIMITS[axis];
-   var field=field(x+w-54,at,54,Integer.toString(values[axis]),4);
-   var slider=addRenderableWidget(new NativeIntegerSlider(x,at,w-58,18,-limit,limit,values[axis],
-    value->Component.literal(ARM_AXES[index]+" "+value+(index<3?" px":"°")),value->field.setValue(Integer.toString(value))));
+   final int index=axis,limit=DisplayArmDialog.limit(axis);
+   var c=armPage.control(DisplayArmDialog.SLIDER+axis);
+   var field=addRenderableWidget(NativeDialogWidgets.field(armPage.control(DisplayArmDialog.VALUE+axis),font,4));
+   field.setFilter(text->text.matches("-?[0-9]*"));
+   var slider=addRenderableWidget(new NativeIntegerSlider(c.x,c.y,c.width,c.height,-limit,limit,values[axis],
+    value->Component.literal(DisplayArmDialog.label(index,value)),value->field.setValue(Integer.toString(value))).sourceForge());
    field.setResponder(text->{
     try{
      int value=Integer.parseInt(text);
      if(value<-limit||value>limit)throw new IllegalArgumentException("Arm slider bound");
-     field.setTextColor(0xE0E0E0);slider.displayValue(value);setArmValue(index,value);
-    }catch(IllegalArgumentException invalid){field.setTextColor(0xFF7777);}
+     invalidArmFields.remove(index);field.setTextColor(0xE0E0E0);slider.displayValue(value);setArmValue(index,value);
+    }catch(IllegalArgumentException invalid){invalidArmFields.add(index);field.setTextColor(0xFF7777);}
    });
   }
-  option(1703,x+(w-154)/2,y+first+1+6*row,154,"Reset pose",true);
  }
  private boolean armAction(int id,int direction){
   var pose=arm.pose();
@@ -317,6 +321,12 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
  @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){if(page==5){saveDrafts();rowOffset=Math.max(0,rowOffset+(vertical<0?1:-1));rebuild(false);return true;}return picker!=null&&picker.wheel(x,y,vertical)||super.mouseScrolled(x,y,horizontal,vertical);}
  @Override public boolean keyPressed(int key,int scan,int modifiers){if(transmission!=null&&transmission.specialKey(key))return true;if(picker!=null&&picker.keyPressed(key,scan,modifiers))return true;if(key==257||key==335){action(20,1);return true;}return super.keyPressed(key,scan,modifiers);}
  @Override public void renderBackground(GuiGraphics g,int x,int y,float partial){g.fillGradient(0,0,width,height,0xC0101010,0xD0101010);renderBg(g,partial,x,y);}
- @Override protected void renderBg(GuiGraphics g,float partial,int x,int y){com.vandorlabs.neoforge.client.NativeDialogVisuals.panel(g,font,title,panel.left,panel.top,panel.width,panel.height,com.vandorlabs.ui.DialogStyle.PROGRAMMABLE);if(picker!=null)picker.render(g,x,y);if(playbackPage!=null)for(var c:playbackPage.controls())if(c.kind==DialogControl.Kind.LABEL)g.drawString(font,c.label,c.x,c.y,0xDAE8F0,false);if(page==9)g.drawString(font,"Receive channels",panel.left+12,panel.top+82,0xDAE8F0,false);if(page==4){g.drawString(font,"Receive channels",panel.left+12,panel.top+61,0xDAE8F0,false);transmission.renderLabels(g,font);}}
+ @Override protected void renderBg(GuiGraphics g,float partial,int x,int y){com.vandorlabs.neoforge.client.NativeDialogVisuals.panel(g,font,title,panel.left,panel.top,panel.width,panel.height,com.vandorlabs.ui.DialogStyle.PROGRAMMABLE);if(picker!=null)picker.render(g,x,y);
+  if(armPage!=null)for(var control:armPage.controls()){
+   if(control.kind!=DialogControl.Kind.LABEL)continue;
+   boolean invalid=control.id==DisplayArmDialog.MOUNT&&!invalidArmFields.isEmpty();
+   g.drawString(font,invalid?DisplayArmDialog.ranges():control.label,control.x,control.y,
+    invalid?0xFF7777:control.id>=DisplayArmDialog.HINT?0xAFC1CD:0xDAE8F0,false);
+  }if(playbackPage!=null)for(var c:playbackPage.controls())if(c.kind==DialogControl.Kind.LABEL)g.drawString(font,c.label,c.x,c.y,0xDAE8F0,false);if(page==9)g.drawString(font,"Receive channels",panel.left+12,panel.top+82,0xDAE8F0,false);if(page==4){g.drawString(font,"Receive channels",panel.left+12,panel.top+61,0xDAE8F0,false);transmission.renderLabels(g,font);}}
  @Override protected void renderLabels(GuiGraphics g,int x,int y){}@Override public boolean isPauseScreen(){return false;}
 }
