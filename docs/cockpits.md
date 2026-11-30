@@ -28,14 +28,15 @@ a surface or aim the Configurizer at it to open its editor. Click the surface
 name at the top of the dialog to select the next face. Right-click it to go back.
 
 - **Displays** changes that face’s artwork, playback and speed.
-- **Controls** configures up to six rows on a monitor or three on a touch panel.
-  Select **Redstone controls** in Displays to show the rows. Operate toggles,
+- **Controls** opens the control texture list for the selected monitor or touch surface. If the face currently shows an instrument, the list opens at **Controls → Classic** so you can browse the artwork immediately.
+- **Rows** configures up to six redstone rows on a monitor or three on a touch panel.
+  Select **Redstone controls** from either texture list to show and edit the rows. Operate toggles,
   sliders or pulses by clicking the rendered row. Channel status rows display
   the received signal.
 - **Redstone** selects the receiving channels and whether the face is visible
   on high signal, low signal, or continuously.
 
-On either version, open **Displays → Left, Center or Right → Artwork → Vehicle Status** to choose an instrument. Split the monitor to set its upper and lower instruments independently. The **Touch** tab offers the same folder for keyboard surfaces.
+On either version, open **Displays → Left, Center or Right → Controls → Vehicle Status** to choose an instrument. Split the monitor to set its upper and lower instruments independently. The **Touch** tab offers the same folder for keyboard surfaces.
 
 ![Pilot’s view of the right monitor with a Compass above an independent redstone row](images/cockpit-neoforge/cockpit-vehicle-compass-seated.png)
 
