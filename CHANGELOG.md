@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.1.0 (in development)
+## 3.1.0
 
 - Drive NeoForge vehicles with articulated Couplers. Each section follows the turn with its own collision geometry, seats and controls, and its pose survives a world reload.
 - Carry Arm-owned cargo and hidden Extender sections through vehicle assembly, motion and parking. A barrel restored at a grid endpoint retains its contents.
