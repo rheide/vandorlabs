@@ -2,6 +2,8 @@ package com.vandorlabs.neoforge.client;
 
 import com.vandorlabs.neoforge.*;
 import com.vandorlabs.neoforge.shape.*;
+import com.vandorlabs.neoforge.glass.GlassVehicleDisplayPayload;
+import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
 import com.vandorlabs.persistence.*;
 import com.vandorlabs.ui.*;
 import java.util.*;
@@ -18,11 +20,12 @@ public final class NativePortholePane {
     private PanelGlassSettings glass;
     private PanelPlayback playback;
     private int page=PortholeDialog.MAIN;
+    private int vehicleDisplay;
     private final boolean diagonal,diagonalGlass;
     private int diagonalFacing=2;private boolean diagonalInverted;
     private final Map<Integer,NativeMaterialPicker> pickers=new HashMap<>();
     public NativePortholePane(ProgrammableMenu menu,Runnable rebuild){
-        if(!(menu.tile instanceof NativeWallEntity wall)||!wall.isPorthole()&&!wall.isGlass())throw new IllegalArgumentException("Porthole editor requires porthole host");this.menu=menu;this.rebuild=rebuild;diagonalGlass=wall.isGlass();var snapshot=wall.wallAppearance();base=snapshot.base();walls=snapshot.walls();frames=snapshot.frames();glass=snapshot.glass();playback=snapshot.playback();diagonal=menu.tile.getBlockState().getBlock() instanceof NativeDiagonalWallBlock;if(diagonal){diagonalFacing=menu.tile.getBlockState().getValue(NativeDiagonalWallBlock.FACING).get3DDataValue();diagonalInverted=menu.tile.getBlockState().getValue(NativeDiagonalWallBlock.INVERTED);}
+        if(!(menu.tile instanceof NativeWallEntity wall)||!wall.isPorthole()&&!wall.isGlass())throw new IllegalArgumentException("Porthole editor requires porthole host");this.menu=menu;this.rebuild=rebuild;diagonalGlass=wall.isGlass();var snapshot=wall.wallAppearance();base=snapshot.base();walls=snapshot.walls();frames=snapshot.frames();glass=snapshot.glass();playback=snapshot.playback();vehicleDisplay=wall.vehicleDisplay();diagonal=menu.tile.getBlockState().getBlock() instanceof NativeDiagonalWallBlock;if(diagonal){diagonalFacing=menu.tile.getBlockState().getValue(NativeDiagonalWallBlock.FACING).get3DDataValue();diagonalInverted=menu.tile.getBlockState().getValue(NativeDiagonalWallBlock.INVERTED);}
     }
     private boolean framePage(int id){return diagonalGlass?DiagonalGlassDialog.framePage(id):PortholeDialog.framePage(id);}
     private boolean glassPage(int id){return id==(diagonalGlass?DiagonalGlassDialog.GLASS:PortholeDialog.GLASS);}
@@ -30,11 +33,11 @@ public final class NativePortholePane {
     public int page(){return page;}
     public boolean textureJoinPage(){return !framePage(page); }
     public void textureJoinChanged(com.vandorlabs.surface.TextureJoinSettings next){walls=new WallSettings(walls.fullWidth,walls.halfHeight,walls.fill,walls.join,next.direction!=0,walls.portholeShape);glass=new PanelGlassSettings(glass.shade,glass.material,glass.layout,glass.stretch,glass.tint,glass.framed,next.direction!=0); }
-    public int selectedTexture(){return glassPage(page)?glass.material<0?PortholeDialog.shadeChoice(glass.shade):glass.material:page==DiagonalGlassDialog.FRONT?draft.front:page==PortholeDialog.INTERIOR?draft.interior:page==PortholeDialog.EXTERIOR?draft.exterior:base.housing().mainTexture;}
+    public int selectedTexture(){return glassPage(page)?vehicleDisplay!=0?vehicleDisplay:glass.material<0?PortholeDialog.shadeChoice(glass.shade):glass.material:page==DiagonalGlassDialog.FRONT?draft.front:page==PortholeDialog.INTERIOR?draft.interior:page==PortholeDialog.EXTERIOR?draft.exterior:base.housing().mainTexture;}
     public NativeMaterialPicker picker(){
         return pickers.computeIfAbsent(page,id->{
             if(framePage(id))return new NativeMaterialPicker(selectedTexture(),id==DiagonalGlassDialog.FRONT?choice->NativeWallEntity.validFrame(choice)&&NativeWallDialog.surfaceOption(choice):NativeWallDialog::surfaceOption,this::choose).originalArtwork(id==DiagonalGlassDialog.FRONT?"vandorlabs:frame-default/double_frame_metal":"vandorlabs:frame-default/metal_side").sampling(false);
-            if(glassPage(id)){var picker=new NativeMaterialPicker(selectedTexture(),choice->{var entry=ModernFinishCatalog.option(choice);return entry.general()||entry.displaySelectable();},this::choose).sampling(false);for(int shade=0;shade<com.vandorlabs.tiles.GlassTextures.IDS.length;shade++)picker.specialMaterial(PortholeDialog.shadeChoice(shade),com.vandorlabs.tiles.GlassTextures.LABELS[shade],"Glass","vandorlabs:glass-palette/"+com.vandorlabs.tiles.GlassTextures.IDS[shade]);return picker;}
+            if(glassPage(id)){var picker=new NativeMaterialPicker(selectedTexture(),choice->{var entry=ModernFinishCatalog.option(choice);return entry.general()||entry.displaySelectable();},this::choose).sampling(false);for(int shade=0;shade<com.vandorlabs.tiles.GlassTextures.IDS.length;shade++)picker.specialMaterial(PortholeDialog.shadeChoice(shade),com.vandorlabs.tiles.GlassTextures.LABELS[shade],"Glass","vandorlabs:glass-palette/"+com.vandorlabs.tiles.GlassTextures.IDS[shade]);if(diagonalGlass&&diagonal)NativeGlassScreen.addInstruments(picker);return picker;}
             return new NativeMaterialPicker(selectedTexture(),choice->ModernFinishCatalog.option(choice).general(),this::choose);
         });
     }
@@ -60,10 +63,15 @@ public final class NativePortholePane {
         rebuild.run();
     }
     public void choose(int choice){
-        if(glassPage(page)){glass=PortholeDialog.choose(glass,choice);sendGlass();}
+        if(glassPage(page)){
+            if(diagonalGlass&&diagonal&&NativeGlassDisplay.sanitize(choice)!=0){
+                if(NativeGlassDisplay.diagonalSupported(((NativeWallEntity)menu.tile).wallAppearance().geometry()))display(choice);
+            }else{if(vehicleDisplay!=0)display(0);glass=PortholeDialog.choose(glass,choice);sendGlass();}
+        }
         else if(framePage(page)){draft=new FrameSettings(page==DiagonalGlassDialog.FRONT?choice:draft.front,page==PortholeDialog.INTERIOR?choice:draft.interior,page==PortholeDialog.EXTERIOR?choice:draft.exterior,draft.artworkVersion,draft.splitTop,draft.splitBottom,draft.tile,draft.displayFit,draft.split,draft.bare);frames=draft;sendWall();}
         else{base=new ProgrammableShapeEntity.Appearance(base.housing().choose(choice),base.sideTexture(),base.stairs());sendWall();}rebuild.run();
     }
+    private void display(int choice){vehicleDisplay=choice;PacketDistributor.sendToServer(new GlassVehicleDisplayPayload(menu.tile.getBlockPos(),menu.containerId,choice));}
     private void sendGlass(){int layout=glass.textureLayout();glass=new PanelGlassSettings(glass.shade,glass.material,layout,layout!=1,glass.tint,glass.framed,glass.textureJoin);PacketDistributor.sendToServer(new PortholeGlassPayload(menu.tile.getBlockPos(),menu.containerId,glass,playback,walls.joinPortholes,walls.portholeShape));}
     private void sendWall(){PacketDistributor.sendToServer(new WallAppearancePayload(menu.tile.getBlockPos(),menu.containerId,base,walls,frames));}
 }

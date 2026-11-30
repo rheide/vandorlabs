@@ -69,6 +69,7 @@ public final class NativeVehicleStatusRenderer {
     }
     private final Map<NativeVehicleStatus.Panel, Face> faces = new WeakHashMap<>();
     private final Map<NativeGroundVehicle, Labels> readings = new WeakHashMap<>();
+    private final Map<net.minecraft.world.level.block.entity.BlockEntity, Labels> parkedReadings = new WeakHashMap<>();
     private final Matrix4f matrix = new Matrix4f();
     private NativeFlatWallModel.Bake source;
     private NativeScreenRenderer.Bake screens;
@@ -123,6 +124,16 @@ public final class NativeVehicleStatusRenderer {
 
     public void render(NativeGroundVehicle craft, PoseStack poses, MultiBufferSource buffers) {
         if (craft.statusPanels().isEmpty()) return;
+        var labels=carried(craft);
+        for (var panel : craft.statusPanels()) {
+            var face = faces.computeIfAbsent(panel, NativeVehicleStatusRenderer::face);
+            var at = panel.pos();
+            matrix.set(poses.last().pose()).translate(at.getX(), at.getY(), at.getZ()).mul(face.local);
+            draw(labels,face.height,matrix,buffers,1);
+        }
+    }
+
+    private Labels carried(NativeGroundVehicle craft) {
         var thrust = craft.flightReadout();
         var player = Minecraft.getInstance().player;
         var reading = new Reading(craft.mode() + 1, craft.statusModes(player), (int)Math.floor(craft.flightAltitude()),
@@ -133,24 +144,38 @@ public final class NativeVehicleStatusRenderer {
             labels = new Labels(reading);
             readings.put(craft, labels);
         }
-        for (var panel : craft.statusPanels()) {
-            var face = faces.computeIfAbsent(panel, NativeVehicleStatusRenderer::face);
-            var at = panel.pos();
-            matrix.set(poses.last().pose()).translate(at.getX(), at.getY(), at.getZ()).mul(face.local);
-            var solid = NativeOverlayCanvas.solid(buffers);
-            var layout = VehicleStatusLayout.forHeight(face.height);
-            NativeOverlayCanvas.rectangle(solid, matrix, 0, 0, 128, face.height, 0, 0xff17252f);
-            for (int mode = 0; mode < VehicleStatusLayout.MODE_COUNT; mode++) {
-                NativeOverlayCanvas.rectangle(solid, matrix, layout.left(mode), layout.top(mode), layout.right(mode),
-                        layout.bottom(mode), .01, layout.buttonColor(reading.available, mode, reading.mode));
-            }
-            if (reading.emergency) NativeOverlayCanvas.rectangle(solid, matrix, 52, layout.footerTop,
-                    122, layout.footerBottom, .01, 0xff883c41);
-            boolean compact = face.height <= 64;
-            if (compact && labels.half == null) labels.half = labels(reading, true);
-            if (!compact && labels.full == null) labels.full = labels(reading, false);
-            NativeOverlayCanvas.draw(compact ? labels.half : labels.full, matrix, buffers, LightTexture.FULL_BRIGHT);
+        return labels;
+    }
+
+    void renderGlass(net.minecraft.world.level.block.entity.BlockEntity owner,NativeReservesRenderer resources,
+                     NativeGroundVehicle craft,Matrix4fc surface,MultiBufferSource buffers,float opacity) {
+        if(craft!=null){draw(carried(craft),128,surface,buffers,opacity);return;}
+        var value=resources.parked(owner);
+        var controller=resources.controller(owner);
+        int modes=1<<VehicleStatusLayout.PARK;
+        if(controller!=null)modes|=1<<VehicleStatusLayout.TAXI;
+        var reading=new Reading(VehicleStatusLayout.PARK,modes,controller==null?owner.getBlockPos().getY():controller.getY(),
+                -1,0,(int)value.fuel,(int)value.tankCapacity,false,0,0,false,null);
+        var labels=parkedReadings.get(owner);
+        if(labels==null||!labels.state.equals(reading)){labels=new Labels(reading);parkedReadings.put(owner,labels);}
+        draw(labels,128,surface,buffers,opacity);
+    }
+
+    private void draw(Labels labels,int height,Matrix4fc surface,MultiBufferSource buffers,float opacity){
+        var reading=labels.state;
+        var solid=NativeOverlayCanvas.solid(buffers,opacity==1);
+        var layout=VehicleStatusLayout.forHeight(height);
+        if(opacity==1)NativeOverlayCanvas.rectangle(solid,surface,0,0,128,height,0,0xff17252f);
+        for(int mode=0;mode<VehicleStatusLayout.MODE_COUNT;mode++){
+            int color=NativeOverlayCanvas.opacity(layout.buttonColor(reading.available,mode,reading.mode),opacity);
+            NativeOverlayCanvas.rectangle(solid,surface,layout.left(mode),layout.top(mode),layout.right(mode),layout.bottom(mode),.01,color);
         }
+        if(reading.emergency)NativeOverlayCanvas.rectangle(solid,surface,52,layout.footerTop,122,layout.footerBottom,.01,
+                NativeOverlayCanvas.opacity(0xff883c41,opacity));
+        boolean compact=height<=64;
+        if(compact&&labels.half==null)labels.half=labels(reading,true);
+        if(!compact&&labels.full==null)labels.full=labels(reading,false);
+        NativeOverlayCanvas.draw(compact?labels.half:labels.full,surface,buffers,LightTexture.FULL_BRIGHT,opacity);
     }
 
     private NativeOverlayCanvas.Mesh labels(Reading reading, boolean compact) {

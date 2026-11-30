@@ -22,7 +22,15 @@ import net.minecraft.world.phys.shapes.*;
 /** Shared loaded-world interaction, configured items and contained-fluid hooks for panel bodies. */
 public abstract class NativePanelBlock extends HorizontalDirectionalBlock implements EntityBlock,SimpleWaterloggedBlock {
     protected NativePanelBlock(Properties properties){super(properties);}
-    @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,Player player,BlockHitResult hit){return player.isShiftKeyDown()&&CubeConfiguration.open(player,level,pos)?InteractionResult.sidedSuccess(level.isClientSide):InteractionResult.PASS;}
+    @Override protected InteractionResult useWithoutItem(BlockState state,Level level,BlockPos pos,Player player,BlockHitResult hit){
+        if(com.vandorlabs.neoforge.glass.NativeGlassDisplay.isDiagonal(state)){
+            if(player.getMainHandItem().is(com.vandorlabs.neoforge.VandorLabsBootstrap.CONFIGURIZER.get()))return InteractionResult.PASS;
+            if(com.vandorlabs.neoforge.glass.NativeGlassDisplay.use(level,pos,player)||CubeConfiguration.open(player,level,pos))
+                return InteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.PASS;
+        }
+        return player.isShiftKeyDown()&&CubeConfiguration.open(player,level,pos)?InteractionResult.sidedSuccess(level.isClientSide):InteractionResult.PASS;
+    }
     @Override public ItemStack getCloneItemStack(BlockState state,HitResult hit,LevelReader level,BlockPos pos,Player player){ItemStack item=new ItemStack(this);if(level.getBlockEntity(pos) instanceof NativeWallEntity tile)tile.saveToItem(item,level.registryAccess());return item;}
     @Override protected void neighborChanged(BlockState state,Level level,BlockPos pos,Block block,BlockPos from,boolean moving){NativeWallLayouts.invalidateAt(level,pos);NativeFluidWorld.queueAt(level,pos);}
     @Override protected BlockState updateShape(BlockState state,Direction side,BlockState neighbor,LevelAccessor level,BlockPos pos,BlockPos other){if(level instanceof Level actual)NativeWallLayouts.invalidateAt(actual,pos);NativeFluidWorld.queueAt(level,pos);return state;}

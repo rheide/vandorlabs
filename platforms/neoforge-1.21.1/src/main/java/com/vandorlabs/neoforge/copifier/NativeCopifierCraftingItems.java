@@ -94,7 +94,7 @@ public final class NativeCopifierCraftingItems {
                     if(!root.contains("ProgrammableGlassSettings",Tag.TAG_COMPOUND))return ItemStack.EMPTY;var outer=root.getCompound("ProgrammableGlassSettings");
                     if(outer.contains(NativeGlassEntity.RECOVERY)||outer.contains(NativeGlassEntity.PLACEMENT_RECOVERY))return ItemStack.EMPTY;
                     var applied=NativeGlassPlacementPolicy.place(base,outer,state.getValue(NativeGlassBlock.SIZE),0,0).settings();var g=applied.glass();
-                    base=new NativeGlassSettings(new ProgrammableGlassSettings(g.shade,g.material,g.layout,g.stretch,g.tint,g.framed,g.size,g.join,base.glass().panelFacing,false),applied.frames(),base.playback());
+                    base=new NativeGlassSettings(new ProgrammableGlassSettings(g.shade,g.material,g.layout,g.stretch,g.tint,g.framed,g.size,g.join,base.glass().panelFacing,false),applied.frames(),base.playback(),base.vehicleDisplay());
                 }
                 var plan=NativeCopifierGlassEdit.prepare(base,values);if(!plan.applicable())return ItemStack.EMPTY;fields=current.copy();plan.settings().write(fields);root.put("ProgrammableGlassSettings",NativeGlassItem.itemSettings(plan.settings(),plan.settings().glass().size));
             }

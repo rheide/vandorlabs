@@ -3,6 +3,8 @@ package com.vandorlabs.neoforge.shape;
 import com.vandorlabs.neoforge.ModernFinishCatalog;
 import com.vandorlabs.neoforge.ModernHousingTags;
 import com.vandorlabs.neoforge.fluid.*;
+import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
+import com.vandorlabs.screen.GlassVehicleDisplay;
 import com.vandorlabs.persistence.*;
 import java.util.List;
 import java.util.Objects;
@@ -36,6 +38,7 @@ public class NativeWallEntity extends ProgrammableShapeEntity {
     private FrameSettings frames=defaultFrames();
     private PanelGlassSettings glass=PanelGlassSettings.fresh();
     private PanelPlayback playback=PanelPlayback.DEFAULT;
+    private int vehicleDisplay;
     private NativeWallGeometry geometry;
     private NativeFluidVolume.Side partition;
     private long geometryGeneration,topologyRevision,modelRevision;
@@ -65,6 +68,14 @@ public class NativeWallEntity extends ProgrammableShapeEntity {
     public final FrameSettings frameSettings(){return frames;}
     public final PanelGlassSettings panelGlassSettings(){return glass;}
     public final PanelPlayback panelPlayback(){return playback;}
+    public final int vehicleDisplay(){return vehicleDisplay;}
+    public boolean configureVehicleDisplay(int choice){
+        if(!(level instanceof ServerLevel server)||!server.getServer().isSameThread()||isRemoved()
+                ||!isGlass()||!NativeGlassDisplay.isDiagonal(getBlockState())||NativeGlassDisplay.sanitize(choice)!=choice
+                ||level.getBlockEntity(worldPosition)!=this||choice!=0&&!NativeGlassDisplay.diagonalSupported(geometry))return false;
+        if(vehicleDisplay!=choice){vehicleDisplay=choice;publishShapeChange();}
+        return true;
+    }
     boolean publishDiagonalGlassLayout(NativeDiagonalGlassLayout next){Objects.requireNonNull(next);if(diagonalGlass.equals(next))return false;diagonalGlass=next;publishWallAppearance();return true;}
     public final NativePortholeLayout apertureLayout(){return aperture;}
     /** Deferred topology calls this before the owning pass publishes model data. */
@@ -173,6 +184,7 @@ public class NativeWallEntity extends ProgrammableShapeEntity {
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries){
         NativeWallLayouts.invalidate(this);
         playback=PanelPlayback.read(tag);
+        vehicleDisplay=isGlass()?NativeGlassDisplay.sanitize(tag.getInt(GlassVehicleDisplay.TAG)):GlassVehicleDisplay.NONE;
         glass=PanelGlassSettings.read(new ModernHousingTags(tag),NativeWallEntity::panelMaterial);
         walls=WallSettings.read(new ModernHousingTags(tag));frames=FrameSettings.read(new ModernHousingTags(tag),NativeWallEntity::validFrame,NativeWallEntity::validSurface,ModernFinishCatalog::validChoice);
         super.loadAdditional(tag,registries);
@@ -180,7 +192,7 @@ public class NativeWallEntity extends ProgrammableShapeEntity {
         if(level!=null&&getBlockState().getBlock() instanceof NativeCornerWallBlock)NativeFluidWorld.queue(this);
     }
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registries){
-        super.saveAdditional(tag,registries);var data=new ModernHousingTags(tag);WallSettings.write(data,walls.fullWidth,walls.halfHeight,walls.fill,walls.join,walls.joinPortholes,walls.portholeShape);frames.write(data);glass.write(data);playback.write(tag);
+        super.saveAdditional(tag,registries);var data=new ModernHousingTags(tag);WallSettings.write(data,walls.fullWidth,walls.halfHeight,walls.fill,walls.join,walls.joinPortholes,walls.portholeShape);frames.write(data);glass.write(data);playback.write(tag);NativeGlassDisplay.writeChoice(tag,vehicleDisplay);
     }
     @Override public void setRemoved(){NativeWallLayouts.invalidate(this);super.setRemoved();}
     @Override public void onChunkUnloaded(){NativeWallLayouts.invalidate(this);super.onChunkUnloaded();}

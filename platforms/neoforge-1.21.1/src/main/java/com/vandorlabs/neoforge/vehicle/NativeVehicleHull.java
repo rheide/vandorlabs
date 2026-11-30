@@ -48,6 +48,11 @@ final class NativeVehicleHull {
     private AABB mechanicalBounds;
 
     NativeVehicleHull(Map<BlockPos, BlockState> cells, Supplier<List<AABB>> mechanism) {
+        this(cells,mechanism,Map.of());
+    }
+
+    NativeVehicleHull(Map<BlockPos, BlockState> cells, Supplier<List<AABB>> mechanism,
+                      Map<BlockPos, com.vandorlabs.neoforge.shape.NativeDiagonalWallGeometry.Geometry> panes) {
         this.mechanism = mechanism;
         var view = new SnapshotBlocks(Map.copyOf(cells));
         var clusters = new LinkedHashMap<Cluster, List<AABB>>();
@@ -63,12 +68,14 @@ final class NativeVehicleHull {
             // An entity is centered in the controller cell horizontally. The cell's base remains local Y=0.
             AABB volume = new AABB(at).move(-.5, 0, -.5);
             envelope = envelope == null ? volume : envelope.minmax(volume);
-            var outline = state.getShape(view, at, CollisionContext.empty()).toAabbs();
+            var pane=panes.get(at);
+            var outline = pane==null?state.getShape(view, at, CollisionContext.empty()).toAabbs():pane.boxes();
             if (!outline.isEmpty()) {
                 selection.add(new Target(at, outline.stream().map(box -> box.move(at).move(-.5, 0, -.5)).toList()));
             }
             if (mechanism != null && NativeVehicleArms.block(state)) continue;
-            for (var part : state.getCollisionShape(view, at, CollisionContext.empty()).toAabbs()) {
+            var collision=pane==null?state.getCollisionShape(view, at, CollisionContext.empty()).toAabbs():pane.boxes();
+            for (var part : collision) {
                 if (++count > MAX_SHAPES) throw new IllegalArgumentException("Vehicle collision shape limit");
                 AABB box = part.move(at).move(-.5, 0, -.5);
                 var cluster = new BlockPos(at.getX() >> 2, at.getY() >> 2, at.getZ() >> 2);

@@ -18,7 +18,7 @@ public final class NativeGlassEntity extends BlockEntity implements ContainedFlu
  private NativeGlassSettings settings;
  private com.vandorlabs.surface.TextureJoinSettings textureJoin=com.vandorlabs.surface.TextureJoinSettings.DEFAULT;
  public com.vandorlabs.surface.TextureJoinSettings textureJoin(){return settings!=null&&!settings.glass().join?textureJoin.disabled():textureJoin;}
- public void setTextureJoin(com.vandorlabs.surface.TextureJoinSettings next){if(textureJoin().equals(next))return;textureJoin=java.util.Objects.requireNonNull(next);var g=settings.glass();settings=new NativeGlassSettings(new com.vandorlabs.persistence.ProgrammableGlassSettings(g.shade,g.material,g.layout,g.stretch,g.tint,g.framed,g.size,next.direction!=0,g.panelFacing,g.legacySize),settings.frames(),settings.playback());NativeGlassService.invalidate(this);setChanged();NativeFluidWorld.queue(this);if(level!=null)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2); }
+ public void setTextureJoin(com.vandorlabs.surface.TextureJoinSettings next){if(textureJoin().equals(next))return;textureJoin=java.util.Objects.requireNonNull(next);var g=settings.glass();settings=new NativeGlassSettings(new com.vandorlabs.persistence.ProgrammableGlassSettings(g.shade,g.material,g.layout,g.stretch,g.tint,g.framed,g.size,next.direction!=0,g.panelFacing,g.legacySize),settings.frames(),settings.playback(),settings.vehicleDisplay());NativeGlassService.invalidate(this);setChanged();NativeFluidWorld.queue(this);if(level!=null)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2); }
  private CompoundTag retained=new CompoundTag();
  private NativeFluidSlots fluids=new NativeFluidSlots();
  private volatile Publication publication;

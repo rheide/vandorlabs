@@ -2,6 +2,8 @@ package com.vandorlabs.neoforge.transfer;
 
 import com.vandorlabs.neoforge.ModernFinishCatalog;
 import com.vandorlabs.neoforge.ModernHousingTags;
+import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
+import com.vandorlabs.neoforge.glass.NativeGlassSettings;
 import com.vandorlabs.neoforge.storage.NativeStorageSettings;
 import com.vandorlabs.neoforge.builders.NativeBuilderCoreBlock;
 import com.vandorlabs.neoforge.builders.NativeBuilderEntity;
@@ -55,6 +57,23 @@ public final class NativeSnapshotAppearance {
             return com.vandorlabs.neoforge.rack.NativeRackData.appearance(raw);
         }else if(name.equals("vandorlabs:turntable_surface")){
             return com.vandorlabs.neoforge.surface.NativeSurfaceAppearance.project(raw);
+        }else if(NativeGlassDisplay.isFlat(state)){
+            NativeGlassSettings.read(raw).write(result);
+        }else if(NativeGlassDisplay.isDiagonal(state)){
+            var tags=new ModernHousingTags(raw);
+            var output=new ModernHousingTags(result);
+            HousingSettings.read(tags,0,true,ModernFinishCatalog::storedChoice,ModernFinishCatalog::validChoice).write(output);
+            TextureJoinSettings.read(tags).write(output);
+            var walls=com.vandorlabs.persistence.WallSettings.read(tags);
+            com.vandorlabs.persistence.WallSettings.write(output,walls.fullWidth,walls.halfHeight,walls.fill,
+                    walls.join,walls.joinPortholes,walls.portholeShape);
+            com.vandorlabs.persistence.PanelGlassSettings.read(tags,
+                    value->value==-1||ModernFinishCatalog.validChoice(value)?value:-1).write(output);
+            com.vandorlabs.persistence.FrameSettings.read(tags,
+                    com.vandorlabs.neoforge.shape.NativeWallEntity::validFrame,com.vandorlabs.neoforge.shape.NativeWallEntity::validSurface,
+                    ModernFinishCatalog::validChoice).write(output);
+            com.vandorlabs.neoforge.shape.PanelPlayback.read(raw).write(result);
+            NativeGlassDisplay.writeChoice(result,raw.getInt(com.vandorlabs.screen.GlassVehicleDisplay.TAG));
         }else if(com.vandorlabs.neoforge.vehicle.NativeVehicleStatus.supports(state)){
             return com.vandorlabs.neoforge.vehicle.NativeVehicleStatus.appearance(state,raw);
         }else if(state.getBlock() instanceof SignBlock){

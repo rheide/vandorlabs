@@ -66,7 +66,7 @@ public final class NativeFlightInstrumentRenderer implements FlightInstrumentFac
         finally{buffers=null;solid=null;}
     }
 
-    public void begin(){solid=NativeOverlayCanvas.solid(buffers);}
+    public void begin(){solid=NativeOverlayCanvas.solid(buffers,opacity==1);}
     public void end(){solid=null;}
     public void background(int height,int color){if(opacity==1)NativeOverlayCanvas.rectangle(solid,matrix,0,0,128,height,0,color);}
     public void pushHud(float scale,double x,double y,double originX,double originY){

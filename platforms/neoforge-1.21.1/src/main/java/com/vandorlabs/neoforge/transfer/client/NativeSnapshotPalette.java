@@ -28,6 +28,9 @@ public final class NativeSnapshotPalette {
             tile.setLevel(level);
             // Older public Port projections were empty; their authored placement defaults still render.
             if(!projection.isEmpty()||!(tile instanceof NativeResourcePortEntity))tile.loadWithComponents(projection.copy(),level.registryAccess());
+            if(tile instanceof com.vandorlabs.neoforge.shape.NativeWallEntity wall
+                    && com.vandorlabs.neoforge.glass.NativeGlassDisplay.isDiagonal(state))
+                wall.publishGeometry(com.vandorlabs.neoforge.glass.NativeGlassDisplay.diagonalGeometry(state,projection),0);
         }
         ModelData data=tile==null?ModelData.EMPTY:tile.getModelData();var layers=new ArrayList<Layer>();boolean fallback=false;int quadBytes=0;
         if(state.getRenderShape()==RenderShape.MODEL){var model=Minecraft.getInstance().getBlockRenderer().getBlockModel(state);var random=RandomSource.create(42);for(var layer:model.getRenderTypes(state,random,data)){

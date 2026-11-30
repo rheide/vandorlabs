@@ -5,6 +5,7 @@ import com.vandorlabs.neoforge.VandorLabsBootstrap;
 import com.vandorlabs.neoforge.builders.*;
 import com.vandorlabs.neoforge.compat.NativeIndustrialRenewal;
 import com.vandorlabs.neoforge.compat.NativeOptionalBuildingMaterials;
+import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
 import com.vandorlabs.neoforge.NativeMountedSwitchBlock;
 import com.vandorlabs.neoforge.credentials.NativeCredentialReaderBlock;
 import com.vandorlabs.neoforge.credentials.NativeCredentialReaderEntity;
@@ -65,6 +66,7 @@ public final class NativeVehicleStructure {
                 pilots++;
             }
             var raw = cell.tile();
+            if (NativeGlassDisplay.block(cell.state)) NativeGlassDisplay.requireSnapshot(cell.state, raw);
             if (NativeVehicleMekanismCube.supports(cell.state)) NativeVehicleMekanismCube.contents(raw);
             if (NativeVehicleRftoolsCell.supports(cell.state)) NativeVehicleRftoolsCell.contents(raw);
             if (raw != null) {
@@ -194,7 +196,7 @@ public final class NativeVehicleStructure {
             || block instanceof com.vandorlabs.neoforge.apu.NativeApuBlock
             || NativeVehicleRftoolsCell.supports(state) || NativeVehicleArms.block(state) || NativeVehicleStatus.supports(state)
             || identity.getNamespace().equals("vandorlabs") && Set.of("battery_block", "hexagonal_fuel_tank", "module_rack", "programmable_storage").contains(identity.getPath())
-            || programmable(state);
+            || programmable(state) || NativeGlassDisplay.block(state);
         boolean optionalBuilding = NativeOptionalBuildingMaterials.canCarry(state, identity)
             || NativeIndustrialRenewal.carries(state, identity);
         if ((!plainVanilla && !nativeBlock && !optionalBuilding && !NativeVehicleMekanismTank.supports(state) && !NativeVehicleMekanismCube.supports(state)) || state.isAir() || !state.getFluidState().isEmpty()
@@ -220,6 +222,7 @@ public final class NativeVehicleStructure {
 
     static boolean supportsTile(BlockEntity tile) {
         if (tile instanceof com.vandorlabs.neoforge.apu.NativeApuEntity apu) return !apu.inert();
+        if (NativeGlassDisplay.block(tile.getBlockState())) return NativeGlassDisplay.carries(tile);
         if (tile instanceof NativeVehicleControllerEntity || NativeVehicleMekanismTank.supports(tile) || NativeVehicleMekanismCube.supports(tile)) return true;
         if (NativeVehicleRftoolsCell.supports(tile)) return true;
         if (tile instanceof NativeGearEntity gear) {
@@ -292,6 +295,10 @@ public final class NativeVehicleStructure {
                     tile.putInt(SaveSchema.Redstone.MOUNT_ROTATION, state.getValue(NativeMountedSwitchBlock.ROTATION));
                 }
                 if (rotation != Rotation.NONE && NativeVehicleArms.block(cell.state)) NativeVehicleArms.rotate(tile, rotation);
+                if (rotation != Rotation.NONE && NativeGlassDisplay.isFlat(cell.state) && tile.contains("GlassPanelFacing", Tag.TAG_INT)) {
+                    var facing=Direction.from2DDataValue(tile.getInt("GlassPanelFacing"));
+                    tile.putInt("GlassPanelFacing",rotation.rotate(facing).get2DDataValue());
+                }
                 if (rotation != Rotation.NONE && tile.contains("PortFaces", Tag.TAG_INT_ARRAY)) {
                     var old = tile.getIntArray("PortFaces");
                     if (old.length != 6) throw new IllegalArgumentException("Invalid vehicle port face bank");
@@ -306,6 +313,7 @@ public final class NativeVehicleStructure {
     }
 
     private static BlockState rotateState(BlockState state, Rotation rotation) {
+        if (NativeGlassDisplay.isFlat(state)) return NativeGlassDisplay.rotate(state, rotation);
         if (NativeVehicleRftoolsCell.supports(state)) return NativeVehicleRftoolsCell.rotate(state, rotation);
         if (state.getBlock() instanceof NativeBuilderCoreBlock) {
             return state.setValue(NativeBuilderCoreBlock.FACING, rotation.rotate(state.getValue(NativeBuilderCoreBlock.FACING)));

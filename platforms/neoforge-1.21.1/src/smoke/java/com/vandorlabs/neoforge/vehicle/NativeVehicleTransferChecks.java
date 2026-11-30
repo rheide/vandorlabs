@@ -53,6 +53,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 /** Durable entity and terrain receipts through the production family, including abrupt restart. */
 @EventBusSubscriber(modid = "vandorlabs")
 public final class NativeVehicleTransferChecks {
+    public static final BlockPos GLASS_GALLERY_MARK = new BlockPos(20, 95, 8);
     public static final BlockPos ARM_GALLERY_DONE = new BlockPos(15, 94, 7);
     private static final BlockPos ROOT = new BlockPos(15, 91, 8);
     private static final BlockPos PILOT = ROOT.east();
@@ -72,8 +73,9 @@ public final class NativeVehicleTransferChecks {
     private static NativeGroundVehicle craft, stale;
     private static NativeVehicleResourceFixture transit;
     private static NativeVehicleArmFixture arms;
+    private static NativeVehicleGlassFixture glass;
     private static CompoundTag originalActor;
-    private static int ticks, stage;
+    private static int ticks, stage, glassGalleryTicks;
     private static boolean blockedBreak, blockedPlace, faulted, formed;
     private static Fluid fuel;
 
@@ -91,6 +93,8 @@ public final class NativeVehicleTransferChecks {
             });
         }
     }
+
+    public static boolean glassGallery() { return Boolean.getBoolean("vandorlabs.vehicleGlassGallery"); }
 
     public static boolean armGallery() { return Boolean.getBoolean("vandorlabs.vehicleArmGallery"); }
 
@@ -138,6 +142,7 @@ public final class NativeVehicleTransferChecks {
                 stageSecurity();
             }
             if (phase().equals("arms")) arms = new NativeVehicleArmFixture(world, ROOT);
+            if (phase().equals("glass")) glass = new NativeVehicleGlassFixture(world, ROOT);
             event.getServer().saveEverything(true, true, true);
             NativeBuilderJournalFault.set(NativeVehicleTransferChecks::fault);
         } catch (Throwable failure) { fail(failure); }
@@ -146,7 +151,7 @@ public final class NativeVehicleTransferChecks {
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
         if (world == null) return;
         try {
-            if (armGallery() && ticks == 0) {
+            if ((armGallery() || glassGallery()) && ticks == 0) {
                 var viewer = world.players().stream().findFirst().orElse(null);
                 if (viewer == null) return;
                 viewer.setGameMode(GameType.SPECTATOR);
@@ -191,7 +196,8 @@ public final class NativeVehicleTransferChecks {
                     require(!NativeCellTransactions.busy(world, ROOT, OWNER), "break protection refuses exactly the requested move");
                     requireInventory(BARREL);
                 }
-                NativeVehicleTransfer.assemble(player, ROOT);
+                if (glass != null) glass.assemble(player);
+                else NativeVehicleTransfer.assemble(player, ROOT);
                 require(NativeCellTransactions.busy(world, ROOT, OWNER), "admitted assembly via production entry point: " + feedback);
                 stage = 1;
                 return;
@@ -232,7 +238,12 @@ public final class NativeVehicleTransferChecks {
                 } else {
                     event.getServer().saveEverything(true, true, true);
                 }
-                NativeVehicleTransfer.park(player, craft);
+                if (glass != null) {
+                    if (glassGallery() && !glassCamera()) return;
+                    glass.carried(craft, player);
+                    glass.park(craft, player);
+                }
+                else NativeVehicleTransfer.park(player, craft);
                 require(NativeCellTransactions.busy(world, PARK, OWNER) && NativeVehicleTransfer.escrowed(craft),
                     "admitted parking freezes the source actor immediately: " + feedback);
                 stage = 3;
@@ -259,6 +270,15 @@ public final class NativeVehicleTransferChecks {
             if (arms != null) {
                 arms.parked(PARK);
                 pass("realArmPlacement/settledRF/movingAndFoldedGate/reverseFluid/componentItems/rotatedParking");
+                return;
+            }
+            if (glass != null) {
+                glass.parked(PARK, player);
+                if (glassGallery()) {
+                    world.setBlock(GLASS_GALLERY_MARK, Blocks.GOLD_BLOCK.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    System.out.println("[vandorlabs][vehicle-glass-player] server PASS two-sided cameras/carried picking/rotated restoration");
+                }
+                pass("parkedTaxiOnGlass/bothStatusesFromBothSides/diagonalPark/rotatedGlassRestore");
                 return;
             }
             requireMaxwellParked();
@@ -409,6 +429,23 @@ public final class NativeVehicleTransferChecks {
             "rotated front inlet exposes the original fuel identity and no duplicate owner");
     }
 
+    private static boolean glassCamera() {
+        var viewer = world.players().stream().findFirst().orElse(null);
+        if (viewer == null) return false;
+        int age = ++glassGalleryTicks;
+        if (age == 1 || age == 41) {
+            boolean back = age == 41;
+            var localTarget = new net.minecraft.world.phys.Vec3(-1.5, .5, 0);
+            var localCamera = new net.minecraft.world.phys.Vec3(-1.5, 1.35, back ? 2.9 : -2.9);
+            var dir = craft.rotateLocalDirection(localTarget.subtract(localCamera).normalize(), craft.getYRot(), craft.hullPitch());
+            var camera = craft.position().add(craft.rotateLocalDirection(localCamera, craft.getYRot(), craft.hullPitch()));
+            viewer.connection.teleport(camera.x,camera.y-viewer.getEyeHeight(),camera.z,
+                    (float)Math.toDegrees(Math.atan2(-dir.x,dir.z)),(float)Math.toDegrees(Math.asin(-dir.y)));
+            world.setBlock(GLASS_GALLERY_MARK, (back ? Blocks.DIAMOND_BLOCK : Blocks.EMERALD_BLOCK).defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        return age > 80;
+    }
+
     private static void moveToParking() {
         if (transit != null) transit.watchParking(PARK);
         originalActor = craft.saveWithoutId(new CompoundTag());
@@ -483,7 +520,7 @@ public final class NativeVehicleTransferChecks {
             System.out.println("[vandorlabs][vehicle-arm-player] server PASS real mounted and parked owners");
         }
         world = null;
-        if (!armGallery()) server.halt(false);
+        if (!armGallery() && !glassGallery()) server.halt(false);
     }
 
     private static void abrupt(String evidence) {

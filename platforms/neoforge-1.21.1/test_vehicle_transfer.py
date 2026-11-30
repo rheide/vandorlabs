@@ -15,11 +15,12 @@ from test_transmitter import ROOT, command, jdk_home, run
 @retain_artifacts
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--group', choices=('all', 'roundtrip', 'arms', 'assembly-recovery', 'parking-recovery'), default='all')
+    parser.add_argument('--group', choices=('all', 'roundtrip', 'arms', 'glass', 'assembly-recovery', 'parking-recovery'), default='all')
     parser.add_argument('--mekanism', type=Path, help='Use this installed Mekanism JAR in the optional tank and Cube cases')
     parser.add_argument('--ethanol-mod', type=Path, help='Use registered Immersive Engineering ethanol from this installed JAR')
     parser.add_argument('--rftools', nargs=3, type=Path, metavar=('POWER', 'BASE', 'MCJTYLIB'),
                         help='Use the installed RFTools Power, RFTools Base and McJtyLib JARs in the standalone Cell case')
+    parser.add_argument('--glass-player', action='store_true', help='capture both carried glass instrument faces with a connected player')
     parser.add_argument('--arm-player', action='store_true', help='capture the native carried Arm stroke in a connected player')
     parser.add_argument('--xvfb', action='store_true', help='use a virtual display for the connected player')
     arguments = parser.parse_args()
@@ -27,19 +28,22 @@ def main():
         ('mekanism', arguments.mekanism), ('immersiveengineering', arguments.ethanol_mod)) if jar is not None]
     if arguments.rftools:
         mods.extend((owner, jar.resolve()) for owner, jar in zip(('rftoolspower', 'rftoolsbase', 'mcjtylib'), arguments.rftools))
-    if mods and (arguments.arm_player or arguments.group != 'roundtrip' or any(not jar.is_file() for _, jar in mods)):
+    if mods and (arguments.arm_player or arguments.glass_player or arguments.group != 'roundtrip' or any(not jar.is_file() for _, jar in mods)):
         parser.error('Optional mod flags require installed JARs and --group roundtrip')
-    if arguments.arm_player:
+    if arguments.arm_player or arguments.glass_player:
         from connected_player_fixture import run_connected_player
-        with TemporaryDirectory(prefix='vehicle-arm-candidate-') as temporary:
+        variant = 'glass' if arguments.glass_player else 'arms'
+        scene = 'vehicle-glass' if arguments.glass_player else 'vehicle-arm'
+        gallery = 'Glass' if arguments.glass_player else 'Arm'
+        with TemporaryDirectory(prefix=scene + '-candidate-') as temporary:
             fingerprint_dir = Path(temporary)
             candidate = snapshot(fingerprint_dir, 'before')
-            output = run_connected_player('vehicle-arm', arguments.xvfb,
-                                          ['vandorlabs.vehicleTransferPhase=arms', 'vandorlabs.vehicleArmGallery=true'],
+            output = run_connected_player(scene, arguments.xvfb,
+                                          ['vandorlabs.vehicleTransferPhase=' + variant, 'vandorlabs.vehicle' + gallery + 'Gallery=true'],
                                           gradle=('-x', 'compileJava', '-x', 'compileSmokeJava', '-x', 'processResources'))
             (output / 'candidate-before.json').write_bytes((fingerprint_dir / 'candidate-before.json').read_bytes())
             snapshot(output, 'after', candidate, require_source_unchanged=False)
-        print('Native Arm stroke player gallery passed. ' + str(output), flush=True)
+        print('Native ' + gallery + ' player gallery passed. ' + str(output), flush=True)
         return
     base = ROOT / 'build/test-artifacts'
     base.mkdir(parents=True, exist_ok=True)
@@ -65,7 +69,7 @@ def main():
             opts += ' -Dvandorlabs.vehicleRegisteredEthanol=true'
         if arguments.rftools:
             opts += ' -Dvandorlabs.vehicleRftoolsCell=true'
-    groups = {'roundtrip': ('roundtrip',), 'arms': ('arms',), 'assembly-recovery': ('crash-assemble', 'read-assemble'),
+    groups = {'roundtrip': ('roundtrip',), 'arms': ('arms',), 'glass': ('glass',), 'assembly-recovery': ('crash-assemble', 'read-assemble'),
               'parking-recovery': ('crash-park', 'read-park')}
     for name, phases in groups.items():
         if arguments.group not in ('all', name):

@@ -70,7 +70,7 @@ On Forge and NeoForge, Taxi now recognizes common running-gear layouts: a tricyc
 
 ## Vehicle Status on glass
 
-On Forge, Programmable Glass and Programmable Diagonal Glass can show any panel from the **Vehicle Status** folder, including the HUDs. Mild, Normal and Strong tint show the readout directly on the glass at increasing opacity. Opaque keeps the panel background. The panel covers both sides of the pane, works on parked and moving craft, and its Status and Autopilot buttons respond to right-clicks. See [Cockpits](../cockpits.md).
+On Forge and NeoForge, Programmable Glass and straight, full-height Programmable Diagonal Glass can show Status, the flight instruments or Fuel and Battery from the **Vehicle Status** folder. Mild, Normal and Strong tint show the readout directly on the glass at increasing opacity. Opaque keeps the panel background. The panel covers both sides of the pane and works on parked and moving craft. Right-click the Status buttons on either side. Forge also supports the interactive Autopilot panel. See [Cockpits](../cockpits.md).
 
 ![Vehicle Status on flat and diagonal glass at Mild, Normal, Strong and Opaque tint](../images/gallery/version-3.1/glass-vehicle-status.png)
 

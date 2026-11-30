@@ -56,13 +56,17 @@ public final class NativePanelPlaybackRenderer implements BlockEntityRenderer<ne
         var current=active;if(current==null)return false;var pos=tile.getBlockPos();double x=camera.x-(pos.getX()+.5D),y=camera.y-(pos.getY()+.5D),z=camera.z-(pos.getZ()+.5D),range=getViewDistance();return x*x+y*y+z*z<range*range;
     }
     @Override public void render(net.minecraft.world.level.block.entity.BlockEntity tile,float partialTick,PoseStack poses,MultiBufferSource buffers,int light,int overlay){
-        if(!(tile instanceof NativeWallEntity wall))return;var current=active;if(current==null)return;
+        if(tile instanceof NativeWallEntity wall)renderWall(wall,null,poses,buffers,light,overlay);
+    }
+    public static void renderWall(NativeWallEntity wall,com.vandorlabs.neoforge.vehicle.NativeGroundVehicle craft,PoseStack poses,MultiBufferSource buffers,int light,int overlay){
+        var current=active;if(current==null)return;
         var appearance=wall.wallAppearance();
         if(appearance.geometry().diagonal()&&!appearance.chunkBody())emit(current.bake.bodyProjection(appearance),current.bake.surfaces.get(0),null,PanelPlayback.DEFAULT,0,poses.last(),buffers.getBuffer(BodyLayer.VALUE),light,overlay);
         if(!wall.isPorthole()&&!wall.isGlass())return;
         var pane=current.bake.paneProjection(appearance);if(pane==null||pane.quads().isEmpty())return;
-        var playback=appearance.playback();var target=buffers.getBuffer(pane.renderType(playback.mode()));
+        var playback=appearance.playback();var layer=pane.renderType(playback.mode());var target=buffers.getBuffer(layer);
         emit(pane.quads(),pane.source(),pane.material(),playback,NativeMaterialPlayback.tick(),poses.last(),target,light,overlay);
+        NativeGlassInstrumentRenderer.render(wall,craft,poses,buffers,layer);
     }
     private static final class Transform {final org.joml.Vector3f position=new org.joml.Vector3f(),normal=new org.joml.Vector3f();}
     private static final ThreadLocal<Transform> TRANSFORM=ThreadLocal.withInitial(Transform::new);

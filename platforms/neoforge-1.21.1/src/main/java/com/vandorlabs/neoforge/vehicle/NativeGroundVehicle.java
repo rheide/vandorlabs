@@ -11,6 +11,8 @@ import com.vandorlabs.neoforge.builders.NativeDriveSettings;
 import com.vandorlabs.neoforge.builders.NativeDriveDesign;
 import com.vandorlabs.neoforge.builders.NativeBuilderCoreBlock;
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
+import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
+import com.vandorlabs.neoforge.shape.NativeDiagonalWallGeometry;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
 import com.vandorlabs.persistence.ChairSettings;
 import com.vandorlabs.physics.FlightEnvelope;
@@ -97,6 +99,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private Set<BlockPos> clientApuCells = Set.of();
     private final Map<Integer, Integer> clientApuFlags = new HashMap<>();
     private int clientBatteryCharge = -1;
+    private Map<BlockPos,NativeGlassDisplay.Panel> glassStatus=Map.of();
     private Set<BlockPos> clientEngineCells = Set.of();
     private Map<BlockPos, Integer> clientEngineCapacities = Map.of();
     private CompoundTag visualTag;
@@ -303,17 +306,20 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     public void install(NativeTransferSnapshot blocks, BlockPos localPilot, Direction facing) {
         NativeVehicleStructure.validate(blocks, localPilot, facing, level().registryAccess());
         var states = new LinkedHashMap<BlockPos, BlockState>();
+        var panes=new HashMap<BlockPos,NativeDiagonalWallGeometry.Geometry>();
+        var glassPanels=new HashMap<BlockPos,NativeGlassDisplay.Panel>();
         CompoundTag seat = null;
         for (var cell : blocks.cells()) {
             states.put(cell.pos, cell.state);
             if (cell.pos.equals(localPilot)) seat = cell.tile();
+            if(NativeGlassDisplay.block(cell.state))addGlass(cell.pos,cell.state,cell.tile(),panes,glassPanels);
         }
         int height = seat == null ? 0 : Mth.clamp(seat.getInt(ChairSettings.PILOT_HEIGHT), 0, 3);
         var appearance = NativeVehicleVisual.project(blocks, level().registryAccess());
         var drive = new NativeVehiclePropulsion(blocks, level().registryAccess());
         var controls = NativeVehicleMeters.server(blocks, level().getGameTime());
         var resources = new NativeVehicleResources(blocks, level(), drive, controls);
-        var geometry = new NativeVehicleHull(states, resources::armCollision);
+        var geometry = new NativeVehicleHull(states, resources::armCollision,panes);
         snapshot = blocks;
         hull = geometry;
         propulsion = drive;
@@ -323,6 +329,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         meters = controls;
         entityData.set(METER_LEVELS, controls.publicData());
         status = NativeVehicleStatus.panels(blocks);
+        glassStatus=Map.copyOf(glassPanels);
         visualTag = appearance;
         pilot = localPilot.immutable();
         heading = facing;
@@ -563,15 +570,33 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private int statusAction(Player actor, Ray ray, BlockPos target) {
         boolean emergency = showsEmergencyPark(actor);
         boolean mounted = actor.getVehicle() == this;
+        var glass=glassStatus.get(target);
+        if(glass!=null){
+            int requested=glass.action(ray.start.add(.5,0,.5),ray.end.add(.5,0,.5));
+            return availableStatus(actor,requested,mounted,emergency);
+        }
         for (var panel : status) {
             if (!panel.pos().equals(target)) continue;
             int selected = panel.action(ray.start, ray.end);
-            if (selected == VehicleStatusLayout.EMERGENCY) return emergency ? selected : -1;
-            if (selected < 0 || selected >= VehicleStatusLayout.MODE_COUNT) continue;
-            if (mounted && selected == VehicleStatusLayout.FLIGHT && !level().isClientSide) return selected;
-            if ((selected == VehicleStatusLayout.PARK || mounted) && (statusModes(actor) & (1 << selected)) != 0) return selected;
+            if(selected==VehicleStatusLayout.EMERGENCY)return emergency?selected:-1;
+            int action=availableStatus(actor,selected,mounted,emergency);
+            if(action>=0)return action;
         }
         return -1;
+    }
+
+    private int availableStatus(Player actor,int selected,boolean mounted,boolean emergency){
+        if(selected==VehicleStatusLayout.EMERGENCY)return emergency?selected:-1;
+        if(selected<0||selected>=VehicleStatusLayout.MODE_COUNT)return -1;
+        if(mounted&&selected==VehicleStatusLayout.FLIGHT&&!level().isClientSide)return selected;
+        return (selected==VehicleStatusLayout.PARK||mounted)&&(statusModes(actor)&(1<<selected))!=0?selected:-1;
+    }
+
+    private static void addGlass(BlockPos pos,BlockState state,CompoundTag raw,
+            Map<BlockPos,NativeDiagonalWallGeometry.Geometry> panes,Map<BlockPos,NativeGlassDisplay.Panel> panels){
+        if(NativeGlassDisplay.isDiagonal(state))panes.put(pos,NativeGlassDisplay.diagonalGeometry(state,raw));
+        var panel=NativeGlassDisplay.fromSnapshot(pos,state,raw);
+        if(panel!=null&&panel.choice()==com.vandorlabs.screen.VehicleInstrument.STATUS.choice)panels.put(pos,panel);
     }
 
     void input(ServerPlayer actor, int mask) {
@@ -1024,8 +1049,11 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             var engines = new HashSet<BlockPos>();
             var apus = new HashSet<BlockPos>();
             var capacities = new HashMap<BlockPos, Integer>();
+            var panes=new HashMap<BlockPos,NativeDiagonalWallGeometry.Geometry>();
+            var glassPanels=new HashMap<BlockPos,NativeGlassDisplay.Panel>();
             for (var cell : appearance.cells()) {
                 states.put(cell.pos(), cell.state());
+                if(NativeGlassDisplay.block(cell.state()))addGlass(cell.pos(),cell.state(),cell.appearance(),panes,glassPanels);
                 var block = cell.state().getBlock();
                 if (block instanceof NativeApuBlock) apus.add(cell.pos());
                 if (block instanceof com.vandorlabs.neoforge.builders.NativeBuilderPartBlock) engines.add(cell.pos());
@@ -1038,10 +1066,11 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             clientApuCells = Set.copyOf(apus);
             clientEngineCells = Set.copyOf(engines);
             clientEngineCapacities = Map.copyOf(capacities);
-            hull = new NativeVehicleHull(states, null);
+            hull = new NativeVehicleHull(states, null,panes);
             var panels = new java.util.ArrayList<NativeVehicleStatus.Panel>();
             for (var cell : appearance.cells()) panels.addAll(NativeVehicleStatus.panels(cell.pos(), cell.state(), cell.appearance()));
             status = List.copyOf(panels);
+            glassStatus=Map.copyOf(glassPanels);
             visual = appearance;
             meters = NativeVehicleMeters.client(appearance);
             meters.receive(entityData.get(METER_LEVELS));
