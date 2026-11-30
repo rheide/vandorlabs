@@ -73,13 +73,13 @@ final class NativeTurntableMotion {
                 boolean eligible = NativeTurntableRiders.eligible(actor);
                 if (!eligible && !(actor instanceof NativeGroundVehicle)) continue;
                 if (!supported(actor, from)) continue;
-                if (!eligible) return Frame.blocked("Stop and dismount the Taxi vehicle to rotate");
+                if (!eligible) return Frame.blocked("Settle the Taxi vehicle before rotating");
                 var moved = rotateRider(actor.position(), delta).subtract(actor.position());
                 riders.put(actor, new NativeTurntableRiders.Step(actor, moved, (float) delta));
             }
         }
         for (var step : riders.values()) {
-            if (!riderClear(world, riders, step)) return Frame.blocked("Clear the Turntable rider path");
+            if (!riderClear(world, riders, step, from)) return Frame.blocked("Clear the Turntable rider path");
         }
         for (var part : body.boxes()) {
             var first = bounds(part, from);
@@ -99,7 +99,7 @@ final class NativeTurntableMotion {
             }
             var clearance = sweep.inflate(.02);
             for (var actor : actors) {
-                if (!riders.containsKey(actor) && clearance.intersects(actor.getBoundingBox())) {
+                if (!riders.containsKey(actor.getRootVehicle()) && clearance.intersects(actor.getBoundingBox())) {
                     return Frame.blocked("Clear actors from the Turntable sweep");
                 }
             }
@@ -129,10 +129,10 @@ final class NativeTurntableMotion {
     }
 
     private boolean riderClear(ServerLevel world, Map<Entity, NativeTurntableRiders.Step> riders,
-                               NativeTurntableRiders.Step step) {
+                               NativeTurntableRiders.Step step, double from) {
         var actor = step.actor();
         if (!NativeTurntableRiders.destinationReady(world, step)) return false;
-        if (actor instanceof NativeGroundVehicle craft) return taxiClear(world, riders, step, craft);
+        if (actor instanceof NativeGroundVehicle craft) return taxiClear(world, riders, step, craft, from);
         var sweep = actor.getBoundingBox().expandTowards(step.delta()).inflate(.0001);
         if (!loaded(world, sweep)) return false;
         var boxes = new ArrayList<AABB>();
@@ -140,23 +140,34 @@ final class NativeTurntableMotion {
         for (var collision : NativeTurntableCollisions.appendExcept(world, sweep, List.of(), body)) {
             boxes.addAll(collision.toAabbs());
         }
-        for (var other : world.getEntities(actor, sweep, entity -> !riders.containsKey(entity) && !entity.isSpectator()
+        for (var other : world.getEntities(actor, sweep, entity -> !riders.containsKey(entity.getRootVehicle()) && !entity.isSpectator()
                 && actor.canCollideWith(entity))) boxes.add(other.getBoundingBox());
         return NativeRampRiders.clear(actor, step.delta(), boxes);
     }
 
     private boolean taxiClear(ServerLevel world, Map<Entity, NativeTurntableRiders.Step> riders,
-                              NativeTurntableRiders.Step step, NativeGroundVehicle craft) {
+                              NativeTurntableRiders.Step step, NativeGroundVehicle craft, double from) {
         var sweep = craft.getBoundingBox();
         int samples = Math.max(1, (int)Math.ceil(Math.abs(step.yaw())));
         for (int sample = 1; sample <= samples; sample++) {
             float turn = step.yaw() * sample / samples;
-            var bounds = craft.turntableBounds(rotateRider(craft.position(), turn), craft.getYRot() + turn);
+            var position = rotateRider(craft.position(), turn);
+            float yaw = craft.getYRot() + turn;
+            var bounds = craft.turntableBounds(position, yaw);
             if (bounds == null) return false;
             sweep = sweep.minmax(bounds);
+            for (var passenger : craft.getPassengers()) {
+                var seatBounds = craft.turntablePassengerBounds(passenger, position, yaw);
+                if (seatBounds == null || !loaded(world, seatBounds)
+                        || world.getBlockCollisions(passenger, seatBounds.deflate(.001)).iterator().hasNext()) return false;
+                var inside = box(seatBounds.deflate(.001));
+                for (var part : body.boxes()) if (intersects(part, inside, from + turn)) return false;
+                sweep = sweep.minmax(seatBounds);
+            }
         }
         return loaded(world, sweep) && NativeTurntableCollisions.appendExcept(world, sweep, List.of(), body).isEmpty()
-                && world.getEntities(craft, sweep, other -> !other.isSpectator() && !riders.containsKey(other)).isEmpty();
+                && world.getEntities(craft, sweep, other -> !other.isSpectator()
+                        && !riders.containsKey(other.getRootVehicle())).isEmpty();
     }
 
     private boolean intersects(Box part, Box candidate, double angle) {
@@ -169,7 +180,7 @@ final class NativeTurntableMotion {
         return new AABB(b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ);
     }
 
-    private static boolean loaded(ServerLevel world, AABB box) {
+    static boolean loaded(ServerLevel world, AABB box) {
         var min = BlockPos.containing(box.minX, box.minY, box.minZ);
         var max = BlockPos.containing(box.maxX, box.maxY, box.maxZ);
         if (world.isOutsideBuildHeight(min) || world.isOutsideBuildHeight(max)

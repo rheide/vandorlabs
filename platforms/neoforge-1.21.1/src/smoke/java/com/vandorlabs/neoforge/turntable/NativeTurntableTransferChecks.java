@@ -22,6 +22,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
@@ -56,6 +57,7 @@ public final class NativeTurntableTransferChecks {
     private static int ticks;
     private static int checks;
     private static Pig rider;
+    private static Sheep discRider;
     private static double missingAngle;
 
     @SubscribeEvent
@@ -198,6 +200,11 @@ public final class NativeTurntableTransferChecks {
             rider.setNoAi(true);
             rider.setPos(layout.pivotX + rotated[0], SOURCE.getY() + 2, layout.pivotZ + rotated[2]);
             need(world.addFreshEntity(rider), "one native rider added only after capture");
+            var offset = com.vandorlabs.turntable.TurntableGeometry.rotate(-.45, 0, -.45, layout.face, owner().positionAngle());
+            discRider = EntityType.SHEEP.create(world);
+            discRider.setNoAi(true);
+            discRider.setPos(layout.pivotX + offset[0], layout.pivotY, layout.pivotZ + offset[2]);
+            need(world.addFreshEntity(discRider), "sheep added on the bare Surface");
             need(owner().turn(1), "obstructed Turn can be retried with the same capture");
             stage = 3;
         } else if (stage == 3) {
@@ -210,6 +217,13 @@ public final class NativeTurntableTransferChecks {
                     && rider.position().distanceToSqr(Vec3.atBottomCenterOf(TARGET.above(2))) < .02,
                     "the same native Pig rides the exact rotated support");
             rider.discard();
+            var layout = owner().capture().surface().geometry;
+            var offset = com.vandorlabs.turntable.TurntableGeometry.rotate(-.45, 0, -.45, layout.face, 90);
+            var destination = new Vec3(layout.pivotX + offset[0], layout.pivotY, layout.pivotZ + offset[2]);
+            need(world.getEntity(discRider.getUUID()) == discRider && discRider.isAlive()
+                    && discRider.position().distanceToSqr(destination) < .02,
+                    "the same native Sheep rides the bare disc, expected " + destination + " got " + discRider.position());
+            discRider.discard();
             var savedRoot = owner().saveWithFullMetadata(world.registryAccess());
             need(savedRoot.getDouble(NativeTurntableEntity.ANGLE) == 90,
                     "the completed pose is saved independently of client interpolation");

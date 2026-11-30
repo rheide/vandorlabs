@@ -7,10 +7,9 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.animal.Cow;
-import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.entity.Leashable;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -27,9 +26,9 @@ final class NativeTurntableRiders {
 
     static boolean eligible(Entity actor) {
         if (actor instanceof NativeGroundVehicle craft) return craft.canRideTurntable();
-        return NativeRampRiders.eligible(actor) && !actor.isVehicle()
-                && (actor instanceof Player || actor instanceof ItemEntity || actor instanceof Pig pig && !pig.isLeashed()
-                || actor instanceof Cow cow && !cow.isLeashed());
+        return actor.isAlive() && NativeRampRiders.eligible(actor) && !actor.isVehicle()
+                && !(actor instanceof Leashable leashed && leashed.isLeashed())
+                && (actor instanceof LivingEntity || actor instanceof ItemEntity);
     }
 
     static boolean destinationReady(net.minecraft.server.level.ServerLevel world, Step step) {
@@ -54,6 +53,7 @@ final class NativeTurntableRiders {
                 actor.setYRot(actor.getYRot() + step.yaw());
                 NativeRampRiders.move(actor, delta.x, delta.y, delta.z, (player, packet) ->
                         deliveries.add(new Delivery(player, new NativeTurntableRiderPayload(packet, step.yaw()))));
+                if (actor instanceof NativeGroundVehicle craft) craft.positionTurntablePassengers();
             }
         } catch (RuntimeException failure) {
             for (var saved : before) {
@@ -65,6 +65,7 @@ final class NativeTurntableRiders {
                 actor.fallDistance = saved.fall();
                 actor.setOnGround(saved.grounded());
                 NativeRampRiders.supported(actor);
+                if (actor instanceof NativeGroundVehicle craft) craft.positionTurntablePassengers();
             }
             throw failure;
         }

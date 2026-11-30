@@ -439,6 +439,11 @@ public final class NativeVehiclePlayerChecks {
             }
             case 8 -> {
                 if(frames<8||Math.abs(craft.driveSpeed())>.005)return;
+                if (NativeTurntableTaxiFixture.occupied()) {
+                    mc.options.keyJump.setDown(false);
+                    stage = 102;
+                    return;
+                }
                 mc.options.keyJump.setDown(false);mc.options.keyShift.setDown(true);next();
             }
             case 9 -> {
@@ -537,6 +542,12 @@ public final class NativeVehiclePlayerChecks {
                 if (table == null || table.getMenu().captured() || table.getMenu().busy()) return;
                 System.out.println("[vandorlabs][vehicle-player] client PASS scanned, piloted on, turned, piloted off and restored");
                 mc.stop();
+            }
+            case 102 -> {
+                if (p.getVehicle() != craft) throw new AssertionError("Turntable dismounted the original Taxi pilot");
+                if (!lastMessage.equals(NativeTurntableTaxiFixture.ROTATED)) return;
+                stage = 97;
+                frames = 0;
             }
             case 10 -> {
                 if(frames<12||!p.getMainHandItem().is(VandorLabsBootstrap.CONFIGURIZER.get()))return;

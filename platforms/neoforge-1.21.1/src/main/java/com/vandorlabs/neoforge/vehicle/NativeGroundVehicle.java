@@ -499,12 +499,17 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     public boolean canPark() {
-        return snapshot != null && admitted() && isAlive() && getPassengers().isEmpty() && mode() == TAXI
-                && (!autonavigationRunning() || parkedWaypoint != null) && onGround() && Math.abs(speed) < .001 && getDeltaMovement().lengthSqr() < 1e-6;
+        return settledTaxi() && getPassengers().isEmpty() && (!autonavigationRunning() || parkedWaypoint != null);
     }
 
     public boolean canRideTurntable() {
-        return canPark() && couplersAligned() && !autonavigationRunning() && emergencyOwner == null && !NativeVehicleTransfer.escrowed(this);
+        return settledTaxi() && !isPassenger() && couplersAligned() && !autonavigationRunning()
+                && emergencyOwner == null && !NativeVehicleTransfer.escrowed(this);
+    }
+
+    private boolean settledTaxi() {
+        return snapshot != null && admitted() && isAlive() && mode() == TAXI && onGround()
+                && Math.abs(speed) < .001 && getDeltaMovement().lengthSqr() < 1e-6;
     }
 
     public double turntableSupportY() {
@@ -517,6 +522,19 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
                 ? hull.articulate(this, 0).stopSupported(new NativeVehicleHull.ArticulatedMove.Pose(position, yaw, 0, 0, articulation.current()))
                 : hull.supportedPose(this, position, yaw);
         return supported ? hull.bounds(position, yaw, 0, 0, facing()) : null;
+    }
+
+    /** Positions the existing seat occupants after an external Taxi pose change. */
+    public void positionTurntablePassengers() {
+        for (var rider : getPassengers()) positionRider(rider);
+    }
+
+    public AABB turntablePassengerBounds(Entity rider, Vec3 position, float yaw) {
+        var seat = assignedSeat(rider);
+        if (seat == null || rider.getVehicle() != this) return null;
+        var at = position.add(bodyOffset(seat.root(), seat.cushion(), yaw))
+                .subtract(rider.getVehicleAttachmentPoint(this));
+        return rider.getDimensions(rider.getPose()).makeBoundingBox(at);
     }
 
     public String flightBlocker(Player actor){
@@ -795,12 +813,16 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     private Vec3 bodyOffset(BlockPos owner, Vec3 point) {
+        return bodyOffset(owner, point, getYRot());
+    }
+
+    private Vec3 bodyOffset(BlockPos owner, Vec3 point, float yaw) {
         int body = bodyAt(owner);
         if (body != 0) {
             var posed = bodyTransform(body, 1F).point(point.x, point.y, point.z);
             point = new Vec3(posed[0], posed[1], posed[2]);
         }
-        return rotateLocalDirection(point, getYRot(), hullPitch());
+        return rotateLocalDirection(point, yaw, hullPitch());
     }
 
     private boolean isEngineCell(BlockPos target) {
