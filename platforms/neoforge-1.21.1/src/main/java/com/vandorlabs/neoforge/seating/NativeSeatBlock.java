@@ -143,7 +143,13 @@ public class NativeSeatBlock extends HorizontalDirectionalBlock implements Entit
     private ItemStack configured(NativeChairEntity owner){var stack=new ItemStack(this);owner.writeItem(stack);return stack;}
     @Override public ItemStack getCloneItemStack(BlockState state,HitResult target,LevelReader world,BlockPos pos,Player player){var owner=rawOwner(world,pos);return owner==null?new ItemStack(this):configured(owner);}
     @Override protected void onRemove(BlockState state,Level world,BlockPos pos,BlockState next,boolean moving){if(this instanceof NativeAdvancedChairBlock advanced){if(!state.is(next.getBlock())&&!com.vandorlabs.neoforge.transfer.NativeTransferHolds.publicationAdmitted(world,pos))advanced.removeAssembly(world,pos,state,moving);super.onRemove(state,world,pos,next,moving);return;}if(!state.is(next.getBlock())&&!NativeSeatItem.mutating(world,pos)&&!(state.getValue(UPPER)&&kind==NativeSeatKind.PILOT&&canopy(next))){
-        var lower=lower(state,pos);if(!world.isClientSide){for(var mount:world.getEntitiesOfClass(NativeChairMount.class,new AABB(lower).inflate(2)))if(lower.equals(mount.chairPos())){mount.ejectPassengers();mount.discard();}}
+        var lower=lower(state,pos);
+        if(world instanceof net.minecraft.server.level.ServerLevel server
+                &&!com.vandorlabs.neoforge.vehicle.NativeVehicleTransfer.holdsTerrain(server,lower)){
+            for(var mount:world.getEntitiesOfClass(NativeChairMount.class,new AABB(lower).inflate(2)))if(lower.equals(mount.chairPos())){
+                mount.ejectPassengers();mount.discard();
+            }
+        }
         var other=state.getValue(UPPER)?pos.below():pos.above();if(!(state.getValue(UPPER)&&kind==NativeSeatKind.PILOT&&canopy(next))&&loaded(world,other)&&world.getBlockState(other).is(this))world.removeBlock(other,moving);
     }super.onRemove(state,world,pos,next,moving);}
     @Override protected void neighborChanged(BlockState state,Level level,BlockPos pos,Block block,BlockPos from,boolean moving){if(this instanceof NativeAdvancedChairBlock){if(!NativeAdvancedChairBlock.mutating(level,pos)&&level.getBlockEntity(pos) instanceof NativeChairEntity owner)NativeSeatUpdates.queue(owner);return;}if(level.isClientSide){level.sendBlockUpdated(pos,state,state,2);return;}if(NativeSeatItem.mutating(level,pos))return;if(level.getBlockEntity(pos) instanceof NativeChairEntity owner&&!state.getValue(UPPER)){owner.refreshAppearance();if(kind==NativeSeatKind.PILOT)NativeSeatUpdates.queue(owner);}var other=state.getValue(UPPER)?pos.below():pos.above();if(!loaded(level,other))return;if(state.getValue(UPPER)&&(!level.getBlockState(other).is(this)||level.getBlockState(other).getValue(UPPER)))level.removeBlock(pos,false);}
