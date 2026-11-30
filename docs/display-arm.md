@@ -30,9 +30,9 @@ other blocks like an Extender.
 | Size | Full / Small | The Displays tab selects a 16- or 12-pixel-wide screen and matching input deck. |
 | Input | Off / On | Adds an 8-pixel-deep, 1-pixel-thick input deck below the screen. |
 | Faces | North / East / South / West | Independent horizontal reference direction for the display. |
-| Right | −8 to +8 pixels | Positive moves toward the viewer's right when looking at the screen. |
-| Height | −8 to +8 pixels | Positive moves upward in the world. |
-| Forward | −8 to +8 pixels | Positive moves toward the direction selected by Faces. |
+| Right | −12 to +12 pixels | Positive moves toward the viewer's right when looking at the screen. |
+| Height | −12 to +12 pixels | Positive moves upward in the world. |
+| Forward | −12 to +12 pixels | Positive moves toward the direction selected by Faces. |
 | Yaw | −180° to +180° | Turns the screen about its upright reference axis. |
 | Tilt | −90° to +90° | Tilts the screen upward or downward. |
 | Roll | −180° to +180° | Rotates the screen and input deck together within the display plane. |
@@ -52,7 +52,7 @@ Craft a Configurizer with shears. Sneak-right-click to cycle the instrument's mo
 | Aim · amber sight | Yaw | Tilt |
 | Depth / Roll · violet dial | Roll | Forward (look up to bring it forward) |
 
-In Position mode, keep holding Use and step toward or away from the screen to adjust depth along its facing. Depth / Roll also lets you adjust depth while standing still.
+In Position mode, vertical mouse movement adjusts height. Keep holding Use and step toward or away from the screen to adjust depth along its facing. Depth / Roll also lets you adjust depth while standing still.
 
 ## Mounting and screen direction are independent
 

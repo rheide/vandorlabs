@@ -28,9 +28,9 @@ public final class ItemAlignifier extends Item {
     private static final class Drag {
         final TileEntityDisplayArm arm;
         final AlignifierMotion.Drag motion;
-        Drag(EntityPlayer player,TileEntityDisplayArm arm, Vec3d point, double distance){
+        Drag(EntityPlayer player,TileEntityDisplayArm arm, Vec3d eye, double distance){
             this.arm=arm;
-            motion=new AlignifierMotion.Drag(vector(point),distance,arm.getArmSettings(),player.rotationYaw,player.rotationPitch,
+            motion=new AlignifierMotion.Drag(vector(eye),distance,arm.getArmSettings(),player.rotationYaw,player.rotationPitch,
                     mode(player.getHeldItemMainhand()));
         }
     }
@@ -62,7 +62,7 @@ public final class ItemAlignifier extends Item {
         RayTraceResult wall=p.world.rayTraceBlocks(eye,end,false,true,false);
         if(wall!=null&&!wall.getBlockPos().equals(hit.getBlockPos())&&eye.squareDistanceTo(wall.hitVec)<eye.squareDistanceTo(hit.hitVec))return EnumActionResult.PASS;
         if(!ConfigurationAccess.canEditDialog(p,p.world,hit.getBlockPos()))return EnumActionResult.FAIL;
-        if(!p.world.isRemote)drags.put(p,new Drag(p,(TileEntityDisplayArm)p.world.getTileEntity(hit.getBlockPos()),hit.hitVec,eye.distanceTo(hit.hitVec)));
+        if(!p.world.isRemote)drags.put(p,new Drag(p,(TileEntityDisplayArm)p.world.getTileEntity(hit.getBlockPos()),eye,eye.distanceTo(hit.hitVec)));
         p.setActiveHand(hand);
         return EnumActionResult.SUCCESS;
     }
@@ -74,7 +74,7 @@ public final class ItemAlignifier extends Item {
             player.stopActiveHand();return;
         }
         EnumFacing front=drag.arm.getScreenFacing();
-        drag.arm.setArmSettings(drag.motion.adjust(drag.arm.getArmSettings(),vector(player.getPositionEyes(1)),vector(player.getLookVec()),
+        drag.arm.setArmSettings(drag.motion.adjust(drag.arm.getArmSettings(),vector(player.getPositionEyes(1)),
                 new Vec(front.getFrontOffsetX(),front.getFrontOffsetY(),front.getFrontOffsetZ()),player.rotationYaw,player.rotationPitch));
     }
     private static Vec vector(Vec3d vec){return new Vec(vec.x,vec.y,vec.z);}

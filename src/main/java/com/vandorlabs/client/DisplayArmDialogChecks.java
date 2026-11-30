@@ -275,9 +275,9 @@ final class DisplayArmDialogChecks {
         player.setPosition(player.posX-forward.getFrontOffsetX()*.25,player.posY,player.posZ-forward.getFrontOffsetZ()*.25);
         ModItems.ALIGNIFIER.onUsingTick(player.getHeldItemMainhand(),player,71998);
         require(arm.getArmSettings().forward==initialDepth-2,"stepping back reverses depth during the same drag");
-        player.rotationPitch=-15;player.rotationYaw+=8;
+        player.rotationPitch=-40;player.rotationYaw+=8;
         ModItems.ALIGNIFIER.onUsingTick(player.getHeldItemMainhand(),player,71999);
-        require(arm.getArmSettings().right!=0 && arm.getArmSettings().height==8,"Position follows both drag axes to the eight pixel stop");
+        require(arm.getArmSettings().forward==initialDepth-2 && arm.getArmSettings().right!=0 && arm.getArmSettings().height==12,"mouse motion reaches the twelve pixel height limit without changing the walked depth");
         player.stopActiveHand();
         for(int mode=1;mode<=2;mode++){
             arm.setArmSettings(DisplayArmSettings.DEFAULT);
@@ -293,7 +293,7 @@ final class DisplayArmDialogChecks {
             DisplayArmSettings adjusted=arm.getArmSettings();
             require(adjusted.right==0&&adjusted.height==0,"angle and depth modes preserve screen position");
             if(mode==1)require(adjusted.yaw==40&&adjusted.pitch==24&&adjusted.roll==0&&adjusted.forward==4,"Aim adjusts yaw and tilt");
-            else require(adjusted.roll==40&&adjusted.forward==8&&adjusted.yaw==0&&adjusted.pitch==0,"Depth / Roll adjusts the remaining axes");
+            else require(adjusted.roll==40&&adjusted.forward==10&&adjusted.yaw==0&&adjusted.pitch==0,"Depth / Roll adjusts the remaining axes");
             player.stopActiveHand();
         }
         arm.setArmSettings(DisplayArmSettings.DEFAULT);

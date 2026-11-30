@@ -69,7 +69,7 @@ public final class NativeAlignifierItem extends Item implements NativeOwnsBlockI
         if (!NativeConfigurationAccess.canEditDialog(player, level, target.root(), target.hit().getDirection())) return InteractionResult.FAIL;
         if (player instanceof ServerPlayer) {
             var point = target.hit().getLocation();
-            drags.put(player, new Drag(owner, new AlignifierMotion.Drag(vector(point), eye.distanceTo(point),
+            drags.put(player, new Drag(owner, new AlignifierMotion.Drag(vector(eye), eye.distanceTo(point),
                     owner.arm().pose(), player.getYRot(), player.getXRot(), mode(stack))));
         }
         player.startUsingItem(hand);
@@ -85,7 +85,7 @@ public final class NativeAlignifierItem extends Item implements NativeOwnsBlockI
             return;
         }
         var facing = drag.owner.displayFacing();
-        var next = drag.motion.adjust(drag.owner.arm().pose(), vector(player.getEyePosition()), vector(player.getViewVector(1)),
+        var next = drag.motion.adjust(drag.owner.arm().pose(), vector(player.getEyePosition()),
                 new Vec(facing.getStepX(), facing.getStepY(), facing.getStepZ()), player.getYRot(), player.getXRot());
         if (!drag.owner.setDisplayArm(new NativeDisplayArmData(next, drag.owner.arm().small()), facing)) player.stopUsingItem();
     }

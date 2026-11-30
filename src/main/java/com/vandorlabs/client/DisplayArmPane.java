@@ -2,6 +2,7 @@ package com.vandorlabs.client;
 
 import com.vandorlabs.blocks.BlockAnimatedScreenSelector;
 import com.vandorlabs.display.DisplayArmSettings;
+import static com.vandorlabs.display.AlignifierMotion.MAX_OFFSET;
 import com.vandorlabs.network.MessageDisplayArm;
 import com.vandorlabs.network.PacketHandler;
 import com.vandorlabs.tiles.TileEntityDisplayArm;
@@ -25,8 +26,8 @@ final class DisplayArmPane {
             EnumFacing.NORTH, EnumFacing.EAST, EnumFacing.SOUTH, EnumFacing.WEST
     };
     private static final String[] LABELS = {"Right", "Height", "Forward", "Yaw", "Tilt", "Roll"};
-    private static final int[] MINIMUM = {-8, -8, -8, -180, -90, -180};
-    private static final int[] MAXIMUM = {8, 8, 8, 180, 90, 180};
+    private static final int[] MINIMUM = {-MAX_OFFSET, -MAX_OFFSET, -MAX_OFFSET, -180, -90, -180};
+    private static final int[] MAXIMUM = {MAX_OFFSET, MAX_OFFSET, MAX_OFFSET, 180, 90, 180};
 
     private final TileEntityDisplayArm tile;
     private final GuiTextField[] fields = new GuiTextField[6];
