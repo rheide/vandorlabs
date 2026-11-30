@@ -1,5 +1,9 @@
 package com.vandorlabs.client;
 
+import com.vandorlabs.navigation.NavigationMap;
+import com.vandorlabs.redstone.ChannelList;
+import com.vandorlabs.screen.GlassVehicleDisplay;
+import com.vandorlabs.tiles.TileEntityAnimatedScreenSelector;
 import com.vandorlabs.tiles.TileEntityProgrammableGlass;
 import net.minecraft.nbt.*;
 import net.minecraft.util.ResourceLocation;
@@ -30,6 +34,32 @@ public final class GlassSettingsDataChecks {
             TileEntityProgrammableGlass again=new TileEntityProgrammableGlass();again.readFromNBT(saved);require(saved.equals(again.writeToNBT(new NBTTagCompound())),"saved canonical roundtrip "+key+":"+type+":"+value);cases++;
         }
         StringBuilder hash=new StringBuilder();for(byte part:digest.digest())hash.append(String.format("%02x",part&255));require(hash.toString().equals(GOLDEN),"actual pre-extraction glass NBT/getters changed: "+hash);
-        System.out.println("GlassSettingsData actual adapter PASS cases="+cases+" golden="+hash+" typed fields fresh/prior defaults orientation and opaque state");
+        navigation();
+        System.out.println("GlassSettingsData actual adapter PASS cases="+cases+" golden="+hash+" typed fields fresh/prior defaults orientation opaque state and Navigation");
+    }
+
+    private static void navigation(){
+        ChannelList channels=ChannelList.of(11,827);
+        TileEntityProgrammableGlass original=new TileEntityProgrammableGlass();
+        original.setVehicleDisplay(NavigationMap.SURFACE);
+        original.setNavigationChannels(channels);
+        NBTTagCompound saved=original.writeToNBT(new NBTTagCompound());
+        TileEntityProgrammableGlass copy=new TileEntityProgrammableGlass();
+        copy.readFromNBT(saved);
+        require(copy.getVehicleDisplay()==NavigationMap.SURFACE&&copy.getNavigationChannels().equals(channels),"flat Navigation settings survive saved tile roundtrip");
+        saved.removeTag(GlassVehicleDisplay.TAG);
+        saved.removeTag(TileEntityProgrammableGlass.NAVIGATION_CHANNELS);
+        copy.readFromNBT(saved);
+        require(!copy.showsVehicleDisplay()&&copy.getNavigationChannels().isEmpty(),"older flat glass clears previous Navigation settings");
+        saved.setIntArray(TileEntityProgrammableGlass.NAVIGATION_CHANNELS,new int[]{-1});
+        copy.readFromNBT(saved);
+        require(copy.getNavigationChannels().isEmpty(),"invalid flat Navigation channels fall back to disconnected");
+
+        TileEntityAnimatedScreenSelector slope=new TileEntityAnimatedScreenSelector();
+        NBTTagCompound imported=new NBTTagCompound();
+        imported.setInteger(GlassVehicleDisplay.TAG,NavigationMap.SURFACE);
+        imported.setIntArray(TileEntityProgrammableGlass.NAVIGATION_CHANNELS,channels.toArray());
+        slope.readFromNBT(imported);
+        require(slope.getGlassVehicleDisplay()==NavigationMap.SURFACE&&slope.getRedstoneChannels().equals(channels),"diagonal Navigation reads the cross-platform channels field");
     }
 }
