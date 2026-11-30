@@ -2,6 +2,9 @@ package com.vandorlabs.vehicle;
 
 import com.vandorlabs.blocks.BlockPilotSeat;
 import com.vandorlabs.blocks.BlockVandorDoor;
+import com.vandorlabs.blocks.BlockProgrammableGlass;
+import com.vandorlabs.blocks.BlockProgrammableDiagonalGlass;
+import com.vandorlabs.blocks.GlassVehicleDisplayHit;
 import net.minecraft.block.BlockDoor;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.util.math.*;
@@ -17,13 +20,15 @@ public final class VehicleSelection {
         public final RayTraceResult local;
         public final Action action;public final VehicleArmCouplers.Address capturedCoupler;
         public final double distanceSq;
-        private Hit(VehicleStructure.Cell cell, RayTraceResult local, double distanceSq) {
+        private Hit(VehicleStructure.Cell cell, RayTraceResult local, double distanceSq, World view) {
             this.cell = cell;
             this.local = local;
             this.distanceSq = distanceSq;
             VehicleArmCouplers.Address captured=null;
             if(VehicleArmCouplers.runtime()&&local.hitInfo instanceof com.vandorlabs.gear.ArmPayloadHarvest.Target){com.vandorlabs.gear.ArmPayloadHarvest.Target target=(com.vandorlabs.gear.ArmPayloadHarvest.Target)local.hitInfo;captured=VehicleArmCouplers.Address.payloadCell(target.root,target.cell);}
             capturedCoupler=captured;
+            boolean glass=(cell.state.getBlock() instanceof BlockProgrammableGlass||cell.state.getBlock() instanceof BlockProgrammableDiagonalGlass)
+                    &&GlassVehicleDisplayHit.navigation(view.getTileEntity(cell.pos));
             action = captured!=null?Action.COUPLER:cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockCockpit || cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockCockpitPeripheral ? Action.COCKPIT
                     : cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockVehicleController ? Action.CONTROLLER
                     : VehicleChests.supports(cell) ? Action.CHEST
@@ -32,7 +37,7 @@ public final class VehicleSelection {
                     : cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockCanopy
                         &&com.vandorlabs.canopy.LargeCanopySettings.supportsDisplays(((com.vandorlabs.blocks.BlockCanopy)cell.state.getBlock()).kind) ? Action.CANOPY
                     : VehicleDoors.supports(cell.state.getBlock())
-                    ? Action.DOOR : (cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockNavigationTable || cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockVandorSwitch || cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockIndustrialLever || com.vandorlabs.blocks.RedstoneScreenInteractions.supports(cell.state.getBlock())) ? Action.SCREEN : Action.SURFACE;
+                    ? Action.DOOR : (glass || cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockNavigationTable || cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockVandorSwitch || cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockIndustrialLever || com.vandorlabs.blocks.RedstoneScreenInteractions.supports(cell.state.getBlock())) ? Action.SCREEN : Action.SURFACE;
         }
     }
 
@@ -81,7 +86,7 @@ public final class VehicleSelection {
             double distance = start.squareDistanceTo(posed);
             // Terrain at the same distance wins, preventing clicks through a touching wall.
             if (distance < limitSq && (nearest == null || distance < nearest.distanceSq))
-                nearest = new Hit(selected, hit, distance);
+                nearest = new Hit(selected,hit,distance,view);
         }
         return nearest;
     }

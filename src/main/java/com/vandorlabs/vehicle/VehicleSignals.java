@@ -241,7 +241,8 @@ public final class VehicleSignals {
         flush();
     }}
     public static boolean supports(VehicleWorld world,BlockPos pos){
-        TileEntity raw=world.getTileEntity(pos);if(raw instanceof TileEntityRedstoneChannel)return true;
+        TileEntity raw=world.getTileEntity(pos);
+        if(raw instanceof TileEntityRedstoneChannel||GlassVehicleDisplayHit.navigation(raw))return true;
         if(!(raw instanceof TileEntityAnimatedScreenSelector))return false;
         TileEntityAnimatedScreenSelector tile=(TileEntityAnimatedScreenSelector)raw;
         for(int slot=0;slot<TileEntityAnimatedScreenSelector.REDSTONE_SLOTS;slot++)if((tile.getSurfaceTexture(slot)==TileEntityAnimatedScreenSelector.REDSTONE_SURFACE || tile.hasVehicleStatusControls(slot) || tile.hasChipSurface(slot) || tile.hasNavigation(slot)) && RedstoneScreenInteractions.supportsSlot(tile.getBlockType(),slot))return true;
@@ -257,6 +258,9 @@ public final class VehicleSignals {
         if(emergencyOnly&&!(craft.view.getTileEntity(pos) instanceof TileEntityAnimatedScreenSelector))return false;
         if(craft.view.getTileEntity(pos) instanceof TileEntityNavigationTable){TileEntityNavigationTable table=(TileEntityNavigationTable)craft.view.getTileEntity(pos);double reach=Math.min(8,player.getEntityAttribute(net.minecraft.entity.player.EntityPlayer.REACH_DISTANCE).getAttributeValue());Vec3d eye=VehicleInteraction.eyes(player);Vec3d start=craft.toLocal(eye,pos),end=craft.toLocal(eye.add(VehicleInteraction.look(player).scale(reach)),pos);if(com.vandorlabs.navigation.NavigationVehicle.tableUse(table,player,start,end)){flush();return true;}return false;}
         if(player.isSneaking() || craft.view.getTileEntity(pos) instanceof TileEntityTokenSlot)return false;
+        TileEntity display=craft.view.getTileEntity(pos);
+        if(!emergencyOnly&&GlassVehicleDisplayHit.navigation(display))
+            return com.vandorlabs.navigation.NavigationVehicle.glassUse(craft,display,player);
         if(craft.view.getTileEntity(pos) instanceof TileEntityRedstoneChannel)return clickControl(pos);
         if(!(craft.view.getTileEntity(pos) instanceof TileEntityAnimatedScreenSelector))return false;
         TileEntityAnimatedScreenSelector tile=(TileEntityAnimatedScreenSelector)craft.view.getTileEntity(pos);IBlockState state=craft.view.getBlockState(pos);

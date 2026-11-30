@@ -800,6 +800,10 @@ public class TileEntityAnimatedScreenSelector extends TileEntity implements Reds
         mainTextureLayout=housing.rawLayout;slabTileSides=housing.tileSides;
         glassShade=com.vandorlabs.persistence.PanelGlassSettings.shade(compound.hasKey("GlassShade",3),compound.getInteger("GlassShade"));
         glassVehicleDisplay=com.vandorlabs.screen.GlassVehicleDisplay.clamp(compound.getInteger(com.vandorlabs.screen.GlassVehicleDisplay.TAG));
+        if(glassVehicleDisplay==NAVIGATION_SURFACE){
+            channels=ChannelData.read(compound,TileEntityProgrammableGlass.NAVIGATION_CHANNELS,channels);
+            redstoneChannel=channels.first();
+        }
         glassTint=com.vandorlabs.persistence.PanelGlassSettings.tint(compound.hasKey("GlassTint",3),compound.getInteger("GlassTint"));
         glassMaterial=compound.hasKey("GlassMaterial",3)?GlassMaterials.clamp(compound.getInteger("GlassMaterial")):-1;
         glassStretch=compound.getBoolean("GlassStretch");glassTextureJoin=com.vandorlabs.persistence.PanelGlassSettings.flag(compound.hasKey("GlassTextureJoin"),compound.getBoolean("GlassTextureJoin"));

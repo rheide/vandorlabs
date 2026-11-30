@@ -1,5 +1,9 @@
 package com.vandorlabs.tiles;
 
+import com.vandorlabs.navigation.NavigationMap;
+import com.vandorlabs.redstone.ChannelData;
+import com.vandorlabs.redstone.ChannelList;
+import com.vandorlabs.screen.GlassVehicleDisplay;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.SPacketUpdateTileEntity;
@@ -92,12 +96,30 @@ public final class TileEntityProgrammableGlass extends TileEntity implements com
     public void setCornerMode(int mode){if(mode<0||mode>2)throw new IllegalArgumentException("Invalid corner size");if(cornerMode==mode)return;cornerMode=mode;changed(true,false);}
     public boolean isStretch(){return stretch;}
     public void setStretch(boolean value){if(stretch==value)return;textureLayout=-1;stretch=value;changed(true,false);}
-    private int vehicleDisplay=com.vandorlabs.screen.GlassVehicleDisplay.NONE;
-    /** A Vehicle Status choice drawn on both faces of the pane, or {@link com.vandorlabs.screen.GlassVehicleDisplay#NONE}. */
+    private int vehicleDisplay=GlassVehicleDisplay.NONE;
+    private ChannelList navigationChannels=ChannelList.EMPTY;
+    public static final String NAVIGATION_CHANNELS="NavigationChannels";
+
+    public ChannelList getNavigationChannels(){return navigationChannels;}
+    public void setNavigationChannels(ChannelList channels){
+        if(navigationChannels.equals(channels))return;
+        navigationChannels=channels;
+        changed(false,false);
+    }
+    public void writeNavigationSettings(NBTTagCompound tag){
+        if(vehicleDisplay==NavigationMap.SURFACE)tag.setInteger(GlassVehicleDisplay.TAG,vehicleDisplay);
+        writeNavigationChannels(tag);
+    }
+    private void writeNavigationChannels(NBTTagCompound tag){
+        if(!navigationChannels.isEmpty())tag.setIntArray(NAVIGATION_CHANNELS,navigationChannels.toArray());
+        else tag.removeTag(NAVIGATION_CHANNELS);
+    }
+
+    /** The display choice drawn on both faces of the pane. */
     public int getVehicleDisplay(){return vehicleDisplay;}
-    public boolean showsVehicleDisplay(){return com.vandorlabs.screen.GlassVehicleDisplay.shown(vehicleDisplay);}
+    public boolean showsVehicleDisplay(){return GlassVehicleDisplay.shown(vehicleDisplay);}
     public void setVehicleDisplay(int choice){
-        choice=com.vandorlabs.screen.GlassVehicleDisplay.clamp(choice);
+        choice=GlassVehicleDisplay.clamp(choice);
         if(vehicleDisplay==choice)return;
         vehicleDisplay=choice;changed(false,false);
         if(world!=null&&world.isRemote)frameChanged();
@@ -158,7 +180,9 @@ public final class TileEntityProgrammableGlass extends TileEntity implements com
     }
     @Override public NBTTagCompound writeToNBT(NBTTagCompound tag) {
         super.writeToNBT(tag);frameAppearance.write(tag);glassPlayback.write(tag);fluids.write(tag);
-        if(showsVehicleDisplay())tag.setInteger(com.vandorlabs.screen.GlassVehicleDisplay.TAG,vehicleDisplay);
+        if(showsVehicleDisplay())tag.setInteger(GlassVehicleDisplay.TAG,vehicleDisplay);
+        else tag.removeTag(GlassVehicleDisplay.TAG);
+        writeNavigationChannels(tag);
         settings().write(new com.vandorlabs.persistence.NbtPrimitiveData(tag));
         textureJoin.write(new com.vandorlabs.persistence.NbtPrimitiveData(tag),textureJoinPresent);
         if(cornerMode!=com.vandorlabs.render.CornerGlassGeometry.FULL)tag.setInteger(CORNER_MODE_TAG,cornerMode);
@@ -192,7 +216,8 @@ public final class TileEntityProgrammableGlass extends TileEntity implements com
         super.readFromNBT(tag);textureJoinPresent=tag.hasKey(com.vandorlabs.surface.TextureJoinSettings.DIRECTION_TAG)||tag.hasKey(com.vandorlabs.surface.TextureJoinSettings.PARITY_TAG);textureJoin=com.vandorlabs.surface.TextureJoinSettings.read(new com.vandorlabs.persistence.NbtPrimitiveData(tag));frameAppearance.read(tag);glassPlayback.read(tag);fluids.read(tag);
         restored = true;
         int previousDisplay=vehicleDisplay;
-        vehicleDisplay=com.vandorlabs.screen.GlassVehicleDisplay.clamp(tag.getInteger(com.vandorlabs.screen.GlassVehicleDisplay.TAG));
+        vehicleDisplay=GlassVehicleDisplay.clamp(tag.getInteger(GlassVehicleDisplay.TAG));
+        navigationChannels=ChannelData.read(tag,NAVIGATION_CHANNELS,ChannelList.EMPTY);
         // Re-admit or release the tile renderer for terrain-baked panes.
         if(previousDisplay!=vehicleDisplay&&world!=null&&world.isRemote&&!force)frameChanged();
         com.vandorlabs.persistence.ProgrammableGlassSettings saved=com.vandorlabs.persistence.ProgrammableGlassSettings.read(new com.vandorlabs.persistence.NbtPrimitiveData(tag),GlassMaterials::clamp);

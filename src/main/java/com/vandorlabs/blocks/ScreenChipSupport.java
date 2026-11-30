@@ -6,6 +6,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.*;
 import net.minecraft.util.math.*;
 import net.minecraft.world.World;
@@ -20,11 +21,22 @@ public final class ScreenChipSupport {
     public static boolean selected(TileEntityAnimatedScreenSelector tile){return integrated(tile.getBlockType())&&(tile.baseSurfaceTexture(displaySlot(tile.getBlockType()))==TileEntityAnimatedScreenSelector.CHIP_SURFACE||tile.baseSurfaceTexture(displaySlot(tile.getBlockType()))==TileEntityAnimatedScreenSelector.NAVIGATION_SURFACE);}
     public static TileEntityTokenSlot attached(TileEntityAnimatedScreenSelector tile){
         if(tile.getWorld()==null||tile.getBlockType().getClass()!=BlockAnimatedScreenSelector.class)return null;
+        return attachedReader(tile);
+    }
+    /** One separately owned, outward-facing Data Chip Slot touching the display. */
+    public static TileEntityTokenSlot attachedReader(TileEntity display){
+        World world=display.getWorld();
+        if(world==null)return null;
         for(EnumFacing face:EnumFacing.values()){
-            BlockPos at=tile.getPos().offset(face);if(!tile.getWorld().isBlockLoaded(at))continue;
-            IBlockState state=tile.getWorld().getBlockState(at);
-            if(state.getBlock() instanceof BlockTokenSlot&&((BlockTokenSlot)state.getBlock()).chip&&state.getValue(BlockVandorSwitch.FACING)==face){net.minecraft.tileentity.TileEntity raw=tile.getWorld().getTileEntity(at);if(raw instanceof TileEntityTokenSlot)return (TileEntityTokenSlot)raw;}
-        }return null;
+            BlockPos at=display.getPos().offset(face);
+            if(!world.isBlockLoaded(at,false))continue;
+            IBlockState state=world.getBlockState(at);
+            if(!(state.getBlock() instanceof BlockTokenSlot)||!((BlockTokenSlot)state.getBlock()).chip
+                    ||state.getValue(BlockVandorSwitch.FACING)!=face)continue;
+            TileEntity reader=world.getTileEntity(at);
+            if(reader instanceof TileEntityTokenSlot)return (TileEntityTokenSlot)reader;
+        }
+        return null;
     }
     public static boolean navigationAvailable(TileEntityAnimatedScreenSelector tile,int slot){return slot==displaySlot(tile.getBlockType())&&(integrated(tile.getBlockType())||tile.getBlockType().getClass()==BlockAnimatedScreenSelector.class);}
     public static boolean available(TileEntityAnimatedScreenSelector tile,int slot){return slot==displaySlot(tile.getBlockType())&&(integrated(tile.getBlockType())||groupReader(tile)!=null);}

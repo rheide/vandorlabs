@@ -1,10 +1,15 @@
 package com.vandorlabs.screen;
 
+import com.vandorlabs.navigation.NavigationMap;
+
 /** Vehicle Status panels on glass: saved choices, both faces, and click mapping to panel pixels. */
 public final class GlassVehicleDisplayTest {
     public static void main(String[] args) {
         need(GlassVehicleDisplay.clamp(0) == GlassVehicleDisplay.NONE && GlassVehicleDisplay.clamp(5) == GlassVehicleDisplay.NONE
-                && GlassVehicleDisplay.clamp(VehicleInstrument.STATUS.choice) == VehicleInstrument.STATUS.choice, "only instruments are saved");
+                && GlassVehicleDisplay.clamp(VehicleInstrument.STATUS.choice) == VehicleInstrument.STATUS.choice, "legacy display choices");
+        need(GlassVehicleDisplay.clamp(NavigationMap.SURFACE) == NavigationMap.SURFACE
+                && GlassVehicleDisplay.shown(NavigationMap.SURFACE), "Navigation remains a visible glass display");
+        need(GlassVehicleDisplay.clamp(-6) == GlassVehicleDisplay.NONE, "unknown display remains hidden");
         need(!GlassVehicleDisplay.shown(GlassVehicleDisplay.NONE) && GlassVehicleDisplay.shown(VehicleInstrument.HUD.choice), "none hides the panel");
 
         double[] front = GlassVehicleDisplay.flatFaces(false)[0];

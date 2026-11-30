@@ -3,6 +3,7 @@ import com.vandorlabs.blocks.*;
 import com.vandorlabs.tiles.*;
 import com.vandorlabs.render.ScreenSurface;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumHand;
 import net.minecraft.util.math.Vec3d;
 /** Same display planes and normalized control rectangles as the map raster. */
@@ -18,6 +19,15 @@ public final class NavigationInteractions {
             if(NavigationVehicle.physicalWorld(tile.getWorld()).isRemote)com.vandorlabs.VandorLabs.proxy.navigationChanged(NavigationService.owner(tile),action);else NavigationService.action(player,tile,slot,action);return true;
         }return false;
     }
+    public static boolean glass(TileEntity tile,EntityPlayer player,EnumHand hand,double u,double v){
+        if(!ordinary(player,hand))return false;
+        int action=NavigationViewport.canvas(tile,0).action(u,v);
+        if(NavigationVehicle.physicalWorld(tile.getWorld()).isRemote)
+            com.vandorlabs.VandorLabs.proxy.navigationChanged(tile,action);
+        else NavigationService.action(player,tile,0,action);
+        return true;
+    }
+
     private static Vec3d v(ScreenSurface.Vertex p){return new Vec3d(p.x,p.y,p.z);}
     private static Vec3d v(NavigationLayout.Vec3 p){return new Vec3d(p.x,p.y,p.z);}
     public static boolean table(TileEntityNavigationTable tile,EntityPlayer player,EnumHand hand){

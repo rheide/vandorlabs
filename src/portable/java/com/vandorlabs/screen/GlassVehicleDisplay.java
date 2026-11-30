@@ -1,8 +1,9 @@
 package com.vandorlabs.screen;
 
+import com.vandorlabs.navigation.NavigationMap;
+
 /**
- * The Vehicle Status choice shown on a Programmable Glass or Programmable Diagonal Glass pane. Zero means the
- * pane shows only its glass; any other value is a {@link VehicleInstrument} choice.
+ * A display drawn on a Programmable Glass or Programmable Diagonal Glass pane. Zero leaves the pane clear.
  */
 public final class GlassVehicleDisplay {
     public static final String TAG="GlassVehicleDisplay";
@@ -62,6 +63,6 @@ public final class GlassVehicleDisplay {
     private static double dot(double[] a,double[] b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
     private static double[] cross(double[] a,double[] b){return new double[]{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};}
 
-    public static int clamp(int choice){return VehicleInstrument.includes(choice)?choice:NONE;}
-    public static boolean shown(int choice){return choice!=NONE&&VehicleInstrument.includes(choice);}
+    public static int clamp(int choice){return VehicleInstrument.includes(choice)||choice==NavigationMap.SURFACE?choice:NONE;}
+    public static boolean shown(int choice){return clamp(choice)!=NONE;}
 }

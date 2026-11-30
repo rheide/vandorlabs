@@ -60,7 +60,7 @@ public final class NavigationService {
 
     private static void send(EntityPlayerMP player,TileEntity tile,MessageNavigationImage image){
         if(tile instanceof TileEntityNavigationTable)image.overlay=overlay(player,tile,image);
-        if(NavigationVehicle.carried(tile)){com.vandorlabs.vehicle.EntityGroundVehicle craft=NavigationVehicle.craft(tile.getWorld());boolean source=NavigationVehicle.hasObserver(craft);PacketHandler.INSTANCE.sendTo(new MessageVehicleNavigationImage(craft,image,source&&!image.noPower&&(!(tile instanceof TileEntityNavigationTable)||view(tile).follow),!source&&tile instanceof TileEntityAnimatedScreenSelector),player);}else PacketHandler.INSTANCE.sendTo(image,player);}
+        if(NavigationVehicle.carried(tile)){com.vandorlabs.vehicle.EntityGroundVehicle craft=NavigationVehicle.craft(tile.getWorld());boolean source=NavigationVehicle.hasObserver(craft);PacketHandler.INSTANCE.sendTo(new MessageVehicleNavigationImage(craft,image,source&&!image.noPower&&(!(tile instanceof TileEntityNavigationTable)||view(tile).follow),!source&&!(tile instanceof TileEntityNavigationTable)),player);}else PacketHandler.INSTANCE.sendTo(image,player);}
     private static NavigationOverlay overlay(EntityPlayerMP viewer,TileEntity table,MessageNavigationImage image){
         List<NavigationSources.Area> sources=NavigationSources.matching(table.getWorld(),table.getPos(),channels(table));
         if(sources.isEmpty())return NavigationOverlay.EMPTY;
@@ -115,11 +115,19 @@ public final class NavigationService {
     }
     public static boolean selected(TileEntity tile,int slot){
         if(tile instanceof TileEntityNavigationTable)return ((TileEntityNavigationTable)tile).formed()&&((TileEntityNavigationTable)tile).screenSettings().texture==NavigationMap.SURFACE;
+        if(slot==0&&GlassVehicleDisplayHit.navigation(tile))return true;
         return tile instanceof TileEntityAnimatedScreenSelector&&slot>=0&&slot<=1&&RedstoneScreenInteractions.supportsSlot(tile.getBlockType(),slot)&&((TileEntityAnimatedScreenSelector)tile).hasNavigation(slot)&&ScreenChipSupport.navigationAvailable((TileEntityAnimatedScreenSelector)tile,slot);
     }
-    public static TileEntityTokenSlot reader(TileEntity tile){return tile instanceof TileEntityNavigationTable?(TileEntityTokenSlot)owner(tile):tile instanceof TileEntityAnimatedScreenSelector?ScreenChipSupport.reader((TileEntityAnimatedScreenSelector)tile):null;}
+    public static TileEntityTokenSlot reader(TileEntity tile){
+        if(tile instanceof TileEntityNavigationTable)return (TileEntityTokenSlot)owner(tile);
+        if(GlassVehicleDisplayHit.navigation(tile))return ScreenChipSupport.attachedReader(tile);
+        return tile instanceof TileEntityAnimatedScreenSelector?ScreenChipSupport.reader((TileEntityAnimatedScreenSelector)tile):null;
+    }
     public static ItemStack chip(TileEntity tile){TileEntityTokenSlot reader=reader(tile);return reader==null?ItemStack.EMPTY:reader.getStackInSlot(0);}
-    private static ChannelList channels(TileEntity tile){return tile instanceof RedstoneChannelMember?((RedstoneChannelMember)tile).getRedstoneChannels():ChannelList.EMPTY;}
+    private static ChannelList channels(TileEntity tile){
+        if(tile instanceof TileEntityProgrammableGlass)return ((TileEntityProgrammableGlass)tile).getNavigationChannels();
+        return tile instanceof RedstoneChannelMember?((RedstoneChannelMember)tile).getRedstoneChannels():ChannelList.EMPTY;
+    }
     public static void moduleChanged(TileEntityNavigationTable tile){if(tile!=null){View view=VIEWS.get(owner(tile));if(view!=null)view.initialized=false;}}
     public static boolean recordSources(TileEntityNavigationTable tile){
         if(tile==null||NavigationVehicle.physicalWorld(tile.getWorld()).isRemote)return false;

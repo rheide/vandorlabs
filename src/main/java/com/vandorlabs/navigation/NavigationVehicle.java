@@ -1,5 +1,6 @@
 package com.vandorlabs.navigation;
 
+import com.vandorlabs.blocks.GlassVehicleDisplayHit;
 import com.vandorlabs.vehicle.*;
 import com.vandorlabs.gear.*;
 import com.vandorlabs.tiles.*;
@@ -79,7 +80,18 @@ public final class NavigationVehicle {
         }
         return NavigationInteractions.table(tile,player,net.minecraft.util.EnumHand.MAIN_HAND,start,end);
     }
-    public static void predict(EntityPlayer player,EntityGroundVehicle craft,BlockPos at){if(!player.world.isRemote||!live(craft))return;TileEntity raw=craft.view.getTileEntity(at);double reach=Math.min(8,player.getEntityAttribute(EntityPlayer.REACH_DISTANCE).getAttributeValue());Vec3d start=craft.toLocal(player.getPositionEyes(1),at),end=craft.toLocal(player.getPositionEyes(1).add(player.getLook(1).scale(reach)),at);if(raw instanceof TileEntityNavigationTable)tableUse((TileEntityNavigationTable)raw,player,start,end);else if(raw instanceof TileEntityAnimatedScreenSelector){TileEntityAnimatedScreenSelector screen=(TileEntityAnimatedScreenSelector)raw;Vec3d local=new Vec3d(at);if(!com.vandorlabs.blocks.ScreenChipSupport.activate(screen,player,net.minecraft.util.EnumHand.MAIN_HAND,start.subtract(local),end.subtract(local)))NavigationInteractions.screen(screen,player,net.minecraft.util.EnumHand.MAIN_HAND,start.subtract(local),end.subtract(local));}}
+    public static boolean glassUse(EntityGroundVehicle craft,TileEntity tile,EntityPlayer player){
+        BlockPos pos=tile.getPos();
+        double reach=Math.min(8,player.getEntityAttribute(EntityPlayer.REACH_DISTANCE).getAttributeValue());
+        Vec3d eyes=VehicleInteraction.eyes(player);
+        Vec3d blockOrigin=new Vec3d(pos);
+        Vec3d start=craft.toLocal(eyes,pos).subtract(blockOrigin);
+        Vec3d end=craft.toLocal(eyes.add(VehicleInteraction.look(player).scale(reach)),pos).subtract(blockOrigin);
+        return GlassVehicleDisplayHit.use(tile,craft.view.getBlockState(pos),player,net.minecraft.util.EnumHand.MAIN_HAND,start,end);
+    }
+    public static void predict(EntityPlayer player,EntityGroundVehicle craft,BlockPos at){if(!player.world.isRemote||!live(craft))return;TileEntity raw=craft.view.getTileEntity(at);
+        if(GlassVehicleDisplayHit.navigation(raw)){glassUse(craft,raw,player);return;}
+        double reach=Math.min(8,player.getEntityAttribute(EntityPlayer.REACH_DISTANCE).getAttributeValue());Vec3d start=craft.toLocal(player.getPositionEyes(1),at),end=craft.toLocal(player.getPositionEyes(1).add(player.getLook(1).scale(reach)),at);if(raw instanceof TileEntityNavigationTable)tableUse((TileEntityNavigationTable)raw,player,start,end);else if(raw instanceof TileEntityAnimatedScreenSelector){TileEntityAnimatedScreenSelector screen=(TileEntityAnimatedScreenSelector)raw;Vec3d local=new Vec3d(at);if(!com.vandorlabs.blocks.ScreenChipSupport.activate(screen,player,net.minecraft.util.EnumHand.MAIN_HAND,start.subtract(local),end.subtract(local)))NavigationInteractions.screen(screen,player,net.minecraft.util.EnumHand.MAIN_HAND,start.subtract(local),end.subtract(local));}}
     /** Module coverage is owned and persisted by the carried table, even with no screen viewers. */
     public static void tick(EntityGroundVehicle craft){if(!live(craft)||craft.world.isRemote||craft.world.getTotalWorldTime()%20!=0)return;Index index=index(craft.view);for(int i=0;i<index.tables.size();i++){TileEntity raw=craft.view.getTileEntity(index.tables.get(i));if(raw instanceof TileEntityNavigationTable){TileEntityNavigationTable table=(TileEntityNavigationTable)raw;if(table.ownsReader()&&NavigationService.selected(table,0))NavigationService.recordSources(table);}}}
 }
