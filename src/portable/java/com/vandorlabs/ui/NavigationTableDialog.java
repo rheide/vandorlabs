@@ -9,7 +9,7 @@ public final class NavigationTableDialog {
             RECEIVE_LABEL=8, MATERIAL=30;
 
     public static DialogPage page(ProgrammableDialogLayout panel, boolean redstone, String draft,
-                                  boolean displaySettings, boolean animated, int speed) {
+                                  boolean activation, boolean animated, int speed) {
         int tabWidth=(panel.width-22)/2;
         DialogPage.Builder page=new DialogPage.Builder()
                 .add(DISPLAY,TAB,panel.listX,panel.top+30,tabWidth-2,18,"Displays",redstone)
@@ -18,12 +18,12 @@ public final class NavigationTableDialog {
         if(redstone){
             page.add(RECEIVE_LABEL,LABEL,panel.listX,panel.top+DriveDialog.CHANNEL_LABEL,panel.width-24,9,"Receive channels",true)
                 .add(RECEIVING,FIELD,panel.listX,panel.top+DriveDialog.CHANNEL_FIELD,panel.width-24,18,draft,true);
-            if(displaySettings)page.add(ACTIVATION,BUTTON,panel.listX,panel.top+DriveDialog.rowY(panel.height,true,0),
-                    panel.width-24,DriveDialog.height(panel.height),"",true);
+            page.add(ACTIVATION,DialogControl.Kind.ACTIVATION,panel.listX,panel.top+DriveDialog.rowY(panel.height,true,0),
+                    panel.width-24,DriveDialog.height(panel.height),activationLabel(activation),true);
         }else{
             page.add(materialPicker(panel));
-            if(displaySettings)page.add(ANIMATED,BUTTON,panel.controlsX,panel.top+DriveDialog.rowY(panel.height,false,0),
-                        ProgrammableDialogLayout.CONTROLS_WIDTH,DriveDialog.height(panel.height),animated?"Animated":"Static",true)
+            page.add(ANIMATED,BUTTON,panel.controlsX,panel.top+DriveDialog.rowY(panel.height,false,0),
+                        ProgrammableDialogLayout.CONTROLS_WIDTH,DriveDialog.height(panel.height),animationLabel(animated),true)
                 .add(SPEED,BUTTON,panel.controlsX,panel.top+DriveDialog.rowY(panel.height,false,1),
                         ProgrammableDialogLayout.CONTROLS_WIDTH,DriveDialog.height(panel.height),speedLabel(speed),true);
         }

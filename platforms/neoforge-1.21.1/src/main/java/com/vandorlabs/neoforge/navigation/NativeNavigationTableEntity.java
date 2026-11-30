@@ -14,6 +14,8 @@ public final class NativeNavigationTableEntity extends BlockEntity implements Na
  private ItemStack chip=ItemStack.EMPTY,module=ItemStack.EMPTY;
  private BlockPos owner=BlockPos.ZERO,origin=BlockPos.ZERO,chipStorage=BlockPos.ZERO,moduleStorage=BlockPos.ZERO;
  private boolean formed=true,bay;private int width=1,depth=1,texture=NavigationMap.SURFACE,sequence,levelSignal;
+ private NativeNavigationTableDisplay playback=NativeNavigationTableDisplay.DEFAULT;
+ private boolean artworkPowered;
  private Direction display=Direction.NORTH,moduleFacing=Direction.NORTH;private ChannelList channels=ChannelList.EMPTY;
  private NavigationLayout.Screen cachedPlane;
  public NativeNavigationTableEntity(BlockPos pos,BlockState state){super(NativeNavigationTableBindings.ENTITY,pos,state);display=state.getValue(NativeNavigationTableBlock.FACING);}
@@ -29,11 +31,49 @@ public final class NativeNavigationTableEntity extends BlockEntity implements Na
  public boolean setChip(ItemStack stack){if(!stack.isEmpty()&&(stack.getCount()!=1||!NativeNavigationTableHooks.TABLE.chipItem(stack)))return false;var t=at(chipStorage);if(!mutable()||t==null||!t.mutable())return false;t.chip=stack.copy();t.changed();changed();return true;}
  public Direction moduleFacing(){return moduleFacing;}public int moduleSequence(){var t=moduleStorage();return t==null?sequence:t.sequence;}
  public int texture(){var t=reader();return t!=null&&t!=this?t.texture:texture;}public boolean selectedNavigation(){return texture()==NavigationMap.SURFACE;}
- public void setTexture(int value){if(!mutable())return;var t=reader();if(t!=null&&t!=this){t.setTexture(value);return;}explicit=true;if(texture!=value){texture=value;settingsMembers(member->{member.texture=value;member.explicit=true;member.changed();});changed();}}
+ public void setTexture(int value){configure(value,playback(),rxChannels());}
  public ChannelList rxChannels(){var t=reader();return t!=null&&t!=this?t.channels:channels;}
- public void setRxChannels(ChannelList value){if(!mutable())return;var t=reader();if(t!=null&&t!=this){t.setRxChannels(value);return;}NativeRedstoneChannels.unregister(this);channels=value;explicit=true;settingsMembers(member->{member.channels=value;member.explicit=true;member.changed();});changed();NativeRedstoneChannels.queueRegistration(this);}
+ public void setRxChannels(ChannelList value){configure(texture(),playback(),value);}
+ public NativeNavigationTableDisplay playback(){var t=reader();return t!=null&&t!=this?t.playback:playback;}
+ public boolean artworkOn(){
+  var root=reader();
+  var t=root==null?this:root;
+  return t.formed()&&NavigationScreenPolicy.visible(t.playback.redstone(),false,t.artworkPowered,false);
+ }
+ void configure(int choice,NativeNavigationTableDisplay settings,ChannelList receiving){
+  if(!mutable())return;
+  var t=reader();
+  if(t!=null&&t!=this){t.configure(choice,settings,receiving);return;}
+  if(explicit&&texture==choice&&playback.equals(settings)&&channels.equals(receiving))return;
+  boolean channelsChanged=!channels.equals(receiving);
+  if(channelsChanged)NativeRedstoneChannels.unregister(this);
+  texture=choice;playback=settings;channels=receiving;explicit=true;
+  settingsMembers(member->{member.inheritSettings(this);member.changed();});
+  updateArtworkPower();
+  changed();
+  if(channelsChanged)NativeRedstoneChannels.queueRegistration(this);
+ }
  int settingsPriority(){return (explicit?100000:0)+width*depth;}
- void inheritSettings(NativeNavigationTableEntity previous){texture=previous.texture;channels=previous.channels;explicit=previous.explicit;}
+ void inheritSettings(NativeNavigationTableEntity previous){texture=previous.texture;channels=previous.channels;playback=previous.playback;explicit=previous.explicit;}
+ void tickArtworkPower(){
+  if((artworkPowered||texture>=0&&playback.redstone())&&mutable()&&updateArtworkPower())
+   level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
+ }
+ private boolean updateArtworkPower(){
+  boolean powered=formed&&ownsReader()&&texture>=0&&playback.redstone()&&(levelSignal>0||memberPower());
+  if(powered==artworkPowered)return false;
+  artworkPowered=powered;
+  return true;
+ }
+ private boolean memberPower(){
+  BlockPos start=origin();
+  for(int x=0;x<width;x++)for(int z=0;z<depth;z++){
+   BlockPos pos=start.relative(display.getClockWise(),x).relative(display.getOpposite(),z);
+   if(level.hasChunkAt(pos)&&level.getBlockEntity(pos) instanceof NativeNavigationTableEntity member
+           &&member.owner.equals(worldPosition.subtract(pos))&&NativeLoadedRedstonePower.level(level,pos)>0)return true;
+  }
+  return false;
+ }
  private void settingsMembers(java.util.function.Consumer<NativeNavigationTableEntity> consumer){if(level==null||level.isClientSide)return;var origin=origin();for(int x=0;x<width;x++)for(int z=0;z<depth;z++){var pos=origin.relative(display.getClockWise(),x).relative(display.getOpposite(),z);if(level.hasChunkAt(pos)&&level.getBlockEntity(pos) instanceof NativeNavigationTableEntity t&&t!=this&&t.reader()==this)consumer.accept(t);}}
  public int assemblyWidth(){return width;}public int assemblyDepth(){return depth;}public Direction displayFacing(){return display;}
  public BlockPos origin(){return worldPosition.offset(origin);}public int connections(){return getBlockState().getValue(NativeNavigationTableBlock.CONNECTIONS);}
@@ -51,8 +91,42 @@ public final class NativeNavigationTableEntity extends BlockEntity implements Na
  @Override public void onChunkUnloaded(){if(level!=null&&!level.isClientSide)NativeRedstoneChannels.unregister(this);super.onChunkUnloaded();}
  @Override public BlockEntity channelBlockEntity(){return this;}@Override public ChannelList getRedstoneChannels(){return !inert&&ownsReader()?channels:ChannelList.EMPTY;}@Override public void setChannelLevel(int value){levelSignal=value;}
  @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registries){if(inert){tag.merge(retained.copy());return;}super.saveAdditional(tag,registries);writeFields(tag,registries,true);}
- private void writeFields(CompoundTag tag,HolderLookup.Provider registries,boolean privateInventory){if(!chip.isEmpty())tag.put("NavigationChip",(privateInventory?chip:NativeNavigationChip.summary(chip)).save(registries));if(!module.isEmpty())tag.put("NavigationModule",(privateInventory?module:NativeNavigationTableHooks.TABLE.moduleSummary(module)).save(registries));tag.putLong("NavigationOwner",owner.asLong());tag.putLong("NavigationOrigin",origin.asLong());tag.putLong("NavigationChipStorage",chipStorage.asLong());tag.putLong("NavigationModuleStorage",moduleStorage.asLong());tag.putBoolean("NavigationFormed",formed);if(explicit)tag.putBoolean("NavigationExplicit",true);tag.putBoolean("NavigationBay",bay);tag.putInt("NavigationWidth",width);tag.putInt("NavigationDepth",depth);tag.putInt("NavigationFacing",display.get3DDataValue());tag.putInt("NavigationModuleFacing",moduleFacing.get3DDataValue());tag.putInt("NavigationSequence",sequence);tag.putInt("NavigationTexture",texture);tag.putIntArray("NavigationChannels",channels.toArray());}
- @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries){super.loadAdditional(tag,registries);try{validate(tag,registries);publicVisual=level!=null&&level.isClientSide&&tag.getBoolean("NativeNavigationVisual");visualPosition=tag.getLong("NativeNavigationVisualPos");inert=false;explicit=tag.getBoolean("NavigationExplicit");retained=new CompoundTag();chip=ItemStack.parseOptional(registries,tag.getCompound("NavigationChip"));module=ItemStack.parseOptional(registries,tag.getCompound("NavigationModule"));owner=BlockPos.of(tag.getLong("NavigationOwner"));origin=BlockPos.of(tag.getLong("NavigationOrigin"));chipStorage=BlockPos.of(tag.getLong("NavigationChipStorage"));moduleStorage=BlockPos.of(tag.getLong("NavigationModuleStorage"));formed=!tag.contains("NavigationFormed")||tag.getBoolean("NavigationFormed");bay=tag.getBoolean("NavigationBay");width=Math.clamp(tag.getInt("NavigationWidth"),1,256);depth=Math.clamp(tag.getInt("NavigationDepth"),1,256);display=horizontal(tag.getInt("NavigationFacing"));moduleFacing=horizontal(tag.getInt("NavigationModuleFacing"));sequence=tag.getInt("NavigationSequence");texture=tag.contains("NavigationTexture")?tag.getInt("NavigationTexture"):NavigationMap.SURFACE;int[] values=tag.getIntArray("NavigationChannels");channels=values.length<=ChannelList.MAX_CHANNELS?ChannelList.of(values):ChannelList.EMPTY;cachedPlane=null;}catch(RuntimeException failure){inert=true;publicVisual=false;retained=tag.copy();chip=module=ItemStack.EMPTY;formed=bay=false;channels=ChannelList.EMPTY;cachedPlane=null;}}
+ private void writeFields(CompoundTag tag,HolderLookup.Provider registries,boolean privateInventory){
+  if(!chip.isEmpty())tag.put("NavigationChip",(privateInventory?chip:NativeNavigationChip.summary(chip)).save(registries));
+  if(!module.isEmpty())tag.put("NavigationModule",(privateInventory?module:NativeNavigationTableHooks.TABLE.moduleSummary(module)).save(registries));
+  tag.putLong("NavigationOwner",owner.asLong());tag.putLong("NavigationOrigin",origin.asLong());
+  tag.putLong("NavigationChipStorage",chipStorage.asLong());tag.putLong("NavigationModuleStorage",moduleStorage.asLong());
+  tag.putBoolean("NavigationFormed",formed);if(explicit)tag.putBoolean("NavigationExplicit",true);
+  tag.putBoolean("NavigationBay",bay);tag.putInt("NavigationWidth",width);tag.putInt("NavigationDepth",depth);
+  tag.putInt("NavigationFacing",display.get3DDataValue());tag.putInt("NavigationModuleFacing",moduleFacing.get3DDataValue());
+  tag.putInt("NavigationSequence",sequence);tag.putInt("NavigationTexture",texture);tag.putIntArray("NavigationChannels",channels.toArray());
+  playback.write(tag);
+ }
+ @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries){
+  super.loadAdditional(tag,registries);
+  boolean client=level!=null&&level.isClientSide;
+  try{
+   validate(tag,registries);
+   playback=NativeNavigationTableDisplay.read(tag);
+   publicVisual=client&&tag.getBoolean("NativeNavigationVisual");
+   artworkPowered=client&&!publicVisual&&tag.getBoolean("NativeNavigationArtworkPowered");
+   visualPosition=tag.getLong("NativeNavigationVisualPos");inert=false;
+   explicit=tag.getBoolean("NavigationExplicit");retained=new CompoundTag();
+   chip=ItemStack.parseOptional(registries,tag.getCompound("NavigationChip"));
+   module=ItemStack.parseOptional(registries,tag.getCompound("NavigationModule"));
+   owner=BlockPos.of(tag.getLong("NavigationOwner"));origin=BlockPos.of(tag.getLong("NavigationOrigin"));
+   chipStorage=BlockPos.of(tag.getLong("NavigationChipStorage"));moduleStorage=BlockPos.of(tag.getLong("NavigationModuleStorage"));
+   formed=!tag.contains("NavigationFormed")||tag.getBoolean("NavigationFormed");bay=tag.getBoolean("NavigationBay");
+   width=Math.clamp(tag.getInt("NavigationWidth"),1,256);depth=Math.clamp(tag.getInt("NavigationDepth"),1,256);
+   display=horizontal(tag.getInt("NavigationFacing"));moduleFacing=horizontal(tag.getInt("NavigationModuleFacing"));
+   sequence=tag.getInt("NavigationSequence");texture=tag.contains("NavigationTexture")?tag.getInt("NavigationTexture"):NavigationMap.SURFACE;
+   channels=ChannelList.of(tag.getIntArray("NavigationChannels"));
+   cachedPlane=null;
+  }catch(RuntimeException failure){
+   inert=true;publicVisual=false;artworkPowered=false;playback=NativeNavigationTableDisplay.DEFAULT;
+   retained=tag.copy();chip=module=ItemStack.EMPTY;formed=bay=false;channels=ChannelList.EMPTY;cachedPlane=null;
+  }
+ }
 
 
  private static void validate(CompoundTag tag,HolderLookup.Provider registries){
@@ -66,13 +140,19 @@ public final class NativeNavigationTableEntity extends BlockEntity implements Na
   if(tag.contains("NavigationSequence")&&(!tag.contains("NavigationSequence",3)||tag.getInt("NavigationSequence")<0))throw new IllegalArgumentException("Table sequence");
   if(tag.contains("NavigationChannels")){if(!tag.contains("NavigationChannels",11))throw new IllegalArgumentException("Table channels type");int[] values=tag.getIntArray("NavigationChannels");if(values.length>ChannelList.MAX_CHANNELS)throw new IllegalArgumentException("Table channel bound");for(int channel:values)if(channel<0)throw new IllegalArgumentException("Table channel");}
   if(tag.contains("NavigationTexture")){int t=tag.getInt("NavigationTexture");if(!tag.contains("NavigationTexture",3)||t!=-5&&t!=-2&&t!=-1&&!com.vandorlabs.neoforge.ModernFinishCatalog.validChoice(t))throw new IllegalArgumentException("Table artwork");}
-  for(String key:tag.getAllKeys())if(key.startsWith("Navigation")&&!java.util.Set.of("NavigationChip","NavigationModule","NavigationOwner","NavigationOrigin","NavigationChipStorage","NavigationModuleStorage","NavigationFormed","NavigationBay","NavigationExplicit","NavigationWidth","NavigationDepth","NavigationFacing","NavigationModuleFacing","NavigationSequence","NavigationTexture","NavigationChannels").contains(key))throw new IllegalArgumentException("Future table ownership field");
+  for(String key:tag.getAllKeys())if(key.startsWith("Navigation")&&!java.util.Set.of("NavigationChip","NavigationModule","NavigationOwner","NavigationOrigin","NavigationChipStorage","NavigationModuleStorage","NavigationFormed","NavigationBay","NavigationWidth","NavigationDepth","NavigationFacing","NavigationModuleFacing","NavigationSequence","NavigationTexture","NavigationChannels","NavigationExplicit",NativeNavigationTableDisplay.ANIMATED,NativeNavigationTableDisplay.SPEED,NativeNavigationTableDisplay.REDSTONE).contains(key))throw new IllegalArgumentException("Future table ownership field");
  }
  public static void rotateTag(CompoundTag tag,com.vandorlabs.neoforge.gear.NativeGearPayload.Transform transform){
   for(String key:java.util.List.of("NavigationOwner","NavigationOrigin","NavigationChipStorage","NavigationModuleStorage"))if(tag.contains(key)){var p=BlockPos.of(tag.getLong(key));var v=transform.vector(p.getX(),p.getY(),p.getZ());tag.putLong(key,new BlockPos((int)Math.round(v.x),(int)Math.round(v.y),(int)Math.round(v.z)).asLong());}
   for(String key:java.util.List.of("NavigationFacing","NavigationModuleFacing"))if(tag.contains(key)){var d=Direction.from3DDataValue(tag.getInt(key));var v=transform.vector(d.getStepX(),d.getStepY(),d.getStepZ());var mapped=Direction.getNearest(v.x,v.y,v.z);if(!mapped.getAxis().isHorizontal())throw new IllegalArgumentException("Table endpoint needs a horizontal surface");tag.putInt(key,mapped.get3DDataValue());}
  }
  private static Direction horizontal(int id){var d=Direction.from3DDataValue(id);return d.getAxis().isHorizontal()?d:Direction.NORTH;}
- @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries){if(inert){var projection=new CompoundTag();projection.putBoolean("NativeNavigationInert",true);return projection;}var tag=new CompoundTag();writeFields(tag,registries,false);return tag;}
+ @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries){
+  if(inert){var projection=new CompoundTag();projection.putBoolean("NativeNavigationInert",true);return projection;}
+  var tag=new CompoundTag();
+  writeFields(tag,registries,false);
+  if(artworkPowered)tag.putBoolean("NativeNavigationArtworkPowered",true);
+  return tag;
+ }
  @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
 }

@@ -1,4 +1,6 @@
 package com.vandorlabs.neoforge.navigation;
+
+import com.vandorlabs.neoforge.ModernFinishCatalog;
 import com.vandorlabs.redstone.ChannelList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -6,9 +8,50 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-public record NativeNavigationTableSettingsPayload(BlockPos pos,int window,int texture,ChannelList channels) implements CustomPacketPayload {
- public static final Type<NativeNavigationTableSettingsPayload> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath("vandorlabs","navigation_table_settings"));
- public static final StreamCodec<RegistryFriendlyByteBuf,NativeNavigationTableSettingsPayload> CODEC=new StreamCodec<>(){public NativeNavigationTableSettingsPayload decode(RegistryFriendlyByteBuf b){if(b.readableBytes()<17||b.readableBytes()>17+ChannelList.MAX_CHANNELS*4)throw new IllegalArgumentException("Table settings length");var p=b.readBlockPos();int w=b.readInt(),t=b.readInt(),count=b.readUnsignedByte();if(count>ChannelList.MAX_CHANNELS||b.readableBytes()!=count*4)throw new IllegalArgumentException("Table channel count");int[] values=new int[count];for(int i=0;i<count;i++){values[i]=b.readInt();if(values[i]<0)throw new IllegalArgumentException("Negative channel");}return new NativeNavigationTableSettingsPayload(p,w,t,ChannelList.of(values));}public void encode(RegistryFriendlyByteBuf b,NativeNavigationTableSettingsPayload p){b.writeBlockPos(p.pos);b.writeInt(p.window);b.writeInt(p.texture);b.writeByte(p.channels.size());for(int i=0;i<p.channels.size();i++)b.writeInt(p.channels.get(i));}};
- @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
- public static void register(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent e){e.registrar("1").playToServer(TYPE,CODEC,(p,c)->c.enqueueWork(()->{if(c.player() instanceof ServerPlayer actor&&actor.getServer().isSameThread()&&actor.containerMenu instanceof NativeNavigationTableMenu menu&&menu.containerId==p.window&&menu.tile.getBlockPos().equals(p.pos)&&menu.stillValid(actor)&&(p.texture==-5||p.texture==-1||p.texture==-2||com.vandorlabs.neoforge.ModernFinishCatalog.validChoice(p.texture))){menu.tile.setTexture(p.texture);menu.tile.setRxChannels(p.channels);}}));}
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+
+public record NativeNavigationTableSettingsPayload(BlockPos pos,int window,int texture,ChannelList channels,
+                                                    NativeNavigationTableDisplay playback) implements CustomPacketPayload {
+    public static final Type<NativeNavigationTableSettingsPayload> TYPE=
+            new Type<>(ResourceLocation.fromNamespaceAndPath("vandorlabs","navigation_table_settings"));
+    public static final StreamCodec<RegistryFriendlyByteBuf,NativeNavigationTableSettingsPayload> CODEC=
+            new StreamCodec<>() {
+                @Override public NativeNavigationTableSettingsPayload decode(RegistryFriendlyByteBuf buffer){
+                    if(buffer.readableBytes()<19||buffer.readableBytes()>19+ChannelList.MAX_CHANNELS*4)
+                        throw new IllegalArgumentException("Table settings length");
+                    var pos=buffer.readBlockPos();
+                    int window=buffer.readInt(),texture=buffer.readInt();
+                    int flags=buffer.readUnsignedByte(),speed=buffer.readUnsignedByte(),count=buffer.readUnsignedByte();
+                    if(flags>3||count>ChannelList.MAX_CHANNELS||buffer.readableBytes()!=count*4)
+                        throw new IllegalArgumentException("Table display flags or channel count");
+                    int[] values=new int[count];
+                    for(int i=0;i<count;i++){
+                        values[i]=buffer.readInt();
+                        if(values[i]<0)throw new IllegalArgumentException("Negative table channel");
+                    }
+                    return new NativeNavigationTableSettingsPayload(pos,window,texture,ChannelList.of(values),
+                            new NativeNavigationTableDisplay((flags&1)!=0,speed,(flags&2)!=0));
+                }
+                @Override public void encode(RegistryFriendlyByteBuf buffer,NativeNavigationTableSettingsPayload payload){
+                    buffer.writeBlockPos(payload.pos);
+                    buffer.writeInt(payload.window);
+                    buffer.writeInt(payload.texture);
+                    buffer.writeByte((payload.playback.animated()?1:0)|(payload.playback.redstone()?2:0));
+                    buffer.writeByte(payload.playback.speed());
+                    buffer.writeByte(payload.channels.size());
+                    for(int channel:payload.channels.toArray())buffer.writeInt(channel);
+                }
+            };
+
+    @Override public Type<NativeNavigationTableSettingsPayload> type(){return TYPE;}
+
+    public static void register(RegisterPayloadHandlersEvent event){
+        event.registrar("2").playToServer(TYPE,CODEC,(payload,context)->context.enqueueWork(()->{
+            if(context.player() instanceof ServerPlayer actor&&actor.getServer().isSameThread()
+                    &&actor.containerMenu instanceof NativeNavigationTableMenu menu&&menu.containerId==payload.window
+                    &&menu.tile.getBlockPos().equals(payload.pos)&&menu.stillValid(actor)
+                    &&(payload.texture==-5||payload.texture==-1||payload.texture==-2||ModernFinishCatalog.validChoice(payload.texture)))
+                menu.tile.configure(payload.texture,payload.playback,payload.channels);
+        }));
+    }
 }

@@ -32,11 +32,26 @@ public final class NativeNavigationClientFixture {
     held(new ItemStack(com.vandorlabs.neoforge.VandorLabsBootstrap.CONFIGURIZER.get()));
     a.connection.teleport(.5,96,5.5,180,18);
    }case 4->{
-    need(a.containerMenu==a.inventoryMenu&&t.rxChannels().equals(ChannelList.of(73))&&t.selectedNavigation(),
-            "configurator opens shared pages and synchronizes receiving channel without resetting map material");
+    var configured=new NativeNavigationTableDisplay(true,2,true);
+    var root=t.reader();
+    need(a.containerMenu==a.inventoryMenu&&t.rxChannels().equals(ChannelList.of(73))&&t.texture()==animatedArtwork()
+            &&t.playback().equals(configured)&&!root.artworkOn(),"actual editor saves authored artwork, playback, speed and activation");
+    var saved=root.saveWithoutMetadata(a.registryAccess());
+    var member=t.saveWithoutMetadata(a.registryAccess());
+    need(NativeNavigationTableDisplay.read(member).equals(configured),"playback follows every joined cell");
+    var clone=new NativeNavigationTableEntity(root.getBlockPos(),root.getBlockState());
+    clone.loadWithComponents(saved,a.registryAccess());
+    need(!clone.inert()&&clone.playback().equals(configured)&&clone.texture()==animatedArtwork(),"artwork settings survive saved reload");
+    saved.remove(NativeNavigationTableDisplay.ANIMATED);saved.remove(NativeNavigationTableDisplay.SPEED);
+    saved.remove(NativeNavigationTableDisplay.REDSTONE);
+    clone.loadWithComponents(saved,a.registryAccess());
+    need(!clone.inert()&&clone.playback().equals(NativeNavigationTableDisplay.DEFAULT),"old saves use Animated, Normal and Manual");
+    a.serverLevel().setBlock(TABLE.above(),Blocks.REDSTONE_BLOCK.defaultBlockState(),3);
     a.serverLevel().setBlock(ACK.east(6),Blocks.STONE.defaultBlockState(),3);
-    System.out.println("[vandorlabs][navigation-client] editor PASS Configurizer/tab/receive/Done");
+    System.out.println("[vandorlabs][navigation-client] editor PASS Configurizer/display playback/reverse speed/activation/receive/Done/saved defaults");
    }case 5->{
+    need(t.reader().artworkOn(),"power at a joined member activates the artwork");
+    a.serverLevel().removeBlock(TABLE.above(),false);
     power(a.serverLevel(),DISH);
     a.connection.teleport(DISH.getX()+.5,DISH.getY(),DISH.getZ()-2.5,0,15);
     a.serverLevel().setBlock(ACK.east(7),Blocks.STONE.defaultBlockState(),3);
@@ -56,6 +71,14 @@ public final class NativeNavigationClientFixture {
     a.serverLevel().setBlock(ACK.east(8),Blocks.STONE.defaultBlockState(),3);
     System.out.println("[vandorlabs][navigation-client] observer editor PASS RF/scan/Redstone/distinct Rx and Tx/saved and legacy banks");
    }default->throw new IllegalArgumentException();}a.serverLevel().setBlock(ACK.east(operation+1),Blocks.STONE.defaultBlockState(),3);stage++;}
+ static int animatedArtwork(){
+  var entries=com.vandorlabs.neoforge.ModernFinishCatalog.ENTRIES;
+  for(int i=0;i<entries.size();i++){
+   var entry=entries.get(i);
+   if(i==entry.canonical()&&entry.visible()&&entry.playback()!=null&&entry.playback().frameCount()>1)return i;
+  }
+  throw new IllegalStateException("Navigation fixture requires authored animated artwork");
+ }
  private static void surface(ServerPlayer actor,NativeNavigationTableEntity table){
   var world=actor.serverLevel();
   var data=NativeNavigationSurfaceData.get(world);

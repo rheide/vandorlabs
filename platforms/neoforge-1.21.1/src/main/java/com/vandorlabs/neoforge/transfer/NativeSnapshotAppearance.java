@@ -49,7 +49,10 @@ public final class NativeSnapshotAppearance {
         }else if(state.getBlock() instanceof com.vandorlabs.neoforge.navigation.observer.NativeObserverCoreBlock){
             for(String key:List.of("ObserverKey","ConstructorCoreX","ConstructorCoreZ","ObserverInverted","ObserverWidth")){Tag value=raw.get(key);if(value!=null)result.put(key,value.copy());}
         }else if(state.getBlock() instanceof com.vandorlabs.neoforge.navigation.NativeNavigationTableBlock){
-            for(String key:List.of("NavigationOwner","NavigationOrigin","NavigationChipStorage","NavigationModuleStorage","NavigationFormed","NavigationExplicit","NavigationBay","NavigationWidth","NavigationDepth","NavigationFacing","NavigationModuleFacing","NavigationSequence","NavigationTexture","NavigationChannels")){Tag value=raw.get(key);if(value!=null)result.put(key,value.copy());}
+            for(String key:List.of("NavigationOwner","NavigationOrigin","NavigationChipStorage","NavigationModuleStorage","NavigationFormed","NavigationExplicit","NavigationBay","NavigationWidth","NavigationDepth","NavigationFacing","NavigationModuleFacing","NavigationSequence","NavigationTexture","NavigationChannels",
+                    com.vandorlabs.neoforge.navigation.NativeNavigationTableDisplay.ANIMATED,
+                    com.vandorlabs.neoforge.navigation.NativeNavigationTableDisplay.SPEED,
+                    com.vandorlabs.neoforge.navigation.NativeNavigationTableDisplay.REDSTONE)){Tag value=raw.get(key);if(value!=null)result.put(key,value.copy());}
             result.putBoolean("NativeNavigationVisual",true);result.putLong("NativeNavigationVisualPos",raw.contains("NativeNavigationVisualPos",Tag.TAG_LONG)?raw.getLong("NativeNavigationVisualPos"):new net.minecraft.core.BlockPos(raw.getInt("x"),raw.getInt("y"),raw.getInt("z")).asLong());
             for(String key:List.of("NavigationChip","NavigationModule"))if(raw.contains(key,Tag.TAG_COMPOUND)){var stack=net.minecraft.world.item.ItemStack.parseOptional(registries,raw.getCompound(key));if(!stack.isEmpty()){var publicStack=key.equals("NavigationModule")?com.vandorlabs.neoforge.navigation.NativeNavigationTableHooks.TABLE.moduleSummary(stack):navigationChip(stack);result.put(key,publicStack.save(registries));}}
         }else if(state.getBlock() instanceof com.vandorlabs.neoforge.appliances.NativeApplianceBlock){

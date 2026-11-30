@@ -17,7 +17,15 @@ import net.minecraft.world.phys.shapes.*;
 public final class NativeNavigationTableBlock extends BaseEntityBlock {
  public static final DirectionProperty FACING=BlockStateProperties.HORIZONTAL_FACING;public static final IntegerProperty CONNECTIONS=IntegerProperty.create("connections",0,15);public final NavigationLayout.Kind kind;
  public NativeNavigationTableBlock(Properties properties,NavigationLayout.Kind kind){super(properties);this.kind=kind;registerDefaultState(stateDefinition.any().setValue(FACING,Direction.NORTH).setValue(CONNECTIONS,0));}
- @Override protected MapCodec<? extends BaseEntityBlock> codec(){return MapCodec.unit(this);}@Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,CONNECTIONS);}@Override public BlockState getStateForPlacement(BlockPlaceContext c){return defaultBlockState().setValue(FACING,c.getHorizontalDirection().getOpposite());}@Override public BlockEntity newBlockEntity(BlockPos p,BlockState s){return new NativeNavigationTableEntity(p,s);}@Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level,BlockState state,BlockEntityType<T> type){return level.isClientSide?null:createTickerHelper(type,NativeNavigationTableBindings.ENTITY,(world,pos,current,tile)->{if(tile.formed()&&tile.ownsReader()&&!com.vandorlabs.neoforge.gear.NativeGearHolds.reserved(world,pos)&&!com.vandorlabs.neoforge.transfer.NativeTransferHolds.reserved(world,pos)&&world.getGameTime()%20==Math.floorMod(pos.asLong(),20))NativeNavigationTableHooks.TABLE.recordSources(tile);});}
+ @Override protected MapCodec<? extends BaseEntityBlock> codec(){return MapCodec.unit(this);}@Override protected void createBlockStateDefinition(StateDefinition.Builder<Block,BlockState> b){b.add(FACING,CONNECTIONS);}@Override public BlockState getStateForPlacement(BlockPlaceContext c){return defaultBlockState().setValue(FACING,c.getHorizontalDirection().getOpposite());}@Override public BlockEntity newBlockEntity(BlockPos p,BlockState s){return new NativeNavigationTableEntity(p,s);}
+ @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level,BlockState state,BlockEntityType<T> type){
+  return level.isClientSide?null:createTickerHelper(type,NativeNavigationTableBindings.ENTITY,(world,pos,current,tile)->{
+   if(!tile.formed()||!tile.ownsReader()||com.vandorlabs.neoforge.gear.NativeGearHolds.reserved(world,pos)
+           ||com.vandorlabs.neoforge.transfer.NativeTransferHolds.reserved(world,pos))return;
+   tile.tickArtworkPower();
+   if(world.getGameTime()%20==Math.floorMod(pos.asLong(),20))NativeNavigationTableHooks.TABLE.recordSources(tile);
+  });
+ }
  @Override protected RenderShape getRenderShape(BlockState s){return RenderShape.MODEL;}@Override protected VoxelShape getShape(BlockState s,BlockGetter l,BlockPos p,CollisionContext c){return Block.box(0,0,0,16,14,16);}
  @Override protected void onPlace(BlockState s,Level l,BlockPos p,BlockState old,boolean moving){super.onPlace(s,l,p,old,moving);if(s.getBlock()!=old.getBlock())NativeNavigationTableAssemblies.queue(l,p);}
  @Override protected void neighborChanged(BlockState s,Level l,BlockPos p,Block b,BlockPos from,boolean moving){if(from.getY()==p.getY())NativeNavigationTableAssemblies.queue(l,p);}

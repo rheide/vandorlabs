@@ -3,6 +3,7 @@ package com.vandorlabs.neoforge.copier;
 import com.vandorlabs.navigation.NavigationLayout;
 import com.vandorlabs.neoforge.navigation.NativeNavigationTableAssemblies;
 import com.vandorlabs.neoforge.navigation.NativeNavigationTableBlock;
+import com.vandorlabs.neoforge.navigation.NativeNavigationTableDisplay;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -61,6 +62,7 @@ final class NativeCopyNavigationTable {
         var bayFace = bay == null ? facing(tables.get(owner))
             : NativeNavigationTableAssemblies.exposedBayFace(bay, facing(tables.get(bay)), tables.keySet());
         var common = data.get(owner);
+        var playback = NativeNavigationTableDisplay.read(common);
         for (var entry : data.entrySet()) {
             var at = entry.getKey();
             var raw = entry.getValue();
@@ -70,6 +72,7 @@ final class NativeCopyNavigationTable {
                 && raw.getInt("NavigationModuleFacing") == bayFace.get3DDataValue()
                 && raw.getBoolean("NavigationBay") == at.equals(bay)
                 && raw.getInt("NavigationTexture") == common.getInt("NavigationTexture")
+                && NativeNavigationTableDisplay.read(raw).equals(playback)
                 && raw.getBoolean("NavigationExplicit") == common.getBoolean("NavigationExplicit")
                 && Arrays.equals(raw.getIntArray("NavigationChannels"), common.getIntArray("NavigationChannels")),
                 "Inconsistent saved Navigation Table layout or settings");

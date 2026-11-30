@@ -54,7 +54,7 @@ The table tracks which definitions the two Minecraft clients consume. A shared s
 | `NativeCockpitScreen` | `GuiCockpit` | `CockpitDialogLayout` and `RedstoneRowsLayout` describe monitor, casing, pilot and control-row pages. The Advanced Pilot Chair uses the same editor for its touch panel and both armrests. |
 | `NativeArmorScreen` | `GuiProgrammableArmor` | `ArmorDialog` defines the adaptive panel, item preview, material picker and Done button. |
 | `NativeApplianceScreen` | `GuiChipAppliance` | `ApplianceDialog` defines the inventory, chip slot and redstone pages. |
-| `NativeNavigationTableScreen` | `GuiNavigationTable` | Both use `NavigationTableDialog` for the display and receiving-channel pages. |
+| `NativeNavigationTableScreen` | `GuiNavigationTable` | Both use `NavigationTableDialog` for the artwork picker, Animated/Static, playback speed, receiving channels and Manual/Redstone activation. Redstone activation controls stationary artwork. The Navigation map remains interactive with its existing power behavior. |
 | `NativeWaypointScreen` | `GuiAutopilot` | Both use `WaypointDialog` for route and waypoint editing. |
 | `NativeObserverScreen` | Observer in `GuiNavigationTable` | Both use `ObserverDialog` for scan state, RF status and separate receive and transmit settings. |
 

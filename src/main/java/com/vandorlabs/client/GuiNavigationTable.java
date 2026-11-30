@@ -40,7 +40,7 @@ public class GuiNavigationTable extends GuiMaterialPicker {
         }
         if(observer||tile instanceof TileEntityNavigationTable){
             bindNavigationPage(observer?ObserverDialog.page(panel.shared(),redstonePane(),observerScanEnabled,redstone,text)
-                    :NavigationTableDialog.page(panel.shared(),redstonePane(),text,true,animated,speed),text);
+                    :NavigationTableDialog.page(panel.shared(),redstonePane(),text,redstone,animated,speed),text);
             return;
         }
         String[] labels=new String[choices.length];

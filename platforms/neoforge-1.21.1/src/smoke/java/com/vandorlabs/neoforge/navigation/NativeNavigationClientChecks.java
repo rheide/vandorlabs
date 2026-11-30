@@ -1,5 +1,7 @@
 package com.vandorlabs.neoforge.navigation;
 import com.vandorlabs.neoforge.*;import com.vandorlabs.neoforge.screen.*;import net.minecraft.client.Minecraft;import net.minecraft.core.*;import net.minecraft.world.*;import net.minecraft.world.level.*;import net.minecraft.world.level.block.Blocks;import net.minecraft.world.phys.*;import net.neoforged.api.distmarker.Dist;import net.neoforged.bus.api.SubscribeEvent;import net.neoforged.fml.common.EventBusSubscriber;import net.neoforged.neoforge.client.event.*;import net.neoforged.neoforge.network.PacketDistributor;
+import com.vandorlabs.ui.DialogControl;
+import com.vandorlabs.ui.NavigationTableDialog;
 /** Real packets, native raster textures and framebuffer captures in an isolated Survival scene. */
 @EventBusSubscriber(modid="vandorlabs",value=Dist.CLIENT)
 public final class NativeNavigationClientChecks {
@@ -26,25 +28,41 @@ public final class NativeNavigationClientChecks {
  }case 11->{
   if(!(m.screen instanceof NativeNavigationTableScreen editor))return;
   var layout=new com.vandorlabs.ui.ProgrammableDialogLayout(editor.width,editor.height);
-  var page=com.vandorlabs.ui.NavigationTableDialog.page(layout,false,"71",false,false,0);
-  var tab=page.control(com.vandorlabs.ui.NavigationTableDialog.REDSTONE);
-  need(editor.mouseClicked(tab.x+5,tab.y+5,0),"open the shared Redstone tab with the mouse");
-  editor.mouseReleased(tab.x+5,tab.y+5,0);
+  var page=NavigationTableDialog.page(layout,false,"71",false,true,1);
+  var playback=page.control(NavigationTableDialog.ANIMATED);
+  var speed=page.control(NavigationTableDialog.SPEED);
+  click(editor,playback,0);need(caption(editor,playback).equals("Static"),"left click selects Static");
+  click(editor,playback,1);need(caption(editor,playback).equals("Animated"),"right click selects Animated");
+  click(editor,speed,1);need(caption(editor,speed).equals("Speed: Slow"),"right click selects the previous speed");
+  click(editor,speed,1);need(caption(editor,speed).equals("Speed: Fast"),"right click wraps to Fast");
+  var picker=editor.materialPicker();
+  int artwork=NativeNavigationClientFixture.animatedArtwork();
+  picker.searchField().setValue(ModernFinishCatalog.option(artwork).label());
+  int row=picker.rows().indexOf(artwork)-picker.scroll();
+  need(row>=0&&editor.mouseClicked(layout.listX+8,picker.top()+row*22+8,0),"select authored artwork in the real picker");
+  click(editor,page.control(NavigationTableDialog.REDSTONE),0);
   var field=editor.children().stream().filter(net.minecraft.client.gui.components.EditBox.class::isInstance)
           .map(net.minecraft.client.gui.components.EditBox.class::cast).findFirst().orElseThrow();
   need(field.getValue().equals("71"),"receiving field loads server channels");
   field.setValue("73");
-  var done=page.control(com.vandorlabs.ui.NavigationTableDialog.DONE);
-  need(editor.mouseClicked(done.x+5,done.y+5,0),"close the shared Navigation Table editor with Done");
+  var activation=NavigationTableDialog.page(layout,true,"73",false,true,2).control(NavigationTableDialog.ACTIVATION);
+  click(editor,activation,1);need(caption(editor,activation).equals("Activation: Redstone ON"),"right click selects Redstone activation");
+  click(editor,page.control(NavigationTableDialog.DONE),0);
   mode(4);
   next(12);
- }case 12->{if(!ack(m,6))return;mode(5);next(13);}case 13->{
+ }case 12->{
+  if(!ack(m,6)||t==null||t.reader()==null||!t.reader().artworkOn())return;
+  artwork(m,t.reader(),true);
+  mode(5);next(13);
+ }case 13->{
   var pos=NativeNavigationClientFixture.DISH;
   if(!ack(m,7)||!m.player.getMainHandItem().is(VandorLabsBootstrap.CONFIGURIZER.get())
           ||m.player.getInventory().selected!=0||m.gameMode.getPlayerMode()!=GameType.SURVIVAL
           ||m.player.position().distanceToSqr(pos.getX()+.5,pos.getY(),pos.getZ()-2.5)>.01
           ||!(m.level.getBlockEntity(pos) instanceof com.vandorlabs.neoforge.navigation.observer.NativeObserverEntity observer)
-          ||!observer.scanning())return;
+          ||!observer.scanning()||t==null||t.reader()==null||t.reader().artworkOn())return;
+  artwork(m,t.reader(),false);
+  System.out.println("[vandorlabs][navigation-client] table-artwork PASS animated resource/frame UV and joined-member power on/off");
   m.gameMode.useItemOn(m.player,InteractionHand.MAIN_HAND,new BlockHitResult(
           new Vec3(pos.getX()+.5,pos.getY()+.5,pos.getZ()),Direction.NORTH,pos,false));
   next(14);
@@ -74,6 +92,26 @@ public final class NativeNavigationClientChecks {
   next(15);
  }case 15->{if(!ack(m,8))return;m.level.disconnect();m.disconnect();next(9);}default->{}}
  }
+ private static void click(NativeNavigationTableScreen editor,DialogControl control,int button){
+  need(editor.mouseClicked(control.x+5,control.y+5,button),"click table control "+control.id);
+  editor.mouseReleased(control.x+5,control.y+5,button);
+ }
+ private static String caption(NativeNavigationTableScreen editor,DialogControl control){
+  return editor.children().stream().filter(net.minecraft.client.gui.components.Button.class::isInstance)
+          .map(net.minecraft.client.gui.components.Button.class::cast)
+          .filter(b->b.getX()==control.x&&b.getY()==control.y).findFirst().orElseThrow().getMessage().getString();
+ }
+ private static void artwork(Minecraft m,NativeNavigationTableEntity table,boolean visible){
+  var material=com.vandorlabs.neoforge.client.NativeMaterialPlayback.capture(ModernFinishCatalog.option(table.texture()));
+  var mode=com.vandorlabs.animation.ScreenBehavior.ANIMATED;
+  int frame=material.frame(mode,table.playback().speed(),com.vandorlabs.neoforge.client.NativeMaterialPlayback.tick());
+  var artwork=net.minecraft.client.renderer.RenderType.entityCutoutNoCull(material.texture(mode));
+  var sink=new Sink();
+  m.getBlockEntityRenderDispatcher().getRenderer(table).render(table,0,new com.mojang.blaze3d.vertex.PoseStack(),
+          layer->layer==artwork?sink:new Sink(),0xf000f0,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+  need(sink.vertices==(visible?4:0)&&(!visible||Math.abs(sink.firstV-material.top(mode,frame))<1e-6),
+          "table renderer emits the selected animation frame only while powered");
+ }
  private static void observeRefinement(NativeNavigationTableEntity table){
   var image=NativeNavigationClient.image(table.getBlockPos(),0);
   var canvas=table.canvas();
@@ -96,7 +134,16 @@ public final class NativeNavigationClientChecks {
 
  private static void models(Minecraft m){com.vandorlabs.neoforge.navigation.observer.NativeObserverScaleRenderChecks.run();var t=table(m);var shell=m.getBlockRenderer().getBlockModel(t.getBlockState());var shellQuads=shell.getQuads(t.getBlockState(),null,net.minecraft.util.RandomSource.create(0));need(!shellQuads.isEmpty(),"native chunk-batched table shell");for(var quad:shellQuads)need(!quad.getSprite().contents().name().toString().contains("missingno"),"resolved table shell texture");for(var name:new String[]{"bay_frame","bay_module","chip_frame"}){var model=m.getModelManager().getModel(net.minecraft.client.resources.model.ModelResourceLocation.standalone(net.minecraft.resources.ResourceLocation.parse("vandorlabs:block/navigation_table/"+name)));var quads=new java.util.ArrayList<net.minecraft.client.renderer.block.model.BakedQuad>();var random=net.minecraft.util.RandomSource.create(0);quads.addAll(model.getQuads(null,null,random));for(var d:Direction.values())quads.addAll(model.getQuads(null,d,random));need(!quads.isEmpty(),"actual baked attachment "+name);for(var quad:quads){need(!quad.getSprite().contents().name().toString().contains("missingno"),"resolved attachment texture "+name);if(!name.equals("bay_frame"))continue;int[] words=quad.getVertices();int stride=words.length/4;for(var facing:Direction.Plane.HORIZONTAL){var transform=new org.joml.Matrix4f().translate(.5f,0,.5f).rotateY((float)Math.toRadians(-facing.toYRot()+180)).translate(-.5f,0,-.5f);for(int vertex=0;vertex<4;vertex++){int at=vertex*stride;var point=transform.transformPosition(Float.intBitsToFloat(words[at]),Float.intBitsToFloat(words[at+1]),Float.intBitsToFloat(words[at+2]),new org.joml.Vector3f());need(point.y>=1.74/16&&point.y<=5.76/16,"four-facing bay stays between foot and console plate");need(point.x>=-.01&&point.x<=1.01&&point.z>=-.01&&point.z<=1.01,"four-facing bay fits table recess");}}}}System.out.println("[vandorlabs][navigation-client] models PASS actualBakedAttachments/resolvedSprites/fourFacingBayRecess");}
 
- private static final class Sink implements com.mojang.blaze3d.vertex.VertexConsumer{int vertices;public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x,float y,float z){vertices++;return this;}public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r,int g,int b,int a){return this;}public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u,float v){return this;}public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u,int v){return this;}public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u,int v){return this;}public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float x,float y,float z){return this;}}
+ private static final class Sink implements com.mojang.blaze3d.vertex.VertexConsumer {
+  int vertices;
+  float firstV;
+  public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x,float y,float z){vertices++;return this;}
+  public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r,int g,int b,int a){return this;}
+  public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u,float v){if(vertices==1)firstV=v;return this;}
+  public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u,int v){return this;}
+  public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u,int v){return this;}
+  public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float x,float y,float z){return this;}
+ }
  private static void carriedTray(Minecraft m,NativeNavigationTableEntity source){var projected=com.vandorlabs.neoforge.transfer.NativeSnapshotAppearance.project(source.getBlockState(),source.getUpdateTag(m.level.registryAccess()),m.level.registryAccess());var empty=projected.copy();empty.remove("NavigationModule");var sink=new Sink();var bare=(NativeNavigationTableEntity)com.vandorlabs.neoforge.transfer.client.NativeSnapshotPalette.build(m.level,source.getBlockPos(),source.getBlockState(),empty,1024*1024).tile();need(bare.publicVisual()&&!bare.mutable(),"unpublished public tray is read-only");m.getBlockEntityRenderDispatcher().getRenderer(bare).render(bare,0,new com.mojang.blaze3d.vertex.PoseStack(),layer->sink,0xf000f0,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);int emptyCount=sink.vertices;var full=(NativeNavigationTableEntity)com.vandorlabs.neoforge.transfer.client.NativeSnapshotPalette.build(m.level,source.getBlockPos(),source.getBlockState(),projected,1024*1024).tile();need(!full.moduleStack().isEmpty()&&NativeNavigationModuleData.count(full.moduleStack())>0,"carried tray resolves bounded module display without world inventory lookup");m.getBlockEntityRenderDispatcher().getRenderer(full).render(full,0,new com.mojang.blaze3d.vertex.PoseStack(),layer->sink,0xf000f0,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);need(sink.vertices-emptyCount>emptyCount&&emptyCount>0,"actual unpublished BER emits cassette beyond empty bay frame");System.out.println("[vandorlabs][navigation-client] carried-tray PASS emptyVertices="+emptyCount+" fullVertices="+(sink.vertices-emptyCount)+" publicOnly/readOnly/selfLookup");}
  private NativeNavigationClientChecks(){}
 }
