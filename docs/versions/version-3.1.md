@@ -78,6 +78,8 @@ On Forge, running Maxwell Drives make a generated engine sound: **Rocket** or **
 
 On Forge, the Maxwell Drive's Engine tab has a **Model** selector with two new looks besides the Classic housing: **Exposed Bell** and **Armored Bell**. Each is drawn for its exact size, from 3 × 3 × 4 to 9 × 9 × 12, so inlets, the fuel gauge and the mounting faces line up at every size. At full thrust the recessed throat glows white-hot, with copper and violet heat bands on the liner and a pale exhaust plume. The choice is cosmetic and is saved with the drive, on the ground and on vehicles. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).
 
+![Exposed Bell at redstone levels 0, 5, 10 and 15](../images/gallery/version-3.1/maxwell-bell-thrust.gif)
+
 ![Maxwell Drive models](../multiblocks/maxwell-drive/models.png)
 
 ## Maxwell Drive fuel

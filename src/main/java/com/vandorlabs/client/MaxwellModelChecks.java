@@ -30,13 +30,29 @@ final class MaxwellModelChecks {
     private static final List<TileEntityConstructor> DRIVES=new ArrayList<>();
     private static LiveGallery gallery;
     private static Future<?> pending;
-    private static int model=-1,ticks;
+    private static int model=-1,ticks,glowFrame=-1;
 
     private MaxwellModelChecks(){}
 
     static boolean tick(Minecraft mc,File output)throws Exception{
         if(mc.player==null||mc.world==null||mc.getIntegratedServer()==null)return false;
         if(pending!=null){if(!pending.isDone())return false;pending.get();pending=null;ticks=0;}
+        if(glowFrame>=0){
+            int level=glowFrame*5;
+            TileEntityConstructor engine=(TileEntityConstructor)mc.world.getTileEntity(ROOT);
+            if(engine==null||engine.maxwellActiveLevel()!=level){
+                require(++ticks<250,"waiting for client thrust "+level);return false;
+            }
+            if(gallery==null)gallery=new LiveGallery("maxwell-glow",ROOT)
+                    .shot("power-"+level,4.3,.65,8.1,151,6);
+            if(!gallery.tick(mc,output))return false;
+            gallery=null;
+            if(++glowFrame==4){
+                System.out.println("[vandorlabs] maxwell-models PASS model row and four measured Exposed Bell thrust levels");
+                return true;
+            }
+            pending=mc.getIntegratedServer().addScheduledTask(()->glow(mc,glowFrame*5));return false;
+        }
         if(model<0){
             mc.gameSettings.fovSetting=70;mc.gameSettings.clouds=0;mc.gameSettings.pauseOnLostFocus=false;
             mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);mc.getToastGui().clear();
@@ -62,8 +78,18 @@ final class MaxwellModelChecks {
             System.out.println(String.format(Locale.ROOT,"[vandorlabs] maxwell-models %s classic/exposed=%.2f classic/armored=%.2f exposed/armored=%.2f",shot,a,b,c));
             require(a>1.5&&b>1.5&&c>.8,"each model draws a distinct body in "+shot);
         }
-        System.out.println("[vandorlabs] maxwell-models PASS Classic, Exposed Bell and Armored Bell at 3x3x4, 4x4x5, 5x5x7, 6x6x8 and 9x9x12");
-        return true;
+        glowFrame=0;
+        pending=mc.getIntegratedServer().addScheduledTask(()->glow(mc,0));return false;
+    }
+
+    private static void glow(Minecraft mc,int level){
+        TileEntityConstructor drive=DRIVES.get(0);
+        drive.configureDrive(drive.driveSettings().withModel(MaxwellModels.EXPOSED_BELL).withLevels(true));
+        WorldServer world=mc.getIntegratedServer().getWorld(0);
+        BlockPos input=drive.getPos().down();
+        world.setBlockState(input.down(),Blocks.STONE.getDefaultState(),3);
+        world.setBlockState(input,Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE.getDefaultState()
+                .withProperty(net.minecraft.block.BlockPressurePlateWeighted.POWER,level),3);
     }
 
     private static void setup(Minecraft mc){
