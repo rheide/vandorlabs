@@ -52,7 +52,9 @@ public final class NativeProgrammerMenu extends AbstractContainerMenu {
         if(edit==null||!player.getServer().isSameThread()||!(player.containerMenu instanceof NativeProgrammerMenu menu)||menu.containerId!=edit.window()||!menu.stillValid(player))return false;
         boolean result;
         if(edit.operation()==2)result=menu.tile.copy(player);
-        else{menu.tile.configure(player,edit.draft());result=edit.operation()==0||menu.tile.program(player);}
+        else if(edit.operation()>=3){
+            result=menu.tile.configure(player,edit.draft()) && (edit.operation()==3 || menu.tile.program(player));
+        } else{menu.tile.configure(player,edit.draft());result=edit.operation()==0||menu.tile.program(player);}
         menu.broadcastChanges();return result;
     }
 }

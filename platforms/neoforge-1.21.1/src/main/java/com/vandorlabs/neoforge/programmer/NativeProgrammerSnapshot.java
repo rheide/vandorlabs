@@ -25,10 +25,10 @@ public final class NativeProgrammerSnapshot {
   var staged=new ItemStack[]{ItemStack.EMPTY,ItemStack.EMPTY,ItemStack.EMPTY};var seen=new boolean[3];var budget=new NativeInventoryItems.Budget();
   if(original.contains("Items")){if(!(original.get("Items") instanceof ListTag entries)||!entries.isEmpty()&&entries.getElementType()!=Tag.TAG_COMPOUND||entries.size()>3)throw new IllegalArgumentException("Unsupported programmer inventory envelope");
    for(Tag value:entries){var entry=(CompoundTag)value;if(!entry.contains("Slot",Tag.TAG_BYTE))throw new IllegalArgumentException("Unsupported programmer slot type");int slot=entry.getByte("Slot")&255;if(slot>=3||seen[slot])throw new IllegalArgumentException("Ambiguous programmer inventory slot");seen[slot]=true;ItemStack item;if(modern){var data=entry.copy();data.remove("Slot");item=NativeInventoryItems.modern(data,registries,budget);}else item=NativeInventoryItems.legacy(entry,registries,budget);
-    if(!item.isEmpty()&&(item.getCount()!=1||!NativeCredentialItems.accepts(item,false)&&!NativeCredentialItems.accepts(item,true)||NativeChipJournal.vehicle(item)))throw new IllegalArgumentException("Unsupported programmer credential owner");staged[slot]=NativeCredentialItems.ownedCopy(item);
+    if(!item.isEmpty()&&(item.getCount()!=1||!NativeCredentialItems.accepts(item,false)&&!NativeCredentialItems.accepts(item,true)))throw new IllegalArgumentException("Unsupported programmer credential owner");staged[slot]=NativeCredentialItems.ownedCopy(item);
    }
   }
-  var draft=NativeProgrammerDraft.read(original,staged[1].is(NativeCredentialItems.DATA_CHIP.get()));if(draft.vehicle()||original.getBoolean("Vehicle"))throw new IllegalArgumentException("Vehicle programmer state is unavailable");
+  var draft=NativeProgrammerDraft.read(original,staged[1].is(NativeCredentialItems.DATA_CHIP.get()));if(!draft.available() || original.getBoolean("Vehicle") && !draft.vehicle())throw new IllegalArgumentException("Invalid Vehicle programmer draft");
   return new NativeProgrammerSnapshot(original,staged,draft,Math.max(0,Math.min(20,original.getInt("Writing"))),Math.max(0,Math.min(60,original.getInt("Complete"))));
  }
  public ItemStack item(int slot){if(slot<0||slot>=3)throw new IndexOutOfBoundsException();return NativeCredentialItems.ownedCopy(items[slot]);}

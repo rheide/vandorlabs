@@ -66,7 +66,7 @@ public class NativeProgrammerScreen extends AbstractContainerScreen<NativeProgra
     private void refresh(){
         if(titleField==null)return;boolean chip=chipInput();if(!chip||!draft.journal())journalPage=false;
         menu.journalPage(journalPage);button(6).visible=chip&&draft.journal();button(6).active=!journalPage;button(5).active=journalPage;
-        button(0).setMessage(Component.literal("Type: "+(draft.journal()?"Journal":"Master")));button(0).active=chip;
+        button(0).setMessage(Component.literal("Type: "+(draft.vehicle()?"Vehicle":draft.journal()?"Journal":"Master")));button(0).active=chip;
         button(1).visible=button(2).visible=journalPage;button(1).active=page>0;button(2).active=page<7;
         titleField.setEditable(chip&&draft.journal());titleField.setVisible(journalPage);
         button(4).active=NativeProgrammerRules.problem(menu.contents().getItem(0),menu.contents().getItem(1),menu.contents().getItem(2),draft).isEmpty();
@@ -75,7 +75,7 @@ public class NativeProgrammerScreen extends AbstractContainerScreen<NativeProgra
         footer=font.plainSubstrByWidth(problem.isEmpty()?(button(8).active?"Ready to copy saved Input data":"Ready to program Input"):problem,222);
         if(!journalPage){editing=false;titleField.setFocused(false);}scroll=Math.max(0,Math.min(scroll,maxScroll()));
     }
-    public void cycleType(int direction){if(!chipInput())return;draft=new NativeProgrammerDraft(false,!draft.journal(),draft.title(),draft.pages());invalidateText();refresh();}
+    public void cycleType(int direction){if(!chipInput())return;int type=Math.floorMod((draft.vehicle()?2:draft.journal()?1:0)+direction,3);draft=new NativeProgrammerDraft(type==2,type==1,draft.title(),draft.pages());invalidateText();refresh();}
     public void selectPage(boolean journal){journalPage=journal&&chipInput()&&draft.journal();editing=selectedAll=false;titleField.setFocused(false);refresh();}
     private void turn(int direction){page=Math.max(0,Math.min(7,page+direction));cursor=draft.pages().get(page).length();scroll=0;selectedAll=false;invalidateText();refresh();}
     private List<FormattedCharSequence> paperLines(){String text=chipInput()?(draft.journal()?draft.pages().get(page):"Master chips authorize company readers."):"Insert a Journal Chip in Input to view or edit its pages.";if(!Objects.equals(text,cachedText)){cachedText=text;lines=font.split(Component.literal(text),PAPER_WIDTH);}return lines;}
@@ -87,7 +87,7 @@ public class NativeProgrammerScreen extends AbstractContainerScreen<NativeProgra
     private int cursorAt(double x,double y){String text=draft.pages().get(page);int wantedRow=scroll+Math.max(0,(int)(y-topPos-PAPER_TOP-2)/9),wantedX=Math.max(0,(int)x-leftPos-20),best=text.length(),distance=Integer.MAX_VALUE;for(int index=0;index<=text.length();index++){var prefix=font.split(Component.literal(text.substring(0,index)+"_"),PAPER_WIDTH);if(prefix.size()-1!=wantedRow)continue;int column=font.width(prefix.getLast())-font.width("_"),gap=Math.abs(column-wantedX);if(gap<distance){distance=gap;best=index;}}return best;}
     private void replace(String text){var pages=new ArrayList<>(draft.pages());pages.set(page,text);draft=new NativeProgrammerDraft(false,draft.journal(),draft.title(),pages);invalidateText();}
     public void insert(String value){if(!chipInput()||!draft.journal())return;if(selectedAll){replace("");cursor=0;selectedAll=false;}String text=draft.pages().get(page),add=JournalText.bounded(value,Math.max(0,512-text.length()));replace(text.substring(0,cursor)+add+text.substring(cursor));cursor+=add.length();}
-    private void send(int operation){dispatch.accept(new ProgrammerSettingsPayload(menu.containerId,operation,draft));lastSent=observed=draft;delay=0;}
+    private void send(int operation){dispatch.accept(new ProgrammerSettingsPayload(menu.containerId,draft.vehicle() && operation<2 ? operation+3 : operation,draft));lastSent=observed=draft;delay=0;}
     private void flushDraft(){if(!draft.equals(lastSent))send(0);}
     /** Same first-observation plus eight-tick debounce used by the released editor. */
     public void advanceEditor(){
