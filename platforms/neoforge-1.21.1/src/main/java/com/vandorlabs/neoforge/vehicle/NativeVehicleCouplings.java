@@ -169,6 +169,10 @@ final class NativeVehicleCouplings {
         return connected(cells, start, null, null, false);
     }
 
+    static Set<BlockPos> section(Map<BlockPos, NativeRawCell> cells, BlockPos start) {
+        return connected(cells, start, null, null, true);
+    }
+
     private static Set<BlockPos> connected(Map<BlockPos, NativeRawCell> cells, BlockPos start, BlockPos first,
                                            BlockPos second, boolean cutAllCouplers) {
         var seen = new HashSet<BlockPos>();

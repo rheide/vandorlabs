@@ -106,7 +106,10 @@ public final class NativeVehicleVisual {
     }
 
     static NativeVehicleVisual read(CompoundTag tag, HolderLookup.Provider registries) {
-        if (!tag.getAllKeys().equals(Set.of("Cells")) || tag.sizeInBytes() > MAX_BYTES
+        if (!tag.getAllKeys().equals(tag.contains(NativeVehicleArticulation.LAYOUT)
+                ? Set.of("Cells", NativeVehicleArticulation.LAYOUT) : Set.of("Cells"))
+                || tag.contains(NativeVehicleArticulation.LAYOUT) && !tag.contains(NativeVehicleArticulation.LAYOUT, Tag.TAG_COMPOUND)
+                || tag.sizeInBytes() > MAX_BYTES
                 || !(tag.get("Cells") instanceof ListTag rows) || rows.isEmpty()
                 || rows.size() > MAX_CELLS || rows.getElementType() != Tag.TAG_COMPOUND) {
             throw new IllegalArgumentException("Malformed vehicle appearance");

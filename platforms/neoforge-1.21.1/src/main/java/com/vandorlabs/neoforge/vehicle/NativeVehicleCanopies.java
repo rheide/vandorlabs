@@ -208,18 +208,24 @@ public final class NativeVehicleCanopies {
         return result;
     }
 
-    static List<AABB> collision(Map<BlockPos, Visual> owners) {
-        if (owners.isEmpty()) return List.of();
+    static Map<BlockPos, List<AABB>> ownedCollision(Map<BlockPos, Visual> owners) {
+        if (owners.isEmpty()) return Map.of();
         var cache = new NativeCanopyGeometry.Cache(0);
-        var boxes = new ArrayList<AABB>();
+        var collision = new HashMap<BlockPos, List<AABB>>();
+        int count = 0;
         for (var entry : owners.entrySet()) {
             var pos = entry.getKey();
             var visual = entry.getValue();
             var shape = cache.prepare(visual.canopy, visual.progress, pos.getX(), pos.getY(), pos.getZ());
-            if (shape.boxes().size() > MAX_SHAPES - boxes.size()) throw new IllegalArgumentException("Carried canopy collision shape limit");
-            for (var box : shape.boxes()) boxes.add(box.move(-.5, 0, -.5));
+            count += shape.boxes().size();
+            if (count > MAX_SHAPES) throw new IllegalArgumentException("Carried canopy collision shape limit");
+            collision.put(pos, shape.boxes().stream().map(box -> box.move(-.5, 0, -.5)).toList());
         }
-        return List.copyOf(boxes);
+        return Map.copyOf(collision);
+    }
+
+    static List<AABB> collision(Map<BlockPos, Visual> owners) {
+        return ownedCollision(owners).values().stream().flatMap(List::stream).toList();
     }
 
     static void requireClearParking(ServerLevel world, NativeTransferSnapshot placed) {

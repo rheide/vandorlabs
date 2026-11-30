@@ -22,6 +22,7 @@ import com.vandorlabs.physics.FlightEnvelope;
 import com.vandorlabs.physics.FlightSpeedHold;
 import com.vandorlabs.physics.AircraftAttitude;
 import com.vandorlabs.physics.FlightTuning;
+import com.vandorlabs.physics.RigidTransform;
 import com.vandorlabs.screen.SpeedAutopilotPanel;
 import com.vandorlabs.screen.VehicleInstrument;
 import com.vandorlabs.screen.VehicleStatusLayout;
@@ -66,7 +67,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private static final String SAVE_KEY = "Vehicle";
     private static final int SCHEMA = 1;
     private static final Set<String> VEHICLE_FIELDS = Set.of("Schema", "Blocks", "Pilot", "Facing", "Owner", "Mode",
-            "Speed", "HoverTarget", "Pitch", "Bank", "FlightPhase", "LaunchTicks", "PilotAssignment", "SpeedHold", "Cruise", "Autonavigation", NativeVehicleSeats.ASSIGNMENTS);
+            "Speed", "HoverTarget", "Pitch", "Bank", "FlightPhase", "LaunchTicks", "PilotAssignment", "SpeedHold", "Cruise", "Autonavigation", NativeVehicleSeats.ASSIGNMENTS, NativeVehicleArticulation.POSE);
     private static final Set<String> ENTITY_FIELDS = Set.of("id", "UUID", "Pos", "Motion", "Rotation", "FallDistance",
             "Fire", "Air", "OnGround", "Invulnerable", "PortalCooldown", "CustomName", "CustomNameVisible",
             "Silent", "NoGravity", "Glowing", "TicksFrozen", "HasVisualFire", "Tags", "Passengers",
@@ -104,6 +105,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private boolean waypointSnapshotChanged;
     private NativeTransferSnapshot waypointSnapshotInput, waypointSnapshotOutput;
     private NativeVehicleHull hull;
+    private NativeVehicleArticulation articulation;
+    private static final EntityDataAccessor<CompoundTag> JOINT_POSES = SynchedEntityData.defineId(
+            NativeGroundVehicle.class, EntityDataSerializers.COMPOUND_TAG);
     private NativeVehiclePropulsion propulsion;
     private NativeVehicleResources resources;
     private int armRevision;
@@ -200,6 +204,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         data.define(STEERING, 0F);
         data.define(METER_LEVELS,new CompoundTag());
         data.define(ARM_POSES, new CompoundTag());
+        data.define(JOINT_POSES, new CompoundTag());
         data.define(MAXWELL_SETTINGS, new CompoundTag());
         data.define(FLIGHT_READOUT, new CompoundTag());
         data.define(CLEARANCE, -1F);
@@ -244,6 +249,16 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     NativeVehicleResources resources() { return resources; }
+    public int bodyAt(BlockPos local) { return articulation == null ? 0 : articulation.bodyAt(local); }
+    public int bodyCount() { return articulation == null ? 1 : articulation.bodies(); }
+    public RigidTransform bodyTransform(int body, float partial) {
+        return articulation == null || body < 1 || body >= articulation.bodies()
+                ? RigidTransform.IDENTITY : articulation.body(body, partial, level().isClientSide);
+    }
+    boolean couplersAligned() { return articulation == null || articulation.aligned(); }
+    boolean couplersParkable() { return articulation == null || articulation.parkable(); }
+    boolean sectionLift() { return articulation == null || articulation.sectionLift(); }
+    NativeVehicleArticulation articulation() { return articulation; }
     public NativeVehicleVisual visual() { return visual; }
     public NativeVehicleCanopies.Visual canopy(BlockPos local) { return visual == null ? null : visual.canopies().get(local); }
     public List<NativeVehicleStatus.Panel> statusPanels() { return status; }
@@ -353,6 +368,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
+        if (level().isClientSide && key.equals(JOINT_POSES) && articulation != null) {
+            articulation.receive(entityData.get(JOINT_POSES), tickCount < 2);
+        }
         if(level().isClientSide && key.equals(METER_LEVELS) && meters!=null) meters.receive(entityData.get(METER_LEVELS));
         if (level().isClientSide && key.equals(MAXWELL_SETTINGS)) {
             clientMaxwellSettings.clear();
@@ -406,6 +424,10 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     public void install(NativeTransferSnapshot blocks, BlockPos localPilot, Direction facing) {
         NativeVehicleStructure.validate(blocks, localPilot, facing, level().registryAccess());
+        install(blocks, localPilot, facing, NativeVehicleArticulation.build(blocks));
+    }
+
+    private void install(NativeTransferSnapshot blocks, BlockPos localPilot, Direction facing, NativeVehicleArticulation topology) {
         var states = new LinkedHashMap<BlockPos, BlockState>();
         var customCollision=new HashMap<BlockPos,List<AABB>>();
         var glassPanels=new HashMap<BlockPos,NativeGlassDisplay.Panel>();
@@ -420,8 +442,16 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var drive = new NativeVehiclePropulsion(blocks, level().registryAccess());
         var controls = NativeVehicleMeters.server(blocks, level().getGameTime());
         var resources = new NativeVehicleResources(blocks, level(), drive, controls);
-        var geometry = new NativeVehicleHull(states, resources::armCollision, customCollision,
-                NativeVehicleCanopies.collision(NativeVehicleCanopies.owners(blocks)));
+        var layout = topology.layout();
+        if (!layout.isEmpty()) {
+            appearance.put(NativeVehicleArticulation.LAYOUT, layout);
+            if (appearance.sizeInBytes() > NativeVehicleVisual.MAX_BYTES)
+                throw new IllegalArgumentException("Vehicle appearance limit");
+        }
+        var geometry = new NativeVehicleHull(states, () -> Map.of(BlockPos.ZERO, resources.armCollision()), customCollision,
+                NativeVehicleCanopies.ownedCollision(NativeVehicleCanopies.owners(blocks)), topology);
+        articulation = topology;
+        entityData.set(JOINT_POSES, topology.network());
         snapshot = blocks;
         hull = geometry;
         propulsion = drive;
@@ -468,7 +498,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     public boolean canRideTurntable() {
-        return canPark() && !autonavigationRunning() && emergencyOwner == null && !NativeVehicleTransfer.escrowed(this);
+        return canPark() && couplersAligned() && !autonavigationRunning() && emergencyOwner == null && !NativeVehicleTransfer.escrowed(this);
     }
 
     public double turntableSupportY() {
@@ -477,7 +507,10 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     /** A settled Taxi vehicle must clear terrain and retain support at its new heading. */
     public AABB turntableBounds(Vec3 position, float yaw) {
-        return hull.supportedPose(this, position, yaw) ? hull.bounds(position, yaw, 0, 0, facing()) : null;
+        boolean supported = articulation.active()
+                ? hull.articulate(this, 0).stopSupported(new NativeVehicleHull.ArticulatedMove.Pose(position, yaw, 0, 0, articulation.current()))
+                : hull.supportedPose(this, position, yaw);
+        return supported ? hull.bounds(position, yaw, 0, 0, facing()) : null;
     }
 
     public String flightBlocker(Player actor){
@@ -498,7 +531,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         boolean parkedPose = mode() == TAXI && !autonavigationRunning() && getPassengers().isEmpty()
                 && (onGround() || level().isClientSide && groundClearance() >= 0 && groundClearance() < .002)
                 && Math.abs(driveSpeed()) < .001 && Mth.degreesDifferenceAbs(getYRot(), Math.round(getYRot() / 90F) * 90F) <= 12;
-        if (parkedPose) mask |= 1 << VehicleStatusLayout.PARK;
+        if (parkedPose && couplersParkable()) mask |= 1 << VehicleStatusLayout.PARK;
         if (!isPilot(actor)) return mask;
         var reading = flightReadout();
         if (mode() != HOVER || groundClearance() >= 0 && groundClearance() <= 3) mask |= 1 << VehicleStatusLayout.TAXI;
@@ -885,7 +918,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             clientPitch = hullPitch();
             previousClientBank = clientBank;
             clientBank = hullBank();
+            articulation.clientTick();
             tickInterpolation();
+            if (articulation.active()) setBoundingBox(makeBoundingBox());
             return;
         }
         if (NativeVehicleTransfer.escrowed(this)) {
@@ -958,6 +993,10 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         entityData.set(STEERING, steering);
         var wheels = hull.taxiWheels(facing());
         float turn = hover ? 2.4F * strafe : wheels.turn(steering, speed);
+        if (articulation.active()) {
+            driveArticulated(hover, runway, forward, riseInput - descentInput, turn);
+            return;
+        }
         Vec3 pivot = !hover && onGround() ? wheels.pivot : Vec3.ZERO;
         float oldYaw = getYRot(), yaw = hull.turn(this, oldYaw, turn, pivot);
         Vec3 pivotShift = NativeVehicleHull.pivotShift(facing(), pivot, oldYaw, yaw);
@@ -1003,6 +1042,70 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         fallDistance = 0;
     }
 
+    private void driveArticulated(boolean hover, boolean runway, int forward, int verticalInput, float turn) {
+        var motion = hull.articulate(this, hover ? .35 : 0);
+        var start = motion.start();
+        var pivot = articulation.pivot();
+        float targetYaw = start.yaw() + turn;
+        var shifted = start.position().add(NativeVehicleHull.pivotShift(facing(), pivot, start.yaw(), targetYaw));
+        var turning = motion.advance(start, shifted, targetYaw, start.pitch(), start.bank());
+        var heading = NativeVehicleHull.rotate(new Vec3(facing().getStepX(), 0, facing().getStepZ()), turning.yaw(), 0, facing());
+        double dx = heading.x * speed, dz = heading.z * speed;
+        double dy = hover ? hoverRise(turning.yaw(), verticalInput) : Math.max(-.5, getDeltaMovement().y - .04);
+        var lowered = moveArticulated(motion, turning, 0, dy, 0);
+        boolean supported = dy < 0 && lowered.position().y > turning.position().y + dy + 1e-5 && motion.stopSupported(lowered);
+        var alongX = moveArticulated(motion, lowered, dx, 0, 0);
+        var settled = moveArticulated(motion, alongX, 0, 0, dz);
+        if (supported && !matches(settled.position(), turning.position().add(dx, settled.position().y - turning.position().y, dz))) {
+            var raised = moveArticulated(motion, turning, 0, .5, 0);
+            double rise = raised.position().y - turning.position().y;
+            if (rise > .001) {
+                var stepX = moveArticulated(motion, raised, dx, 0, 0);
+                var stepZ = moveArticulated(motion, stepX, 0, 0, dz);
+                var stepped = moveArticulated(motion, stepZ, 0, -rise - .04, 0);
+                if (stepped.position().subtract(raised.position()).horizontalDistanceSqr()
+                        > settled.position().subtract(turning.position()).horizontalDistanceSqr() + 1e-6
+                        && motion.stopSupported(stepped)) settled = stepped;
+            }
+        }
+        var moved = settled.position().subtract(turning.position());
+        if (Math.abs(moved.x - dx) > 1e-5 || Math.abs(moved.z - dz) > 1e-5) speed = 0;
+        supported = supported && motion.stopSupported(settled);
+        if (hover && Math.abs(moved.y - dy) > 1e-5) hoverTarget = settled.position().y;
+        setOnGround(supported);
+        applyArticulated(motion, settled);
+        var delta = settled.position().subtract(start.position());
+        setDeltaMovement(delta.x, supported || Math.abs(moved.y - dy) > 1e-5 ? 0 : moved.y, delta.z);
+        if (runway) {
+            if (!supported || speed == 0) setMode(TAXI, NO_FLIGHT);
+            else if (speed >= FlightTuning.RUNWAY_TAKEOFF_SPEED && forward < 0) {
+                setMode(FLIGHT, CRUISE);
+                launchTicks = hull.launchTicks();
+            }
+        }
+        entityData.set(SPEED, (float)speed);
+        fallDistance = 0;
+    }
+
+    private static boolean matches(Vec3 first, Vec3 second) {
+        return first.distanceToSqr(second) < 1e-10;
+    }
+
+    private static NativeVehicleHull.ArticulatedMove.Pose moveArticulated(NativeVehicleHull.ArticulatedMove motion,
+            NativeVehicleHull.ArticulatedMove.Pose from, double x, double y, double z) {
+        return motion.advance(from, from.position().add(x, y, z), from.yaw(), from.pitch(), from.bank());
+    }
+
+    private void applyArticulated(NativeVehicleHull.ArticulatedMove motion, NativeVehicleHull.ArticulatedMove.Pose pose) {
+        motion.commit(pose);
+        setYRot(Mth.wrapDegrees(pose.yaw()));
+        entityData.set(PITCH, pose.pitch());
+        entityData.set(BANK, pose.bank());
+        setPos(pose.position().x, pose.position().y, pose.position().z);
+        setBoundingBox(makeBoundingBox());
+        entityData.set(JOINT_POSES, articulation.network());
+    }
+
     void brakeAutonavigation() {
         speed = 0;
         setDeltaMovement(Vec3.ZERO);
@@ -1019,6 +1122,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         float oldYaw = getYRot();
         Vec3 pivot = new Vec3(rack.getX(), 0, rack.getZ());
         float turn = Mth.clamp(Mth.wrapDegrees(desired - oldYaw), -3, 3);
+        if (articulation.active()) return followArticulated(leg, distance, pivot, oldYaw + turn);
         float yaw = hull.turn(this, oldYaw, turn, pivot);
         double travel = Math.min(distance, .12 * Math.max(.25, Math.cos(Math.toRadians(Mth.wrapDegrees(desired - yaw)))));
         Vec3 offset = NativeVehicleHull.pivotShift(forward, pivot, oldYaw, yaw);
@@ -1043,6 +1147,39 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         return true;
     }
 
+    private boolean followArticulated(Vec3 leg, double distance, Vec3 pivot, float yaw) {
+        var motion = hull.articulate(this, mode() == HOVER ? .35 : 0);
+        var start = motion.start();
+        var point = start.position().add(NativeVehicleHull.pivotShift(facing(), pivot, start.yaw(), yaw));
+        var turned = motion.advance(start, point, yaw, 0, 0);
+        double travel = Math.min(distance, .12);
+        var direction = leg.scale(travel / distance);
+        var end = moveArticulated(motion, turned, direction.x, 0, direction.z);
+        if (Math.abs(Mth.wrapDegrees(yaw - turned.yaw())) > .001
+                || !matches(end.position(), turned.position().add(direction.x, 0, direction.z))
+                || mode() == TAXI && !motion.stopSupported(end)) {
+            brakeAutonavigation();
+            return false;
+        }
+        applyArticulated(motion, end);
+        setDeltaMovement(end.position().subtract(start.position()));
+        entityData.set(STEERING, 0F);
+        speed = travel;
+        entityData.set(SPEED, (float)speed);
+        fallDistance = 0;
+        return true;
+    }
+
+    private double advanceVertical(double amount, double airborne) {
+        if (!articulation.active()) return hull.clip(this, position(), getYRot(), amount, Direction.Axis.Y);
+        var motion = hull.articulate(this, airborne);
+        var start = motion.start();
+        var end = moveArticulated(motion, start, 0, amount, 0);
+        motion.commit(end);
+        entityData.set(JOINT_POSES, articulation.network());
+        return end.position().y - start.position().y;
+    }
+
     enum WaypointMode { READY, MOVING, BLOCKED }
 
     WaypointMode waypointMode(boolean hover, double altitude) {
@@ -1065,7 +1202,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         }
         double move = hover ? hoverRise(getYRot(), 0) : -.24;
         if (hover && Math.abs(move) > Math.abs(altitude - getY())) move = altitude - getY();
-        double clipped = hull.clip(this, position(), getYRot(), move, Direction.Axis.Y);
+        double clipped = advanceVertical(move, hover ? .35 : 0);
         brakeAutonavigation();
         if (Math.abs(clipped) < 1e-8) return WaypointMode.BLOCKED;
         setPos(getX(), getY() + clipped, getZ());
@@ -1129,6 +1266,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             double mass = propulsion.grossMass(this), capacity = propulsion.hoverCapacity();
             notifyPilot(rider, mass > capacity && capacity > 0
                     ? String.format(java.util.Locale.ROOT, "Hover lift supports %d weight units. This craft weighs %.1f.", (int)capacity, mass)
+                    : !sectionLift() ? "Hover requires three lift blocks in each connected Coupler section and a Vehicle Thruster."
                     : "Hover requires three lift blocks and a Vehicle Thruster.");
             return;
         }
@@ -1265,6 +1403,17 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     private boolean flightMove(Vec3 travel, float yaw, float pitch, float bank, boolean enterCruise) {
         boolean highFlight = cruise.active();
+        if (!highFlight && articulation.active()) {
+            var step = hull.articulate(this, .35);
+            var start = step.start();
+            var end = step.advance(start, start.position().add(travel), yaw, pitch, bank);
+            if (!matches(end.position(), start.position().add(travel)) || Math.abs(Mth.wrapDegrees(end.yaw() - yaw)) > .001
+                    || Math.abs(end.pitch() - pitch) > .001 || Math.abs(Mth.wrapDegrees(end.bank() - bank)) > .001) return false;
+            applyArticulated(step, end);
+            setDeltaMovement(travel);
+            if (enterCruise && travel.y > 0 && getY() > FlightEnvelope.WORLD_CEILING) cruise.enter();
+            return true;
+        }
         if (!highFlight) {
             var contact = hull.flightContact(this, yaw, pitch, bank, travel);
             if (contact == NativeVehicleHull.FlightContact.OBSTRUCTION) return false;
@@ -1327,7 +1476,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         double target = cruiseRecovery ? FlightEnvelope.REENTRY_ALTITUDE : resumeHover ? getY() : ceiling;
         if (resumeHover && level && getY() <= target + .01) { finishFlight(HOVER); return; }
         double descent = landing || resumeHover && !level ? -.24 : Mth.clamp(target - getY(), -.24, 0);
-        double accepted = hull.clip(this, position(), getYRot(), descent, Direction.Axis.Y);
+        double accepted = advanceVertical(descent, 0);
         if (accepted != 0) {
             setPos(getX(), getY() + accepted, getZ());
             setDeltaMovement(0, accepted, 0);
@@ -1440,7 +1589,10 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             clientEngineCells = Set.copyOf(engines);
             clientEngineCapacities = Map.copyOf(capacities);
             seats = NativeVehicleSeats.build(states, seatSettings, customCollision);
-            hull = new NativeVehicleHull(states, null, customCollision, NativeVehicleCanopies.collision(appearance.canopies()));
+            var topology = NativeVehicleArticulation.fromLayout(states, tag.getCompound(NativeVehicleArticulation.LAYOUT));
+            hull = new NativeVehicleHull(states, null, customCollision, NativeVehicleCanopies.ownedCollision(appearance.canopies()), topology);
+            articulation = topology;
+            articulation.receive(entityData.get(JOINT_POSES), true);
             var panels = new java.util.ArrayList<NativeVehicleStatus.Panel>();
             for (var cell : appearance.cells()) panels.addAll(NativeVehicleStatus.panels(cell.pos(), cell.state(), cell.appearance()));
             status = List.copyOf(panels);
@@ -1461,7 +1613,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     public record SavedVehicle(NativeTransferSnapshot snapshot, BlockPos pilot, Direction facing, UUID owner,
                                int mode, double speed, double hoverTarget, float pitch, float bank, int flightPhase, int launchTicks,
-                               NativeVehicleCruise.Route route, CompoundTag seatAssignments, int speedHold) {}
+                               NativeVehicleCruise.Route route, CompoundTag seatAssignments, int speedHold,
+                               NativeVehicleArticulation articulation) {}
 
     public static SavedVehicle readSavedVehicle(CompoundTag entityTag, HolderLookup.Provider registries) {
         if (!(entityTag.get(SAVE_KEY) instanceof CompoundTag data) || !VEHICLE_FIELDS.containsAll(data.getAllKeys())
@@ -1499,11 +1652,13 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var pilot = BlockPos.of(data.getLong("Pilot"));
         var facing = Direction.from3DDataValue(face);
         NativeVehicleStructure.validate(blocks, pilot, facing, registries);
+        var articulation = NativeVehicleArticulation.build(blocks);
+        articulation.restore(data.get(NativeVehicleArticulation.POSE));
         var seatRoots = new HashSet<BlockPos>();
         for (var cell : blocks.cells()) if (NativeCarriedSeat.root(cell.state)) seatRoots.add(cell.pos);
         var assignments = NativeVehicleSeats.readAssignments(data, pilot, seatRoots);
         return new SavedVehicle(blocks, pilot, facing, data.hasUUID("Owner") ? data.getUUID("Owner") : null, mode, speed, hoverTarget, pitch, bank, phase, launch, route,
-                assignments, FlightSpeedHold.stored(data.getInt("SpeedHold")));
+                assignments, FlightSpeedHold.stored(data.getInt("SpeedHold")), articulation);
     }
 
     @Override protected void readAdditionalSaveData(CompoundTag tag) {
@@ -1523,6 +1678,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         entityData.set(SEAT_ASSIGNMENTS, new CompoundTag());
         awaitingPilotUntil = Long.MIN_VALUE;
         hull = null;
+        articulation = null;
         propulsion = null;
         resources = null;
         visual = null;
@@ -1530,7 +1686,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         status = List.of();
         try {
             var saved = readSavedVehicle(tag, level().registryAccess());
-            install(saved.snapshot, saved.pilot, saved.facing);
+            install(saved.snapshot, saved.pilot, saved.facing, saved.articulation);
             owner = saved.owner;
             speed = saved.speed;
             hoverTarget = saved.hoverTarget;
@@ -1555,7 +1711,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             // The original payload stays on the entity for repair or a later compatible loader.
             snapshot = null;
             hull = null;
+            articulation = null;
             propulsion = null;
+            if (resources != null) resources.closeOutputs();
             resources = null;
             visualTag = null;
             entityData.set(READY, false);
@@ -1583,6 +1741,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var assignments = entityData.get(SEAT_ASSIGNMENTS);
         if (!assignments.isEmpty()) data.put(NativeVehicleSeats.ASSIGNMENTS, assignments.copy());
         if (speedHoldSetting() != 0) data.putInt("SpeedHold", speedHoldSetting());
+        var joints = articulation.save();
+        if (!joints.isEmpty()) data.put(NativeVehicleArticulation.POSE, joints);
         cruise.write(data);
         tag.put(SAVE_KEY, data);
     }

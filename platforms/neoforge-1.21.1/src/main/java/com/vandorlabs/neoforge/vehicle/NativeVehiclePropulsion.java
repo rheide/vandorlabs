@@ -42,7 +42,8 @@ public final class NativeVehiclePropulsion {
 
     public static Readout preview(NativeTransferSnapshot blocks, ServerLevel level, BlockPos origin) {
         var drive = new NativeVehiclePropulsion(blocks, level.registryAccess());
-        return drive.readout(NativeVehicleResources.fluidMass(blocks, level.registryAccess()), value -> drive.previewSignal(value, level, origin));
+        return drive.readout(NativeVehicleResources.fluidMass(blocks, level.registryAccess()), value -> drive.previewSignal(value, level, origin),
+                NativeVehicleArticulation.build(blocks).sectionLift());
     }
 
     private record Drive(NativeRawCell core, NativeDriveSettings settings, ChannelList channels, int width,
@@ -142,7 +143,7 @@ public final class NativeVehiclePropulsion {
         return liftBlocks >= FlightTuning.MIN_LIFT_BLOCKS && thrusters > 0 && grossMass <= hoverCapacity();
     }
 
-    boolean canHover(NativeGroundVehicle craft) { return canHover(grossMass(craft)); }
+    boolean canHover(NativeGroundVehicle craft) { return craft.sectionLift() && canHover(grossMass(craft)); }
     boolean hasThruster() { return thrusters > 0; }
     boolean hasMaxwell() { return !drives.isEmpty(); }
     double thrusterThrust() { return FlightTuning.THRUSTER_FLIGHT_THRUST * thrusters; }
@@ -290,10 +291,10 @@ public final class NativeVehiclePropulsion {
     }
 
     Readout readout(NativeGroundVehicle craft) {
-        return readout(craft.resources().fluidMass(), drive -> signalAt(drive, craft));
+        return readout(craft.resources().fluidMass(), drive -> signalAt(drive, craft), craft.sectionLift());
     }
 
-    private Readout readout(double fluidMass, java.util.function.ToIntFunction<Drive> signals) {
+    private Readout readout(double fluidMass, java.util.function.ToIntFunction<Drive> signals, boolean sectionLift) {
         int fuel = fuel();
         double mass = dryMass + fluidMass + fuel / 1000D;
         double effective = FlightEnvelope.effectiveMass(mass, liftUnits);
@@ -307,7 +308,7 @@ public final class NativeVehiclePropulsion {
             capacity += drive.tank.capacity();
         }
         return new Readout(mass, effective, drives.size(), fuel, capacity, available,
-                FlightEnvelope.takeoffMass(available), FlightEnvelope.takeoffMass(rated), ceiling(effective, available), canHover(mass));
+                FlightEnvelope.takeoffMass(available), FlightEnvelope.takeoffMass(rated), ceiling(effective, available), sectionLift && canHover(mass));
     }
 
     private int previewSignal(Drive drive, ServerLevel world, BlockPos origin) {
