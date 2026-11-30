@@ -28,6 +28,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
@@ -55,7 +56,7 @@ public final class NativeOptionalVehicleChecks {
     private static ServerLevel world;
     private static FakePlayer player;
     private static NativeGroundVehicle craft;
-    private static int stage, ticks, priorFuel;
+    private static int stage, ticks, priorFuel, parkedFuel;
     private static String status = "";
 
     @SubscribeEvent public static void start(ServerStartedEvent event) {
@@ -126,6 +127,7 @@ public final class NativeOptionalVehicleChecks {
                     need(!busy(ROOT) && world.getBlockState(refused) == state, "untouched unsupported attached block " + id);
                     world.setBlock(refused, Blocks.AIR.defaultBlockState(), Block.UPDATE_KNOWN_SHAPE);
                 }
+                refuseUpgradedPipe();
                 var id = ResourceLocation.parse("immersiveengineering:ethanol");
                 need(BuiltInRegistries.FLUID.containsKey(id), "installed ethanol fuel");
                 var tank = (NativeHexTankEntity) world.getBlockEntity(FUEL);
@@ -174,6 +176,13 @@ public final class NativeOptionalVehicleChecks {
                 var apu = world.getBlockEntity(parked(APU));
                 int amount = NativeApuState.read(apu.saveWithFullMetadata(world.registryAccess()), world.registryAccess()).fuel();
                 need(amount > priorFuel && tank.amount() + amount == FUEL_MB, "parking conserves all fluid");
+                parkedFuel = amount;
+                stage++;
+            } else if (stage == 5) {
+                var tank = (NativeHexTankEntity) world.getBlockEntity(parked(FUEL));
+                var apu = (com.vandorlabs.neoforge.apu.NativeApuEntity) world.getBlockEntity(parked(APU));
+                if (apu.fuelAmount() <= parkedFuel) return;
+                need(tank.amount() + apu.fuelAmount() == FUEL_MB, "native pipe resumes and conserves fluid after parking");
                 System.out.println("[vandorlabs][optional-movement] Pipez fluid route and parked rotation PASS");
                 System.out.println("[vandorlabs][optional-movement] vehicle PASS " + samples.size()
                         + " exact states, secure and unsupported families refused");
@@ -181,6 +190,20 @@ public final class NativeOptionalVehicleChecks {
                 event.getServer().halt(false);
             }
         } catch (Throwable bad) { fail(event.getServer(), bad); }
+    }
+
+    private static void refuseUpgradedPipe() throws Throwable {
+        var tile = world.getBlockEntity(PIPE);
+        var id = ResourceLocation.parse("pipez:basic_upgrade");
+        need(BuiltInRegistries.ITEM.containsKey(id), "installed pipe upgrade");
+        var item = new ItemStack(BuiltInRegistries.ITEM.get(id));
+        var upgrade = MethodHandles.publicLookup().findVirtual(tile.getClass(), "setUpgradeItem",
+                MethodType.methodType(ItemStack.class, Direction.class, ItemStack.class));
+        upgrade.invoke(tile, Direction.WEST, item);
+        NativeVehicleTransfer.assemble(player, ROOT);
+        need(!busy(ROOT) && status.contains("unupgraded"), "upgraded pipe refused");
+        var retained = (ItemStack) upgrade.invoke(tile, Direction.WEST, ItemStack.EMPTY);
+        need(ItemStack.matches(item, retained), "upgrade remains in the native pipe");
     }
 
     private static void placePipe() throws Throwable {

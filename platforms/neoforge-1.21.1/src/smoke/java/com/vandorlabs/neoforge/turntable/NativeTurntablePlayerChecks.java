@@ -241,7 +241,9 @@ public final class NativeTurntablePlayerChecks {
         int[] vertices = {0};
         boolean[] cube = {false};
         boolean[] foreign = {false};
-        String hatchNamespace = Boolean.getBoolean("vandorlabs.engineeringHatch") ? "immersiveengineering" : "industrialrenewal";
+        String hatchNamespace = NativeTurntablePlayerFixture.optional()
+                ? net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
+                        NativeOptionalTransferSamples.playerHatch().original().getBlock()).getNamespace() : "";
         VertexConsumer sink = (VertexConsumer) Proxy.newProxyInstance(VertexConsumer.class.getClassLoader(),
                 new Class<?>[]{VertexConsumer.class}, (proxy, method, args) -> {
                     if (method.getName().equals("putBulkData") && args != null && args.length > 1 && args[1] instanceof BakedQuad quad) {
@@ -258,7 +260,7 @@ public final class NativeTurntablePlayerChecks {
             throw new AssertionError("Expected captured Sign geometry and configured block artwork: " + vertices[0] + "/" + cube[0]);
         }
         if (NativeTurntablePlayerFixture.optional() && !foreign[0]) {
-            throw new AssertionError("Expected captured hatch artwork from " + hatchNamespace + "");
+            throw new AssertionError("Expected captured hatch artwork from " + hatchNamespace);
         }
         if (NativeTurntablePlayerFixture.vanillaGlass()) {
             com.vandorlabs.neoforge.transfer.client.NativeVanillaGlassMaterialProof.verify(buffers ->
