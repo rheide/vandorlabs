@@ -62,6 +62,7 @@ final class SourceDialogGallery {
         Container container = mc.player.openContainer;
         GuiHandler handler = new GuiHandler();
         Set<String> visited = new HashSet<>();
+        List<String> failures = new ArrayList<>();
         List<Block> blocks = new ArrayList<>(com.vandorlabs.blocks.ModBlocks.BLOCKS);
         // Choose the same representative as the native gallery before visiting specialized roles.
         java.util.List<String> preferred=Arrays.asList("programmable_block","programmable_viewscreen","hexagonal_fuel_tank");
@@ -106,11 +107,15 @@ final class SourceDialogGallery {
                     try {
                         capturePages(mc,gui,dir,key,manifest,mouse);
                         visited.add(key);
-                    } catch(Exception failure) { manifest.println("ERROR\t"+key+"\t"+failure); }
+                    } catch(Exception failure) {
+                        failures.add(key + ": " + failure);
+                        manifest.println("ERROR\t"+key+"\t"+failure);
+                    }
                     finally { mc.player.openContainer=container; }
                 }
             }
         } finally { mc.displayGuiScreen(prior);mc.player.openContainer=container; }
+        if(!failures.isEmpty())throw new IllegalStateException("Dialog capture failures: "+failures);
         if(visited.size()<10)throw new IllegalStateException("Incomplete dialog reference capture: "+visited);
     }
     private static void capturePages(Minecraft mc, GuiScreen gui, File dir, String key, PrintWriter manifest, Method mouse)throws Exception {
