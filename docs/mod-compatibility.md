@@ -1,6 +1,6 @@
 # Mod compatibility
 
-[Open the full-width Forge 1.12.2 compatibility chart](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.html). The chart shows vehicle blocks, copy handling, Synthesis Tower chips, transfer and onboard operation. Follow each row’s footnote for supported block families. You can also open [the HTML file](mod-compatibility.html) in a browser offline.
+[Open the full-width Forge 1.12.2 compatibility chart](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.html). The chart shows vehicle blocks, copy handling, Synthesis Tower chips, transfer and onboard operation. Each row names the covered block families. Separate columns identify supported doors and hatches and full-cube-only chip rules. You can also open [the HTML file](mod-compatibility.html) in a browser offline.
 
 **Chest cargo.** Any registered mod item that the onboard chest accepts can travel as cargo, including blocks from mods without a vehicle adapter. The chest carries the item stack and its saved data. The chest itself must support vehicle movement, and the craft must fit the normal snapshot size limit. The same rule applies to all mods.
 
@@ -12,13 +12,13 @@ The [moving machines guide](moving-optional-machines.md) lists supported machine
 
 | Mod | Integration |
 | --- | --- |
-| WorldEdit 6.1.10 | Rotating a selection rotates Vandor doors, propulsion blocks and other oriented blocks. [World-copy compatibility](copy-compatibility.md) |
 | Better Builder's Wands | Wand placement copies the clicked Vandor block's exact settings, including both cells of doors and chairs. [World-copy compatibility](copy-compatibility.md) |
-| JEI | Recipe categories for the Matter Infuser, Synthesis Tower and builder machines; hidden blocks stay out of the browser |
-| Waila / Hwyla / Wawla | A `Texture:` line names the selected finish; doors report their movement. [Appearance compatibility](appearance-compatibility.md#looking-at-tooltips) |
-| JourneyMap | Cruise coordinates and waypoints while flying high; waypoint beacons and labels follow the cockpit camera; teleporting releases the rider |
 | Dynmap | Vandor blocks render on the web map with their selected artwork |
+| JEI | Recipe categories for the Matter Infuser, Synthesis Tower and builder machines; hidden blocks stay out of the browser |
+| JourneyMap | Cruise coordinates and waypoints while flying high; waypoint beacons and labels follow the cockpit camera; teleporting releases the rider |
 | OptiFine HD U G5, with or without shader packs | Supported and tested with Complementary Unbound 5.6.1. [Shader materials](shader-materials.md) |
+| Waila / Hwyla / Wawla | A `Texture:` line names the selected finish; doors report their movement. [Appearance compatibility](appearance-compatibility.md#looking-at-tooltips) |
+| WorldEdit 6.1.10 | Rotating a selection rotates Vandor doors, propulsion blocks and other oriented blocks. [World-copy compatibility](copy-compatibility.md) |
 
 ## Not supported
 
