@@ -61,6 +61,7 @@ public final class OpaqueDoorBatch {
     static String chunkReason(TileEntitySpaceDoor tile) {
         if(tile.getClass()!=TileEntitySpaceDoor.class)return "class";
         if(tile.hasCompanyGlass())return "company-glass";
+        if(tile.diagonalFrame())return "diagonal-frame";
         if(tile.securityMode()>0)return "security";
         if(tile.panelMode()==2)return "panel-mode-2";
         if(tile.hasGlass()&&tile.opaqueGlass())return "opaque-glass";
@@ -88,7 +89,7 @@ public final class OpaqueDoorBatch {
         return null;
     }
     private static boolean geometry(TileEntitySpaceDoor tile,boolean translucentGlass) {
-        if (tile.getWorld()==null || tile.securityMode()>0 || tile.panelMode()==2 || !tile.getWorld().isRemote || tile.hasGlass()&&!translucentGlass
+        if (tile.getWorld()==null || tile.diagonalFrame() || tile.securityMode()>0 || tile.panelMode()==2 || !tile.getWorld().isRemote || tile.hasGlass()&&!translucentGlass
                 || tile.getFaceTexture()>=0
                 || !compatible(Minecraft.getMinecraft().getRenderItem())
                 || !ForgeModContainer.allowEmissiveItems) return false;

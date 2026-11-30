@@ -275,6 +275,12 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
             GlStateManager.translate(x,y,z);
             orientDetailedDoor(facing);
             GlStateManager.translate(0,0,tile.positionOffset());
+            if(part==0 && tile.diagonalFrame()){
+                GlStateManager.scale(size*across,size,1);
+                IrisDoorArtwork.drawDiagonalFrame(tile,right,size>1||paired,light,size*across,size*up);
+                GlStateManager.popMatrix();
+                continue;
+            }
             if (part!=0) {
                 if (sliding && tile.getSlideDirection()!=0)
                     GlStateManager.translate(0,tile.verticalTravel()*progress*size,0);

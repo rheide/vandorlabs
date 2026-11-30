@@ -247,13 +247,13 @@ public class BlockConfigurableSpaceDoor extends BlockSpaceDoor {
         TileEntitySpaceDoor tile=settings(state,world,pos);
         if(tile==null || tile.panelSplit()!=com.vandorlabs.render.DoorPanelSplit.IRIS){
             super.addCollisionBoxToList(state,world,pos,query,boxes,entity,actualState);
-            return;
+            if(tile==null||!tile.diagonalFrame())return;
         }
         IBlockState actual=getActualState(state,world,pos);
         boolean paired=actual.getValue(PAIRED);
         int hand=paired&&actual.getValue(HINGE)==net.minecraft.block.BlockDoor.EnumHingePosition.LEFT?1:0;
         int row=actual.getValue(HALF)==BlockDoor.EnumDoorHalf.UPPER?1:0;
-        for(com.vandorlabs.render.LargeDoorGeometry.Box b:tile.irisCollision(actual.getValue(FACING),paired?2:1,2,hand,row,1,1,tile.irisStep(actual.getValue(OPEN))))
+        for(com.vandorlabs.render.LargeDoorGeometry.Box b:tile.irisCollision(actual.getValue(FACING),paired?2:1,2,hand,row,1,1,tile.diagonalFrame()?0:tile.irisStep(actual.getValue(OPEN))))
             addCollisionBoxToList(pos,query,boxes,new AxisAlignedBB(b.x0,b.y0,b.z0,b.x1,b.y1,b.z1));
     }
     @Override public net.minecraft.util.math.AxisAlignedBB getCollisionBoundingBox(IBlockState state,

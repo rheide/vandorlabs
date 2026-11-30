@@ -35,6 +35,7 @@ final class LargeDoorIrisChecks {
     private static BlockPos anchor,regular;
     private static BufferedImage closed;
     private static double movingDifference;
+    private static BufferedImage squareOpening;
 
     private LargeDoorIrisChecks(){}
 
@@ -96,6 +97,37 @@ final class LargeDoorIrisChecks {
                 require(!w.getCollisionBoxes(null,centreProbe()).isEmpty(),"closed leaves block the centre");
             });
             stage=4;return false;
+        }
+        if(stage==4){
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                EntityPlayerMP pilot=player(mc);WorldServer world=pilot.getServerWorld();
+                com.vandorlabs.tiles.TileEntitySpaceDoor tile=(com.vandorlabs.tiles.TileEntitySpaceDoor)world.getTileEntity(RESTING);
+                tile.configure(2,1,true,0,true,true,false,0,false);
+                ((com.vandorlabs.blocks.BlockVandorDoor)world.getBlockState(RESTING).getBlock()).toggleDoor(world,RESTING,true);
+                pilot.connection.setPlayerLocation(RESTING.getX()+.5,RESTING.getY()+1-pilot.getEyeHeight(),RESTING.getZ()-2.3,0,0);
+            });
+            stage=5;return false;
+        }
+        if(stage==5){
+            look(mc);if(ticks<40)return false;
+            squareOpening=shot(mc,output,"square-frame");
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                WorldServer world=player(mc).getServerWorld();
+                com.vandorlabs.tiles.TileEntitySpaceDoor tile=(com.vandorlabs.tiles.TileEntitySpaceDoor)world.getTileEntity(RESTING);
+                tile.setDiagonalFrame(true);
+                AxisAlignedBB corner=new AxisAlignedBB(.08,.08,-.3,.10,.10,1.3).offset(RESTING);
+                AxisAlignedBB passage=new AxisAlignedBB(.45,.94,-.3,.55,1.06,1.3).offset(RESTING);
+                require(!world.getCollisionBoxes(null,corner).isEmpty()&&world.getCollisionBoxes(null,passage).isEmpty(),
+                        "diagonal frame keeps solid corners and a clear opening");
+            });
+            stage=6;return false;
+        }
+        if(stage==6){
+            look(mc);if(ticks<45)return false;
+            com.vandorlabs.tiles.TileEntitySpaceDoor tile=(com.vandorlabs.tiles.TileEntitySpaceDoor)mc.world.getTileEntity(RESTING);
+            require(tile!=null&&tile.diagonalFrame()&&tile.chunkState==null,"replicated straight frame leaves the square frame bake");
+            BufferedImage diagonal=shot(mc,output,"diagonal-frame");
+            require(difference(squareOpening,diagonal)>.3,"straight frame corners visibly change the open doorway");
         }
         System.out.println("[vandorlabs] large-door-iris PASS closed blocks, blades turn and retract, open blades park outside the opening");
         return true;

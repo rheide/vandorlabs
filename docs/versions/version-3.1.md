@@ -82,7 +82,7 @@ On Forge and NeoForge, the **APU** burns Maxwell Drive fuel into RF. On a vehicl
 
 ## Iris doors
 
-Forge Iris doors have four to eight solid pivoting blades. Inset keeps its circular frame and solid corners. Full opens the corners. The leaves remain visible beyond the frame in both modes. Choose Plain, Windowed or Industrial in **Doors → Iris**. See [Programmable Doors](../space-doors.md).
+Forge Iris doors have four to eight solid pivoting blades. Inset has four straight diagonal corners. Other framed doors can use them too through the Frame tab. Full opens the corners. The leaves remain visible beyond the frame in both modes. Choose Plain, Windowed or Industrial in **Doors → Iris**. See [Programmable Doors](../space-doors.md).
 
 ![Iris doors](../images/gallery/version-3.1/door-iris.png)
 

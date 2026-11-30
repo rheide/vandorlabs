@@ -170,17 +170,19 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
     public java.util.List<com.vandorlabs.render.LargeDoorGeometry.Box> irisCollision(EnumFacing face,int width,int height,int column,int row,int columns,int rows,int step){
         java.util.List<com.vandorlabs.render.LargeDoorGeometry.Box> boxes=new java.util.ArrayList<>();
         int w=width*columns,h=height*rows,d=Math.min(w,h);
-        int[] occupied=com.vandorlabs.render.IrisShutter.rows(fullIris(),irisBlades,step,w,h);
+        boolean frame=diagonalFrame();
+        int[] occupied=frame?null:com.vandorlabs.render.IrisShutter.rows(fullIris(),irisBlades,step,w,h);
         for(int y=0;y<32;y++)for(int x=0;x<32;){
+            int strip=frame?com.vandorlabs.render.IrisShutter.frameRow(y):occupied[y];
             int start=x++;
-            if((occupied[y]&(1<<start))==0)continue;
-            while(x<32&&(occupied[y]&(1<<x))!=0)x++;
-            double x0=com.vandorlabs.render.IrisShutter.coordinate(start,w,fullIris()?w:d)/columns-column;
-            double x1=com.vandorlabs.render.IrisShutter.coordinate(x,w,fullIris()?w:d)/columns-column;
-            double y0=com.vandorlabs.render.IrisShutter.coordinate(y,h,fullIris()?h:d)/rows-row;
-            double y1=com.vandorlabs.render.IrisShutter.coordinate(y+1,h,fullIris()?h:d)/rows-row;
+            if((strip&(1<<start))==0)continue;
+            while(x<32&&(strip&(1<<x))!=0)x++;
+            double x0=(frame?com.vandorlabs.render.IrisShutter.frameCoordinate(start,w,d):com.vandorlabs.render.IrisShutter.coordinate(start,w,fullIris()?w:d))/columns-column;
+            double x1=(frame?com.vandorlabs.render.IrisShutter.frameCoordinate(x,w,d):com.vandorlabs.render.IrisShutter.coordinate(x,w,fullIris()?w:d))/columns-column;
+            double y0=(frame?com.vandorlabs.render.IrisShutter.frameCoordinate(y,h,d):com.vandorlabs.render.IrisShutter.coordinate(y,h,fullIris()?h:d))/rows-row;
+            double y1=(frame?com.vandorlabs.render.IrisShutter.frameCoordinate(y+1,h,d):com.vandorlabs.render.IrisShutter.coordinate(y+1,h,fullIris()?h:d))/rows-row;
             if(width<3){x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(1,x1);y1=Math.min(1,y1);}
-            if(x0<x1&&y0<y1)com.vandorlabs.render.LargeDoorGeometry.irisStrip(boxes,x0,y0,x1,y1,positionOffset(),face.getHorizontalIndex());
+            if(x0<x1&&y0<y1)com.vandorlabs.render.LargeDoorGeometry.irisStrip(boxes,x0,y0,x1,y1,positionOffset()+(frame&&!isSliding()?5.24/16:0),face.getHorizontalIndex());
         }
         return boxes;
     }

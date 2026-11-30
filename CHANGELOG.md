@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Full Iris shutters use the same curved blades as Inset shutters, scaled evenly to cover the corners.
+- Full Iris shutters use the same curved blades as Inset shutters, scaled evenly to cover the corners. Inset has straight chamfers, also available through the Frame tab on other Forge doors.
 
 - In Forge Flight, onboard controls can open, close and reopen Segmented Doors using their channel or adjacent redstone.
 
