@@ -82,7 +82,9 @@ public final class NativeVehiclePlayerChecks {
                 if(screen==null||frames<10||screen.getMenu().blocks()==0)return;
                 var measured=screen.getMenu().flightReadout();
                 NativeVehiclePlayerFixture.require(NativeVehiclePlayerFixture.matchesCells(screen.getMenu().blocks()) && measured!=null
-                        && measured.mass()>0 && measured.drives()==0 && measured.thrust()==0,"server preflight preview");
+                        && measured.mass() > 0 && measured.drives() == 0
+                        && (NativeVehiclePlayerFixture.waypointHover() ? measured.canHover() : measured.thrust() == 0),
+                        "server preflight preview");
                 snap(mc,"controller-flight.png");
                 p.closeContainer();p.getInventory().selected=1;stage=2;frames=0;
             }
@@ -151,6 +153,7 @@ public final class NativeVehiclePlayerChecks {
                         "select redstone departure");
                 waypoint.delayField().setValue("42");
                 waypoint.channelsField().setValue("87");
+                if (NativeVehiclePlayerFixture.waypointHover()) hoverWaypoint(waypoint, 5, true);
                 snap(mc, "waypoint-redstone-editor.png");
                 p.closeContainer();
                 p.getInventory().selected = 1;
@@ -168,6 +171,7 @@ public final class NativeVehiclePlayerChecks {
                 if (!(mc.screen instanceof com.vandorlabs.neoforge.waypoint.NativeWaypointScreen waypoint)) return;
                 waypoint.delayField().setValue("24");
                 waypoint.channelsField().setValue("88");
+                if (NativeVehiclePlayerFixture.waypointHover()) hoverWaypoint(waypoint, 3, false);
                 snap(mc, "waypoint-direct-editor.png");
                 p.closeContainer();
                 p.getInventory().selected = 0;
@@ -181,7 +185,8 @@ public final class NativeVehiclePlayerChecks {
             case 60 -> {
                 if (!craft.hasAutonavigation() || frames < 5) return;
                 if (navigationClick(mc, false)) {
-                    if (NativeVehiclePlayerFixture.waypointControls()) { stage = 64; frames = 0; }
+                    if (NativeVehiclePlayerFixture.waypointHover()) { stage = 74; frames = 0; }
+                    else if (NativeVehiclePlayerFixture.waypointControls()) { stage = 64; frames = 0; }
                     else next();
                 }
             }
@@ -200,6 +205,19 @@ public final class NativeVehiclePlayerChecks {
                     snap(mc, "autonavigation-waypoint.png");
                     next();
                 }
+            }
+            case 74 -> {
+                if (craft.mode() != NativeGroundVehicle.HOVER || craft.getY() < root.getY() + 2 || craft.driveSpeed() <= .05) return;
+                mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                p.setXRot(23);
+                stage = 75;
+                frames = 0;
+            }
+            case 75 -> {
+                if (frames < 5) return;
+                snap(mc, "waypoint-hover-leg.png");
+                stage = 64;
+                frames = 0;
             }
             case 64 -> {
                 if (!lastMessage.equals("Autonavigation check passed") || craft.autonavigationRunning() || craft.driveSpeed() != 0) return;
@@ -322,6 +340,25 @@ public final class NativeVehiclePlayerChecks {
         return true;
     }
     private static void next(){stage++;frames=0;}
+    private static void hoverWaypoint(com.vandorlabs.neoforge.waypoint.NativeWaypointScreen waypoint, int height,
+                                      boolean departHover) {
+        var stop = waypoint.stopModeControl();
+        NativeVehiclePlayerFixture.require(waypoint.mouseClicked(stop.getX() + 4, stop.getY() + 4, 0)
+                && stop.getMessage().getString().endsWith("Hover"), "choose Hover stop");
+        if (departHover) {
+            var departure = waypoint.departureModeControl();
+            NativeVehiclePlayerFixture.require(waypoint.mouseClicked(departure.getX() + 4, departure.getY() + 4, 1)
+                    && departure.getMessage().getString().endsWith("Hover"), "choose Hover departure with previous mode");
+        }
+        var slider = waypoint.heightControl();
+        double x = slider.getX() + 4 + (slider.getWidth() - 8) * height / 16.0;
+        double y = slider.getY() + 5;
+        NativeVehiclePlayerFixture.require(waypoint.mouseClicked(slider.getX() + 4, y, 0)
+                && waypoint.mouseDragged(x, y, 0, x - slider.getX() - 4, 0), "drag the shared Hover height slider");
+        waypoint.mouseReleased(x, y, 0);
+        NativeVehiclePlayerFixture.require(slider.getIntValue() == height, "set the exact author-selected altitude");
+    }
+
     private static void useBlock(Minecraft mc,BlockPos pos){
         var target=Vec3.atCenterOf(pos).add(0,0,-.5);
         aim(mc,target);mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new BlockHitResult(target,Direction.NORTH,pos,false));

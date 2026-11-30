@@ -652,7 +652,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private int availableStatus(Player actor,int selected,boolean mounted,boolean emergency){
         if(selected==VehicleStatusLayout.EMERGENCY)return emergency?selected:-1;
         if (selected == VehicleStatusLayout.AUTOPILOT || selected == VehicleStatusLayout.NEXT)
-            return mounted && hasAutonavigation() && mode() == TAXI ? selected : -1;
+            return mounted && hasAutonavigation() && mode() != FLIGHT ? selected : -1;
         if (SpeedAutopilotPanel.control(selected)) return mounted && canHoldSpeed() ? selected : -1;
         if(selected<0||selected>=VehicleStatusLayout.MODE_COUNT)return -1;
         if(mounted&&selected==VehicleStatusLayout.FLIGHT&&!level().isClientSide)return selected;
@@ -848,7 +848,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         double dz = hull.clip(this, at.add(dx, 0, 0), yaw, proposed.z, Direction.Axis.Z);
         var next = at.add(dx, 0, dz);
         if (Math.abs(dx - proposed.x) > 1e-6 || Math.abs(dz - proposed.z) > 1e-6
-                || hull.clip(this, next, yaw, -.04, Direction.Axis.Y) == -.04 || turn != 0 && yaw == oldYaw) {
+                || mode() == TAXI && hull.clip(this, next, yaw, -.04, Direction.Axis.Y) == -.04 || turn != 0 && yaw == oldYaw) {
             brakeAutonavigation();
             return false;
         }
@@ -861,6 +861,39 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         entityData.set(SPEED, (float)speed);
         fallDistance = 0;
         return true;
+    }
+
+    enum WaypointMode { READY, MOVING, BLOCKED }
+
+    WaypointMode waypointMode(boolean hover, double altitude) {
+        if (flightPhase != NO_FLIGHT) return WaypointMode.BLOCKED;
+        if (!hover && mode() == TAXI) return onGround() ? WaypointMode.READY : WaypointMode.BLOCKED;
+        if (hover) {
+            if (!propulsion.canHover(this) || altitude > hull.ceiling(this, getYRot(), 0, 0)
+                    || altitude < level().getMinBuildHeight() + 1) return WaypointMode.BLOCKED;
+            if (mode() == TAXI) finishFlight(HOVER);
+            hoverTarget = altitude;
+            if (Math.abs(getY() - altitude) < .001) {
+                brakeAutonavigation();
+                setOnGround(hull.groundWithin(this, .002));
+                return WaypointMode.READY;
+            }
+        } else if (hull.groundWithin(this, .002)) {
+            setOnGround(true);
+            finishFlight(TAXI);
+            return WaypointMode.READY;
+        }
+        double move = hover ? hoverRise(getYRot(), 0) : -.24;
+        if (hover && Math.abs(move) > Math.abs(altitude - getY())) move = altitude - getY();
+        double clipped = hull.clip(this, position(), getYRot(), move, Direction.Axis.Y);
+        brakeAutonavigation();
+        if (Math.abs(clipped) < 1e-8) return WaypointMode.BLOCKED;
+        setPos(getX(), getY() + clipped, getZ());
+        setBoundingBox(makeBoundingBox());
+        setDeltaMovement(0, clipped, 0);
+        setOnGround(false);
+        fallDistance = 0;
+        return WaypointMode.MOVING;
     }
 
     private double hoverRise(float yaw, int verticalInput) {
@@ -885,7 +918,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     private void setMode(int mode, int phase) {
-        if (mode != TAXI && autonavigation != null && autonavigation.active()) autonavigation.stop(NativeVehicleAutonavigation.Status.OFF);
+        if (phase != NO_FLIGHT && autonavigation != null && autonavigation.active()) autonavigation.stop(NativeVehicleAutonavigation.Status.OFF);
         flightPhase = phase;
         appliedKeys = 0;
         deferredKeys = -1;
@@ -927,6 +960,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             notifyPilot(rider, "Descend within three blocks of solid ground before selecting Taxi.");
             return;
         }
+        if (autonavigation.active()) autonavigation.stop(NativeVehicleAutonavigation.Status.OFF);
         finishFlight(mode);
     }
 

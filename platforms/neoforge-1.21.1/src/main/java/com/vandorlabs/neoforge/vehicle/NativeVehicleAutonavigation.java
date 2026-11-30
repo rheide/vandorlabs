@@ -20,7 +20,8 @@ final class NativeVehicleAutonavigation {
     enum Status {
         OFF("Autonavigation off"), FOLLOWING("Following route"), WAYPOINT("Waiting at waypoint"),
         NO_ROUTE("No route below the Module Rack"), END("End of route"), AMBIGUOUS("Ambiguous route"),
-        BLOCKED("Route blocked"), COLD("Waiting for route terrain");
+        BLOCKED("Route blocked"), COLD("Waiting for route terrain"),
+        ADJUSTING("Adjusting waypoint altitude"), HOVER_BLOCKED("Waypoint altitude unavailable");
         final String label;
         Status(String label) { this.label = label; }
     }
@@ -33,7 +34,7 @@ final class NativeVehicleAutonavigation {
     private BlockPos previous, target, departed;
     private Direction direction;
     private long arrived = -1;
-    private boolean departurePulsed, previousPower, powerKnown;
+    private boolean departurePulsed, departureRequested, previousPower, powerKnown;
     private Status status = Status.OFF;
 
     NativeVehicleAutonavigation(NativeGroundVehicle craft, Module module) {
@@ -47,7 +48,8 @@ final class NativeVehicleAutonavigation {
     boolean waiting() { return active() && arrived >= 0; }
     static boolean running(int index) {
         return index == Status.FOLLOWING.ordinal() || index == Status.WAYPOINT.ordinal()
-                || index == Status.BLOCKED.ordinal() || index == Status.COLD.ordinal();
+                || index == Status.BLOCKED.ordinal() || index == Status.COLD.ordinal()
+                || index == Status.ADJUSTING.ordinal() || index == Status.HOVER_BLOCKED.ordinal();
     }
     static String label(int status) { return STATUSES[Math.clamp(status, 0, STATUSES.length - 1)].label; }
 
@@ -58,16 +60,12 @@ final class NativeVehicleAutonavigation {
 
     void next() {
         if (!active()) start();
-        if (waiting() || status == Status.FOLLOWING && previous == null) {
-            departed = target;
-            arrived = -1;
-            departurePulsed = false;
-            status = Status.FOLLOWING;
-        }
+        if (active() && waypoint(target) && (arrived >= 0 || previous == null
+                || status == Status.ADJUSTING || status == Status.HOVER_BLOCKED)) departureRequested = true;
     }
 
     private void start() {
-        if (!installed() || craft.mode() != NativeGroundVehicle.TAXI || !craft.onGround() || Math.abs(craft.driveSpeed()) > .005) return;
+        if (!installed() || !canTravel() || Math.abs(craft.driveSpeed()) > .005) return;
         var track = ground(sensor());
         if (track == null || !onRoute(track)) {
             stop(Status.NO_ROUTE);
@@ -80,11 +78,16 @@ final class NativeVehicleAutonavigation {
         status = Status.FOLLOWING;
     }
 
+    private boolean canTravel() {
+        return craft.mode() == NativeGroundVehicle.HOVER
+                || craft.mode() == NativeGroundVehicle.TAXI && craft.onGround();
+    }
+
     void stop(Status reason) {
         previous = target = departed = null;
         direction = null;
         arrived = -1;
-        departurePulsed = false;
+        departurePulsed = departureRequested = false;
         status = reason;
         craft.brakeAutonavigation();
     }
@@ -105,7 +108,7 @@ final class NativeVehicleAutonavigation {
         }
         if (received && !active()) start();
         if (!active()) return false;
-        if (craft.mode() != NativeGroundVehicle.TAXI || !craft.onGround()) {
+        if (!canTravel()) {
             stop(Status.OFF);
             return false;
         }
@@ -124,15 +127,10 @@ final class NativeVehicleAutonavigation {
         if (horizontal(sensor, target) < ARRIVAL) {
             long now = craft.level().getGameTime();
             if (waypoint(target) && !target.equals(departed)) {
-                var tile = craft.level().getBlockEntity(target) instanceof NativeWaypointEntity marker ? marker : null;
-                var settings = tile == null ? NativeWaypointSettings.DEFAULT : tile.settings();
-                if (arrived < 0) arrived = now;
-                if (!powered && !waypointDeparture(tile, settings, now)) {
-                    status = Status.WAYPOINT;
-                    craft.brakeAutonavigation();
-                    return true;
-                }
-                next();
+                if (!departWaypoint(powered, now)) return true;
+                departed = target;
+                arrived = -1;
+                departureRequested = departurePulsed = false;
             }
             if (hasColdNeighbor(target)) {
                 status = Status.COLD;
@@ -153,6 +151,35 @@ final class NativeVehicleAutonavigation {
         var aim = headingTarget(sensor, center);
         status = craft.followAutonavigation(module.rack, center.subtract(sensor), aim.subtract(sensor)) ? Status.FOLLOWING : Status.BLOCKED;
         return true;
+    }
+
+    private boolean departWaypoint(boolean powered, long now) {
+        var tile = craft.level().getBlockEntity(target) instanceof NativeWaypointEntity marker ? marker : null;
+        var settings = tile == null ? NativeWaypointSettings.DEFAULT : tile.settings();
+        if (powered) departureRequested = true;
+        if (!departureRequested) {
+            if (arrived < 0) {
+                if (!stabilize(settings.stop(), settings.height())) return false;
+                arrived = now;
+            }
+            if (!waypointDeparture(tile, settings, now)) {
+                status = Status.WAYPOINT;
+                craft.brakeAutonavigation();
+                return false;
+            }
+            departureRequested = true;
+        }
+        return stabilize(settings.depart(), settings.height());
+    }
+
+    private boolean stabilize(int mode, int height) {
+        double desiredAltitude = target.getY() + 1 + height - module.rack.getY();
+        switch (craft.waypointMode(mode == NativeWaypointSettings.HOVER, desiredAltitude)) {
+            case READY -> { return true; }
+            case MOVING -> status = Status.ADJUSTING;
+            case BLOCKED -> status = Status.HOVER_BLOCKED;
+        }
+        return false;
     }
 
     private boolean waypointDeparture(NativeWaypointEntity tile, NativeWaypointSettings settings, long now) {
@@ -230,6 +257,7 @@ final class NativeVehicleAutonavigation {
         if (!active()) return tag;
         tag.putLong("Target", target.asLong());
         tag.putInt("Direction", direction.get2DDataValue());
+        if (departureRequested) tag.putBoolean("DepartureRequested", true);
         if (previous != null) tag.putLong("Previous", previous.asLong());
         if (departed != null) tag.putLong("Departed", departed.asLong());
         if (arrived >= 0) {
@@ -244,6 +272,7 @@ final class NativeVehicleAutonavigation {
         if (!tag.contains("Target", Tag.TAG_LONG) || !tag.contains("Direction", Tag.TAG_INT)
                 || tag.contains("Previous") && !tag.contains("Previous", Tag.TAG_LONG)
                 || tag.contains("Departed") && !tag.contains("Departed", Tag.TAG_LONG)
+                || tag.contains("DepartureRequested") && !tag.contains("DepartureRequested", Tag.TAG_BYTE)
                 || tag.contains("DeparturePulsed") && !tag.contains("DeparturePulsed", Tag.TAG_BYTE)
                 || tag.contains("Arrived") && (!tag.contains("Arrived", Tag.TAG_LONG) || tag.getLong("Arrived") < 0))
             throw new IllegalArgumentException("Invalid Autonavigation route");
@@ -261,6 +290,7 @@ final class NativeVehicleAutonavigation {
         previous = savedPrevious;
         departed = savedDeparted;
         arrived = tag.contains("Arrived", Tag.TAG_LONG) ? Math.max(0, tag.getLong("Arrived")) : -1;
+        departureRequested = tag.getBoolean("DepartureRequested");
         departurePulsed = arrived >= 0 && tag.getBoolean("DeparturePulsed");
         status = arrived >= 0 ? Status.WAYPOINT : Status.FOLLOWING;
     }

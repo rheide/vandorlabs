@@ -59,13 +59,17 @@ public final class NativeWaypointBindings {
         int delay = buffer.readVarInt();
         var channels = ChannelList.parse(buffer.readUtf(ChannelList.MAX_TEXT_LENGTH));
         if (flags > 3 || channels == null) throw new IllegalArgumentException("Invalid waypoint settings payload");
-        return new NativeWaypointSettings((flags & 1) != 0, (flags & 2) != 0, delay, channels);
+        return new NativeWaypointSettings((flags & 1) != 0, (flags & 2) != 0, delay, channels,
+                buffer.readUnsignedByte(), buffer.readUnsignedByte(), buffer.readUnsignedByte());
     }
 
     private static void write(RegistryFriendlyByteBuf buffer, NativeWaypointSettings value) {
         buffer.writeByte((value.automatic() ? 1 : 0) | (value.direct() ? 2 : 0));
         buffer.writeVarInt(value.delay());
         buffer.writeUtf(value.channels().toString(), ChannelList.MAX_TEXT_LENGTH);
+        buffer.writeByte(value.stop());
+        buffer.writeByte(value.depart());
+        buffer.writeByte(value.height());
     }
 
     public record Edit(int window, NativeWaypointSettings settings) implements CustomPacketPayload {
