@@ -31,12 +31,12 @@ public final class NavigationMapRenderer {
     public static long mapUploads,uiUploads,acknowledgements;
     private static final String[] LABELS={"<",">","^","v","+","-","","SET"};
     private static final class Entry {
-        TileEntity tile;final int slot;boolean vehicleFollow,vehicleMissing;NavigationCanvas canvas;Object shape;DynamicTexture texture,ui;ResourceLocation resource,uiResource;
+        TileEntity tile;final int slot;final boolean glass;float opacity=1;boolean vehicleFollow,vehicleMissing;NavigationCanvas canvas;Object shape;DynamicTexture texture,ui;ResourceLocation resource,uiResource;
         int textureWidth = 1, textureHeight = 1;
         int serial,revision,promptHeight;long requested,received,due;boolean waiting,pending,interactionPending;double loadingStarted;MessageNavigationImage data,queued;final NavigationMotion motion=new NavigationMotion();int targetZoom=4;
         // Logical pixels -> local render coordinates, recalculated only when the surface changes.
         double ox,oy,oz,ux,uy,uz,vx,vy,vz,nx,ny,nz;Object geometry;
-        Entry(TileEntity tile,int slot){this.tile=tile;this.slot=slot;}
+        Entry(TileEntity tile,int slot){this.tile=tile;this.slot=slot;glass=tile instanceof TileEntityProgrammableGlass||tile.getBlockType() instanceof BlockProgrammableDiagonalGlass;}
         void delete(){Minecraft mc=Minecraft.getMinecraft();if(resource!=null)mc.getTextureManager().deleteTexture(resource);if(uiResource!=null)mc.getTextureManager().deleteTexture(uiResource);}
         int bytes(){return (texture==null?0:texture.getTextureData().length*8)+(ui==null?0:ui.getTextureData().length*8)+(data==null||data.pixels==null?0:data.pixels.length*4)+(queued==null||queued.pixels==null?0:queued.pixels.length*4)+640;}
     }
@@ -56,9 +56,15 @@ public final class NavigationMapRenderer {
         return e;
     }
     private static void refresh(Entry e){
-        TileEntity tile=e.tile;int slot=e.slot;Object shape=tile instanceof TileEntityNavigationTable?((TileEntityNavigationTable)tile).navigationPlane():tile instanceof TileEntityAnimatedScreenSelector&&tile.getBlockType().getClass()==BlockAnimatedScreenSelector.class?ScreenChipGroups.group((TileEntityAnimatedScreenSelector)tile):tile.getWorld().getBlockState(tile.getPos());
+        TileEntity tile=e.tile;int slot=e.slot;Object shape=e.glass?glassShape(tile):tile instanceof TileEntityNavigationTable?((TileEntityNavigationTable)tile).navigationPlane():tile instanceof TileEntityAnimatedScreenSelector&&tile.getBlockType().getClass()==BlockAnimatedScreenSelector.class?ScreenChipGroups.group((TileEntityAnimatedScreenSelector)tile):tile.getWorld().getBlockState(tile.getPos());
         if(e.canvas==null||e.shape!=shape){NavigationCanvas canvas=NavigationViewport.canvas(tile,slot);boolean resized=e.canvas==null||e.canvas.width!=canvas.width||e.canvas.height!=canvas.height;e.shape=shape;e.canvas=canvas;e.geometry=null;if(resized){e.requested=0;e.revision=0;e.pending=true;e.due=0;}}
     }
+    private static Integer glassShape(TileEntity tile){
+        if(tile instanceof TileEntityProgrammableGlass)return ((TileEntityProgrammableGlass)tile).isFramed()?1:0;
+        TileEntityAnimatedScreenSelector slope=(TileEntityAnimatedScreenSelector)tile;
+        return 2+(slope.isGlassFramed()?1:0)+(slope.isDiagonalFullWidth()?2:0)+(slope.isDiagonalHalfHeight()?4:0);
+    }
+
     @net.minecraftforge.fml.common.eventhandler.SubscribeEvent public static void tick(net.minecraftforge.fml.common.gameevent.TickEvent.ClientTickEvent event){
         if(event.phase!=net.minecraftforge.fml.common.gameevent.TickEvent.Phase.END)return;checkWorld();Minecraft mc=Minecraft.getMinecraft();visualTicks=CLOCK.sample(System.nanoTime(),mc.isGamePaused());if(world==null||mc.player==null||mc.isGamePaused())return;long now=Minecraft.getSystemTime();
         ticking=true;
@@ -81,7 +87,7 @@ public final class NavigationMapRenderer {
     public static void changed(BlockPos pos,int action){change(IMAGES.get(pos),action);}
     public static void changed(TileEntity raw,int action){TileEntity tile=NavigationService.owner(raw);if(tile==null)return;change(images(tile).get(tile.getPos()),action);}
     private static void change(Entry e,int action){if(e!=null){
-        if(e.vehicleFollow&&e.tile instanceof TileEntityAnimatedScreenSelector&&action>=1&&action<=4)return;
+        if(e.vehicleFollow&&!(e.tile instanceof TileEntityNavigationTable)&&action>=1&&action<=4)return;
         if(e.vehicleFollow&&e.data!=null){net.minecraft.util.math.Vec3d center=NavigationVehicle.center(NavigationVehicle.craft(e.tile.getWorld()));e.motion.snap(center.x,center.z,e.motion.scale(visualTicks));}
         if(NavigationVehicle.carried(e.tile)){if(action>=1&&action<=4)e.vehicleFollow=false;if(action==8&&NavigationVehicle.hasObserver(NavigationVehicle.craft(e.tile.getWorld())))e.vehicleFollow=true;}
         if(e.data!=null&&action>0&&action!=7){double x=e.motion.active?e.motion.targetX:e.data.x,z=e.motion.active?e.motion.targetZ:e.data.z;int zoom=e.motion.active?e.targetZoom:e.data.zoom;NavigationCanvas c=e.canvas;
@@ -100,7 +106,10 @@ public final class NavigationMapRenderer {
     }
     private static void apply(Entry e,MessageNavigationImage packet){
         MessageNavigationImage old=e.data;
-        if(packet.pixels!=null){if(e.textureWidth!=packet.width||e.textureHeight!=packet.height){Minecraft.getMinecraft().getTextureManager().deleteTexture(e.resource);e.texture=new DynamicTexture(packet.width,packet.height);e.textureWidth=packet.width;e.textureHeight=packet.height;e.resource=Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation("navigation_map",e.texture);}System.arraycopy(packet.pixels,0,e.texture.getTextureData(),0,packet.pixels.length);e.texture.updateDynamicTexture();mapUploads++;}
+        if(packet.pixels!=null){if(e.textureWidth!=packet.width||e.textureHeight!=packet.height){Minecraft.getMinecraft().getTextureManager().deleteTexture(e.resource);e.texture=new DynamicTexture(packet.width,packet.height);e.textureWidth=packet.width;e.textureHeight=packet.height;e.resource=Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation("navigation_map",e.texture);}int[] pixels=e.texture.getTextureData();
+            System.arraycopy(packet.pixels,0,pixels,0,packet.pixels.length);
+            if(e.glass)for(int i=0;i<pixels.length;i++)if(pixels[i]==NavigationMap.OUTSIDE)pixels[i]=0;
+            e.texture.updateDynamicTexture();mapUploads++;}
         else if(e.revision!=packet.revision){e.revision=0;e.pending=true;e.due=0;return;}else acknowledgements++;
         e.waiting=false;e.pending=false;e.interactionPending=false;e.received=Minecraft.getSystemTime();e.revision=packet.revision;e.data=packet;e.motion.snap(packet.x,packet.z,e.canvas.scale(packet.zoom));e.targetZoom=packet.zoom;
         if(old==null||old.x!=packet.x||old.z!=packet.z||old.zoom!=packet.zoom||old.hasChip!=packet.hasChip||old.noSignal!=packet.noSignal||old.write!=packet.write||old.unlinked!=packet.unlinked||old.noPower!=packet.noPower)updateUI(e);trim();
@@ -109,7 +118,7 @@ public final class NavigationMapRenderer {
         BufferedImage image=new BufferedImage(384,128,BufferedImage.TYPE_INT_ARGB);Graphics2D g=image.createGraphics();try{
             g.setFont(new Font(Font.MONOSPACED,Font.PLAIN,11));g.setColor(new Color(0xcce7ee));String title=e.data==null?"ACQUIRING TERRAIN":e.data.noPower?"NO POWER":(e.data.noSignal||e.vehicleMissing)?"NO SIGNAL":"X "+e.data.x+" Z "+e.data.z+" N^";if(e.data!=null&&e.data.write)title=NavigationOverlay.zoomLabel(e.data.zoom)+"  "+title;
             g.drawString(title,3,14);
-            for(int i=0;i<8;i++){int x=i*24;g.setColor(new Color(0x304958));g.fillRect(x+1,25,22,22);g.setColor(i==7&&(e.data==null||!e.data.hasChip)||e.vehicleFollow&&e.tile instanceof TileEntityAnimatedScreenSelector&&i<4?new Color(0x71818a):Color.WHITE);if(i==6){g.drawOval(x+7,31,10,10);g.drawLine(x+12,28,x+12,34);g.drawLine(x+12,38,x+12,44);g.drawLine(x+4,36,x+10,36);g.drawLine(x+14,36,x+20,36);}else g.drawString(LABELS[i],x+(24-g.getFontMetrics().stringWidth(LABELS[i]))/2,40);}
+            for(int i=0;i<8;i++){int x=i*24;g.setColor(new Color(0x304958));g.fillRect(x+1,25,22,22);g.setColor(i==7&&(e.data==null||!e.data.hasChip)||e.vehicleFollow&&!(e.tile instanceof TileEntityNavigationTable)&&i<4?new Color(0x71818a):Color.WHITE);if(i==6){g.drawOval(x+7,31,10,10);g.drawLine(x+12,28,x+12,34);g.drawLine(x+12,38,x+12,44);g.drawLine(x+4,36,x+10,36);g.drawLine(x+14,36,x+20,36);}else g.drawString(LABELS[i],x+(24-g.getFontMetrics().stringWidth(LABELS[i]))/2,40);}
             int font=Math.min(14,Math.max(10,(e.canvas.mapBottom-e.canvas.mapTop-4)/3-4));int lineHeight=font+4;String[] prompt=e.data!=null&&e.data.noPower?com.vandorlabs.navigation.ObserverPower.noPowerHaiku():e.vehicleMissing?new String[]{"No scans reach this ship","Fit a Dish or Array here","Then the maps will wake"}:e.data!=null&&e.data.unlinked?new String[]{"Seek a Survey Dish","Or a Sentinel Array","Set redstone channels"}:new String[]{"NO SIGNAL"};g.setFont(new Font(Font.MONOSPACED,Font.PLAIN,font));int available=Math.min(384,e.canvas.width-8);while(font>6){int widest=0;for(String line:prompt)widest=Math.max(widest,g.getFontMetrics().stringWidth(line));if(widest<=available)break;g.setFont(new Font(Font.MONOSPACED,Font.PLAIN,--font));}lineHeight=font+4;e.promptHeight=lineHeight*prompt.length;g.setColor(new Color(0xcce7ee));for(int i=0;i<prompt.length;i++)g.drawString(prompt[i],(384-g.getFontMetrics().stringWidth(prompt[i]))/2,64+font+i*lineHeight);
         }finally{g.dispose();}
         if(e.ui==null){e.ui=new DynamicTexture(384,128);e.uiResource=Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation("navigation_controls",e.ui);}image.getRGB(0,0,384,128,e.ui.getTextureData(),0,384);e.ui.updateDynamicTexture();uiUploads++;
@@ -130,19 +139,34 @@ public final class NavigationMapRenderer {
             e.ox=q.topRight.x+16*(cols-1);e.oy=q.topRight.y+16*(rows-1);e.oz=q.topRight.z;e.ux=-16.0/NavigationCanvas.PIXELS_PER_BLOCK;e.uy=0;e.uz=0;e.vx=0;e.vy=(q.bottomRight.y-q.topRight.y-16*(rows-1))/e.canvas.height;e.vz=(q.bottomRight.z-q.topRight.z)/e.canvas.height;e.nx=0;e.ny=q.ny;e.nz=q.nz;draw(e);
         }finally{GlStateManager.popMatrix();}
     }
+    static void glass(TileEntity tile,ScreenSurface.Quad q,float opacity){
+        GlStateManager.setActiveTexture(OpenGlHelper.defaultTexUnit);
+        GlStateManager.enableTexture2D();
+        Entry e=entry(tile,0);
+        e.ox=q.topRight.x;e.oy=q.topRight.y;e.oz=q.topRight.z;
+        e.ux=(q.topLeft.x-q.topRight.x)/e.canvas.width;e.uy=0;e.uz=0;
+        e.vx=0;e.vy=(q.bottomRight.y-q.topRight.y)/e.canvas.height;e.vz=(q.bottomRight.z-q.topRight.z)/e.canvas.height;
+        e.nx=0;e.ny=q.ny;e.nz=q.nz;e.opacity=opacity;
+        draw(e);
+    }
     private static void draw(Entry e){
         NavigationCanvas c=e.canvas;Minecraft mc=Minecraft.getMinecraft();
         try(TurntableRenderState saved=new TurntableRenderState()){
             GlStateManager.disableLighting();GlStateManager.disableCull();GlStateManager.color(1,1,1,1);GlStateManager.enableAlpha();GlStateManager.alphaFunc(GL11.GL_GREATER,.01F);GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,GlStateManager.SourceFactor.ONE,GlStateManager.DestFactor.ZERO);GL11.glEnable(GL11.GL_POLYGON_OFFSET_FILL);GL11.glPolygonOffset(-1,-4);OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,240,240);
             BufferBuilder b=Tessellator.getInstance().getBuffer();b.setTranslation(0,0,0);
             boolean loading=e.interactionPending||e.pending||e.queued!=null||e.data==null;double viewX=e.data==null?0:e.motion.x(visualTicks),viewZ=e.data==null?0:e.motion.z(visualTicks),scale=e.data==null?c.scale(4):e.motion.scale(visualTicks);if(e.vehicleFollow){net.minecraft.util.math.Vec3d center=NavigationVehicle.center(NavigationVehicle.craft(e.tile.getWorld()));double partial=mc.getRenderPartialTicks();com.vandorlabs.vehicle.EntityGroundVehicle craft=NavigationVehicle.craft(e.tile.getWorld());viewX=center.x+(craft.lastTickPosX-craft.posX)*(1-partial);viewZ=center.z+(craft.lastTickPosZ-craft.posZ)*(1-partial);if(e.data!=null&&(Math.abs(viewX-e.data.x)>scale*.1||Math.abs(viewZ-e.data.z)>scale*.1))loading=true;}
-            GlStateManager.depthMask(false);beginSolid(b);rect(b,e,0,loading?0:c.mapTop,c.width,loading?c.height:c.mapBottom,loading?NavigationMotion.pulse(visualTicks-e.loadingStarted+20):NavigationMap.OUTSIDE);Tessellator.getInstance().draw();GlStateManager.depthMask(true);GlStateManager.enableTexture2D();
-            mc.getTextureManager().bindTexture(e.resource);b.begin(GL11.GL_QUADS,DefaultVertexFormats.POSITION_TEX);
+            GlStateManager.depthMask(false);
+            if(e.opacity==1){
+                beginSolid(b,e);rect(b,e,0,loading?0:c.mapTop,c.width,loading?c.height:c.mapBottom,loading?NavigationMotion.pulse(visualTicks-e.loadingStarted+20):NavigationMap.OUTSIDE);
+                Tessellator.getInstance().draw();GlStateManager.depthMask(true);
+            }
+            GlStateManager.enableTexture2D();
+            mc.getTextureManager().bindTexture(e.resource);b.begin(GL11.GL_QUADS,e.glass?BlockSurfaceFormat.get():DefaultVertexFormats.POSITION_TEX);
             if(e.data!=null){double ratio=c.scale(e.data.zoom)/scale,w=e.data.canvasWidth*ratio,h=Math.max(1,e.data.canvasHeight-(c.height-(c.mapBottom-c.mapTop)))*ratio,left=c.width/2.0+(e.data.x-viewX)/scale-w/2,top=(c.mapTop+c.mapBottom)/2.0+(e.data.z-viewZ)/scale-h/2;double x=Math.max(0,left),y=Math.max(c.mapTop,top),X=Math.min(c.width,left+w),Y=Math.min(c.mapBottom,top+h);if(X>x&&Y>y)quad(b,e,x,y,X,Y,(x-left)/w,(y-top)/h,(X-left)/w,(Y-top)/h);}
             Tessellator.getInstance().draw();
-            GlStateManager.depthMask(false);GL11.glPolygonOffset(-2,-8);mc.getTextureManager().bindTexture(e.uiResource);b.begin(GL11.GL_QUADS,DefaultVertexFormats.POSITION_TEX);double header=Math.min(c.width-20,384);uiQuad(b,e,0,0,header,20,0,0,header/384,20.0/128);
-            for(int i=0;i<c.count;i++){int x=c.buttonX(i),y=c.buttonY(i);uiQuad(b,e,x,y,x+24,y+24,i*24.0/384,24.0/128,(i+1)*24.0/384,48.0/128);}if(e.data!=null&&(e.data.noSignal||e.data.noPower||e.vehicleMissing)){double width=Math.min(c.width-8,384),left=(c.width-width)/2,top=(c.mapTop+c.mapBottom-e.promptHeight)/2.0,u=(384-width)/2/384;uiQuad(b,e,left,top,left+width,top+e.promptHeight,u,64.0/128,u+width/384,(64.0+e.promptHeight)/128);}Tessellator.getInstance().draw();GL11.glPolygonOffset(-1,-4);GlStateManager.depthMask(true);
-            beginSolid(b);MessageNavigationImage p=e.data;
+            GlStateManager.depthMask(false);GL11.glPolygonOffset(-2,-8);mc.getTextureManager().bindTexture(e.uiResource);b.begin(GL11.GL_QUADS,e.glass?BlockSurfaceFormat.get():DefaultVertexFormats.POSITION_TEX);double header=Math.min(c.width-20,384);uiQuad(b,e,0,0,header,20,0,0,header/384,20.0/128);
+            for(int i=0;i<c.count;i++){int x=c.buttonX(i),y=c.buttonY(i);uiQuad(b,e,x,y,x+24,y+24,i*24.0/384,24.0/128,(i+1)*24.0/384,48.0/128);}if(e.data!=null&&(e.data.noSignal||e.data.noPower||e.vehicleMissing)){double width=Math.min(c.width-8,384),left=(c.width-width)/2,top=(c.mapTop+c.mapBottom-e.promptHeight)/2.0,u=(384-width)/2/384;uiQuad(b,e,left,top,left+width,top+e.promptHeight,u,64.0/128,u+width/384,(64.0+e.promptHeight)/128);}Tessellator.getInstance().draw();GL11.glPolygonOffset(-1,-4);GlStateManager.depthMask(e.opacity==1);
+            beginSolid(b,e);MessageNavigationImage p=e.data;
             if(p!=null&&!p.noSignal&&!e.vehicleMissing){double cx=c.width/2.0,cy=(c.mapTop+c.mapBottom)/2.0;
                 if(p.hasChip||e.vehicleFollow){rect(b,e,0,cy-.6,cx-5,cy+.6,0xe8ffffff);rect(b,e,cx+5,cy-.6,c.width,cy+.6,0xe8ffffff);rect(b,e,cx-.6,c.mapTop,cx+.6,cy-5,0xe8ffffff);rect(b,e,cx-.6,cy+5,cx+.6,c.mapBottom,0xe8ffffff);ring(b,e,cx,cy,5,0xe8ffffff);}
                 if(p.write){
@@ -166,7 +190,11 @@ public final class NavigationMapRenderer {
     private static void quad(BufferBuilder b,Entry e,double x,double y,double X,double Y,double u,double v,double U,double V){tex(b,e,x,y,u,v);tex(b,e,x,Y,u,V);tex(b,e,X,Y,U,V);tex(b,e,X,y,U,v);}
     private static void uiQuad(BufferBuilder b,Entry e,double x,double y,double X,double Y,double u,double v,double U,double V){tex(b,e,x,y,u,v,.008);tex(b,e,x,Y,u,V,.008);tex(b,e,X,Y,U,V,.008);tex(b,e,X,y,U,v,.008);}
     private static void tex(BufferBuilder b,Entry e,double x,double y,double u,double v){tex(b,e,x,y,u,v,.004);}
-    private static void tex(BufferBuilder b,Entry e,double x,double y,double u,double v,double layer){b.pos(e.ox+e.ux*x+e.vx*y+e.nx*layer,e.oy+e.uy*x+e.vy*y+e.ny*layer,e.oz+e.uz*x+e.vz*y+e.nz*layer).tex(u,v).endVertex();}
+    private static void tex(BufferBuilder b,Entry e,double x,double y,double u,double v,double layer){b.pos(e.ox+e.ux*x+e.vx*y+e.nx*layer,e.oy+e.uy*x+e.vy*y+e.ny*layer,e.oz+e.uz*x+e.vz*y+e.nz*layer);
+        if(e.glass)b.color(1F,1F,1F,e.opacity);
+        b.tex(u,v);
+        if(e.glass)b.lightmap(240,240).normal((float)e.nx,(float)e.ny,(float)e.nz);
+        b.endVertex();}
     private static void circleSegment(BufferBuilder b,Entry e,double x,double y,double endX,double endY,int color){
         double dx=endX-x,dy=endY-y,half=.85/Math.hypot(dx,dy),nx=dy*half,ny=-dx*half;
         point(b,e,x+nx,y+ny,color);point(b,e,x-nx,y-ny,color);
@@ -176,11 +204,17 @@ public final class NavigationMapRenderer {
      * Solid colours use the white texture instead of disabling texturing: shader packs draw block entities
      * with a program that samples texture unit 0, so untextured quads (radar sweep, loading pulse) vanished.
      */
-    private static void beginSolid(BufferBuilder b){
+    private static void beginSolid(BufferBuilder b,Entry e){
         Minecraft.getMinecraft().getTextureManager().bindTexture(RenderIdentifierCache.white());
-        b.begin(GL11.GL_QUADS,DefaultVertexFormats.POSITION_TEX_COLOR);
+        b.begin(GL11.GL_QUADS,e.glass?BlockSurfaceFormat.get():DefaultVertexFormats.POSITION_TEX_COLOR);
     }
-    private static void point(BufferBuilder b,Entry e,double x,double y,int argb){b.pos(e.ox+e.ux*x+e.vx*y+e.nx*.0045,e.oy+e.uy*x+e.vy*y+e.ny*.0045,e.oz+e.uz*x+e.vz*y+e.nz*.0045).tex(.5,.5).color(argb>>16&255,argb>>8&255,argb&255,argb>>>24).endVertex();}
+    private static void point(BufferBuilder b,Entry e,double x,double y,int argb){
+        b.pos(e.ox+e.ux*x+e.vx*y+e.nx*.0045,e.oy+e.uy*x+e.vy*y+e.ny*.0045,e.oz+e.uz*x+e.vz*y+e.nz*.0045);
+        if(e.glass)b.color(argb>>16&255,argb>>8&255,argb&255,Math.round((argb>>>24)*e.opacity)).tex(.5,.5)
+                .lightmap(240,240).normal((float)e.nx,(float)e.ny,(float)e.nz);
+        else b.tex(.5,.5).color(argb>>16&255,argb>>8&255,argb&255,argb>>>24);
+        b.endVertex();
+    }
     private static void rect(BufferBuilder b,Entry e,double x,double y,double X,double Y,int argb){point(b,e,x,y,argb);point(b,e,x,Y,argb);point(b,e,X,Y,argb);point(b,e,X,y,argb);}
     private static void ring(BufferBuilder b,Entry e,double x,double y,double r,int color){rect(b,e,x-r,y-r,x+r,y-r+1,color);rect(b,e,x-r,y+r-1,x+r,y+r,color);rect(b,e,x-r,y-r,x-r+1,y+r,color);rect(b,e,x+r-1,y-r,x+r,y+r,color);}
 }

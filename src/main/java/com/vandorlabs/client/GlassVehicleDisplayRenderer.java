@@ -10,6 +10,8 @@ import com.vandorlabs.tiles.TileEntityProgrammableGlass;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.util.EnumFacing;
+import net.minecraft.tileentity.TileEntity;
+import com.vandorlabs.navigation.NavigationMap;
 
 /**
  * Vehicle Status panels on Programmable Glass and straight Programmable Diagonal Glass. The panel
@@ -29,7 +31,6 @@ final class GlassVehicleDisplayRenderer {
     static void flat(TileEntityProgrammableGlass tile,IBlockState state,double x,double y,double z){
         if(!tile.showsVehicleDisplay()||!pass(tile.getWorld(),tile.getTint())||!(state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableGlass)
                 ||state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableCornerGlass)return;
-        VehicleInstrument instrument=VehicleInstrument.forChoice(tile.getVehicleDisplay());
         double[][] faces=GlassVehicleDisplay.flatFaces(tile.isFramed());
         ScreenSurface.Quad quad=quad(faces[0]);
         GlStateManager.pushMatrix();
@@ -38,14 +39,13 @@ final class GlassVehicleDisplayRenderer {
             if(state.getValue(BlockGlassWall.ROTATED)){GlStateManager.translate(.5,0,.5);GlStateManager.rotate(-90,0,1,0);GlStateManager.translate(-.5,0,-.5);}
             GlStateManager.translate(0,0,com.vandorlabs.blocks.PanelDepth.offset(state.getValue(BlockGlassWall.DEPTH))/16D);
             GlStateManager.scale(1F/16,1F/16,1F/16);
-            both(tile.getWorld(),tile.getPos(),quad,quad,instrument,tile.getTint());
+            both(tile,quad,quad,tile.getVehicleDisplay(),tile.getTint());
         }finally{GlStateManager.popMatrix();}
     }
 
 
     static void diagonal(TileEntityAnimatedScreenSelector tile,IBlockState state,double x,double y,double z){
         if(!tile.showsGlassVehicleDisplay()||!pass(tile.getWorld(),tile.getGlassTint())||!com.vandorlabs.blocks.GlassVehicleDisplayHit.diagonalSupported(tile,state))return;
-        VehicleInstrument instrument=VehicleInstrument.forChoice(tile.getGlassVehicleDisplay());
         double[][] faces=com.vandorlabs.blocks.GlassVehicleDisplayHit.diagonalFaces(tile,state);
         ScreenSurface.Quad front=quad(faces[0]),back=quad(faces[1]);
         EnumFacing facing=state.getValue(BlockProgrammableWall.FACING);
@@ -53,21 +53,26 @@ final class GlassVehicleDisplayRenderer {
         try(TurntableRenderState saved=new TurntableRenderState()){
             GlStateManager.translate(x+.5,y+.5,z+.5);GlStateManager.rotate(180F-facing.getHorizontalAngle(),0,1,0);GlStateManager.translate(-.5,-.5,-.5);
             GlStateManager.scale(1F/16,1F/16,1F/16);
-            both(tile.getWorld(),tile.getPos(),front,back,instrument,tile.getGlassTint());
+            both(tile,front,back,tile.getGlassVehicleDisplay(),tile.getGlassTint());
         }finally{GlStateManager.popMatrix();}
     }
 
-    private static void both(net.minecraft.world.World world,net.minecraft.util.math.BlockPos pos,ScreenSurface.Quad front,ScreenSurface.Quad back,VehicleInstrument instrument,int tint){
+    private static void both(TileEntity tile,ScreenSurface.Quad front,ScreenSurface.Quad back,int choice,int tint){
         float block=net.minecraft.client.renderer.OpenGlHelper.lastBrightnessX,sky=net.minecraft.client.renderer.OpenGlHelper.lastBrightnessY;
         GlStateManager.disableLighting();GlStateManager.disableCull();GlStateManager.color(1,1,1,1);
         GlStateManager.enableDepth();
         float alpha=com.vandorlabs.render.GlassRenderPolicy.opacity(0,tint);
         GlStateManager.depthMask(alpha==1);
-        if(alpha==1||visibleFace(front))RedstoneScreenRenderer.drawVehicle(world,pos,front,GlassVehicleDisplay.HEIGHT,instrument,alpha);
+        if(alpha==1||visibleFace(front))drawFace(tile,front,choice,alpha);
         GlStateManager.translate(8,0,8);GlStateManager.rotate(180,0,1,0);GlStateManager.translate(-8,0,-8);
-        if(alpha==1||visibleFace(back))RedstoneScreenRenderer.drawVehicle(world,pos,back,GlassVehicleDisplay.HEIGHT,instrument,alpha);
+        if(alpha==1||visibleFace(back))drawFace(tile,back,choice,alpha);
         net.minecraft.client.renderer.OpenGlHelper.setLightmapTextureCoords(net.minecraft.client.renderer.OpenGlHelper.lightmapTexUnit,block,sky);
         GlStateManager.color(1,1,1,1);
+    }
+
+    private static void drawFace(TileEntity tile,ScreenSurface.Quad face,int choice,float alpha){
+        if(choice==NavigationMap.SURFACE)NavigationMapRenderer.glass(tile,face,alpha);
+        else RedstoneScreenRenderer.drawVehicle(tile.getWorld(),tile.getPos(),face,GlassVehicleDisplay.HEIGHT,VehicleInstrument.forChoice(choice),alpha);
     }
 
     private static final java.nio.FloatBuffer MODEL=org.lwjgl.BufferUtils.createFloatBuffer(16);
