@@ -56,6 +56,7 @@ final class VehicleFlightClientChecks {
     private static java.util.concurrent.Future<?> runwayStep;
     private static java.util.concurrent.Future<VehicleNetworkLab.FlightTap> flightTapSetup;
     private static VehicleNetworkLab.FlightTap flightTap;
+    private static java.util.concurrent.Future<Float> releaseBank, settledBank;
 
     static boolean keyboardOnly() { return "1".equals(System.getenv("VANDOR_LABS_TEST_FLIGHT_KEYBOARD_ONLY")); }
     private static PoweredLanding poweredLanding;
@@ -292,13 +293,20 @@ final class VehicleFlightClientChecks {
             return false;
         }
         if (stage == 27) {
-            if (frame == 9) previousBank = craft.flightBank();
-            if (frame < 18) return false;
-            need(Math.abs(previousBank) >= 22 && Math.abs(MathHelper.wrapDegrees(craft.flightBank() - previousBank)) < .02,
-                    "released D holds the selected bank; measured " + previousBank + " then " + craft.flightBank());
+            if (frame >= 9 && releaseBank == null)
+                releaseBank = mc.getIntegratedServer().callFromMainThread(() -> server(mc).flightBank());
+            if (frame >= 18 && settledBank == null)
+                settledBank = mc.getIntegratedServer().callFromMainThread(() -> server(mc).flightBank());
+            if (settledBank == null || !settledBank.isDone() || !releaseBank.isDone()) {
+                need(frame < 120, "timed out sampling authoritative bank after D release");
+                return false;
+            }
+            float bank = releaseBank.get(), settled = settledBank.get();
+            need(Math.abs(bank) >= 22 && bank == settled,
+                    "released D holds the authoritative bank; measured " + bank + " then " + settled);
             System.out.printf(java.util.Locale.ROOT,
                     "[vandorlabs][reprolab] flight-keyboard-live PASS one D sample, eight ticks before neutral, %.2f deg; held D and release %.2f deg%n",
-                    heldBank, previousBank);
+                    heldBank, bank);
             return true;
         }
         if(stage==5&&frame>=9){
