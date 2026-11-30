@@ -83,8 +83,12 @@ public class GuiSpaceDoor extends GuiMaterialPicker {
         if (settingsPage == 1) {
             if (framePane == null) {
                 framePane = new FrameAppearancePane(this,tile,()->{framed=!framed;sendUpdate();},()->framed)
-                        .corners(()->!irisMotion(), ()->diagonalFrame, ()->{
-                            diagonalFrame=!diagonalFrame;
+                        .corners(()->irisMotion()?motion==SpaceDoorMotion.IRIS:diagonalFrame, ()->{
+                            framed=true;
+                            if(irisMotion()){
+                                motion=motion==SpaceDoorMotion.IRIS?SpaceDoorMotion.IRIS_FULL:SpaceDoorMotion.IRIS;
+                                motionButton.displayString=motion.label;
+                            }else diagonalFrame=!diagonalFrame;
                             sendUpdate(true);
                         });
             }

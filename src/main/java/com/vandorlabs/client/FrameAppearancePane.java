@@ -13,11 +13,10 @@ import java.util.function.BooleanSupplier;
 public final class FrameAppearancePane {
     private final GuiContainer host;private final TileEntity owner;private final FrameAppearance appearance;private final Runnable bareToggle;private final BooleanSupplier framed;
     private java.util.function.IntConsumer splitRedstone;
-    private BooleanSupplier showCorners, diagonalCorners;
+    private BooleanSupplier diagonalCorners;
     private Runnable cornersToggle;
 
-    FrameAppearancePane corners(BooleanSupplier show, BooleanSupplier diagonal, Runnable toggle) {
-        showCorners = show;
+    FrameAppearancePane corners(BooleanSupplier diagonal, Runnable toggle) {
         diagonalCorners = diagonal;
         cornersToggle = toggle;
         return this;
@@ -50,10 +49,9 @@ public final class FrameAppearancePane {
             buttons.add(new GuiButton(3008,controls,controlY,154,20,(display()?appearance.hasFront():framed.getAsBoolean())?"Framed":"Bare"));
             controlY += 24;
         }
-        if (showCorners != null && showCorners.getAsBoolean()) {
+        if (diagonalCorners != null) {
             GuiButton corners = new GuiButton(3009, controls, controlY, 154, 20,
                     diagonalCorners.getAsBoolean() ? "Corners: Diagonal" : "Corners: Square");
-            corners.enabled = framed.getAsBoolean();
             buttons.add(corners);
         }
 
