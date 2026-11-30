@@ -70,6 +70,12 @@ public final class FrameAppearancePane {
 
     }
     public void initGlassFace(int face,int relativeContentTop,List<GuiButton> hostButtons){standalone=true;page=face==2?4:face;init(relativeContentTop,hostButtons);}
+    public void initWallFace(int face,int x,int y,int width,int rows,List<GuiButton> hostButtons){
+        displayPage=false;standalone=true;page=face==2?4:face;buttons=hostButtons;
+        HousingTextureList next=face==0?HousingTextureList.forFrames(x,y,width,appearance.front,rows)
+                :HousingTextureList.forFrameSurfaces(x,y,width,face==1?appearance.interior:appearance.exterior,rows);
+        textures=next.visibleRows(rows).keepView(textures);
+    }
     public boolean splitDisplay(){return appearance.split;}
     FrameAppearancePane splitRedstone(java.util.function.IntConsumer action){splitRedstone=action;return this;}
     public void initDisplay(List<GuiButton> hostButtons){

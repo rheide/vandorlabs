@@ -9,11 +9,20 @@ import com.vandorlabs.network.MessageProgrammableSlabSides;
 import com.vandorlabs.network.MessageProgrammableDiagonalWidth;
 import com.vandorlabs.network.PacketHandler;
 import com.vandorlabs.blocks.BlockProgrammableWall;
-import com.vandorlabs.blocks.BlockProgrammableBlock;
 import com.vandorlabs.blocks.BlockProgrammableSlab;
 import com.vandorlabs.tiles.ScreenHousingTextures;
+import com.vandorlabs.persistence.FrameSettings;
+import com.vandorlabs.persistence.PanelGlassSettings;
+import com.vandorlabs.persistence.WallSettings;
+import com.vandorlabs.ui.DiagonalGlassDialog;
+import com.vandorlabs.ui.DiagonalWallDialog;
+import com.vandorlabs.ui.DialogControl;
+import com.vandorlabs.ui.PlainWallDialog;
+import com.vandorlabs.ui.PortholeDialog;
+import com.vandorlabs.ui.ProgrammableBlockDialog;
 import com.vandorlabs.ui.SlabStairDialog;
 import com.vandorlabs.ui.WallAppearanceDialog;
+import com.vandorlabs.ui.WallVariantDialog;
 import com.vandorlabs.tiles.TileEntityAnimatedScreenSelector;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.renderer.GlStateManager;
@@ -23,6 +32,8 @@ import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.player.InventoryPlayer;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Scrollable finish picker shared by programmable walls and the full block. */
 public class GuiProgrammableWall extends GuiMaterialPicker {
@@ -34,13 +45,11 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
     private static final String[] SHADES = {"Clear", "Cyan", "Dark Grey"};
     private final TileEntityAnimatedScreenSelector tile;
     private final boolean porthole;
-    private final boolean fullBlock;
     private final boolean slab;
     private final boolean diagonal;
     private final boolean diagonalGlass;
     private int selected;
     private int faceTarget = -1;
-    private static final String[] FACE_NAMES = {"Down", "Up", "Front", "Back", "Left", "Right"};
     private boolean supportsFaces() {
         net.minecraft.block.Block block = tile.getBlockType();
         return block == com.vandorlabs.blocks.ModBlocks.PROGRAMMABLE_STORAGE
@@ -61,7 +70,6 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
     private int shape;
     private boolean join;
     private int textureLayout;
-    private boolean fullWidth;
     private int listX;
     private int listY;
 
@@ -80,15 +88,11 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
                 instanceof BlockProgrammableWall
                 && ((BlockProgrammableWall) tile.getWorld().getBlockState(tile.getPos())
                 .getBlock()).isDiagonalShape();
-        fullBlock = tile.getWorld().getBlockState(tile.getPos()).getBlock()
-                instanceof BlockProgrammableBlock
-                || slab;
         selected = diagonalGlass?tile.getGlassShade():tile.getHousingTexture();
         shade = tile.getGlassShade();
         shape = tile.getPortholeShape();
         join = tile.isJoinPortholes();
         textureLayout = tile.getMainTextureLayout();
-        fullWidth = tile.isDiagonalFullWidth();
         xSize = 340;
         ySize = porthole ? 272 : slab || diagonal ? 216 : 190;
     }
@@ -101,128 +105,130 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
         xSize=layout.width;ySize=layout.height;
         super.initGui();
         if(cubeDialog()){initCubeLayout();return;}
-        buttonList.clear();boolean hasFrame=tile.getBlockType() instanceof BlockProgrammableWall;
-        boolean separate=porthole||diagonalGlass;if(porthole&&frameFace==0)frameFace=1;
+        buttonList.clear();
+        com.vandorlabs.ui.ProgrammableDialogLayout panel=layout.shared();
+        if(slab){
+            initSlab(panel);
+            return;
+        }
+        int page=framePage?(porthole||diagonalGlass?210+frameFace:PlainWallDialog.EXTERIOR)
+                :porthole&&faceTarget==-3?PortholeDialog.GLASS:PortholeDialog.MAIN;
         if(diagonalGlass&&tile.getGlassVehicleDisplay()==NavigationMap.SURFACE){
             if(navigation==null)navigation=new GlassNavigationSettingsPane(tile.getPos());
-            navigation.tabs(layout,buttonList,195,210,navigationPage?GlassNavigationSettingsPane.TAB:framePage?210+frameFace:195);
+            navigation.tabs(layout,buttonList,DiagonalGlassDialog.GLASS,DiagonalGlassDialog.FRONT,
+                    navigationPage?GlassNavigationSettingsPane.TAB:page);
             if(navigationPage){
                 navigation.open(layout,fontRenderer,tile.getRedstoneChannels());
-                buttonList.add(layout.done(100));
+                buttonList.add(ForgeDialogWidgets.button(WallVariantDialog.done(panel,I18n.format("gui.done"))));
                 return;
             }
-        }else if(diagonalGlass){
+        }else{
             navigationPage=false;
-            for(com.vandorlabs.ui.DialogControl c:com.vandorlabs.ui.DiagonalGlassDialog.tabs(layout.shared(),framePage?210+frameFace:195)){
-                GuiButton tab=new DialogTabButton(c.id,c.x,c.y,c.width,c.height,c.label);
-                tab.enabled=c.enabled;
-                buttonList.add(tab);
-            }
         }
-        else if(separate){int count=4;buttonList.add(layout.fullTab(195,0,count,porthole?"Main":"Glass"));if(porthole)buttonList.add(layout.fullTab(213,1,count,"Glass"));String[] names={"Front","Interior","Exterior"};for(int i=porthole?1:0;i<3;i++)buttonList.add(layout.fullTab(210+i,i+1,count,names[i]));}
-        else{buttonList.add(layout.fullTab(195,0,hasFrame?2:1,"Appearance"));if(hasFrame)buttonList.add(layout.fullTab(197,1,2,"Exterior"));}
         if(navigation!=null)navigation.close();
-        for(GuiButton tab:buttonList)tab.enabled=tab.id!=(framePage?(separate?210+frameFace:197):redstonePage?196:porthole&&faceTarget==-3?213:195);
-        if(framePage){if(framePane==null)framePane=diagonalGlass?new FrameAppearancePane(this,tile,()->{tile.setGlassAppearance(tile.getGlassTint(),!tile.isGlassFramed());sendPortholeSettings();},()->tile.isGlassFramed()):new FrameAppearancePane(this,tile);if(separate)framePane.initGlassFace(frameFace,54,buttonList);else framePane.init(54,buttonList);buttonList.add(layout.done(100));return;}
-        if(redstonePage){buttonList.add(layout.done(100));return;}
-        int controlsWidth=ProgrammableDialogLayout.CONTROLS_WIDTH, controlsX=layout.controlsX;
-        boolean faceTabs=supportsFaces() && tile.getFaceTextures().enabled;
-        listX=guiLeft+12; listY=guiTop+(faceTabs || slab?78:54);
-        rows=Math.max(2,(ySize-(faceTabs || slab?108:84))/HousingTextureList.ROW_HEIGHT);
-        textureList=porthole&&faceTarget==-2?HousingTextureList.forFrames(listX,listY,controlsX-listX-19,tile.frameAppearance.interior,8).visibleRows(rows).keepView(textureList):glassSurface()?HousingTextureList.forCanopy(listX,listY,controlsX-listX-19,tile.getGlassShade(),tile.getGlassMaterial()).visibleRows(rows).keepView(textureList)
-                :new HousingTextureList(listX,listY,controlsX-listX-19,selected).visibleRows(rows).custom(this::choose);
-        if(diagonalGlass&&glassSurface()&&!framePage&&textureList!=null){
-            if(tile.showsGlassVehicleDisplay())textureList.setSelected(tile.getGlassVehicleDisplay());
-            textureList.vehicle(this::chooseDisplay).navigation(()->chooseDisplay(NavigationMap.SURFACE));
-        }
-        if(faceTabs || slab) {
-            int count=faceTabs?(slab?8:7):2;
-            int span=faceTabs?xSize-24:controlsX-listX-19;
-            int tabWidth=span/count;
-            if(slab)for(com.vandorlabs.ui.DialogControl c:SlabStairDialog.tabs(listX,guiTop,span,faceTabs,faceTarget)){
-                GuiButton tab=new DialogTabButton(c.id,c.x,c.y,c.width,c.height,c.label);tab.enabled=c.enabled;buttonList.add(tab);
-            }
-            else for(int i=0;i<count;i++) {
-                boolean side=slab && i==1;
-                int face=i-((slab || porthole)?2:1);
-                boolean glass=porthole && i==1;
-                int id=i==0?120:side?127:glass?129:121+face;
-                String label=i==0?"Main":side?(porthole?"Frame":"Sides"):glass?"Glass":FACE_NAMES[face];
-                GuiButton tab=new DialogTabButton(id,listX+i*tabWidth,guiTop+54,
-                        i==count-1?span-i*tabWidth-2:tabWidth-2,18,label);
-                tab.enabled=faceTarget!=(i==0?-1:side?-2:glass?-3:face);buttonList.add(tab);
-            }
-        }
-        int y=guiTop+(faceTabs || slab?78:54);
-        if (supportsFaces()) {
-            buttonList.add(new GuiButton(106,controlsX,y,controlsWidth,20,
-                    "Face overrides: "+(tile.getFaceTextures().enabled?"On":"Off")));y+=24;
-            if (tile.getFaceTextures().enabled) {
-                GuiButton inherit=new GuiButton(108,controlsX,y,controlsWidth,20,
-                        faceTarget<0?"Select a face":tile.getFaceTextures().choice(faceTarget)<0?"Using main texture":"Use main texture");
-                inherit.enabled=faceTarget>=0 && tile.getFaceTextures().choice(faceTarget)>=0;
-                buttonList.add(inherit);y+=24;
-            }
-        }
-        if(faceTarget==-2) {
-            com.vandorlabs.ui.DialogControl c=SlabStairDialog.resetSides(controlsX,y,controlsWidth,tile.getSideTexture());
-            GuiButton reset=new GuiButton(c.id,c.x,c.y,c.width,c.height,c.label);
-            reset.enabled=c.enabled;buttonList.add(reset);y+=24;
-        }
-        if (!glassSurface() && (slab || fullBlock || tile.getBlockType() instanceof BlockProgrammableWall)) { buttonList.add(new GuiButton(103,controlsX,y,controlsWidth,20,slabSidesLabel())); y+=24; }
-        if (porthole) {
-            buttonList.add(new GuiButton(102,controlsX,y,controlsWidth,20,joinLabel())); y+=24;
-            buttonList.add(new GuiButton(104,controlsX,y,controlsWidth,20,shapeLabel())); y+=24;
-        }
-        if(diagonalGlass){buttonList.addAll(diagonalGlassControls(layout));y=guiTop+com.vandorlabs.ui.PortholeDialog.playbackY(diagonalGlassState(),true);}else{
-        if (diagonal) {
-            buttonList.add(new GuiButton(105,controlsX,y,controlsWidth,20,diagonalWidthLabel())); y+=24;
-            buttonList.add(new GuiButton(111,controlsX,y,controlsWidth,20,slopeLabel())); y+=24;
-            if (!porthole) {
-                GuiButton joinShape=new GuiButton(112,controlsX,y,controlsWidth,20,WallAppearanceDialog.joinLabel(tile.getDiagonalJoin()));
-                joinShape.enabled=!tile.isDiagonalHalfHeight();buttonList.add(joinShape);y+=24;
-                if(diagonalGlass){
-                    buttonList.add(new GuiButton(109,controlsX,y,controlsWidth/2-1,20,"Inside: "+((tile.getDiagonalFill()&1)!=0?"On":"Off")));
-                    buttonList.add(new GuiButton(110,controlsX+controlsWidth/2+1,y,controlsWidth/2-1,20,"Outside: "+((tile.getDiagonalFill()&2)!=0?"On":"Off")));
-                }else{
-                    buttonList.add(new GuiButton(109,controlsX,y,controlsWidth,20,"Fill inside: "+((tile.getDiagonalFill()&1)!=0?"On":"Off"))); y+=24;
-                    buttonList.add(new GuiButton(110,controlsX,y,controlsWidth,20,"Fill outside: "+((tile.getDiagonalFill()&2)!=0?"On":"Off")));
-                }
-            }
-        }
-        if(diagonalCornerWall()){
-            // Size and Slope, as on diagonal walls and Diagonal Corner Glass.
-            buttonList.add(new GuiButton(CORNER_SIZE,controlsX,y,controlsWidth,20,com.vandorlabs.render.DiagonalCornerRules.sizeLabel(cornerSize()))); y+=24;
-            int meta=cornerMeta();
-            buttonList.add(new GuiButton(CORNER_SLOPE,controlsX,y,controlsWidth,20,com.vandorlabs.render.DiagonalCornerRules.slopeLabel(cornerSize(),(meta&4)!=0,(meta&8)!=0))); y+=24;
-        }
-        if(diagonalGlass)y+=24;
-        if(glassSurface()) {
-            buttonList.add(new GuiButton(113,controlsX,y,diagonalGlass?controlsWidth/2-1:controlsWidth,20,(diagonalGlass?"":"Tint: ")+com.vandorlabs.tiles.GlassTextures.tintLabel(tile.getGlassTint())));
-            if(diagonalGlass){GuiButton frameToggle=new GuiButton(114,controlsX+controlsWidth/2+1,y,controlsWidth/2-1,20,tile.isGlassFramed()?"Framed":"Bare");frameToggle.visible=false;buttonList.add(frameToggle);}
-            y+=24;
-            if(tile.getGlassMaterial()>=0){
-                buttonList.add(new GuiButton(115,controlsX,y,diagonalGlass?controlsWidth/2-1:controlsWidth,20,(diagonalGlass?"":"Texture: ")+com.vandorlabs.render.TextureLayoutMode.label(tile.getGlassTextureLayout())));
-                if(diagonalGlass)buttonList.add(new GuiButton(116,controlsX+controlsWidth/2+1,y,controlsWidth/2-1,20,"Join: "+(tile.isGlassTextureJoin()?"On":"Off")));y+=24;
-            }
-        }
-        }
-        if(glassSurface()&&GlassPlaybackPane.available(tile.getGlassMaterial()))GlassPlaybackPane.init(layout,tile.glassPlayback,buttonList,y-guiTop);
-        if(tile.getBlockType() instanceof com.vandorlabs.blocks.BlockProgrammableStairs){
-            int step=SlabStairDialog.treadIndex(tile.stairTread());
-            buttonList.add(new net.minecraftforge.fml.client.config.GuiSlider(130,controlsX,y,controlsWidth,20,"Step size: "," px",0,3,step,false,true,slider->{
-                tile.setStairGeometry(SlabStairDialog.treadForIndex(slider.getValueInt()),tile.stairRoll());slider.displayString=SlabStairDialog.treadLabel(tile.stairTread());sendStairs();
-            }));buttonList.get(buttonList.size()-1).displayString=SlabStairDialog.treadLabel(tile.stairTread());y+=24;
-            com.vandorlabs.ui.DialogControl c=SlabStairDialog.orientation(controlsX,y,controlsWidth,tile.stairRoll());
-            buttonList.add(new GuiButton(c.id,c.x,c.y,c.width,c.height,c.label));
-        }
-        buttonList.add(new GuiButton(100,controlsX,guiTop+ySize-26,controlsWidth,20,I18n.format("gui.done")));
-        if(!slab&&tile.getBlockType()!=com.vandorlabs.blocks.ModBlocks.PROGRAMMABLE_STORAGE)TextureJoinPane.install(buttonList,tile,controlsX,guiTop+54,controlsWidth,guiTop+ySize-26);
 
-        java.util.SortedSet<Integer> positions=new java.util.TreeSet<>();for(GuiButton button:buttonList)if(!(button instanceof DialogTabButton)&&button.id!=100&&button.visible)positions.add(button.y);
-        if(!positions.isEmpty()&&positions.last()+20>guiTop+ySize-30){int first=positions.first(),step=Math.min(24,(guiTop+ySize-30-first)/positions.size());java.util.List<Integer> ordered=new java.util.ArrayList<>(positions);for(GuiButton button:buttonList)if(!(button instanceof DialogTabButton)&&button.id!=100&&button.visible){button.y=first+ordered.indexOf(button.y)*step;button.height=Math.min(20,step-2);}}
+        List<DialogControl> controls=new ArrayList<>();
+        if(porthole||diagonalGlass){
+            PanelGlassSettings glass=panelGlassState();
+            if(buttonList.isEmpty())controls.addAll(diagonalGlass?DiagonalGlassDialog.tabs(panel,page):PortholeDialog.tabs(panel,page));
+            if(diagonalGlass){
+                if(framePage)controls.add(DiagonalGlassDialog.frame(panel,glass.framed));
+                else for(DialogControl control:DiagonalGlassDialog.body(panel,diagonalGeometry(),glass))
+                    if(DiagonalGlassDialog.visible(control.id))controls.add(control);
+            }else{
+                if(diagonal){
+                    DiagonalWallDialog.Geometry geometry=diagonalGeometry();
+                    controls.addAll(PortholeDialog.body(panel,page,textureLayout,geometry.walls,glass,true,geometry.facing,geometry.inverted));
+                }else controls.addAll(PortholeDialog.body(panel,page,textureLayout,wallSettings(),glass));
+            }
+            if(!framePage&&glassSurface()&&GlassPlaybackPane.available(glass.material))
+                controls.addAll(PortholeDialog.playbackControls(panel,glass,diagonal,tile.glassPlayback.mode(),
+                        tile.glassPlayback.speed(),key->I18n.format("gui.vandorlabs.selector."+key)));
+            controls.add(WallVariantDialog.done(panel,I18n.format("gui.done")));
+            listY=PortholeDialog.listY(panel);
+            rows=PortholeDialog.listRows(panel,framePage,diagonalGlass,false);
+            initWallPane(panel,controls,PortholeDialog.listWidth(panel,framePage,diagonalGlass));
+            return;
+        }
 
+        PlainWallDialog.State wall=wallState();
+        if(diagonal){
+            DiagonalWallDialog.Geometry geometry=diagonalGeometry();
+            controls.addAll(DiagonalWallDialog.controls(panel,new DiagonalWallDialog.State(wall,geometry.facing,geometry.inverted),
+                    I18n.format("gui.done")));
+        }else controls.addAll(PlainWallDialog.controls(panel,wall,I18n.format("gui.done")));
+        if(diagonalCornerWall()&&!framePage)controls.addAll(WallVariantDialog.corner(panel,cornerSize(),cornerMeta()));
+        listY=PlainWallDialog.listY(panel);
+        rows=PlainWallDialog.listRows(panel,wall);
+        initWallPane(panel,controls,PlainWallDialog.listWidth(panel,wall));
+    }
 
+    private void initSlab(com.vandorlabs.ui.ProgrammableDialogLayout panel){
+        SlabStairDialog.State state=slabState();
+        boolean stair=tile.getBlockType() instanceof com.vandorlabs.blocks.BlockProgrammableStairs;
+        for(DialogControl control:SlabStairDialog.controls(panel,state,stair,I18n.format("gui.done"))){
+            if(control.id!=SlabStairDialog.TREAD){
+                buttonList.add(ForgeDialogWidgets.button(control));
+                continue;
+            }
+            net.minecraftforge.fml.client.config.GuiSlider slider=new net.minecraftforge.fml.client.config.GuiSlider(
+                    control.id,control.x,control.y,control.width,control.height,"Step size: "," px",0,3,
+                    SlabStairDialog.treadIndex(state.tread),false,true,dragged->{
+                        tile.setStairGeometry(SlabStairDialog.treadForIndex(dragged.getValueInt()),tile.stairRoll());
+                        dragged.displayString=SlabStairDialog.treadLabel(tile.stairTread());
+                        sendStairs();
+                    });
+            slider.displayString=control.label;
+            slider.enabled=control.enabled;
+            buttonList.add(slider);
+        }
+        listX=panel.listX;listY=SlabStairDialog.listY(panel);rows=SlabStairDialog.listRows(panel);
+        textureList=new HousingTextureList(listX,listY,panel.listWidth,selected).visibleRows(rows).custom(this::choose);
+    }
+
+    private void initWallPane(com.vandorlabs.ui.ProgrammableDialogLayout panel,List<DialogControl> controls,int listWidth){
+        if(!framePage&&!redstonePage)controls=WallVariantDialog.textureJoin(panel,controls,tile.textureJoin());
+        for(DialogControl control:controls)if(!redstonePage||control.tab||control.id==ProgrammableBlockDialog.DONE)
+            buttonList.add(ForgeDialogWidgets.button(control));
+        if(redstonePage)return;
+        listX=panel.listX;
+        if(framePage){
+            if(framePane==null)framePane=new FrameAppearancePane(this,tile);
+            int face=diagonalGlass?frameFace:porthole&&frameFace==2?2:1;
+            framePane.initWallFace(face,listX,listY,listWidth,rows,buttonList);
+            return;
+        }
+        if(glassSurface()){
+            textureList=HousingTextureList.forCanopy(listX,listY,listWidth,tile.getGlassShade(),tile.getGlassMaterial())
+                    .visibleRows(rows).keepView(textureList);
+            if(diagonalGlass){
+                if(tile.showsGlassVehicleDisplay())textureList.setSelected(tile.getGlassVehicleDisplay());
+                textureList.vehicle(this::chooseDisplay).navigation(()->chooseDisplay(NavigationMap.SURFACE));
+            }
+        }else textureList=new HousingTextureList(listX,listY,listWidth,selected).visibleRows(rows).custom(this::choose);
+    }
+
+    private SlabStairDialog.State slabState(){
+        return new SlabStairDialog.State(cubeState(),tile.getSideTexture(),tile.stairTread(),tile.stairRoll());
+    }
+
+    private WallSettings wallSettings(){
+        return new WallSettings(tile.isDiagonalFullWidth(),tile.isDiagonalHalfHeight(),tile.getDiagonalFill(),
+                tile.getDiagonalJoin(),join,shape);
+    }
+
+    private PlainWallDialog.State wallState(){
+        com.vandorlabs.tiles.FrameAppearance frame=tile.frameAppearance;
+        FrameSettings settings=new FrameSettings(frame.front,frame.interior,frame.exterior,frame.artworkVersion,
+                frame.splitTop,frame.splitBottom,frame.tile,frame.displayFit,frame.split,frame.bare);
+        PlainWallDialog.State wall=new PlainWallDialog.State(slabState(),wallSettings(),settings,0);
+        return framePage?wall.action(PlainWallDialog.EXTERIOR,1):wall;
+    }
+
+    private DiagonalWallDialog.Geometry diagonalGeometry(){
+        net.minecraft.block.state.IBlockState state=tile.getWorld().getBlockState(tile.getPos());
+        return new DiagonalWallDialog.Geometry(wallSettings(),state.getValue(BlockProgrammableWall.FACING).getIndex(),
+                state.getValue(BlockProgrammableWall.INVERTED));
     }
 
     private boolean cubeDialog(){return tile.getBlockType()==com.vandorlabs.blocks.ModBlocks.PROGRAMMABLE_BLOCK;}
@@ -261,25 +267,9 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
         PacketHandler.INSTANCE.sendToServer(new com.vandorlabs.network.MessageGlassVehicleDisplay(tile.getPos(),choice));
     }
     private void chooseDisplay(int choice){sendGlassDisplay(choice);initGui();}
-    private java.util.List<GuiButton> diagonalGlassControls(ProgrammableDialogLayout layout){
-        java.util.List<GuiButton> result=new java.util.ArrayList<>();
-        net.minecraft.block.state.IBlockState state=tile.getWorld().getBlockState(tile.getPos());
-        com.vandorlabs.persistence.WallSettings walls=new com.vandorlabs.persistence.WallSettings(tile.isDiagonalFullWidth(),tile.isDiagonalHalfHeight(),tile.getDiagonalFill(),tile.getDiagonalJoin(),tile.isJoinPortholes(),tile.getPortholeShape());
-        com.vandorlabs.ui.DiagonalWallDialog.Geometry geometry=new com.vandorlabs.ui.DiagonalWallDialog.Geometry(walls,state.getValue(BlockProgrammableWall.FACING).getIndex(),state.getValue(BlockProgrammableWall.INVERTED));
-        for(com.vandorlabs.ui.DialogControl c:com.vandorlabs.ui.DiagonalGlassDialog.body(layout.shared(),geometry,diagonalGlassState())){GuiButton button=new GuiButton(c.id,c.x,c.y,c.width,c.height,c.label);button.enabled=c.enabled;button.visible=com.vandorlabs.ui.DiagonalGlassDialog.visible(c.id);result.add(button);}return result;
-    }
-    private com.vandorlabs.persistence.PanelGlassSettings diagonalGlassState(){return new com.vandorlabs.persistence.PanelGlassSettings(tile.getGlassShade(),tile.getGlassMaterial(),tile.getGlassTextureLayout(),tile.getGlassTextureLayout()!=1,tile.getGlassTint(),tile.isGlassFramed(),tile.isGlassTextureJoin());}
-    private String slopeLabel() {
-        net.minecraft.block.state.IBlockState state = tile.getWorld().getBlockState(tile.getPos());
-        net.minecraft.util.EnumFacing direction = state.getValue(BlockProgrammableWall.FACING);
-        if (!state.getValue(BlockProgrammableWall.INVERTED)) direction = direction.getOpposite();
-        String name = direction.getName();
-        return (tile.isDiagonalHalfHeight() ? "Slope rises: " : "Slope leans: ")
-                + Character.toUpperCase(name.charAt(0)) + name.substring(1);
-    }
-
-    private String diagonalWidthLabel() {
-        return WallAppearanceDialog.sizeLabel(tile.isDiagonalHalfHeight(),tile.isDiagonalFullWidth());
+    private PanelGlassSettings panelGlassState(){
+        return new PanelGlassSettings(tile.getGlassShade(),tile.getGlassMaterial(),tile.getGlassTextureLayout(),
+                tile.getGlassTextureLayout()!=1,tile.getGlassTint(),tile.isGlassFramed(),tile.isGlassTextureJoin());
     }
 
     private void sendPortholeSettings() {
@@ -326,7 +316,7 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
     @Override protected void mouseClicked(int mouseX, int mouseY, int button)
             throws IOException {
         if(navigationPage){if(!navigation.click(mouseX,mouseY,button))super.mouseClicked(mouseX,mouseY,button);return;}
-        if(GuiOptionCycle.rightClick(mc,buttonList,mouseX,mouseY,button,this::actionPerformed,101,102,103,104,105,106,109,110,111,112,113,114,115,116,131,240,241,CORNER_SIZE,CORNER_SLOPE))return;
+        if(GuiOptionCycle.rightClick(mc,buttonList,mouseX,mouseY,button,this::actionPerformed,101,102,103,104,105,106,109,110,111,112,113,114,115,116,131,240,241,CORNER_SIZE,CORNER_SLOPE,DiagonalGlassDialog.FRAME))return;
         if(framePage){if(framePane.click(mouseX,mouseY,button))return;super.mouseClicked(mouseX,mouseY,button);return;}if(redstonePage){super.mouseClicked(mouseX,mouseY,button);return;}
         int before=textureList.selected();
         if(textureList.click(mouseX,mouseY,button)){if(before!=textureList.selected())choose(textureList.selected());return;}
@@ -339,7 +329,7 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
     @Override public void updateScreen(){super.updateScreen();if(navigationPage)navigation.update();}
     @Override public void onGuiClosed(){if(navigation!=null)navigation.close();super.onGuiClosed();}
 
-    static final int CORNER_SIZE=272,CORNER_SLOPE=273;
+    static final int CORNER_SIZE=WallVariantDialog.CORNER_SIZE,CORNER_SLOPE=WallVariantDialog.CORNER_SLOPE;
     private boolean diagonalCornerWall(){
         net.minecraft.block.Block block=tile.getWorld().getBlockState(tile.getPos()).getBlock();
         return block instanceof com.vandorlabs.blocks.BlockProgrammableCornerWall&&((com.vandorlabs.blocks.BlockProgrammableCornerWall)block).sloped();
@@ -363,6 +353,10 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
             navigationPage=false;
         }
         if(button.id==CORNER_SIZE||button.id==CORNER_SLOPE){cornerAction(button.id);return;}
+        if(diagonalGlass&&framePage&&button.id==DiagonalGlassDialog.FRAME){
+            tile.setGlassAppearance(tile.getGlassTint(),!tile.isGlassFramed());
+            sendPortholeSettings();initGui();return;
+        }
         if(TextureJoinPane.action(button,tile)){join=tile.isJoinPortholes();initGui();return;}
         if(cubeDialog()&&cubeAction(button))return;
         if(GlassPlaybackPane.action(button,tile.glassPlayback)){sendPortholeSettings();initGui();return;}
@@ -372,7 +366,7 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
 
         if(button.id==131){tile.setStairGeometry(tile.stairTread(),SlabStairDialog.toggleRoll(tile.stairRoll()));sendStairs();initGui();return;}
         if(button.id==129){faceTarget=-3;selected=selectedTexture();textureList=null;initGui();return;}
-        if(diagonalGlass&&button.id>=113&&button.id<=116){com.vandorlabs.persistence.PanelGlassSettings next=com.vandorlabs.ui.DiagonalGlassDialog.action(diagonalGlassState(),button.id,GuiOptionCycle.direction());if(button.id==113||button.id==114)tile.setGlassAppearance(next.tint,next.framed);else{tile.setGlassLayout(next.stretch,next.textureJoin);tile.setGlassTextureLayout(next.textureLayout());}sendPortholeSettings();initGui();return;}
+        if(diagonalGlass&&button.id>=113&&button.id<=116){com.vandorlabs.persistence.PanelGlassSettings next=com.vandorlabs.ui.DiagonalGlassDialog.action(panelGlassState(),button.id,GuiOptionCycle.direction());if(button.id==113||button.id==114)tile.setGlassAppearance(next.tint,next.framed);else{tile.setGlassLayout(next.stretch,next.textureJoin);tile.setGlassTextureLayout(next.textureLayout());}sendPortholeSettings();initGui();return;}
         if(glassSurface() && (button.id==115 || button.id==116)){
             int mode=button.id==115?GuiOptionCycle.next(tile.getGlassTextureLayout(),3):tile.getGlassTextureLayout();tile.setGlassLayout(mode!=1,button.id==116?!tile.isGlassTextureJoin():tile.isGlassTextureJoin());tile.setGlassTextureLayout(mode);sendPortholeSettings();initGui();return;
         }
@@ -462,13 +456,13 @@ public class GuiProgrammableWall extends GuiMaterialPicker {
 
     @Override public void drawScreen(int mouseX, int mouseY, float partialTicks) {
         drawDefaultBackground();
-        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + ySize, 0xFF101012);
-        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + 24, 0xFF202028);
+        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + ySize, WallVariantDialog.SHELL.body);
+        drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + WallVariantDialog.SHELL.headerHeight, WallVariantDialog.SHELL.header);
         fontRenderer.drawString(fontRenderer.trimStringToWidth(tile.getBlockType().getLocalizedName(),xSize-64),
-                guiLeft + 8, guiTop + 5, 0xFFFFFFFF);
+                guiLeft + WallVariantDialog.SHELL.titleX, guiTop + WallVariantDialog.SHELL.titleY, 0xFFFFFFFF);
         if(navigationPage)navigation.draw(fontRenderer);
         else if(framePage)framePane.draw(mouseX,mouseY);else if(!redstonePage)textureList.draw(fontRenderer,mouseX,mouseY);
-        DialogHeader.logo(guiLeft,guiTop,xSize);super.drawScreen(mouseX, mouseY, partialTicks);
+        DialogHeader.logo(guiLeft,guiTop,xSize,WallVariantDialog.SHELL.logoHeaderHeight);super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
     @Override public boolean doesGuiPauseGame() { return false; }

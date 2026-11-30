@@ -31,9 +31,8 @@ public final class NativeCubeScreen extends AbstractContainerScreen<Programmable
     private final NativeMaterialPicker mainPicker;
     private NativeMaterialPicker exteriorPicker;
     /** Diagonal Corner Wall Size and Slope, as on Diagonal Corner Glass; -1 for other blocks. */
-    static final int CORNER_SIZE=272,CORNER_SLOPE=273;
+    static final int CORNER_SIZE=WallVariantDialog.CORNER_SIZE,CORNER_SLOPE=WallVariantDialog.CORNER_SLOPE;
     private int cornerSize=-1,cornerMetadata;
-    private static final class CornerRow extends com.vandorlabs.ui.DialogControl {CornerRow(int id,int x,int y,String label){super(id,x,y,154,20,label,false,true);}}
     public static final int CUSTOM_ROW=NativeMaterialPicker.CUSTOM_ROW;
     public NativeInventorySamplePicker inventoryPicker(){return picker.inventoryPicker();}
     public NativeMaterialPicker activePicker(){return picker;}
@@ -60,22 +59,23 @@ public final class NativeCubeScreen extends AbstractContainerScreen<Programmable
     public ProgrammableDialogLayout panel(){return panel;}
     @Override protected void init(){super.init();panel=new ProgrammableDialogLayout(width,height);rebuild(true);}
     private void rebuild(boolean center){
-        if(porthole!=null)picker=porthole.picker();else if(wallState!=null&&wallState.exterior){if(exteriorPicker==null)exteriorPicker=new NativeMaterialPicker(selectedTexture(),com.vandorlabs.neoforge.shape.NativeWallDialog::surfaceOption,this::choose).originalArtwork("vandorlabs:frame-default/metal_side");picker=exteriorPicker;}else picker=mainPicker;
+        if(porthole!=null)picker=porthole.picker();else if(wallState!=null&&wallState.exterior){if(exteriorPicker==null)exteriorPicker=new NativeMaterialPicker(selectedTexture(),com.vandorlabs.neoforge.shape.NativeWallDialog::surfaceOption,this::choose).originalArtwork("vandorlabs:frame-default/metal_side").sampling(false);picker=exteriorPicker;}else picker=mainPicker;
         clearWidgets();controls=porthole!=null?porthole.controls(panel):diagonal!=null?DiagonalWallDialog.controls(panel,diagonal,Component.translatable("gui.done").getString()):wallState!=null?PlainWallDialog.controls(panel,wallState,Component.translatable("gui.done").getString()):shapeState==null?ProgrammableBlockDialog.controls(panel,state,Component.translatable("gui.done").getString()):SlabStairDialog.controls(panel,shapeState,stair,Component.translatable("gui.done").getString());
-        if(shapeState==null&&(wallState==null||!wallState.exterior)&&(porthole==null||porthole.textureJoinPage()))controls=NativeTextureJoinControls.add(controls,textureJoin,panel);
         if(cornerSize>=0&&!wallState.exterior){
-            int below=panel.top+54;for(var control:controls)if(!control.tab&&control.id!=ProgrammableBlockDialog.DONE)below=Math.max(below,control.y+24);
-            var rows=new java.util.ArrayList<com.vandorlabs.ui.DialogControl>(controls);
-            rows.add(new CornerRow(CORNER_SIZE,panel.controlsX,below,com.vandorlabs.render.DiagonalCornerRules.sizeLabel(cornerSize)));
-            rows.add(new CornerRow(CORNER_SLOPE,panel.controlsX,below+24,com.vandorlabs.render.DiagonalCornerRules.slopeLabel(cornerSize,(cornerMetadata&4)!=0,(cornerMetadata&8)!=0)));
-            controls=java.util.List.copyOf(rows);
+            var rows=new ArrayList<DialogControl>(controls);
+            rows.addAll(WallVariantDialog.corner(panel,cornerSize,cornerMetadata));
+            controls=List.copyOf(rows);
         }
+        if(wallState!=null&&!wallState.exterior||porthole!=null&&porthole.textureJoinPage())
+            controls=WallVariantDialog.textureJoin(panel,controls,textureJoin);
+        else if(shapeState==null&&wallState==null&&porthole==null)
+            controls=NativeTextureJoinControls.add(controls,textureJoin,panel);
         for(var control:controls){
             if(control.tab)continue;
-            if(shapeState!=null&&control.id==SlabStairDialog.TREAD){treadSlider=new NativeIntegerSlider(control.x,control.y,control.width,control.height,0,3,SlabStairDialog.treadIndex(shapeState.tread),value->Component.literal(SlabStairDialog.treadLabel(shapeState.tread)),value->{shapeState=shapeState.chooseTread(value);state=shapeState.housing;send();treadSlider.setMessage(Component.literal(SlabStairDialog.treadLabel(shapeState.tread)));});addRenderableWidget(treadSlider);continue;}
+            if(shapeState!=null&&control.id==SlabStairDialog.TREAD){treadSlider=new NativeIntegerSlider(control.x,control.y,control.width,control.height,0,3,SlabStairDialog.treadIndex(shapeState.tread),value->Component.literal(SlabStairDialog.treadLabel(shapeState.tread)),value->{shapeState=shapeState.chooseTread(value);state=shapeState.housing;send();treadSlider.setMessage(Component.literal(SlabStairDialog.treadLabel(shapeState.tread)));}).sourceForge();treadSlider.active=control.enabled;addRenderableWidget(treadSlider);continue;}
             Button button=com.vandorlabs.neoforge.client.NativeDialogButton.builder(Component.literal(control.label),ignored->action(control.id,1)).bounds(control.x,control.y,control.width,control.height).build();button.active=control.enabled;addRenderableWidget(button);
         }
-        picker.select(selectedTexture(),false);picker.layout(panel.listX,porthole!=null?panel.top+54:wallState!=null?PlainWallDialog.listY(panel):shapeState==null?ProgrammableBlockDialog.listY(panel,state):SlabStairDialog.listY(panel),porthole!=null?porthole.listWidth(panel):wallState!=null?PlainWallDialog.listWidth(panel,wallState):panel.listWidth,porthole!=null?porthole.listRows(panel):wallState!=null?PlainWallDialog.listRows(panel,wallState):shapeState==null?ProgrammableBlockDialog.listRows(panel,state):SlabStairDialog.listRows(panel),center);addRenderableWidget(picker.searchField());
+        picker.select(selectedTexture(),false);picker.layout(panel.listX,porthole!=null?PortholeDialog.listY(panel):wallState!=null?PlainWallDialog.listY(panel):shapeState==null?ProgrammableBlockDialog.listY(panel,state):SlabStairDialog.listY(panel),porthole!=null?porthole.listWidth(panel):wallState!=null?PlainWallDialog.listWidth(panel,wallState):panel.listWidth,porthole!=null?porthole.listRows(panel):wallState!=null?PlainWallDialog.listRows(panel,wallState):shapeState==null?ProgrammableBlockDialog.listRows(panel,state):SlabStairDialog.listRows(panel),center);addRenderableWidget(picker.searchField());
         if(porthole!=null&&porthole.showNavigation())addRenderableWidget(porthole.navigation().create(font,panel));
     }
     private void send(){
@@ -112,7 +112,7 @@ public final class NativeCubeScreen extends AbstractContainerScreen<Programmable
     @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){return picker.wheel(x,y,vertical)||super.mouseScrolled(x,y,horizontal,vertical);}
     @Override public void renderBackground(GuiGraphics graphics,int x,int y,float partial){graphics.fillGradient(0,0,width,height,0xC0101010,0xD0101010);renderBg(graphics,partial,x,y);}
     @Override protected void renderBg(GuiGraphics graphics,float partial,int mouseX,int mouseY){
-        com.vandorlabs.neoforge.client.NativeDialogVisuals.panel(graphics,font,title,panel.left,panel.top,panel.width,panel.height,com.vandorlabs.ui.DialogStyle.DARK);
+        com.vandorlabs.neoforge.client.NativeDialogVisuals.panel(graphics,font,title,panel.left,panel.top,panel.width,panel.height,WallVariantDialog.SHELL);
         if(selectedTexture()>=ModernFinishCatalog.ENTRIES.size()&&ModernFinishCatalog.renderChoice(selectedTexture())==0)graphics.drawString(font,"Saved artwork unavailable",panel.left+panel.width-font.width("Saved artwork unavailable")-12,panel.top+8,0xFFFFCF70,false);
         for(var control:controls)if(control.tab){com.vandorlabs.neoforge.client.NativeDialogVisuals.tab(graphics,font,control.label,control.x,control.y,control.width,control.height,control.enabled,mouseX,mouseY);}
         picker.render(graphics,mouseX,mouseY);

@@ -16,7 +16,7 @@ The table tracks which definitions the two Minecraft clients consume. A shared s
 
 | Native screen | Forge reference | Existing sharing and concrete remaining presentation boundary |
 |---|---|---|
-| `NativeCubeScreen` | `GuiProgrammableWall` and shape-specific dialogs | Shared programmable controls/layout, now with the Source dark shell, logo and notebook/button skin. Shape variants retain their existing portable control definitions. |
+| `NativeCubeScreen` | `GuiProgrammableWall` | Both bind `ProgrammableBlockDialog`, `SlabStairDialog`, `PlainWallDialog`, `DiagonalWallDialog`, `PortholeDialog` and `DiagonalGlassDialog` for their corresponding roles. `WallVariantDialog` places the corner geometry and texture-join controls after the relevant material controls. |
 | `NativeStorageScreen` | Programmable block housing dialog | Reuses `ProgrammableBlockDialog` and the Source dark shell, logo and widget presentation. |
 | `NativeTriggerScreen` | `GuiProgrammableTrigger` | Shared trigger controls with the Source 24-pixel dark shell, title offset, logo and notebook/button presentation. |
 | `NativeBinaryControlScreen` | `GuiRedstoneChannel` | Shared mounted-control/dialog input policy; Source dark body and teal 24-pixel header, logo and notebook/button presentation are bound. Dedicated transmission widget geometry remains an adapter boundary. |

@@ -45,16 +45,18 @@ public final class NativePortholePane {
             return new NativeMaterialPicker(selectedTexture(),choice->ModernFinishCatalog.option(choice).general(),this::choose);
         });
     }
-    private static final class Control extends DialogControl{Control(int id,int x,int y,int width,int height,String label,boolean enabled){super(id,x,y,width,height,label,false,enabled);}}
     public List<DialogControl> controls(ProgrammableDialogLayout panel){
         var controls=new ArrayList<>(diagonalGlass?DiagonalGlassDialog.tabs(panel,page):PortholeDialog.tabs(panel,page));
-        if(diagonalGlass){if(framePage(page))controls.add(new Control(DiagonalGlassDialog.FRAME,panel.controlsX,panel.top+54,154,20,glass.framed?"Framed":"Bare",true));else for(var control:DiagonalGlassDialog.body(panel,new DiagonalWallDialog.Geometry(walls,diagonalFacing,diagonalInverted),glass))if(DiagonalGlassDialog.visible(control.id))controls.add(control);}
+        if(diagonalGlass){if(framePage(page))controls.add(DiagonalGlassDialog.frame(panel,glass.framed));else for(var control:DiagonalGlassDialog.body(panel,new DiagonalWallDialog.Geometry(walls,diagonalFacing,diagonalInverted),glass))if(DiagonalGlassDialog.visible(control.id))controls.add(control);}
         else controls.addAll(PortholeDialog.body(panel,page,base.housing().layout,walls,glass,diagonal,diagonalFacing,diagonalInverted));
-        if(glassPage(page)&&glass.material>=0&&ModernFinishCatalog.option(glass.material).playback()!=null){int width=(ProgrammableDialogLayout.CONTROLS_WIDTH+2)/3,y=panel.top+PortholeDialog.playbackY(glass,diagonal);String[] modes={"off","static","animated"},speeds={"slow","normal","fast"};for(int i=0;i<3;i++){controls.add(new Control(700+i,panel.controlsX+i*width,y,width-2,18,Component.translatable("gui.vandorlabs.selector."+modes[i]).getString(),playback.mode()!=i));controls.add(new Control(710+i,panel.controlsX+i*width,y+24,width-2,18,Component.translatable("gui.vandorlabs.selector."+speeds[i]).getString(),playback.speed()!=i));}}
-        controls.add(new Control(ProgrammableBlockDialog.DONE,panel.controlsX,panel.doneY,154,20,Component.translatable("gui.done").getString(),true));return List.copyOf(controls);
+        if(glassPage(page)&&glass.material>=0&&ModernFinishCatalog.option(glass.material).playback()!=null)
+            controls.addAll(PortholeDialog.playbackControls(panel,glass,diagonal,playback.mode(),playback.speed(),
+                    key->Component.translatable("gui.vandorlabs.selector."+key).getString()));
+        controls.add(WallVariantDialog.done(panel,Component.translatable("gui.done").getString()));
+        return List.copyOf(controls);
     }
-    public int listWidth(ProgrammableDialogLayout panel){return framePage(page)&&!diagonalGlass?panel.width-24:panel.listWidth;}
-    public int listRows(ProgrammableDialogLayout panel){return Math.max(2,(panel.height-(framePage(page)?diagonalGlass?88:110:84))/ProgrammableDialogLayout.ROW_HEIGHT-(showNavigation()?2:0));}
+    public int listWidth(ProgrammableDialogLayout panel){return PortholeDialog.listWidth(panel,framePage(page),diagonalGlass);}
+    public int listRows(ProgrammableDialogLayout panel){return PortholeDialog.listRows(panel,framePage(page),diagonalGlass,showNavigation());}
     public boolean reverseOption(int id){return diagonalGlass&&(id==109||id==110||id==112||id==116||id==DiagonalGlassDialog.FRAME)||id==103||id==102||id==104||id==113||id==115||diagonal&&(id==105||id==111);}
     public void action(int id,int direction){
         picker().closeInventory();if(page(id)){if(framePage(id)&&draft==null)draft=frames.editor(!diagonalGlass,false,NativeWallDialog.defaultScreen());page=id;rebuild.run();return;}
