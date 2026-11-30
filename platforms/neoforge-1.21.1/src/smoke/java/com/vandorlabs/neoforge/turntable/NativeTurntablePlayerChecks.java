@@ -99,6 +99,11 @@ public final class NativeTurntablePlayerChecks {
             }
             case 3 -> {
                 if (menu == null || !menu.captured() || menu.busy() || !mc.level.getBlockState(NativeTurntablePlayerFixture.SOURCE).isAir()) return;
+                if (NativeTurntablePlayerFixture.capturedUse()) {
+                    click(screen, "Done", .5);
+                    stage = 20;
+                    return;
+                }
                 if (mc.player.position().distanceToSqr(NativeTurntablePlayerFixture.feet(NativeTurntablePlayerFixture.SOURCE)) > .02
                         || Math.abs(mc.player.getYRot() - 20) > 1) return;
                 if (menu.containerId != window) throw new AssertionError("Native Turntable window dropped its physical identity");
@@ -134,8 +139,15 @@ public final class NativeTurntablePlayerChecks {
                 if (menu == null || menu.captured() || menu.busy()
                         || !(mc.level.getBlockEntity(NativeTurntablePlayerFixture.ROTATED_CUBE)
                                 instanceof com.vandorlabs.neoforge.ProgrammableBlockEntity cube) || cube.settings().mainTexture != 9
-                        || !(mc.level.getBlockEntity(NativeTurntablePlayerFixture.TARGET) instanceof SignBlockEntity sign)
-                        || !sign.getFrontText().getMessage(0, false).getString().equals("Turntable player sign")) return;
+                        || !(mc.level.getBlockEntity(NativeTurntablePlayerFixture.TARGET) instanceof SignBlockEntity sign)) return;
+                if (NativeTurntablePlayerFixture.capturedUse()) {
+                    if (!NativeTurntablePlayerFixture.edited(sign)) return;
+                    System.out.println("[vandorlabs][turntable-player] client PASS right-clicked occluded and rotating Barrel and edited parked Sign");
+                    stage = 25;
+                    mc.stop();
+                    return;
+                }
+                if (!sign.getFrontText().getMessage(0, false).getString().equals("Turntable player sign")) return;
                 if (NativeTurntablePlayerFixture.optional()) {
                     if (mc.level.getBlockState(NativeTurntablePlayerFixture.CUBE)
                             != NativeOptionalTransferSamples.hatch().clockwise()) return;
@@ -173,6 +185,47 @@ public final class NativeTurntablePlayerChecks {
                 System.out.println("[vandorlabs][turntable-player] client PASS ordinary/height/Scan/Turn/Restore/Configurator/Redstone");
                 stage++;
                 mc.stop();
+            }
+            case 20 -> {
+                if (mc.screen != null || mc.player.position().distanceToSqr(NativeTurntablePlayerFixture.USE_FEET) > .025
+                        || mc.level.getBlockState(NativeTurntablePlayerFixture.OCCLUDER).isAir()) return;
+                var owner = (NativeTurntableEntity) mc.level.getBlockEntity(root);
+                var barrel = NativeTurntablePlayerFixture.SOURCE.above();
+                aim(mc, barrel.getCenter());
+                if (useCaptured(mc)) throw new AssertionError("Captured use intercepted a solid terrain hit");
+                mc.player.connection.send(new net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Rot(
+                        mc.player.getYRot(), mc.player.getXRot(), mc.player.onGround()));
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new NativeTurntableInteraction.Use(root,
+                        owner.interactionId(), barrel, owner.visualAngle()));
+                stage++;
+            }
+            case 21 -> {
+                var owner = (NativeTurntableEntity) mc.level.getBlockEntity(root);
+                if (mc.screen != null || !owner.moving() || owner.visualAngle() < 10) return;
+                aim(mc, owner.targets().rotate(NativeTurntablePlayerFixture.SOURCE.above().getCenter(), owner.visualAngle()));
+                if (useCaptured(mc)) stage++;
+            }
+            case 22 -> {
+                if (!(mc.screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen chest)
+                        || !chest.getMenu().getSlot(12).getItem().is(net.minecraft.world.item.Items.IRON_INGOT)) return;
+                var menuId = chest.getMenu().containerId;
+                mc.gameMode.handleInventoryMouseClick(menuId, 12, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, mc.player);
+                mc.gameMode.handleInventoryMouseClick(menuId, 56, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, mc.player);
+                mc.player.closeContainer();
+                stage++;
+            }
+            case 23 -> {
+                var owner = (NativeTurntableEntity) mc.level.getBlockEntity(root);
+                if (mc.screen != null || owner.moving() || owner.visualAngle() != 90) return;
+                aim(mc, owner.targets().rotate(NativeTurntablePlayerFixture.SOURCE.getCenter(), owner.visualAngle()));
+                if (useCaptured(mc)) stage++;
+            }
+            case 24 -> {
+                if (!(mc.screen instanceof net.minecraft.client.gui.screens.inventory.SignEditScreen editor)) return;
+                editor.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_DOWN, 0, 0);
+                for (char value : NativeTurntablePlayerFixture.SIGN_EDIT.toCharArray()) editor.charTyped(value, 0);
+                editor.onClose();
+                stage = 9;
             }
             default -> {}
         }
@@ -218,6 +271,20 @@ public final class NativeTurntablePlayerChecks {
         var root = NativeTurntablePlayerFixture.ROOT;
         mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
                 new BlockHitResult(Vec3.atCenterOf(root).add(0, 0, -.5), Direction.NORTH, root, false));
+    }
+
+    private static void aim(Minecraft mc, Vec3 point) {
+        var offset = point.subtract(mc.player.getEyePosition());
+        mc.player.setYRot((float) Math.toDegrees(Math.atan2(-offset.x, offset.z)));
+        mc.player.setXRot((float) -Math.toDegrees(Math.atan2(offset.y, offset.horizontalDistance())));
+        mc.gameRenderer.pick(1);
+    }
+
+    private static boolean useCaptured(Minecraft mc) {
+        var interaction = new net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered(
+                1, mc.options.keyUse, InteractionHand.MAIN_HAND);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(interaction);
+        return interaction.isCanceled();
     }
 
     public static void click(NativeTurntableScreen screen, String label, double horizontal) {

@@ -43,6 +43,12 @@ final class NativeTurntableEntity extends BlockEntity {
     private TurntableSettings settings = DEFAULT_SETTINGS;
     private NativeTurntableCapture capture;
     private NativeTurntableMotion motion;
+    private NativeTurntableTargets targets;
+    private UUID interactionId;
+    private final long[] interactionTicks = new long[6];
+    private final float[] interactionAngles = new float[interactionTicks.length];
+    private int interactionSteps;
+    private int nextInteractionStep;
     private NativeTurntableCollisions.Body publicBody;
     private boolean collisionIndexed;
     private double angle;
@@ -87,6 +93,28 @@ final class NativeTurntableEntity extends BlockEntity {
     NativeTurntableVisual visual() { return clientVisual; }
     float visualAngle() { return clientAngle; }
     double positionAngle() { return angle; }
+    NativeTurntableTargets targets() { return targets; }
+    UUID interactionId() { return interactionId; }
+
+    boolean recentAngle(float value, long tick) {
+        if (Math.abs((float) angle - value) < .0001F) return true;
+        for (int index = 0; index < interactionSteps; index++) {
+            if (tick >= interactionTicks[index] && tick - interactionTicks[index] <= interactionTicks.length
+                    && Math.abs(interactionAngles[index] - value) < .0001F) return true;
+        }
+        return false;
+    }
+
+    void replaceTile(int index, CompoundTag raw, boolean updateAppearance) {
+        var replacement = capture.withTile(index, raw);
+        var appearance = updateAppearance ? NativeTurntableVisual.project(replacement, worldPosition, level.registryAccess()) : null;
+        capture = replacement;
+        setChanged();
+        if (appearance != null) {
+            visualProjection = appearance;
+            publish();
+        }
+    }
 
     boolean moving() { return level instanceof ServerLevel ? target >= 0 || spinning : clientMoving; }
 
@@ -145,6 +173,10 @@ final class NativeTurntableEntity extends BlockEntity {
             return;
         }
         NativeTurntableRiders.apply(frame.riders());
+        interactionTicks[nextInteractionStep] = world.getGameTime();
+        interactionAngles[nextInteractionStep] = (float) angle;
+        nextInteractionStep = (nextInteractionStep + 1) % interactionAngles.length;
+        interactionSteps = Math.min(interactionSteps + 1, interactionAngles.length);
         angle = TurntableGeometry.wrap(angle + step);
         setChanged();
         PacketDistributor.sendToPlayersTrackingChunk(world, new ChunkPos(worldPosition),
@@ -291,6 +323,7 @@ final class NativeTurntableEntity extends BlockEntity {
         tag.putInt("Height", settings.height);
         tag.putDouble("RPM", settings.rpm);
         tag.putBoolean("Captured", hasCapture());
+        if (interactionId != null) tag.putUUID("InteractionId", interactionId);
         tag.putBoolean("Busy", busy());
         tag.putBoolean("Inert", inert);
         tag.putString("Status", status);
@@ -320,6 +353,7 @@ final class NativeTurntableEntity extends BlockEntity {
             }
             settings = readSignalSettings(tag, settings);
             clientCaptured = tag.getBoolean("Captured");
+            interactionId = tag.hasUUID("InteractionId") ? tag.getUUID("InteractionId") : null;
             clientMoving = tag.getBoolean("Moving");
             readAngle(key, tag.getLong("Sequence"), tag.getFloat("Angle"));
             if (!clientCaptured) clientAngle = 0;
@@ -332,6 +366,7 @@ final class NativeTurntableEntity extends BlockEntity {
                 else if (clientAppearance == null || !clientAppearance.equals(projection)) {
                     clientVisual = NativeTurntableVisual.read(projection, registries);
                     publicBody = NativeTurntableCollisions.Body.client(clientVisual, worldPosition);
+                    targets = NativeTurntableTargets.client(clientVisual, worldPosition);
                     clientAppearance = projection.copy();
                 }
             } catch (RuntimeException invalid) {
@@ -341,6 +376,7 @@ final class NativeTurntableEntity extends BlockEntity {
             if (clientVisual == null) {
                 clientAppearance = null;
                 publicBody = null;
+                targets = null;
             }
             indexCollision(publicBody != null);
         }
@@ -421,6 +457,7 @@ final class NativeTurntableEntity extends BlockEntity {
             }
             var projection = payload == null ? null : NativeTurntableVisual.project(payload, worldPosition, registries);
             var geometry = payload == null ? null : new NativeTurntableMotion(payload);
+            var selection = payload == null ? null : NativeTurntableTargets.server(payload);
             NativePlatformComponents.requireSupported(original, registries);
             try (var guard = NativePlatformComponents.guardLoad(this)) {
                 super.loadAdditional(tag, registries);
@@ -431,6 +468,10 @@ final class NativeTurntableEntity extends BlockEntity {
             capture = payload;
             visualProjection = projection;
             motion = geometry;
+            targets = selection;
+            interactionId = payload == null ? null : UUID.randomUUID();
+            interactionSteps = 0;
+            nextInteractionStep = 0;
             angle = nextAngle;
             target = nextTarget;
             operator = tag.hasUUID(OPERATOR) ? tag.getUUID(OPERATOR) : null;
@@ -449,6 +490,8 @@ final class NativeTurntableEntity extends BlockEntity {
             capture = null;
             visualProjection = null;
             motion = null;
+            targets = null;
+            interactionId = null;
             angle = 0;
             target = -1;
             operator = null;

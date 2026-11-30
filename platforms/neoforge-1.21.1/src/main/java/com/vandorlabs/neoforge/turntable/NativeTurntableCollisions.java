@@ -6,6 +6,7 @@ import com.vandorlabs.turntable.TurntableGeometry.Face;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -59,6 +60,13 @@ public final class NativeTurntableCollisions {
 
     public static List<VoxelShape> append(Level level, AABB region, List<VoxelShape> original) {
         return appendExcept(level, region, original, null);
+    }
+
+    static void visit(Level level, Consumer<NativeTurntableEntity> visitor) {
+        for (var reference : active) {
+            var owner = reference.get();
+            if (owner != null && owner.getLevel() == level && !owner.isRemoved()) visitor.accept(owner);
+        }
     }
 
     static List<VoxelShape> appendExcept(Level level, AABB region, List<VoxelShape> original, Body excluded) {

@@ -40,6 +40,9 @@ public final class NativeTurntablePlayerFixture {
     static final BlockPos TARGET = SOURCE.south();
     static final BlockPos CUBE = ROOT.east().above().south(), ROTATED_CUBE = ROOT.east().above();
     static final Vec3 ACTOR = new Vec3(14.5, 130, ROOT.getZ() - 2.5);
+    static final Vec3 USE_FEET = new Vec3(19.5, 131, ROOT.getZ() + .5);
+    static final BlockPos OCCLUDER = new BlockPos(18, 132, ROOT.getZ());
+    static final String SIGN_EDIT = "Deck 7";
     private static final boolean ENABLED = Boolean.getBoolean("vandorlabs.turntablePlayerChecks");
     private static ServerPlayer player;
     private static boolean captured;
@@ -51,6 +54,7 @@ public final class NativeTurntablePlayerFixture {
     static final String ITEM_DONE = "Turntable item fixture complete";
 
     static boolean vanillaGlass() { return Boolean.getBoolean("vandorlabs.turntableVanillaGlass"); }
+    static boolean capturedUse() { return Boolean.getBoolean("vandorlabs.turntableCapturedUse"); }
 
     private static java.util.Map<BlockPos, Block> glassCells() {
         return java.util.Map.of(CUBE.above(), Blocks.GLASS, TARGET, Blocks.RED_STAINED_GLASS, TARGET.above(), Blocks.TINTED_GLASS);
@@ -87,6 +91,7 @@ public final class NativeTurntablePlayerFixture {
         world.getChunkAt(ROOT);
         world.getChunkAt(SOURCE);
         world.setBlockAndUpdate(BlockPos.containing(ACTOR).below(), Blocks.STONE.defaultBlockState());
+        if (capturedUse()) world.setBlockAndUpdate(BlockPos.containing(USE_FEET).below(), Blocks.STONE.defaultBlockState());
         world.setBlockAndUpdate(ROOT, NativeTurntableBindings.block.defaultBlockState()
                 .setValue(NativeTurntableBlock.FACING, Direction.EAST));
         var pad = NativeSurfaceBindings.BLOCK.defaultBlockState().setValue(NativeSurfaceBlock.FACING, Direction.UP);
@@ -112,6 +117,7 @@ public final class NativeTurntablePlayerFixture {
         actor.getInventory().selected = 0;
         actor.getInventory().setItem(0, ItemStack.EMPTY);
         actor.getInventory().setItem(1, new ItemStack(VandorLabsBootstrap.CONFIGURIZER.get()));
+        if (capturedUse()) actor.getInventory().setItem(2, new ItemStack(Items.GOLD_INGOT, 7));
         actor.connection.teleport(ACTOR.x, ACTOR.y, ACTOR.z, 0, 0);
     }
 
@@ -124,6 +130,10 @@ public final class NativeTurntablePlayerFixture {
             return;
         }
         if (controller.hasCapture() && world.getBlockState(SOURCE).isAir()) captured = true;
+        if (capturedUse()) {
+            tickCapturedUse(controller);
+            return;
+        }
         if (riderStage == 0 && captured && !controller.busy()) {
             var feet = feet(SOURCE);
             player.connection.teleport(feet.x, feet.y, feet.z, 20, 0);
@@ -217,6 +227,50 @@ public final class NativeTurntablePlayerFixture {
             }
             default -> throw new AssertionError("Unknown Turntable signal stage");
         }
+    }
+
+    private static void tickCapturedUse(NativeTurntableEntity controller) {
+        var world = player.serverLevel();
+        if (!captured || controller.busy()) return;
+        if (riderStage == 0 && player.containerMenu == player.inventoryMenu) {
+            world.setBlockAndUpdate(OCCLUDER, Blocks.STONE.defaultBlockState());
+            player.connection.teleport(USE_FEET.x, USE_FEET.y, USE_FEET.z, 90, 0);
+            phaseTick = world.getGameTime();
+            riderStage++;
+        }
+        if (riderStage == 1) {
+            if (player.containerMenu instanceof NativeTurntableBarrelMenu) throw new AssertionError("Occluded captured barrel opened");
+            if (world.getGameTime() - phaseTick < 35) return;
+            world.removeBlock(OCCLUDER, false);
+            if (!controller.setSpeed(8) || !controller.turn(1)) throw new AssertionError("Captured use fixture could not start rotation");
+            riderStage++;
+        }
+        if (riderStage == 2 && player.containerMenu instanceof NativeTurntableBarrelMenu) {
+            if (!controller.moving()) throw new AssertionError("Barrel opened after rotation rather than during it");
+            riderStage++;
+        }
+        if (riderStage == 3 && controller.hasCapture() && !controller.moving() && player.containerMenu == player.inventoryMenu) {
+            var cell = controller.capture().blocks().cells().stream().filter(raw -> raw.pos.equals(SOURCE)).findFirst().orElseThrow();
+            var sign = (SignBlockEntity) net.minecraft.world.level.block.entity.BlockEntity.loadStatic(cell.pos, cell.state, cell.tile(), world.registryAccess());
+            if (!edited(sign)) return;
+            player.connection.teleport(ACTOR.x, ACTOR.y, ACTOR.z, 0, 0);
+            riderStage++;
+        }
+        if (riderStage != 4 || controller.hasCapture()) return;
+        if (!(world.getBlockEntity(TARGET) instanceof SignBlockEntity sign) || !edited(sign)
+                || !(world.getBlockEntity(TARGET.above()) instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity barrel)
+                || !barrel.getItem(0).is(Items.GOLD_INGOT) || barrel.getItem(0).getCount() != 7 || !barrel.getItem(12).isEmpty()
+                || player.getInventory().countItem(Items.IRON_INGOT) != 23 || player.getInventory().countItem(Items.GOLD_INGOT) != 0
+                || !world.getBlockState(SOURCE).isAir() || !world.getBlockState(SOURCE.above()).isAir()) {
+            throw new AssertionError("Captured Sign or Barrel interaction did not follow the sole restored owner");
+        }
+        reported = true;
+        System.out.println("[vandorlabs][turntable-player] server PASS occlusion, moving Barrel exchange and parked edited Sign through Restore");
+    }
+
+    static boolean edited(SignBlockEntity sign) {
+        return sign.getFrontText().getMessage(1, false).getString().equals(SIGN_EDIT)
+                ^ sign.getBackText().getMessage(1, false).getString().equals(SIGN_EDIT);
     }
 
     private static void finishItem(NativeTurntableEntity controller, ItemEntity item) {
