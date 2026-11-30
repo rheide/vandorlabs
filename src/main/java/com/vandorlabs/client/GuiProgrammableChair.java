@@ -5,6 +5,8 @@ import com.vandorlabs.container.ContainerProgrammableChair;
 import com.vandorlabs.network.MessageProgrammableChair;
 import com.vandorlabs.network.PacketHandler;
 import com.vandorlabs.tiles.TileEntityProgrammableChair;
+import com.vandorlabs.ui.DialogControl;
+import com.vandorlabs.ui.SeatDialogLayout;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.item.ItemStack;
@@ -19,7 +21,6 @@ public final class GuiProgrammableChair extends GuiContainer {
     private int selected;
     private int height;
     private int angle;
-    private static final String[] HEIGHTS = {"Low (-2 px)", "Middle", "High (+2 px)"};
 
     public GuiProgrammableChair(TileEntityProgrammableChair tile) {
         super(new ContainerProgrammableChair(tile));
@@ -27,27 +28,33 @@ public final class GuiProgrammableChair extends GuiContainer {
         this.selected = tile.getStyle();
         this.height = tile.getHeight();
         this.angle=tile.getAngle();
-        xSize = 256;
-        ySize = 210;
+        xSize = SeatDialogLayout.CHAIR_WIDTH;
+        ySize = SeatDialogLayout.CHAIR_HEIGHT;
     }
 
     @Override public void initGui() {
         super.initGui();
         buttonList.clear();
-        for (int i = 0; i < 5; i++) {
+        String[] styles=new String[5];
+        for (int i = 0; i < styles.length; i++) {
             String id = com.vandorlabs.blocks.BlockBridgeChair.Style.byIndex(i).id;
-            buttonList.add(new GuiButton(i, guiLeft + 14, guiTop + 25 + i * 24,
-                    126, 20, I18n.format("gui.vandorlabs.chair." + id)));
+            styles[i]=I18n.format("gui.vandorlabs.chair." + id);
         }
-        buttonList.add(new GuiButton(11, guiLeft + 14, guiTop + 151, 112, 20,
-                heightLabel()));
-        buttonList.add(new net.minecraftforge.fml.client.config.GuiSlider(12,guiLeft+130,guiTop+151,112,20,"Angle: ","\u00b0",0,7,angle,false,true,slider->{int next=slider.getValueInt();slider.setValue(next);slider.displayString="Angle: "+(next*45)+"\u00b0";if(next!=angle){angle=next;tile.setAngle(angle);sendSettings();}}));
-        buttonList.get(buttonList.size()-1).displayString="Angle: "+(angle*45)+"\u00b0";
-        buttonList.add(new GuiButton(10, guiLeft + 154, guiTop + 175, 88, 20,
-                I18n.format("gui.done")));
+        for(DialogControl control:SeatDialogLayout.chair(guiLeft,guiTop,height,angle,styles,I18n.format("gui.done"),
+                I18n.format("gui.vandorlabs.chair.preview")).controls()) {
+            if(control.kind==DialogControl.Kind.BUTTON)
+                buttonList.add(new GuiButton(control.id,control.x,control.y,control.width,control.height,control.label));
+            else if(control.kind==DialogControl.Kind.SLIDER) {
+                net.minecraftforge.fml.client.config.GuiSlider slider=new net.minecraftforge.fml.client.config.GuiSlider(control.id,
+                    control.x,control.y,control.width,control.height,"","",0,7,angle,false,true,value->{
+                        int next=value.getValueInt();value.setValue(next);value.displayString=SeatDialogLayout.angleText(next);
+                        if(next!=angle){angle=next;tile.setAngle(angle);sendSettings();}
+                    });
+                slider.displayString=control.label;
+                buttonList.add(slider);
+            }
+        }
     }
-
-    private String heightLabel() { return "Height: " + HEIGHTS[height]; }
 
     private void sendSettings() {
         PacketHandler.INSTANCE.sendToServer(new MessageProgrammableChair(
@@ -60,9 +67,9 @@ public final class GuiProgrammableChair extends GuiContainer {
             tile.setStyle(selected);
             sendSettings();
         } else if (button.id == 11) {
-            height = GuiOptionCycle.next(height,HEIGHTS.length);
+            height = GuiOptionCycle.next(height,3);
             tile.setHeight(height);
-            button.displayString = heightLabel();
+            button.displayString = SeatDialogLayout.chairHeight(height);
             sendSettings();
         } else if (button.id == 10) mc.displayGuiScreen(null);
     }
@@ -72,7 +79,9 @@ public final class GuiProgrammableChair extends GuiContainer {
         drawRect(guiLeft, guiTop, guiLeft + xSize, guiTop + ySize, 0xDD171B23);
         drawRect(guiLeft + 6, guiTop + 6, guiLeft + xSize - 6,
                 guiTop + ySize - 6, 0xFF343C49);
-        drawRect(guiLeft + 151, guiTop + 26, guiLeft + 243, guiTop + 135,
+        drawRect(guiLeft + SeatDialogLayout.PREVIEW_X,guiTop + SeatDialogLayout.PREVIEW_Y,
+                guiLeft + SeatDialogLayout.PREVIEW_X + SeatDialogLayout.PREVIEW_WIDTH,
+                guiTop + SeatDialogLayout.PREVIEW_Y + SeatDialogLayout.PREVIEW_HEIGHT,
                 0xFF111820);
         DialogHeader.logo(guiLeft,guiTop,xSize);
         ItemStack preview = new ItemStack(ModBlocks.PROGRAMMABLE_CHAIR);
@@ -82,9 +91,8 @@ public final class GuiProgrammableChair extends GuiContainer {
         data.setInteger("ChairAngle",angle);
         preview.setTagInfo("BlockEntityTag", data);
         net.minecraft.client.renderer.GlStateManager.pushMatrix();
-        net.minecraft.client.renderer.GlStateManager.translate(guiLeft + 169,
-                guiTop + 57, 0);
-        net.minecraft.client.renderer.GlStateManager.scale(3.5F, 3.5F, 1);
+        net.minecraft.client.renderer.GlStateManager.translate(guiLeft + SeatDialogLayout.MODEL_X,guiTop + SeatDialogLayout.MODEL_Y,0);
+        net.minecraft.client.renderer.GlStateManager.scale(SeatDialogLayout.MODEL_SCALE,SeatDialogLayout.MODEL_SCALE,1);
         net.minecraft.client.renderer.RenderHelper.enableGUIStandardItemLighting();
         itemRender.renderItemAndEffectIntoGUI(preview, 0, 0);
         net.minecraft.client.renderer.RenderHelper.disableStandardItemLighting();
@@ -96,7 +104,7 @@ public final class GuiProgrammableChair extends GuiContainer {
                 14, 11, 0xFFFFFF);
         fontRenderer.drawString(I18n.format("gui.vandorlabs.chair.preview"),
                 159, 33, 0xDDDDDD);
-        fontRenderer.drawString("\u2713", 141, 31 + selected * 24, 0x66FFAA);
+        fontRenderer.drawString("\u2713",SeatDialogLayout.SELECTED_X,SeatDialogLayout.SELECTED_Y + selected * SeatDialogLayout.CHOICE_STEP,0x66FFAA);
     }
     @Override protected void mouseClicked(int x,int y,int button)throws java.io.IOException {
         if(GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,11))return;

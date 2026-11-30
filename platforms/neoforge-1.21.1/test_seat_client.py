@@ -20,7 +20,7 @@ def main():
   while 'Done (' not in server_log.read_text(errors='replace'):
    if server.poll() is not None or time.monotonic()>deadline:raise RuntimeError('Native Seating server startup: '+str(server_log))
    time.sleep(.5)
-  client=out/'client';client.mkdir();(client/'options.txt').write_text(('guiScale:3' if options.cockpit else 'guiScale:2')+'\ntutorialStep:none\nrenderDistance:2\nsimulationDistance:5\nmaxFps:60\nentityShadows:false\nonboardAccessibility:false\n')
+  client=out/'client';client.mkdir();(client/'options.txt').write_text(('guiScale:3' if options.cockpit or marker=='seat-player' else 'guiScale:2')+'\ntutorialStep:none\nrenderDistance:2\nsimulationDistance:5\nmaxFps:60\nentityShadows:false\nonboardAccessibility:false\n')
   args=command('runClient','-PmatterClientPort='+str(port),'-PmodernClientRunDirectory='+str(client),*extra)
   if options.xvfb:args=['xvfb-run','-a','-s','-screen 0 1280x720x24']+args;env=dict(env,LIBGL_ALWAYS_SOFTWARE='1')
   process=launch(args,out/'client.log',env)
