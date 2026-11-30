@@ -28,6 +28,8 @@ Right-click a Barrel or edit a Sign while its Turntable rotates. Pilots can stay
 
 ## Vehicle resources and optional blocks
 
+Open **Displays** to set playback and speed. On a Display Arm, open **Arm** for right, height and forward offsets in the left column and yaw, tilt and roll in the right.
+
 On a full-height NeoForge screen, each half can display its own instrument or up to four programmable Redstone rows. Configure the rows on the placed screen and operate them from the craft.
 
 Choose **Fuel and Battery** in the Vehicle Status folder on a full or half display to see the combined Maxwell fuel and rack battery readings. [Display guide](../redstone-screen-controls.md#vehicle-fuel-and-battery)

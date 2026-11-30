@@ -2,6 +2,8 @@
 
 ## 3.1.0
 
+- The NeoForge Maxwell Drive uses the Engine and Redstone pages from Forge. Programmable Screens have the same playback controls and Done button, and the Display Arm groups position and rotation into separate columns. Cockpit monitor setup includes independent upper and lower control rows.
+
 - On NeoForge, attach sections at a stop in Hover and separate independently powered sections without landing. A carrier can transport a parked craft on its deck, with the child’s controls and lift inactive until it returns to world blocks.
 
 - Park a NeoForge vehicle while an Arm attachment is aligned with the block grid midway through a stroke. The parked Arm preserves its pose until the next command or redstone change.
