@@ -31,6 +31,8 @@ final class NativeVehicleAutonavigation {
     private static final double ARRIVAL = .025;
     private final NativeGroundVehicle craft;
     private final Module module;
+    private final BlockPos[] lookaheadPath = new BlockPos[WaypointRoute.LOOKAHEAD_CELLS + 1];
+    private final int[] lookaheadHeadings = new int[WaypointRoute.LOOKAHEAD_CELLS];
     private BlockPos previous, target, departed;
     private Direction direction;
     private long arrived = -1, retryParking;
@@ -235,18 +237,29 @@ final class NativeVehicleAutonavigation {
 
     private Vec3 headingTarget(Vec3 sensor, Vec3 center) {
         double distance = sensor.distanceTo(center);
-        if (waypoint(target) || distance >= 2.5) return center;
+        if (waypoint(target) || distance >= 4) return center;
         BlockPos from = previous, at = target;
-        double look = 2.5 - distance;
-        for (int i = 0; i < 6 && look > 0 && !waypoint(at); i++) {
+        int count = 0;
+        lookaheadPath[0] = target;
+        while (count < WaypointRoute.LOOKAHEAD_CELLS && !waypoint(at)) {
             int choices = exits(at, from);
             if (Integer.bitCount(choices) != 1) break;
-            Direction side = HEADINGS[Integer.numberOfTrailingZeros(choices)];
-            double fraction = Math.min(look, 1);
-            center = center.add(side.getStepX() * fraction, 0, side.getStepZ() * fraction);
+            int heading = Integer.numberOfTrailingZeros(choices);
+            var next = at.relative(HEADINGS[heading]);
+            boolean seen = false;
+            for (int i = 0; i <= count; i++) seen |= next.equals(lookaheadPath[i]);
+            if (seen) break;
+            lookaheadHeadings[count] = heading;
+            lookaheadPath[++count] = next;
             from = at;
-            at = at.relative(side);
-            look -= fraction;
+            at = next;
+        }
+        double remaining = WaypointRoute.lookahead(lookaheadHeadings, count) - distance;
+        for (int i = 0; i < count && remaining > 0; i++) {
+            var side = HEADINGS[lookaheadHeadings[i]];
+            double fraction = Math.min(remaining, 1);
+            center = center.add(side.getStepX() * fraction, 0, side.getStepZ() * fraction);
+            remaining -= fraction;
         }
         return center;
     }

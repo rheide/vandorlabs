@@ -20,8 +20,8 @@ public final class VehicleAutopilot {
     private boolean departurePulsed;
     private boolean journey,parkingQueued;
     private static final java.util.Set<TileEntityAutopilot> queuedDepartures=java.util.Collections.newSetFromMap(new java.util.WeakHashMap<TileEntityAutopilot,Boolean>());
-    private static final double LOOKAHEAD=2.5;
-    private static final int LOOKAHEAD_CELLS=6;
+    private static final int LOOKAHEAD_CELLS=com.vandorlabs.physics.WaypointRoute.LOOKAHEAD_CELLS;
+    private final int[] lookaheadHeadings=new int[LOOKAHEAD_CELLS];
     private final BlockPos[] lookaheadPath=new BlockPos[LOOKAHEAD_CELLS+1];
     private static final java.util.Map<net.minecraft.world.World,ScanBudget> scanBudgets=new java.util.WeakHashMap<>();
     private static final class ScanBudget {long tick=Long.MIN_VALUE;int remaining;}
@@ -138,21 +138,19 @@ public final class VehicleAutopilot {
         return true;
     }
     private Vec3d lookahead(Vec3d sensor){
-        BlockPos at=target,last=previous;lookaheadPath[0]=at;int count=1,changes=0;EnumFacing first=null,second=null,previousDirection=null;boolean staircase=true;
+        BlockPos at=target,last=previous;lookaheadPath[0]=at;int count=1;
         for(int step=0;step<LOOKAHEAD_CELLS;step++){
             if(!craft.world.isBlockLoaded(at)||craft.world.getTileEntity(at) instanceof TileEntityWaypoint)break;
             BlockPos next=null;int options=0;
             for(EnumFacing face:EnumFacing.HORIZONTALS){BlockPos candidate=at.offset(face);if(candidate.equals(last)||!route(candidate))continue;if(last==null&&face!=direction)continue;next=candidate;options++;}
             if(options!=1)break;boolean visited=false;for(int i=0;i<count;i++)if(lookaheadPath[i].equals(next)){visited=true;break;}if(visited)break;
             EnumFacing forward=EnumFacing.getFacingFromVector(next.getX()-at.getX(),0,next.getZ()-at.getZ());
-            if(first==null)first=forward;else if(forward!=first&&second==null)second=forward;
-            if(forward!=first&&forward!=second||second!=null&&first.getAxis()==second.getAxis())staircase=false;
-            if(previousDirection!=null&&previousDirection!=forward)changes++;previousDirection=forward;
+            lookaheadHeadings[count-1]=forward.getHorizontalIndex();
             lookaheadPath[count++]=next;last=at;at=next;
         }
         // A repeating orthogonal staircase gets a full diagonal period of lookahead.
         // A single 90-degree corner keeps the original steering distance.
-        double remaining=staircase&&changes>=2?4:LOOKAHEAD;
+        double remaining=com.vandorlabs.physics.WaypointRoute.lookahead(lookaheadHeadings,count-1);
         Vec3d point=new Vec3d(target).addVector(.5,0,.5);double distance=Math.hypot(point.x-sensor.x,point.z-sensor.z);
         if(distance>=remaining)return sensor.addVector((point.x-sensor.x)*remaining/distance,0,(point.z-sensor.z)*remaining/distance);
         remaining-=distance;

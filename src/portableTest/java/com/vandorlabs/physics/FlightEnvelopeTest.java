@@ -9,6 +9,10 @@ public final class FlightEnvelopeTest {
     }
 
     public static void main(String[] args) {
+        require(WaypointRoute.lookahead(new int[]{2, 3, 2, 3}, 4) == 4
+                && WaypointRoute.lookahead(new int[]{2, 3, 3, 3}, 4) == 2.5
+                && WaypointRoute.lookahead(new int[]{2, 3, 0, 3}, 4) == 2.5,
+                "navigation averages repeated diagonal steps but keeps corners and switchbacks short");
         for (int front = 0; front < 4; front++) {
             int left = (front + 1) & 3, right = (front + 3) & 3, rear = (front + 2) & 3;
             require(WaypointRoute.next((1 << front) | (1 << right), front, true) == front,

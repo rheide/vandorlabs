@@ -56,6 +56,9 @@ public final class NativeVehiclePlayerFixture {
     public static final BlockPos NAV_SCREEN = new BlockPos(1,1,1);
     public static final BlockPos NAV_WAYPOINT = ROOT.offset(2,-2,-3);
     public static final BlockPos NAV_DESTINATION = ROOT.offset(8,-2,-5);
+    private static final BlockPos STAIR_DESTINATION = ROOT.offset(8,-2,-9);
+    private static int staircaseSamples;
+    private static double minimumStairYaw = Double.POSITIVE_INFINITY, maximumStairYaw = Double.NEGATIVE_INFINITY;
     public static final BlockPos SECOND_WAYPOINT = ROOT.offset(5,-2,-5);
     private static final int REDSTONE_DELAY = 42, DIRECT_DELAY = 24;
     private static final NativeWaypointSettings REDSTONE = new NativeWaypointSettings(true, false, REDSTONE_DELAY, ChannelList.of(87));
@@ -100,6 +103,8 @@ public final class NativeVehiclePlayerFixture {
     public static boolean waypointHover() { return Boolean.getBoolean("vandorlabs.waypointHover"); }
 
     public static boolean waypointBlock() { return Boolean.getBoolean("vandorlabs.waypointBlock"); }
+
+    static boolean waypointStaircase() { return Boolean.getBoolean("vandorlabs.waypointStaircase"); }
 
     public static boolean canopies() { return System.getProperty("vandorlabs.vehicleCanopies") != null; }
 
@@ -248,7 +253,12 @@ public final class NativeVehiclePlayerFixture {
         panel.loadWithComponents(tag, world.registryAccess());
         panel.setChanged();
         for (int z = 0; z >= -5; z--) world.setBlockAndUpdate(ROOT.offset(2,-2,z), Blocks.WHITE_CONCRETE.defaultBlockState());
-        for (int x = 3; x <= 8; x++) world.setBlockAndUpdate(ROOT.offset(x,-2,-5), Blocks.WHITE_CONCRETE.defaultBlockState());
+        int z = -5;
+        for (int x = 3; x <= 8; x++) {
+            world.setBlockAndUpdate(ROOT.offset(x,-2,z), Blocks.WHITE_CONCRETE.defaultBlockState());
+            if (waypointStaircase() && x <= 6)
+                world.setBlockAndUpdate(ROOT.offset(x,-2,--z), Blocks.WHITE_CONCRETE.defaultBlockState());
+        }
         world.setBlockAndUpdate(NAV_WAYPOINT.below(), Blocks.STONE.defaultBlockState());
         world.setBlockAndUpdate(NAV_WAYPOINT, Blocks.AIR.defaultBlockState());
         place(player, NAV_WAYPOINT, new ItemStack(NativeRackBindings.WAYPOINT));
@@ -628,10 +638,23 @@ public final class NativeVehiclePlayerFixture {
         return true;
     }
 
+    private static void verifyStaircase(Vec3 rack) {
+        var world = actor.serverLevel();
+        var tile = world.getBlockState(BlockPos.containing(rack.x, NAV_WAYPOINT.getY(), rack.z));
+        require(tile.is(Blocks.WHITE_CONCRETE) || tile.is(NativeRackBindings.WAYPOINT),
+                "asymmetric carried rack stays over the exact staircase cells");
+        if (rack.x < ROOT.getX() + 3.5 || rack.x > ROOT.getX() + 5.8 || craft.driveSpeed() <= .03) return;
+        double yaw = Math.abs(craft.getYRot());
+        minimumStairYaw = Math.min(minimumStairYaw, yaw);
+        maximumStairYaw = Math.max(maximumStairYaw, yaw);
+        staircaseSamples++;
+    }
+
     private static void verifyAutonavigation() {
         if (waypointBlock() && !autoAssembled && !verifyBlockWaypoint()) return;
         var rack = craft.position().add(craft.rotateLocalDirection(Vec3.atLowerCornerOf(NAV_RACK), craft.getYRot(), 0));
         if (waypointControls()) { verifyWaypointControls(rack); return; }
+        if (waypointStaircase() && firstWaypoint) verifyStaircase(rack);
         if (craft.autonavigationStatus().equals("Waiting at waypoint") && !firstWaypoint) {
             require(Math.hypot(rack.x - NAV_WAYPOINT.getX() - .5, rack.z - NAV_WAYPOINT.getZ() - .5) < .03
                     && craft.driveSpeed() == 0, "carried sensor stops exactly on the real waypoint");
@@ -645,10 +668,17 @@ public final class NativeVehiclePlayerFixture {
         if (firstWaypoint && craft.autonavigationStatus().equals("Following route") && craft.level().getGameTime() - stoppedAt < 100)
             leftWaypointEarly = true;
         if (!craft.autonavigationStatus().equals("End of route")) return;
-        require(firstWaypoint && Math.hypot(rack.x - NAV_DESTINATION.getX() - .5, rack.z - NAV_DESTINATION.getZ() - .5) < .03
+        var endpoint = waypointStaircase() ? STAIR_DESTINATION : NAV_DESTINATION;
+        require(firstWaypoint && Math.hypot(rack.x - endpoint.getX() - .5, rack.z - endpoint.getZ() - .5) < .03
                 && craft.driveSpeed() == 0 && Math.abs(craft.getYRot()) > 70 && actor.getVehicle() == craft,
                 "through-corner route reaches marked endpoint with the pilot aboard, sensor " + rack);
         require(leftWaypointEarly, "manual Next skipped the default waypoint wait");
+        if (waypointStaircase()) {
+            require(staircaseSamples >= 12 && maximumStairYaw - minimumStairYaw < 44,
+                    "continuing diagonals hold an averaged angle across " + staircaseSamples + " samples: "
+                            + minimumStairYaw + " .. " + maximumStairYaw);
+            System.out.println("[vandorlabs][vehicle-player] server PASS exact staircase with stabilized steering");
+        }
         finished = true;
         actor.sendSystemMessage(net.minecraft.network.chat.Component.literal("Autonavigation check passed"));
         System.out.println("[vandorlabs][vehicle-player] server PASS carried waypoint wait, durable leg, manual advance and cardinal turn");
