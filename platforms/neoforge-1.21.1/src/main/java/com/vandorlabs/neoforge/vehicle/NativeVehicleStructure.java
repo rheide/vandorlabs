@@ -53,19 +53,12 @@ public final class NativeVehicleStructure {
         }
         var cells = new HashMap<BlockPos, NativeRawCell>();
         int controllers = 0;
-        int pilots = 0;
         for (var cell : snapshot.cells()) {
             if (!within(cell.pos) || cells.put(cell.pos, cell) != null) {
                 throw new IllegalArgumentException("Vehicle cell outside its controller-relative bounds");
             }
             requireSupported(cell.state);
             if (cell.state.is(NativeVehicleBindings.CONTROLLER)) controllers++;
-            if (pilot(cell.state)) {
-                if (!cell.pos.equals(pilot) || cell.state.getValue(NativeSeatBlock.FACING) != facing) {
-                    throw new IllegalArgumentException("The pilot station position or heading changed");
-                }
-                pilots++;
-            }
             var raw = cell.tile();
             if (NativeGlassDisplay.block(cell.state)) NativeGlassDisplay.requireSnapshot(cell.state, raw);
             if (NativeVehicleMekanismCube.supports(cell.state)) NativeVehicleMekanismCube.contents(raw);
@@ -75,9 +68,13 @@ public final class NativeVehicleStructure {
                 requireCoordinates(cell.pos, raw);
             }
         }
-        if (controllers != 1 || pilots != 1 || cells.size() < 4
+        var referenceSeat = cells.get(pilot);
+        if (controllers != 1 || referenceSeat == null || !pilot(referenceSeat.state) || cells.size() < 4
             || !cells.containsKey(BlockPos.ZERO) || !cells.get(BlockPos.ZERO).state.is(NativeVehicleBindings.CONTROLLER)) {
-            throw new IllegalArgumentException("Connect one Vehicle Controller and one complete pilot station to a hull");
+            throw new IllegalArgumentException("Connect one Vehicle Controller and a complete pilot station to the hull");
+        }
+        if (referenceSeat.state.getValue(NativeSeatBlock.FACING) != facing) {
+            throw new IllegalArgumentException("The reference pilot station heading changed");
         }
         for (var cell : cells.values()) {
             if(NativeCarriedSeat.rearReservation(cell.state)){
@@ -88,7 +85,7 @@ public final class NativeVehicleStructure {
             for (var position : requiredParts(cell.pos, cell.state, cell.tile())) {
                 var member = cells.get(position);
                 if (member == null || !sameAssembly(cell, member)) {
-                    throw new IllegalArgumentException("Include every part of the pilot station and each Wheel");
+                    throw new IllegalArgumentException("Include every part of each seat and Wheel");
                 }
             }
             if (cell.state.getBlock() instanceof NativeCredentialReaderBlock reader
@@ -121,6 +118,13 @@ public final class NativeVehicleStructure {
     }
 
     static boolean pilot(BlockState state) { return NativeCarriedSeat.pilot(state); }
+
+    static boolean preferredPilot(BlockPos candidate, BlockPos incumbent) {
+        if (incumbent == null) return true;
+        double distance = candidate.distSqr(BlockPos.ZERO);
+        double previous = incumbent.distSqr(BlockPos.ZERO);
+        return distance < previous || distance == previous && candidate.compareTo(incumbent) < 0;
+    }
 
     static List<BlockPos> requiredParts(BlockPos at, BlockState state, CompoundTag tile) {
         if (NativeCarriedSeat.supports(state))

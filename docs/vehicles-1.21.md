@@ -32,16 +32,22 @@ The Vehicle Controller’s owner can write a chip after a successful scan. The c
 
 ## Construction limits
 
-Keep the vehicle and its boundary in loaded chunks. The native scanner accepts one Controller and one complete pilot station. Its limit is 2,048 cells and 32 blocks from the Controller on each axis. A storage block or machine must have a supported transfer adapter before it can move with the hull. Scanning reports an unsupported block before assembly.
+Keep the vehicle and its boundary in loaded chunks. The native scanner requires one Controller and at least one complete pilot station. Its limit is 2,048 cells and 32 blocks from the Controller on each axis. A storage block or machine must have a supported transfer adapter before it can move with the hull. Scanning reports an unsupported block before assembly.
 Full vanilla glass can move with the hull in its clear, stained or tinted form.
 
-Use a Pilot Seat, Advanced Pilot Chair or Cockpit as the pilot station. A Cockpit
+Use a Pilot Seat, Advanced Pilot Chair or Cockpit for the pilot. The station nearest the Controller sets the assembled hull’s facing. A Cockpit
 must have its monitor bank and seat settled before assembly. See the [Cockpit
 guide](cockpits.md#neoforge-1211) for placement and rear clearance. Vehicle Status
 and Redstone control surfaces work on board. Fit a formed Maxwell Drive, Survey
 Dish or Sentinel Array if the vehicle needs an engine or observer.
 
 For an engine, follow the [Maxwell Drive construction guide](multiblocks/maxwell-drive/README.md). Feed fuel through any of the three marked inlet faces.
+
+## Carry passengers
+
+Install a complete **Programmable Chair** for each passenger, with its upper backrest space clear during placement. A carried chair keeps its style, angle and height. After assembly, right-click a free seat with an empty hand to board. The first authorized rider in a **Pilot Seat**, **Advanced Pilot Chair** or **Cockpit** takes the controls. The Controller owner and Creative players can board those stations. Other players can board **Programmable Chairs**.
+
+Assemble and park with the seats empty. In High Flight, the pilot and passengers see the same seed terrain and stay in their assigned seats through reentry. A rider who reconnects while the craft is still in High Flight can resume the assigned seat.
 
 ## Pair two instruments on one screen
 
@@ -53,11 +59,11 @@ Use a formed Maxwell Drive and install an onboard Vehicle Status screen. Set its
 and check the Controller’s Flight tab before boarding. The tab shows total weight,
 the reduction from lift plates, effective weight, and the highest altitude the current thrust can sustain. Compare the current takeoff limit with the theoretical maximum for all installed drives at full power.
 Select Flight from Vehicle Status. On a runway, build forward speed and then hold **S**
-to raise the nose. **W** lowers it and **A/D** steer. Above Y=256 the pilot sees a
+to raise the nose. **W** lowers it and **A/D** steer. Above Y=256, all seated riders see a
 seed map of the Overworld and the instruments follow the aircraft’s geographic
 coordinates. The departure area stays loaded while occupied. The aircraft keeps
 moving as the server prepares the terrain around it and ahead of its heading for
-reentry. The pilot's seed view can stay visible while the destination meshes load,
+reentry. The seed view can stay visible while the destination meshes load,
 then fades as nearby terrain becomes ready. Terrain along the high-altitude route
 can stay unloaded. An aircraft with sufficient thrust reaches Y=10,000 and up to
 15 blocks per tick (300 m/s).

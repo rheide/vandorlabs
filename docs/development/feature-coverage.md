@@ -27,7 +27,7 @@ Full-height Screens can pair two instruments or configure four independent Redst
 | Feature | Current NeoForge 1.21.1 limit |
 | --- | --- |
 | Coupled vehicles | Rigid sections can attach or release while parked. A moving articulated train and a split into independently controlled vehicles still require Forge. |
-| Seats | The pilot can use a Pilot Seat, Advanced Pilot Chair or Cockpit. Extra riders in passenger chairs and group cruise are pending. |
+| Seats | Assembled craft support Programmable Chair passengers and group cruise. Forge-style walking inside a moving cabin and carrying riders directly from parked seats during assembly are pending. |
 | Carried Arms | Complete independent and joined bare columns travel with their hull and retain their resource endpoints. Arm-owned payloads and hidden sections remain pending. |
 | Turntable riders | An upward disc can turn a stopped, unoccupied Taxi. Riders can cross into an adjacent entity-ticking chunk. A turn is refused if the destination cannot tick the rider. |
 

@@ -63,7 +63,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private static final String SAVE_KEY = "Vehicle";
     private static final int SCHEMA = 1;
     private static final Set<String> VEHICLE_FIELDS = Set.of("Schema", "Blocks", "Pilot", "Facing", "Owner", "Mode",
-            "Speed", "HoverTarget", "Pitch", "Bank", "FlightPhase", "LaunchTicks", "PilotAssignment", "SpeedHold", "Cruise", "Autonavigation");
+            "Speed", "HoverTarget", "Pitch", "Bank", "FlightPhase", "LaunchTicks", "PilotAssignment", "SpeedHold", "Cruise", "Autonavigation", NativeVehicleSeats.ASSIGNMENTS);
     private static final Set<String> ENTITY_FIELDS = Set.of("id", "UUID", "Pos", "Motion", "Rotation", "FallDistance",
             "Fire", "Air", "OnGround", "Invulnerable", "PortalCooldown", "CustomName", "CustomNameVisible",
             "Silent", "NoGravity", "Glowing", "TicksFrozen", "HasVisualFire", "Tags", "Passengers",
@@ -94,7 +94,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private NativeTransferSnapshot snapshot;
     private static final EntityDataAccessor<org.joml.Vector3f> SEAT_SHIFT = SynchedEntityData.defineId(
             NativeGroundVehicle.class, EntityDataSerializers.VECTOR3);
-    private Set<BlockPos> pilotCells = Set.of();
+    private NativeVehicleSeats seats = NativeVehicleSeats.EMPTY;
+    private Player boardingRider;
+    private NativeVehicleSeats.Seat boardingSeat;
     private NativeWaypointDeparture parkedWaypoint;
     private boolean waypointSnapshotChanged;
     private NativeTransferSnapshot waypointSnapshotInput, waypointSnapshotOutput;
@@ -106,6 +108,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private NativeVehicleAutonavigation autonavigation;
     private static final EntityDataAccessor<CompoundTag> METER_LEVELS = SynchedEntityData.defineId(NativeGroundVehicle.class,EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<CompoundTag> MAXWELL_SETTINGS = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> SEAT_ASSIGNMENTS = SynchedEntityData.defineId(
+            NativeGroundVehicle.class, EntityDataSerializers.COMPOUND_TAG);
     public int meterSurface(BlockPos pos,int slot){return meters==null?0:meters.surface(pos,slot);}
     public int cockpitThrottleLevel(BlockPos pos,int side){
         return meterSurface(pos,NativeVehicleCockpit.FIRST_THROTTLE+side)&15;
@@ -131,7 +135,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private CompoundTag retained = new CompoundTag();
     private BlockPos pilot;
     private Direction heading;
-    private UUID owner, savedPilot, emergencyOwner;
+    private UUID owner, emergencyOwner;
     private double speed, hoverTarget, approachClearance = Double.NaN;
     private float elevatorRate, rollRate;
     private int flightPhase, launchTicks;
@@ -164,6 +168,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         data.define(PILOT, BlockPos.ZERO);
         data.define(CUSHION, (float) ChairSettings.pilotCushion(0));
         data.define(SEAT_SHIFT, new org.joml.Vector3f());
+        data.define(SEAT_ASSIGNMENTS, new CompoundTag());
         data.define(FACING, Direction.NORTH);
         data.define(MODE, (byte) 0);
         data.define(PITCH, 0F);
@@ -384,16 +389,13 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var states = new LinkedHashMap<BlockPos, BlockState>();
         var customCollision=new HashMap<BlockPos,List<AABB>>();
         var glassPanels=new HashMap<BlockPos,NativeGlassDisplay.Panel>();
-        CompoundTag seat = null;
+        var seatSettings = new HashMap<BlockPos, CompoundTag>();
         for (var cell : blocks.cells()) {
             states.put(cell.pos, cell.state);
-            if (cell.pos.equals(localPilot)) seat = cell.tile();
+            if (NativeCarriedSeat.root(cell.state)) seatSettings.put(cell.pos, cell.tile());
             if(NativeGlassDisplay.block(cell.state))addGlass(cell.pos,cell.state,cell.tile(),customCollision,glassPanels);
         }
-        var pilotState = states.get(localPilot);
-        var pilotPosition = NativeCarriedSeat.cushion(pilotState, seat);
-        var station = Set.copyOf(NativeCarriedSeat.cells(localPilot, pilotState, seat));
-        addPilotCollision(states, station, seat, customCollision);
+        var seats = NativeVehicleSeats.build(states, seatSettings, customCollision);
         var appearance = NativeVehicleVisual.project(blocks, level().registryAccess());
         var drive = new NativeVehiclePropulsion(blocks, level().registryAccess());
         var controls = NativeVehicleMeters.server(blocks, level().getGameTime());
@@ -422,12 +424,13 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         glassStatus=Map.copyOf(glassPanels);
         visualTag = appearance;
         pilot = localPilot.immutable();
-        pilotCells = station;
+        this.seats = seats;
         heading = facing;
         entityData.set(PILOT, pilot);
         entityData.set(FACING, heading);
-        entityData.set(CUSHION, (float) pilotPosition.y);
-        entityData.set(SEAT_SHIFT, new org.joml.Vector3f((float) (pilotPosition.x - .5), 0, (float) (pilotPosition.z - .5)));
+        var cushion = seats.at(pilot).cushion();
+        entityData.set(CUSHION, (float) (cushion.y - pilot.getY()));
+        entityData.set(SEAT_SHIFT, new org.joml.Vector3f((float) (cushion.x - pilot.getX()), 0, (float) (cushion.z - pilot.getZ())));
         entityData.set(READY, true);
         entityData.set(MAXWELL_SETTINGS, drive.engineSettings());
         if (!level().isClientSide) publishFlightReadout();
@@ -461,7 +464,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if(mode()==FLIGHT)return null;
         var readout=flightReadout();
         String reason=com.vandorlabs.physics.FlightAdmission.blocker(readout.drives()>0||readout.ratedTakeoffMass()>0,
-                readout.thrust(),readout.fuel(),readout.effectiveMass(),actor!=null&&getFirstPassenger()==actor);
+                readout.thrust(),readout.fuel(),readout.effectiveMass(),isPilot(actor));
         if(reason!=null)return reason;
         boolean grounded=onGround()||level().isClientSide&&groundClearance()>=0&&groundClearance()<.002;
         return mode()==TAXI&&!grounded?"Flight: settle on the ground":null;
@@ -476,7 +479,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
                 && (onGround() || level().isClientSide && groundClearance() >= 0 && groundClearance() < .002)
                 && Math.abs(driveSpeed()) < .001 && Mth.degreesDifferenceAbs(getYRot(), Math.round(getYRot() / 90F) * 90F) <= 12;
         if (parkedPose) mask |= 1 << VehicleStatusLayout.PARK;
-        if (actor == null || getFirstPassenger() != actor) return mask;
+        if (!isPilot(actor)) return mask;
         var reading = flightReadout();
         if (mode() != HOVER || groundClearance() >= 0 && groundClearance() <= 3) mask |= 1 << VehicleStatusLayout.TAXI;
         if (reading.canHover()) mask |= 1 << VehicleStatusLayout.HOVER;
@@ -493,27 +496,75 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     @Override public boolean hurt(DamageSource source, float amount) { return false; }
 
     @Override protected boolean canAddPassenger(Entity rider) {
-        return rider instanceof Player player && admitted() && getPassengers().isEmpty()
-                && (level().isClientSide || !NativeVehicleTransfer.escrowed(this)
-                && (owner == null || owner.equals(player.getUUID()) || player.isCreative()));
+        return level().isClientSide || mayMount(rider);
     }
 
-    // Leave Entity.getControllingPassenger() at its default. Vanilla accepts arbitrary vehicle poses from that rider.
-    private ServerPlayer pilot() { return getFirstPassenger() instanceof ServerPlayer rider ? rider : null; }
+    // High Flight belongs to the entity chunk. A single rider's RootVehicle would otherwise
+    // take the craft out of the world when that rider leaves, stranding other assigned riders.
+    @Override public boolean hasExactlyOnePlayerPassenger() {
+        return !highFlight() && super.hasExactlyOnePlayerPassenger();
+    }
+
+    boolean mayMount(Entity rider) {
+        if (!(rider instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()
+                || player.level() != level() || !admitted() || !isAlive() || emergencyOwner != null
+                || NativeVehicleTransfer.escrowed(this)) return false;
+        var seat = mountSeat(player);
+        return seat != null && mayUseSeat(player, seat);
+    }
+
+    private boolean mayUseSeat(ServerPlayer rider, NativeVehicleSeats.Seat seat) {
+        return (!seat.pilot() || owner == null || owner.equals(rider.getUUID()) || rider.isCreative())
+                && NativeVehicleSeats.available(entityData.get(SEAT_ASSIGNMENTS), seat.root(), rider.getStringUUID());
+    }
+
+    private NativeVehicleSeats.Seat mountSeat(ServerPlayer rider) {
+        if (boardingRider == rider) return boardingSeat;
+        var assigned = assignedSeat(rider);
+        return assigned != null || highFlight() ? assigned : seats.at(pilotSeat());
+    }
+
+    private NativeVehicleSeats.Seat assignedSeat(Entity rider) {
+        var assignments = entityData.get(SEAT_ASSIGNMENTS);
+        String key = rider.getStringUUID();
+        return assignments.contains(key, Tag.TAG_LONG) ? seats.at(BlockPos.of(assignments.getLong(key))) : null;
+    }
+
+    private void assignSeat(Entity rider, NativeVehicleSeats.Seat seat) {
+        var assignments = entityData.get(SEAT_ASSIGNMENTS).copy();
+        if (seat == null) assignments.remove(rider.getStringUUID());
+        else assignments.putLong(rider.getStringUUID(), seat.root().asLong());
+        entityData.set(SEAT_ASSIGNMENTS, assignments);
+    }
+
+    // Vanilla's controlling-passenger API would accept client vehicle poses.
+    private Player helm() {
+        for (var rider : getPassengers()) {
+            if (rider instanceof Player player) {
+                var seat = assignedSeat(player);
+                if (seat != null && seat.pilot()) return player;
+            }
+        }
+        return null;
+    }
+
+    public boolean isPilot(Player rider) { return rider != null && helm() == rider; }
+
+    private ServerPlayer pilot() { return helm() instanceof ServerPlayer rider ? rider : null; }
 
     @Override protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
-        return rotateLocalDirection(seatPosition(), getYRot(), hullPitch());
-    }
-
-    private Vec3 seatPosition() {
-        BlockPos at = pilotSeat();
-        var offset = entityData.get(SEAT_SHIFT);
-        return new Vec3(at.getX() + offset.x(), at.getY() + entityData.get(CUSHION), at.getZ() + offset.z());
+        var seat = assignedSeat(passenger);
+        if (seat != null) return rotateLocalDirection(seat.cushion(), getYRot(), hullPitch());
+        if (!level().isClientSide) return Vec3.ZERO;
+        var at = pilotSeat();
+        var shift = entityData.get(SEAT_SHIFT);
+        var fallback = new Vec3(at.getX() + shift.x(), at.getY() + entityData.get(CUSHION), at.getZ() + shift.z());
+        return rotateLocalDirection(fallback, getYRot(), hullPitch());
     }
 
     @Override public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
         if (admitted() && mode()==TAXI && onGround()) {
-            var seat=BlockPos.containing(position().add(rotateLocalDirection(seatPosition(),getYRot(),hullPitch())));
+            var seat=BlockPos.containing(passenger.position());
             var heading=Direction.fromYRot(getYRot()+facing().toYRot());
             var offsets=net.minecraft.world.entity.vehicle.DismountHelper.offsetsForDirection(heading);
             for(int radius=1;radius<=4;radius++)for(var direction:offsets){
@@ -529,26 +580,60 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         return super.getDismountLocationForPassenger(passenger).add(0, .02, 0);
     }
 
+    private boolean board(ServerPlayer rider, NativeVehicleSeats.Seat seat) {
+        if (rider.isPassenger() || highFlight() || !level().mayInteract(rider, BlockPos.containing(toWorld(seat.root()))))
+            return false;
+        boardingRider = rider;
+        boardingSeat = seat;
+        try {
+            return rider.startRiding(this);
+        } finally {
+            boardingRider = null;
+            boardingSeat = null;
+        }
+    }
+
     @Override protected void addPassenger(Entity rider) {
         super.addPassenger(rider);
-        if (rider instanceof ServerPlayer player) savedPilot = player.getUUID();
+        if (rider instanceof ServerPlayer player) {
+            var seat = mountSeat(player);
+            if (seat != null) {
+                assignSeat(player, seat);
+                positionRider(player);
+            }
+        }
     }
 
     boolean resumeFlightSeat(ServerPlayer rider) {
-        return highFlight() && admitted() && getPassengers().isEmpty() && rider.getUUID().equals(savedPilot)
-                && !NativeVehicleTransfer.escrowed(this) && rider.startRiding(this, true);
+        if (!highFlight() || rider.isPassenger() || assignedSeat(rider) == null || !rider.startRiding(this, true)) return false;
+        cruise.refreshTerrain();
+        return true;
+    }
+
+    void releaseVacantFlightSeats() {
+        var occupied = new CompoundTag();
+        var assignments = entityData.get(SEAT_ASSIGNMENTS);
+        for (var rider : getPassengers()) {
+            String key = rider.getStringUUID();
+            if (assignments.contains(key, Tag.TAG_LONG)) occupied.putLong(key, assignments.getLong(key));
+        }
+        entityData.set(SEAT_ASSIGNMENTS, occupied);
     }
 
     @Override protected void removePassenger(Entity rider) {
+        boolean wasPilot = helm() == rider;
         super.removePassenger(rider);
-        if (rider instanceof ServerPlayer player && player.hasDisconnected()) {
-            awaitingPilotUntil = level().getGameTime() + 60;
+        if (level().isClientSide) return;
+        if (highFlight() && rider instanceof ServerPlayer player && player.hasDisconnected()) {
+            if (wasPilot) awaitingPilotUntil = level().getGameTime() + 60;
         } else {
-            savedPilot = null;
+            assignSeat(rider, null);
         }
-        keys = appliedKeys = 0;
-        deferredKeys = -1;
-        inputAt = Long.MIN_VALUE;
+        if (wasPilot) {
+            keys = appliedKeys = 0;
+            deferredKeys = -1;
+            inputAt = Long.MIN_VALUE;
+        }
     }
 
     @Override public InteractionResult interact(Player actor, InteractionHand hand) {
@@ -559,9 +644,11 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var traced = trace(ray, actor);
         var cockpit = cockpitHit(actor, ray, traced.distance());
         if (cockpit != null) {
-            if (actor instanceof ServerPlayer rider && rider == pilot()
-                    && level().mayInteract(rider, BlockPos.containing(toWorld(pilotSeat())))) {
-                meters.activate(pilotSeat(), cockpit.click(), level().getGameTime());
+            if (actor instanceof ServerPlayer rider && isPilot(rider)) {
+                var seat = assignedSeat(rider).root();
+                if (level().mayInteract(rider, BlockPos.containing(toWorld(seat)))) {
+                    meters.activate(seat, cockpit.click(), level().getGameTime());
+                }
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
@@ -619,8 +706,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
-        if (pilotCells.contains(target) && !actor.isPassenger()) {
-            if (!level().isClientSide && (owner == null || owner.equals(actor.getUUID()) || actor.isCreative())) actor.startRiding(this);
+        var seat = seats.clicked(target);
+        if (seat != null && !actor.isPassenger() && actor.getItemInHand(hand).isEmpty()) {
+            if (actor instanceof ServerPlayer rider) board(rider, seat);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
         return InteractionResult.PASS;
@@ -677,8 +765,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     private NativeVehicleMeters.CockpitClick cockpitHit(Player actor, Ray ray, double obstruction) {
-        return meters == null || actor.getVehicle() != this || actor.isShiftKeyDown() || !actor.getMainHandItem().isEmpty()
-                ? null : meters.cockpitHit(pilotSeat(), ray.start, ray.end, obstruction);
+        var seat = isPilot(actor) ? assignedSeat(actor) : null;
+        return meters == null || seat == null || actor.isShiftKeyDown() || !actor.getMainHandItem().isEmpty()
+                ? null : meters.cockpitHit(seat.root(), ray.start, ray.end, obstruction);
     }
 
     private NativeVehicleMeters.Click meterHit(Player actor, Ray ray, BlockPos target) {
@@ -701,7 +790,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     private NativeVehicleHull.TargetHit trace(Ray ray, Player actor) {
-        return hull.trace(ray.start, ray.end, actor.getVehicle() == this ? pilotCells : Set.of());
+        var seat = actor.getVehicle() == this ? assignedSeat(actor) : null;
+        return hull.trace(ray.start, ray.end, seat == null ? Set.of() : seat.cells());
     }
 
     public BlockPos hit(Player actor) {
@@ -711,7 +801,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     private int statusAction(Player actor, Ray ray, BlockPos target) {
         boolean emergency = showsEmergencyPark(actor);
-        boolean mounted = actor.getVehicle() == this;
+        boolean mounted = isPilot(actor);
         var glass=glassStatus.get(target);
         if(glass!=null){
             int requested=glass.action(ray.start.add(.5,0,.5),ray.end.add(.5,0,.5));
@@ -742,16 +832,6 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if(NativeGlassDisplay.isDiagonal(state))collision.put(pos,NativeGlassDisplay.diagonalGeometry(state,raw).boxes());
         var panel=NativeGlassDisplay.fromSnapshot(pos,state,raw);
         if(panel!=null&&VehicleInstrument.interactive(panel.choice()))panels.put(pos,panel);
-    }
-
-    private static void addPilotCollision(Map<BlockPos, BlockState> states, Set<BlockPos> station,
-                                          CompoundTag owner, Map<BlockPos, List<AABB>> collision) {
-        for (var at : station) {
-            var state = states.get(at);
-            if (state == null || !NativeCarriedSeat.supports(state)) continue;
-            var shape = NativeCarriedSeat.collision(state, owner);
-            if (shape != null) collision.put(at, shape);
-        }
     }
 
     void input(ServerPlayer actor, int mask) {
@@ -791,7 +871,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             resources.closeOutputs();
             return;
         }
-        if (highFlight() && pilot() == null && savedPilot != null && level().getGameTime() < awaitingPilotUntil) return;
+        if (highFlight() && pilot() == null && level().getGameTime() < awaitingPilotUntil) return;
         meters.expire(level().getGameTime());
         resources.tick(this);
         if (armRevision != resources.armRevision()) {
@@ -1045,7 +1125,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     boolean mayEmergencyPark(ServerPlayer actor) {
         return showsEmergencyPark(actor) && actor.getUUID().equals(owner) && NativeVehicleMenu.near(actor, this)
-                && !NativeVehicleTransfer.escrowed(this) && (getFirstPassenger() == null || getFirstPassenger() == actor);
+                && !NativeVehicleTransfer.escrowed(this)
+                && (getPassengers().isEmpty() || getPassengers().size() == 1 && getFirstPassenger() == actor);
     }
 
     boolean requestEmergencyPark(ServerPlayer actor) {
@@ -1309,11 +1390,10 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             var capacities = new HashMap<BlockPos, Integer>();
             var customCollision=new HashMap<BlockPos,List<AABB>>();
             var glassPanels=new HashMap<BlockPos,NativeGlassDisplay.Panel>();
-            BlockPos seatAt = pilotSeat();
-            CompoundTag seatData = null;
+            var seatSettings = new HashMap<BlockPos, CompoundTag>();
             for (var cell : appearance.cells()) {
                 states.put(cell.pos(), cell.state());
-                if (cell.pos().equals(seatAt)) seatData = cell.appearance();
+                if (NativeCarriedSeat.root(cell.state())) seatSettings.put(cell.pos(), cell.appearance());
                 if(NativeGlassDisplay.block(cell.state()))addGlass(cell.pos(),cell.state(),cell.appearance(),customCollision,glassPanels);
                 var block = cell.state().getBlock();
                 if (block instanceof NativeApuBlock) apus.add(cell.pos());
@@ -1327,8 +1407,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             clientApuCells = Set.copyOf(apus);
             clientEngineCells = Set.copyOf(engines);
             clientEngineCapacities = Map.copyOf(capacities);
-            pilotCells=Set.copyOf(NativeCarriedSeat.cells(seatAt,states.get(seatAt),seatData));
-            addPilotCollision(states,pilotCells,seatData,customCollision);
+            seats = NativeVehicleSeats.build(states, seatSettings, customCollision);
             hull = new NativeVehicleHull(states, null, customCollision, NativeVehicleCanopies.collision(appearance.canopies()));
             var panels = new java.util.ArrayList<NativeVehicleStatus.Panel>();
             for (var cell : appearance.cells()) panels.addAll(NativeVehicleStatus.panels(cell.pos(), cell.state(), cell.appearance()));
@@ -1346,7 +1425,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     public record SavedVehicle(NativeTransferSnapshot snapshot, BlockPos pilot, Direction facing, UUID owner,
                                int mode, double speed, double hoverTarget, float pitch, float bank, int flightPhase, int launchTicks,
-                               NativeVehicleCruise.Route route, UUID pilotAssignment, int speedHold) {}
+                               NativeVehicleCruise.Route route, CompoundTag seatAssignments, int speedHold) {}
 
     public static SavedVehicle readSavedVehicle(CompoundTag entityTag, HolderLookup.Provider registries) {
         if (!(entityTag.get(SAVE_KEY) instanceof CompoundTag data) || !VEHICLE_FIELDS.containsAll(data.getAllKeys())
@@ -1384,8 +1463,11 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var pilot = BlockPos.of(data.getLong("Pilot"));
         var facing = Direction.from3DDataValue(face);
         NativeVehicleStructure.validate(blocks, pilot, facing, registries);
+        var seatRoots = new HashSet<BlockPos>();
+        for (var cell : blocks.cells()) if (NativeCarriedSeat.root(cell.state)) seatRoots.add(cell.pos);
+        var assignments = NativeVehicleSeats.readAssignments(data, pilot, seatRoots);
         return new SavedVehicle(blocks, pilot, facing, data.hasUUID("Owner") ? data.getUUID("Owner") : null, mode, speed, hoverTarget, pitch, bank, phase, launch, route,
-                data.hasUUID("PilotAssignment") ? data.getUUID("PilotAssignment") : null, FlightSpeedHold.stored(data.getInt("SpeedHold")));
+                assignments, FlightSpeedHold.stored(data.getInt("SpeedHold")));
     }
 
     @Override protected void readAdditionalSaveData(CompoundTag tag) {
@@ -1401,6 +1483,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         entityData.set(AUTONAVIGATION, -1);
         autonavigation = null;
         snapshot = null;
+        seats = NativeVehicleSeats.EMPTY;
+        entityData.set(SEAT_ASSIGNMENTS, new CompoundTag());
+        awaitingPilotUntil = Long.MIN_VALUE;
         hull = null;
         propulsion = null;
         resources = null;
@@ -1419,9 +1504,12 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             publishSpeedHold();
             if (mode() == TAXI) autonavigation.load(tag.getCompound(SAVE_KEY).getCompound("Autonavigation"));
             publishAutonavigation();
-            savedPilot = saved.pilotAssignment;
             cruise.restore(saved.route);
-            if (savedPilot != null && saved.route != null) awaitingPilotUntil = level().getGameTime() + 100;
+            entityData.set(SEAT_ASSIGNMENTS, saved.seatAssignments);
+            if (saved.route != null && saved.seatAssignments.getAllKeys().stream()
+                    .anyMatch(key -> seats.at(BlockPos.of(saved.seatAssignments.getLong(key))).pilot())) {
+                awaitingPilotUntil = level().getGameTime() + 100;
+            }
             entityData.set(PITCH, saved.pitch);
             entityData.set(BANK, saved.bank);
             entityData.set(SPEED, (float)speed);
@@ -1456,7 +1544,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if (hullBank() != 0) data.putFloat("Bank", hullBank());
         if (flightPhase != NO_FLIGHT) data.putByte("FlightPhase", (byte)flightPhase);
         if (launchTicks != 0) data.putByte("LaunchTicks", (byte)launchTicks);
-        if (savedPilot != null) data.putUUID("PilotAssignment", savedPilot);
+        var assignments = entityData.get(SEAT_ASSIGNMENTS);
+        if (!assignments.isEmpty()) data.put(NativeVehicleSeats.ASSIGNMENTS, assignments.copy());
         if (speedHoldSetting() != 0) data.putInt("SpeedHold", speedHoldSetting());
         cruise.write(data);
         tag.put(SAVE_KEY, data);

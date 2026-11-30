@@ -86,6 +86,10 @@ On NeoForge, stationary Diagonal Glass with static atlas artwork renders with th
 
 The Long Canopy HUD keeps a horizon and aiming mark with three readings: speed on the left, altitude on the right and heading below. The small projection is half the width and height of the large one. On supported NeoForge canopies, open the Main and Side tabs to choose a finish or flight instrument for each glazing area. For example, put a HUD ahead of the pilot and a Compass on the side. A carried canopy reads its vehicle’s flight instruments. Joined canopies keep their settled pose through assembly and parking. See [Canopies](../canopies.md).
 
+## NeoForge vehicle passengers
+
+Right-click a free carried Programmable Chair with an empty hand to join a craft. The first authorized rider in a Pilot Seat, Advanced Pilot Chair or Cockpit takes the controls. Every seated rider sees the High Flight seed terrain, keeps the assigned seat during reentry, and can resume the seat after reconnecting while the craft is still in High Flight. See [Carry passengers](../vehicles-1.21.md#carry-passengers).
+
 ## NeoForge Vehicle Chip writing
 
 Use the parked Vehicle Controller’s **Design** tab to name a scanned craft and write it to a Vehicle Chip in the attached Data Chip Mount. The Copy Controller can construct supported hulls from that chip with a Pilot Seat, Advanced Pilot Chair, or settled Cockpit, including configured Screens and Consoles. See [Write a Vehicle Chip](../vehicles-1.21.md#write-a-vehicle-chip).

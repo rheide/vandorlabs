@@ -17,8 +17,12 @@ final class NativeVehicleRiders {
 
     @SubscribeEvent
     public static void staySeated(EntityMountEvent event) {
+        if (event.isMounting() && !event.getLevel().isClientSide()
+                && event.getEntityBeingMounted() instanceof NativeGroundVehicle craft
+                && !craft.mayMount(event.getEntityMounting())) event.setCanceled(true);
         if (event.isDismounting() && event.getEntityMounting() instanceof Player player
                 && player.isAlive() && !player.isRemoved() && player.isShiftKeyDown()
+                && !(player instanceof ServerPlayer server && server.hasDisconnected())
                 && event.getEntityBeingMounted() instanceof NativeGroundVehicle craft
                 && craft.isAlive() && craft.mode() != NativeGroundVehicle.TAXI) event.setCanceled(true);
     }
@@ -51,7 +55,6 @@ final class NativeVehicleRiders {
             var search = player.getBoundingBox().inflate(40, 40, 40);
             for (var craft : world.getEntitiesOfClass(NativeGroundVehicle.class, search)) {
                 if (!craft.resumeFlightSeat(player)) continue;
-                craft.positionRider(player);
                 waiting.remove();
                 break;
             }

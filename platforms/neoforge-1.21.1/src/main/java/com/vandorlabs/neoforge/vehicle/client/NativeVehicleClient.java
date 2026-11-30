@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class NativeVehicleClient {
     @SubscribeEvent public static void sendControls(ClientTickEvent.Post event) {
         var mc = Minecraft.getInstance();
-        if (mc.player == null || !(mc.player.getVehicle() instanceof NativeGroundVehicle craft) || !craft.admitted()) return;
+        if (mc.player == null || !(mc.player.getVehicle() instanceof NativeGroundVehicle craft) || !craft.admitted() || !craft.isPilot(mc.player)) return;
         var bindings = mc.options;
         int keys = 0;
         if (mc.screen == null) {
@@ -35,7 +35,7 @@ public final class NativeVehicleClient {
         if (!event.isUseItem() || event.getHand() != InteractionHand.MAIN_HAND) return;
         var player = Minecraft.getInstance().player;
         if (player == null || !(player.getVehicle() instanceof NativeGroundVehicle craft) || !craft.admitted()
-                || !craft.pointsAtMountedControl(player)) return;
+                || !craft.isPilot(player) || !craft.pointsAtMountedControl(player)) return;
         event.setCanceled(true);
         event.setSwingHand(true);
         PacketDistributor.sendToServer(new NativeVehicleInput(craft.getId(), NativeVehicleInput.USE));

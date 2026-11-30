@@ -9,7 +9,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-/** Fixed-size seed terrain projection sent only to the mounted pilot. */
+/** Fixed-size seed terrain projection sent only to mounted riders. */
 @EventBusSubscriber(modid = "vandorlabs", bus = EventBusSubscriber.Bus.MOD)
 public record NativeCruiseTerrain(int vehicle, int x, int z, int step, int[] pixels) implements CustomPacketPayload {
     public static final int SIZE = 32;

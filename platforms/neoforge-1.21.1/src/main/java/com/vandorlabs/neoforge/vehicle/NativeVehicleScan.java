@@ -63,9 +63,11 @@ final class NativeVehicleScan {
             }
             if (state.getDestroySpeed(world, pos) < 0) throw new IllegalArgumentException("The hull contains an immovable block at " + pos.toShortString());
             if (NativeVehicleStructure.pilot(state)) {
-                if (pilot != null) throw new IllegalArgumentException("Use one pilot station in the hull");
-                pilot = pos.subtract(controller);
-                facing = state.getValue(NativeSeatBlock.FACING);
+                var local = pos.subtract(controller);
+                if (NativeVehicleStructure.preferredPilot(local, pilot)) {
+                    pilot = local;
+                    facing = state.getValue(NativeSeatBlock.FACING);
+                }
             }
             var tile = world.getBlockEntity(pos);
             if (tile instanceof NativeGearEntity gear && !gear.canCarryWithVehicle()) {

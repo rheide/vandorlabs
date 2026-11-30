@@ -17,8 +17,8 @@ Luxury and Military Seats join adjacent seats of the same kind, facing and heigh
 
 ![Two adjacent native Luxury Seat modules joined into a bench](images/native-seating/luxury-bench.png)
 
-Pilot Seat provides four stationary seating heights and hides armrests against adjacent full blocks. Its upper reservation may share compatible Canopy Glass. Saved Pilot Seat data, including dormant Taxi settings, survives configured picking and replacement. Vehicle assembly, driving, Taxi behavior and preview controls are unavailable in this native stationary adapter.
+Pilot Seat provides four stationary seating heights and hides armrests against adjacent full blocks. Its upper reservation may share compatible Canopy Glass. Saved Pilot Seat data, including dormant Taxi settings, survives configured picking and replacement. See [Vehicle Mode](vehicles-1.21.md) for assembly and driving from a carried Pilot Seat.
 
-All four native families remain world furniture. Arms and ramps refuse seating cells before ownership transfer; moving two-cell seats and carried passengers are not supported. The existing Minecraft 1.12.2 moving-seat behavior is unchanged.
+Assembled vehicles can carry Pilot Seats and Programmable Chairs. Luxury and Military Seats remain stationary furniture. Arms and ramps refuse seating cells before ownership transfer.
 
 The [chair gallery](gallery/chairs.md) shows the shared authored styles. The construction and settings images above show native placement and the same dedicated editor used by the Configurizer.

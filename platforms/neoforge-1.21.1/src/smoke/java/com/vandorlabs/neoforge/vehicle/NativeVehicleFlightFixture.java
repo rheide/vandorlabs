@@ -88,6 +88,7 @@ public final class NativeVehicleFlightFixture {
     public static boolean enabled() { return Boolean.getBoolean("vandorlabs.vehicleFlightChecks"); }
     public static String restartPhase() { return System.getProperty("vandorlabs.vehicleFlightRestart", ""); }
     public static String impact() { return System.getProperty("vandorlabs.vehicleFlightImpact", ""); }
+    private static boolean groupCruise() { return Boolean.getBoolean("vandorlabs.vehicleFlightGroup"); }
     public static boolean normalTerrain() { return Boolean.getBoolean("vandorlabs.vehicleFlightNormalTerrain"); }
 
     public static boolean visualArrival() { return Boolean.getBoolean("vandorlabs.vehicleFlightVisualArrival"); }
@@ -166,6 +167,7 @@ public final class NativeVehicleFlightFixture {
                 .setValue(NativeSeatBlock.FACING, Direction.SOUTH);
         world.setBlockAndUpdate(pilot, seat);
         world.setBlockAndUpdate(pilot.above(), seat.setValue(NativeSeatBlock.UPPER, true));
+        if (groupCruise()) NativeVehiclePassengerChecks.placeChair(world, root);
         var panel = NativeScreenRegistrations.BLOCKS.get(ScreenFamily.SCREEN).get();
         world.setBlockAndUpdate(panelPos.below(), Blocks.STONE.defaultBlockState());
         world.setBlockAndUpdate(panelPos, panel.state(new ScreenFamily.State(Direction.NORTH.get3DDataValue(), false, false, false)));
@@ -333,6 +335,7 @@ public final class NativeVehicleFlightFixture {
                 if (splitControls()) verifySplitControls(craft);
                 expectedRoll = FlightEnvelope.runwayLength(telemetry.effectiveMass(), telemetry.thrust());
                 if (NativeVehicleEngineMenuFixture.enabled()) NativeVehicleEngineMenuFixture.prepare(actor, craft);
+                if (groupCruise()) NativeVehiclePassengerChecks.board(world, craft);
                 stage = Stage.BOARD;
             }
             case BOARD -> {
@@ -381,6 +384,7 @@ public final class NativeVehicleFlightFixture {
                 if (craft.highFlight()) {
                     require(craft.flightAltitude() > FlightEnvelope.WORLD_CEILING && craft.flightAltitude() < 260,
                             "powered tick crosses Y=256 into geographic transit");
+                    if (groupCruise()) NativeVehiclePassengerChecks.reconnect(craft);
                     departure = craft.chunkPosition();
                     departed = craft.position();
                     stage = Stage.TRANSIT;
@@ -431,8 +435,9 @@ public final class NativeVehicleFlightFixture {
                         + " blocks, peak horizontal speed=" + peakSpeed + " blocks/tick, fuel=" + initialFuel() + " mB");
                 var tag = craft.saveWithoutId(new CompoundTag());
                 var saved = NativeGroundVehicle.readSavedVehicle(tag, world.registryAccess());
-                require(saved.route() != null && saved.pilotAssignment().equals(actor.getUUID()),
+                require(saved.route() != null && saved.seatAssignments().getLong(actor.getStringUUID()) == craft.pilotSeat().asLong(),
                         "high-flight route and pilot assignment persisted");
+                if (groupCruise()) NativeVehiclePassengerChecks.saved(craft, actor, tag, saved);
                 descendingFrom = craft.flightAltitude();
                 stage = Stage.REENTRY;
             }
@@ -446,6 +451,7 @@ public final class NativeVehicleFlightFixture {
                 if (craft.highFlight()) return;
                 require(!craft.chunkPosition().equals(departure) && actor.getVehicle() == craft
                         && craft.getY() >= world.getMaxBuildHeight(), "bounded destination reentry relocates the actual mounted pilot");
+                if (groupCruise()) NativeVehiclePassengerChecks.arrived(craft);
                 if (visualArrival()) stage = Stage.ARRIVAL_VIEW;
                 else prepareTouchdown(world);
             }

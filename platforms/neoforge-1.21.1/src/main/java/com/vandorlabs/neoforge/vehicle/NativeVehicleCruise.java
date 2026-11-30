@@ -85,8 +85,10 @@ final class NativeVehicleCruise {
         updateTerrain(level, height);
     }
 
+    void refreshTerrain() { publishedStep = 0; }
+
     private void updateTerrain(ServerLevel level, double altitude) {
-        if (!(craft.getFirstPassenger() instanceof ServerPlayer pilot)) {
+        if (craft.getPassengers().isEmpty()) {
             pending = null;
             publishedStep = 0;
             return;
@@ -109,7 +111,9 @@ final class NativeVehicleCruise {
             pending.pixels()[nextPixel++] = NativeNavigationRuntime.cruiseColor(level, sampleX, sampleZ, pending.step());
         } while (nextPixel < end && System.nanoTime() - began < 750000);
         if (nextPixel == size * size) {
-            PacketDistributor.sendToPlayer(pilot, pending);
+            for (var rider : craft.getPassengers()) {
+                if (rider instanceof ServerPlayer player) PacketDistributor.sendToPlayer(player, pending);
+            }
             publishedX = pending.x();
             publishedZ = pending.z();
             publishedStep = pending.step();
@@ -127,6 +131,7 @@ final class NativeVehicleCruise {
         pending = null;
         publishedStep = 0;
         relocate(x, level.getMaxBuildHeight() + bottomOffset + .01, z);
+        craft.releaseVacantFlightSeats();
         closeArrival();
     }
 

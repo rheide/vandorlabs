@@ -11,15 +11,19 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** The portable shape and appearance of a native pilot station, including each reserved cell. */
+/** The portable shape and appearance of a native vehicle seat, including each reserved cell. */
 public final class NativeCarriedSeat {
     public static boolean supports(BlockState state) {
         return state != null && state.getBlock() instanceof NativeSeatBlock block
-                && (block.kind == NativeSeatKind.PILOT || block.kind == NativeSeatKind.ADVANCED || block.kind == NativeSeatKind.COCKPIT);
+                && (block.kind == NativeSeatKind.CHAIR || block.kind == NativeSeatKind.PILOT || block.kind == NativeSeatKind.ADVANCED || block.kind == NativeSeatKind.COCKPIT);
+    }
+
+    public static boolean root(BlockState state) {
+        return supports(state) && !NativeSeatBlock.proxy(state);
     }
 
     public static boolean pilot(BlockState state) {
-        return supports(state) && !NativeSeatBlock.proxy(state);
+        return root(state) && ((NativeSeatBlock) state.getBlock()).kind != NativeSeatKind.CHAIR;
     }
 
     public static List<BlockPos> cells(BlockPos pos, BlockState state) {return cells(pos,state,null);}
@@ -81,6 +85,7 @@ public final class NativeCarriedSeat {
         var block = (NativeSeatBlock) state.getBlock();
         var facing=state.getValue(NativeSeatBlock.FACING);
         return switch(block.kind){
+            case CHAIR -> new Vec3(.5, ChairSettings.cushion(style(data), height(data)), .5);
             case ADVANCED -> NativeAdvancedChairGeometry.cushion(facing,height);
             case COCKPIT -> NativeCockpitGeometry.cushion(facing,withdrawn(data)?1:0);
             default -> new Vec3(.5,ChairSettings.pilotCushion(height),.5);
@@ -94,7 +99,19 @@ public final class NativeCarriedSeat {
         if(state.getBlock() instanceof NativeCockpitBlock cockpit)
             return NativeCockpitGeometry.shape(cockpit.partIndex(state),state.getValue(NativeSeatBlock.FACING),
                     NativeCockpitLift.read(owner).retracted()?1:0,withdrawn(owner)?1:0).toAabbs();
+        if (state.getBlock() instanceof NativeSeatBlock block && block.kind == NativeSeatKind.CHAIR
+                && state.getValue(NativeSeatBlock.UPPER))
+            return List.of(new AABB(0, 0, 0, 1, ChairSettings.back(style(owner), height(owner)) - 1, 1));
         return null;
+    }
+
+    private static int style(CompoundTag data) {
+        return data == null ? 0 : ChairSettings.style(data.getInt(ChairSettings.STYLE));
+    }
+
+    private static int height(CompoundTag data) {
+        return ChairSettings.height(data != null && data.contains(ChairSettings.HEIGHT, Tag.TAG_INT),
+                data == null ? 0 : data.getInt(ChairSettings.HEIGHT));
     }
 
     private static int pilotHeight(CompoundTag data) {
@@ -104,8 +121,15 @@ public final class NativeCarriedSeat {
     public static CompoundTag appearance(BlockState state, CompoundTag raw) {
         var out = new CompoundTag();
         if (NativeSeatBlock.proxy(state)) return out;
+        var kind = ((NativeSeatBlock) state.getBlock()).kind;
+        if (kind == NativeSeatKind.CHAIR) {
+            out.putInt(ChairSettings.STYLE, style(raw));
+            out.putInt(ChairSettings.HEIGHT, height(raw));
+            int angle = ChairSettings.angle(raw.getInt(ChairSettings.ANGLE));
+            if (angle != 0) out.putInt(ChairSettings.ANGLE, angle);
+            return out;
+        }
         if (raw.contains(ChairSettings.PILOT_HEIGHT, Tag.TAG_INT)) out.putInt(ChairSettings.PILOT_HEIGHT, pilotHeight(raw));
-        var kind=((NativeSeatBlock)state.getBlock()).kind;
         if(kind==NativeSeatKind.PILOT)return out;
         if(kind==NativeSeatKind.COCKPIT){
             out.putInt("CockpitThrottles",raw.getInt("CockpitThrottles")==1?1:2);
