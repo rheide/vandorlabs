@@ -28,7 +28,48 @@ public final class NativeNavigationDataChecks {
   }
  }
  private static net.minecraft.network.RegistryFriendlyByteBuf buffer(){return new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),world.registryAccess());}
- private static void packets(){var b=buffer();var p=new NativeNavigationPayload(pos,0,2,8,3);NativeNavigationPayload.CODEC.encode(b,p);need(b.readableBytes()==21&&NativeNavigationPayload.CODEC.decode(b).equals(p),"bounded request exact21-byte roundtrip");b.release();var c=new NavigationCanvas(192,192,true);int[] pixels=new int[c.gridWidth(4)*c.gridHeight(4)];java.util.Arrays.fill(pixels,0xff334455);var image=new NativeNavigationImage(pos,0,1,0,0,4,192,192,c.mapTop,c.mapBottom,c.gridWidth(4),c.gridHeight(4),1,false,false,true,false,0,0,pixels);b=buffer();NativeNavigationImage.CODEC.encode(b,image);int full=b.readableBytes();var decoded=NativeNavigationImage.CODEC.decode(b);need(java.util.Arrays.equals(pixels,decoded.pixels()),"bounded raster roundtrip");b.release();var meta=new NativeNavigationImage(pos,0,2,0,0,4,192,192,c.mapTop,c.mapBottom,c.gridWidth(4),c.gridHeight(4),1,false,false,true,false,0,0,null,NavigationOverlay.EMPTY,true);b=buffer();NativeNavigationImage.CODEC.encode(b,meta);need(b.readableBytes()==59&&full==59+pixels.length*4,"known revision metadata59 bytes vs full="+full);var status=NativeNavigationImage.CODEC.decode(b);need(status.pixels()==null&&status.noPower()&&!status.unlinked(),"metadata-only no-power roundtrip");b.release();b=buffer();b.writeZero(60);boolean rejected=false;try{NativeNavigationImage.CODEC.decode(b);}catch(RuntimeException expected){rejected=true;}need(rejected,"malformed bounded image refused before raster allocation");b.release();}
+ private static void packets(){
+  var stationary=new NativeNavigationPayload(pos,0,2,8,3);
+  var carried=new NativeNavigationPayload(pos,0,3,0,4,15);
+  for(var request:java.util.List.of(stationary,carried)){
+   var b=buffer();
+   NativeNavigationPayload.CODEC.encode(b,request);
+   need(b.readableBytes()==25&&NativeNavigationPayload.CODEC.decode(b).equals(request),"bounded stationary and carried request roundtrip");
+   b.release();
+  }
+  var b=buffer();
+  b.writeBlockPos(pos).writeByte(0).writeInt(3).writeInt(5).writeInt(4).writeInt(15);
+  boolean rejected=false;
+  try{NativeNavigationPayload.CODEC.decode(b);}catch(IllegalArgumentException expected){rejected=true;}
+  need(rejected,"carried actions require the authoritative world interaction");
+  b.release();
+
+  var c=new NavigationCanvas(192,192,true);
+  int[] pixels=new int[c.gridWidth(4)*c.gridHeight(4)];
+  java.util.Arrays.fill(pixels,0xff334455);
+  var image=new NativeNavigationImage(pos,0,1,0,0,4,192,192,c.mapTop,c.mapBottom,c.gridWidth(4),c.gridHeight(4),1,false,false,true,false,0,0,pixels);
+  b=buffer();
+  NativeNavigationImage.CODEC.encode(b,image);
+  int full=b.readableBytes();
+  var decoded=NativeNavigationImage.CODEC.decode(b);
+  need(java.util.Arrays.equals(pixels,decoded.pixels())&&decoded.craftId()==0,"bounded stationary raster roundtrip");
+  b.release();
+
+  var meta=new NativeNavigationImage(pos,0,2,0,0,4,192,192,c.mapTop,c.mapBottom,c.gridWidth(4),c.gridHeight(4),1,false,false,false,false,0,0,null,NavigationOverlay.EMPTY,true,15);
+  b=buffer();
+  NativeNavigationImage.CODEC.encode(b,meta);
+  need(b.readableBytes()==63&&full==63+pixels.length*4,"known revision metadata63 bytes vs full="+full);
+  var status=NativeNavigationImage.CODEC.decode(b);
+  need(status.pixels()==null&&status.noPower()&&!status.unlinked()&&status.craftId()==15,"carried map metadata address roundtrip");
+  b.release();
+
+  b=buffer();
+  b.writeZero(64);
+  rejected=false;
+  try{NativeNavigationImage.CODEC.decode(b);}catch(RuntimeException expected){rejected=true;}
+  need(rejected,"malformed bounded image refused before raster allocation");
+  b.release();
+ }
  @SubscribeEvent public static void tick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post e){if(world==null)return;try{if(!NativeNavigationTableChecks.completeDrops(world))return;if(++ticks>3000)throw new AssertionError("navigation data timeout stage="+stage);var press=press();if(stage==1){if(!press.formed()||!press.available())return;var ingot=BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("vandorlabs","programmable_matter_ingot"));need(press.canPlaceItem(0,new ItemStack(ingot)),"Press input accepts one Matter Ingot");press.configureRedstone(0,com.vandorlabs.redstone.ChannelList.EMPTY);press.selectDesign(0);
  need(press.selectedDesign()!=0&&(press.pressChoices()&1)==0,"unavailable Module recipe cannot be selected before inserting its Catalog Chip");
  var battery=new ItemStack(NativeRackBindings.BATTERY);NativeBatteryModule.transfer(battery,10000,false,true);press.setItem(2,battery);stage=2;}else if(stage==2){if(ticks<20)return;need(!press.processing()&&press.getItem(0).isEmpty()&&press.batteryEnergy()==10000,"empty Press keeps RF before Module job");
@@ -48,7 +89,7 @@ public final class NativeNavigationDataChecks {
   System.out.println("[vandorlabs][navigation-data] plate PASS default 1 Ingot / 8000 RF, four armor recipes and exact mixed frame restoration");
   if(Boolean.getBoolean("vandorlabs.plateOnly")){world=null;e.getServer().halt(false);return;}
   setupTower();stage=4;
- }else if(stage==4){if(!press.formed()||!press.available())return;press.setItem(3,NativeChipTypes.variant("catalog"));press.selectDesign(recipe);need(press.selectedDesign()==recipe,"Catalog permits Tower observer layout "+recipe);press.setItem(0,new ItemStack(BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("vandorlabs","programmable_block"))));var battery=new ItemStack(NativeRackBindings.BATTERY);NativeBatteryModule.transfer(battery,10000,false,true);press.setItem(2,battery);press.setItem(NativeBuilderEntity.batterySlot(1),battery.copy());press.configureRedstone(0,com.vandorlabs.redstone.ChannelList.EMPTY);stage=5;}else if(stage==5){if(press.processing()||press.getItem(1).isEmpty())return;need(ItemStack.isSameItemSameComponents(press.getItem(1),NativeBuilderProducts.result(recipe))&&press.batteryEnergy()==4000,"Tower observer output exact16000RF recipe="+recipe);press.removeItem(1,1);if(++recipe<5){stage=4;return;}System.out.println("[vandorlabs][navigation-data] PASS checks="+checks+" actualAsyncPressAndTowerFormation/Catalog/1Ingot/Press8000RF/DefaultPlate/ArmorRecipes/MixedFrameRestore/Tower16000RF/ObserverCores/1024Circles/ExactEdges/DimensionBind/OfflinePayload/NoChunks/21ByteRequest/59ByteKnownRevision");world=null;e.getServer().halt(false);}}catch(Throwable bad){fail(bad);}}
+ }else if(stage==4){if(!press.formed()||!press.available())return;press.setItem(3,NativeChipTypes.variant("catalog"));press.selectDesign(recipe);need(press.selectedDesign()==recipe,"Catalog permits Tower observer layout "+recipe);press.setItem(0,new ItemStack(BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("vandorlabs","programmable_block"))));var battery=new ItemStack(NativeRackBindings.BATTERY);NativeBatteryModule.transfer(battery,10000,false,true);press.setItem(2,battery);press.setItem(NativeBuilderEntity.batterySlot(1),battery.copy());press.configureRedstone(0,com.vandorlabs.redstone.ChannelList.EMPTY);stage=5;}else if(stage==5){if(press.processing()||press.getItem(1).isEmpty())return;need(ItemStack.isSameItemSameComponents(press.getItem(1),NativeBuilderProducts.result(recipe))&&press.batteryEnergy()==4000,"Tower observer output exact16000RF recipe="+recipe);press.removeItem(1,1);if(++recipe<5){stage=4;return;}System.out.println("[vandorlabs][navigation-data] PASS checks="+checks+" actualAsyncPressAndTowerFormation/Catalog/1Ingot/Press8000RF/DefaultPlate/ArmorRecipes/MixedFrameRestore/Tower16000RF/ObserverCores/1024Circles/ExactEdges/DimensionBind/OfflinePayload/NoChunks/25ByteStationaryCarriedRequest/63ByteKnownRevision/AuthoritativeCarriedActions");world=null;e.getServer().halt(false);}}catch(Throwable bad){fail(bad);}}
  private static int bytes(ItemStack stack){try{var out=new java.io.ByteArrayOutputStream();net.minecraft.nbt.NbtIo.write((net.minecraft.nbt.CompoundTag)stack.save(world.registryAccess()),new java.io.DataOutputStream(out));return out.size();}catch(java.io.IOException error){throw new IllegalStateException(error);}}
  private static void startPlate(NativeBuilderEntity press){
   press.removeItem(1,1);

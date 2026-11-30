@@ -111,7 +111,7 @@ final class NativeVehicleGlassFixture {
         player.setXRot((float) Math.toDegrees(Math.asin(-direction.y)));
     }
 
-    private static Vec3 point(NativeGlassDisplay.Panel panel, int side, double x, double y, double z, NativeGroundVehicle craft) {
+    static Vec3 point(NativeGlassDisplay.Panel panel, int side, double x, double y, double z, NativeGroundVehicle craft) {
         if (side == 1) {
             x = 16 - x;
             z = 16 - z;
