@@ -6,7 +6,7 @@ Plan a build with the [flight calculator](https://htmlpreview.github.io/?https:/
 
 ## After 3.1.0
 
-- Iris (Inset) takes about 50% longer to open. Iris (Full) takes four times its previous opening time. Both close at their usual speed.
+- Iris (Inset) takes about 50% longer to open. Iris (Full) takes four times its previous opening time. Both close at their usual speed. Regular and Large Programmable Doors have a **Corners** control on the **Frame** tab. With ordinary door motion, choose **Diagonal** for solid chamfered corners.
 
 - Choose Navigation on Programmable Glass or Programmable Diagonal Glass to view and control a surveyed map through the pane.
 

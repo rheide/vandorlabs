@@ -6,6 +6,10 @@
 
 - Move a Display Arm up to 12 pixels per axis. In Alignifier Position mode, vertical mouse movement sets height and walking adjusts depth.
 
+- On Forge, the cockpit Dish switch reaches Survey Dishes mounted on Arms and Extenders. Onboard APU power and Battery Modules cover any shortfall in wired RF.
+
+- Keep straight pixel lines on diagonal door frames with original and selected frame artwork. The Frame tab exposes the Corners setting for both regular and Large Programmable Doors.
+
 - Restart a Forge Survey Dish after a vehicle Arm captures it. The carried dish resumes scanning when power returns, including after reloading the vehicle.
 
 - Read the Forge Long Canopy HUD from the Pilot Seat with clearer vector markings and a dark outline against bright skies.
