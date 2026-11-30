@@ -149,7 +149,24 @@ public final class NativeApplianceEntity extends BlockEntity implements Containe
  public NativeTokenReader.Visual chipVisual(){return projectionOnly?chipVisual:reader.visual(level==null?0:level.getGameTime());}public NativeTokenReader.Motion chipMotion(){return projectionOnly?chipMotion:reader.motion(level==null?0:level.getGameTime());}
  public long buttonSequence(){return buttonSequence;}public boolean pressed(){return level!=null&&level.getGameTime()<pressedUntil;}
  public boolean interactChip(ServerPlayer player,InteractionHand hand){return usable(player)&&reader.interact(player,hand);}
- public boolean replaceChip(ItemStack expected,ItemStack replacement){if(!mutable()||!ItemStack.matches(chipStack(),expected)||!replacement.isEmpty()&&(replacement.getCount()!=1||!NativeCredentialItems.accepts(replacement,true)))return false;var tag=reader.write(level.registryAccess());if(replacement.isEmpty())tag.remove("InsertedToken");else tag.put("InsertedToken",NativeCredentialItems.writeStack(replacement,level.registryAccess()));var next=newReader();try{next.read(tag,level.registryAccess());}catch(RuntimeException invalid){return false;}reader=next;changed();return true;}
+ public boolean replaceChip(ItemStack expected,ItemStack replacement){
+  if(!mutable()||!ItemStack.matches(chipStack(),expected))return false;
+  var next=readerWithChip(replacement);
+  if(next==null)return false;
+  reader=next;changed();return true;
+ }
+ private NativeEmbeddedChipReader readerWithChip(ItemStack replacement){
+  if(!replacement.isEmpty()&&(replacement.getCount()!=1||!NativeCredentialItems.accepts(replacement,true)||!bounded(replacement)))return null;
+  try{
+   var tag=reader.write(level.registryAccess());
+   if(replacement.isEmpty())tag.remove("InsertedToken");
+   else tag.put("InsertedToken",NativeCredentialItems.writeStack(replacement,level.registryAccess()));
+   var next=newReader();next.read(tag,level.registryAccess());return next;
+  }catch(RuntimeException invalid){return null;}
+ }
+ boolean canPlaceInMenu(int slot,ItemStack stack){
+  return !stack.isEmpty()&&(slot==0?readerWithChip(stack.copyWithCount(1))!=null:canPlaceItem(slot,stack)&&bounded(stack));
+ }
  public boolean consumePrintInputs(ItemStack expectedChip,ItemStack expectedInk,ItemStack expectedPaper,int inkCount,int paperCount){
   return finishPrint(expectedChip,expectedInk,expectedPaper,inkCount,paperCount,()->ItemStack.EMPTY);
  }
@@ -163,7 +180,7 @@ public final class NativeApplianceEntity extends BlockEntity implements Containe
  @Override public int getContainerSize(){return outputSlot()+1;}@Override public boolean isEmpty(){return chipStack().isEmpty()&&ink.isEmpty()&&paper.isEmpty()&&frame.isEmpty()&&output.isEmpty();}
  @Override public ItemStack getItem(int slot){return slot==outputSlot()?output:slot==0?chipStack():scanner()?slot==1?frame:ItemStack.EMPTY:slot==1?ink:slot==2?paper:ItemStack.EMPTY;}
  @Override public boolean canPlaceItem(int slot,ItemStack stack){return slot>0&&slot<outputSlot()&&(scanner()?acceptedFrame(stack):slot==1?stack.is(Items.INK_SAC):stack.is(Items.PAPER));}
- @Override public void setItem(int slot,ItemStack stack){if(!mutable()||slot<=0||slot>=getContainerSize()||!stack.isEmpty()&&(!canPlaceItem(slot,stack)||!bounded(stack)))return;if(slot==outputSlot()){if(stack.isEmpty()){output=ItemStack.EMPTY;changed();}return;}var copy=stack.isEmpty()?ItemStack.EMPTY:stack.copyWithCount(Math.min(stack.getCount(),scanner()?1:64));if(scanner())frame=copy;else if(slot==1)ink=copy;else paper=copy;changed();}
+ @Override public void setItem(int slot,ItemStack stack){if(!mutable()||slot<0||slot>=getContainerSize())return;if(slot==0){replaceChip(chipStack(),stack);return;}if(!stack.isEmpty()&&(!canPlaceItem(slot,stack)||!bounded(stack)))return;if(slot==outputSlot()){if(stack.isEmpty()){output=ItemStack.EMPTY;changed();}return;}var copy=stack.isEmpty()?ItemStack.EMPTY:stack.copyWithCount(Math.min(stack.getCount(),scanner()?1:64));if(scanner())frame=copy;else if(slot==1)ink=copy;else paper=copy;changed();}
  @Override public ItemStack removeItem(int slot,int count){if(!mutable()||slot<0||slot>=getContainerSize()||count<=0)return ItemStack.EMPTY;if(slot==0){var result=chipStack();if(!result.isEmpty())replaceChip(result,ItemStack.EMPTY);return result;}var stack=getItem(slot);var result=stack.split(count);if(!result.isEmpty())changed();return result;}
  @Override public ItemStack removeItemNoUpdate(int slot){return removeItem(slot,64);}@Override public boolean stillValid(Player player){return player instanceof ServerPlayer server?usable(server):!inert&&!isRemoved()&&level!=null&&NativeConfigurationAccess.canEditDialog(player,this);}
  @Override public void clearContent(){if(!mutable())return;var chip=chipStack();if(!chip.isEmpty())replaceChip(chip,ItemStack.EMPTY);ink=paper=frame=output=ItemStack.EMPTY;changed();}

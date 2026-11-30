@@ -20,12 +20,34 @@ public final class NativeApplianceClientChecks {
  case 24->{
   if(!(m.screen instanceof NativeApplianceScreen screen))return;
   var menu=(NativeApplianceMenu)m.player.containerMenu;
-  if(menu.slots.get(0).getItem().getCount()!=1||menu.slots.get(1).getItem().getCount()!=1)return;
-  need(menu.slots.size()==39&&menu.slots.get(0).getItem().is(Items.INK_SAC)&&menu.slots.get(1).getItem().is(Items.PAPER)&&menu.slots.get(2).getItem().isEmpty(),"native ink, paper and output slots");
-  int x=(screen.width-176)/2,y=(screen.height-190)/2;
-  need(screen.mouseClicked(x+126,y+32,0)&&menu.slots.get(0).x<0,"Redstone tab hides inventory slots");
-  need(screen.mouseClicked(x+80,y+106,1),"right-click cycles trigger backwards to Redstone Off");
-  need(screen.mouseClicked(x+45,y+32,0)&&menu.slots.get(0).x>=0,"inventory tab restores slot positions");
+  if(menu.slots.get(1).getItem().getCount()!=1||menu.slots.get(2).getItem().getCount()!=1)return;
+  need(menu.slots.size()==40&&com.vandorlabs.neoforge.credentials.NativeChipTypes.type(menu.slots.get(0).getItem()).equals("journal")
+      &&menu.slots.get(1).getItem().is(Items.INK_SAC)&&menu.slots.get(2).getItem().is(Items.PAPER)
+      &&menu.slots.get(3).getItem().isEmpty(),"shared chip, ink, paper and output slots");
+  m.gameMode.handleInventoryMouseClick(menu.containerId,0,0,net.minecraft.world.inventory.ClickType.QUICK_MOVE,m.player);
+  next(241);
+ }
+ case 241->{
+  var menu=(NativeApplianceMenu)m.player.containerMenu;
+  if(menu.getSlot(0).hasItem()||appliance(m,4).chipVisual().occupied())return;
+  for(int slot=4;slot<menu.slots.size();slot++){
+   if(!com.vandorlabs.neoforge.credentials.NativeChipTypes.type(menu.getSlot(slot).getItem()).equals("journal"))continue;
+   m.gameMode.handleInventoryMouseClick(menu.containerId,slot,0,net.minecraft.world.inventory.ClickType.QUICK_MOVE,m.player);
+   next(242);return;
+  }
+ }
+ case 242->{
+  var menu=(NativeApplianceMenu)m.player.containerMenu;
+  if(!appliance(m,4).chipVisual().occupied()||!menu.getSlot(0).hasItem())return;
+  var screen=(NativeApplianceScreen)m.screen;
+  var layout=com.vandorlabs.ui.ApplianceDialog.page((screen.width-com.vandorlabs.ui.ApplianceDialog.WIDTH)/2,
+          (screen.height-com.vandorlabs.ui.ApplianceDialog.HEIGHT)/2,false,true,0,"");
+  var tab=layout.control(com.vandorlabs.ui.ApplianceDialog.REDSTONE);
+  need(screen.mouseClicked(tab.x+tab.width/2,tab.y+tab.height/2,0)&&menu.slots.get(0).x<0,"Redstone tab hides inventory slots");
+  var trigger=layout.control(com.vandorlabs.ui.ApplianceDialog.TRIGGER);
+  need(screen.mouseClicked(trigger.x+trigger.width/2,trigger.y+trigger.height/2,1),"right-click cycles trigger backwards to Redstone Off");
+  tab=layout.control(com.vandorlabs.ui.ApplianceDialog.INVENTORY);
+  need(screen.mouseClicked(tab.x+tab.width/2,tab.y+tab.height/2,0)&&menu.slots.get(0).x>=0,"inventory tab restores slot positions");
   m.player.closeContainer();mode(11);next(25);
  }
  case 25->{if(!ack(m,11)||m.player.getMainHandItem().isEmpty()||m.player.position().distanceToSqr(6.5,96,3.5)>.01)return;front(m,5,.25,.75);next(26);}
