@@ -46,7 +46,7 @@ public final class NativeVehicleCouplingPlayer {
         if (mc.gameMode.getPlayerMode() != GameType.SURVIVAL || player.getInventory().selected != 0 || !player.getMainHandItem().isEmpty()) return;
         var barrel = ROOT.offset(BARREL);
         var mate = ROOT.offset(MATE);
-        if ((phase().equals("attach") || phase().equals("split-assemble")) && stage == 0) {
+        if ((phase().equals("attach") || phase().equals("split-assemble") || movingSplit()) && stage == 0) {
             if (mc.level.getBlockState(ROOT).is(NativeVehicleBindings.CONTROLLER) && player.position().z < ROOT.getZ() && mc.screen == null) {
                 var hit = Vec3.atCenterOf(ROOT).add(0, 0, -.5);
                 aim(mc, hit);
@@ -61,6 +61,10 @@ public final class NativeVehicleCouplingPlayer {
                 require(dialog.mouseClicked(button.getX() + 3, button.getY() + 3, 0), "ordinary Controller assembly click");
                 stage = 2;
             }
+            return;
+        }
+        if (movingSplit()) {
+            moving(mc);
             return;
         }
         if (splitPhase()) {
@@ -83,6 +87,58 @@ public final class NativeVehicleCouplingPlayer {
             if (stage == 4 && !locked && mc.level.getBlockState(barrel).is(Blocks.BARREL)
                     && !mc.level.getBlockState(mate).getValue(NativeCouplerBlock.LOCKED) && message.equals("Coupler fixture complete")) done(mc);
         }
+    }
+
+    private static void moving(Minecraft mc) {
+        var player = mc.player;
+        if (message.equals("Coupler fixture complete")) {
+            mc.options.keyUp.setDown(false);
+            done(mc);
+            return;
+        }
+        if (mc.screen != null) return;
+        var vehicles = mc.level.getEntitiesOfClass(NativeGroundVehicle.class, new AABB(ROOT).inflate(17));
+        if (stage == 2 && (message.equals("Board and lock the Coupler") || message.equals("Preparing Coupler attachment"))) {
+            if (player.getVehicle() instanceof NativeGroundVehicle craft) {
+                if (craft.onGround() && (craft.meterSurface(CONTROL.subtract(ROOT), 0) & 15) == 15 && useControl(mc, craft)) stage = 3;
+            } else if (vehicles.size() == 1) board(mc, vehicles.getFirst(), -1.7);
+            return;
+        }
+        if (stage == 3 && message.equals("Drive and release the Coupler")) stage = 4;
+        if (stage == 4 && player.getVehicle() instanceof NativeGroundVehicle craft) {
+            mc.options.keyUp.setDown(craft.isPilot(player));
+            if (craft.driveSpeed() > .045 && useControl(mc, craft)) {
+                mc.options.keyUp.setDown(false);
+                stage = 5;
+            }
+            return;
+        }
+        if (stage == 5 && message.equals("Drive the detached consist")) stage = 6;
+        if (stage != 6) return;
+        if (player.getVehicle() instanceof NativeGroundVehicle craft) {
+            mc.options.keyUp.setDown(craft.isPilot(player));
+            return;
+        }
+        for (var craft : vehicles) if (craft.bodyCount() == 2) board(mc, craft, 2.2);
+    }
+
+    private static boolean useControl(Minecraft mc, NativeGroundVehicle craft) {
+        var at = CONTROL.subtract(ROOT);
+        double line = com.vandorlabs.screen.ScreenControlLayout.FULL_ROW_TOP + 4;
+        aim(mc, craft.toWorld(at, new Vec3(at.getX() + .5 - 75 / 128D, at.getY() + 1 - line / 128, at.getZ() - .5)));
+        if (!at.equals(craft.hit(mc.player)) || !craft.pointsAtMountedControl(mc.player)) return false;
+        NativeVehicleFlightPlayerChecks.rightClick(mc);
+        return true;
+    }
+
+    private static void board(Minecraft mc, NativeGroundVehicle craft, double approach) {
+        if (!craft.admitted() || craft.visual() == null || ticks % 5 != 0) return;
+        var seat = craft.pilotSeat();
+        var goal = craft.toWorld(seat, new Vec3(seat.getX(), seat.getY() + .45, seat.getZ()));
+        if (Math.abs(goal.x - mc.player.getX()) > .15 || Math.abs(mc.player.getZ() - goal.z - approach) > .4) return;
+        aim(mc, goal);
+        var at = craft.hit(mc.player);
+        if (seat.equals(at) || seat.above().equals(at)) mc.gameMode.interact(mc.player, craft, InteractionHand.MAIN_HAND);
     }
 
     private static void split(Minecraft mc) {
