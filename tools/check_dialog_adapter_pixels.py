@@ -38,6 +38,22 @@ def compare(forge, neo):
         actual, expected = footprint(b), footprint(a)
         if expected.getbbox() is None or ImageChops.difference(actual, expected).getbbox():
             raise AssertionError(f"{name}: Forge bounds {expected.getbbox()}, NeoForge bounds {actual.getbbox()}, region {region}")
+        if name == "activation selector":
+            # Minecraft changed individual font glyphs. Compare the caption's position and
+            # ink color, then compare the complete button surface outside the caption.
+            ink = (224, 232, 236)
+            def caption(im):
+                mask = Image.new("RGB", im.size, ink)
+                red, green, blue = ImageChops.difference(im, mask).split()
+                return ImageChops.lighter(ImageChops.lighter(red, green), blue).point(
+                    lambda v: 255 if v <= 4 else 0).getbbox()
+            bounds = caption(a)
+            if not bounds or bounds != caption(b):
+                raise AssertionError(f"{name}: caption position or color differs")
+            # Include the drop shadow one pixel to the right and below the ink.
+            x, y, right, bottom = bounds
+            for im in (a, b):
+                im.paste(BACKGROUND, (x, y, right + 1, bottom + 1))
         if name in ("header logo", "idle tab", "selected tab", "Done", "activation selector"):
             error = max(high for _, high in ImageChops.difference(a,b).getextrema())
             if error > 4:
