@@ -934,7 +934,10 @@ public final class NativeVehicleTransfer {
                         || world.getBlockEntity(detachedAnchor) != null) {
                     throw new IllegalArgumentException("Clear terrain at the detached Vehicle Controller");
                 }
-                var bounds = craft.getBoundingBox().inflate(.125, 0, .125);
+                var retained = stagedActor(world, receipt, receipt.coupled);
+                var detached = stagedActor(world, receipt, receipt.detached);
+                var bounds = craft.getBoundingBox().minmax(retained.getBoundingBox())
+                        .minmax(detached.getBoundingBox()).inflate(.125, 0, .125);
                 if (!world.getEntities(craft, bounds, entity -> !currentRider(entity, receipt)).isEmpty()) {
                     throw new IllegalArgumentException("Clear players and other entities from the coupled hull");
                 }
@@ -944,18 +947,14 @@ public final class NativeVehicleTransfer {
                 }
                 if (receipt.articulated != null) {
                     var plan = receipt.articulated;
-                    var retained = stagedActor(world, receipt, receipt.coupled);
-                    var detached = stagedActor(world, receipt, receipt.detached);
                     if (!craft.hull().articulate(craft, 0).releaseSweep(plan.before, plan.after)
                             || retained.hull().intersects(retained, detached)) {
                         throw new IllegalArgumentException("The detached section cannot settle clear of the original hull");
                     }
                 }
-                for (var actorReceipt : receipt.expected(false)) {
-                    var candidate = stagedActor(world, receipt, actorReceipt);
-                    if (candidate.turntableBounds(candidate.position(), candidate.getYRot()) == null)
-                        throw new IllegalArgumentException("Both sections must have clear poses and ground support");
-                }
+                if (retained.turntableBounds(retained.position(), retained.getYRot()) == null
+                        || detached.turntableBounds(detached.position(), detached.getYRot()) == null)
+                    throw new IllegalArgumentException("Both sections must have clear poses and ground support");
                 return;
             }
             if (!receipt.placesTerrain) {
