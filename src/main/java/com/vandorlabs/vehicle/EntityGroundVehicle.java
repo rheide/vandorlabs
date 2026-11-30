@@ -6,6 +6,7 @@ import com.vandorlabs.items.ModItems;
 import com.vandorlabs.physics.FlightEnvelope;
 import com.vandorlabs.physics.FlightSpeedHold;
 import com.vandorlabs.physics.AircraftAttitude;
+import com.vandorlabs.physics.FlightKeyboardControls;
 import com.vandorlabs.physics.FlightTuning;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
@@ -76,7 +77,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     public void setTransferInProgress(boolean value){
         if(value&&!transferInProgress&&world!=null&&!world.isRemote)VehicleChests.close(this);
         transferInProgress=value;dataManager.set(TRANSFERRING,value);
-        if(value){pendingInputs.clear();serverInputs.clear();nextPrediction=null;motionX=motionY=motionZ=0;}
+        if(value){pendingInputs.clear();serverInputs.clear();flightKeyboard.clear();nextPrediction=null;motionX=motionY=motionZ=0;}
     }
     @Override public void notifyDataManagerChange(net.minecraft.network.datasync.DataParameter<?> key){
         super.notifyDataManagerChange(key);
@@ -93,6 +94,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     private long lastInput=-100;
     private int interpolation;
     private final VehicleControls serverInputs=new VehicleControls();
+    private final FlightKeyboardControls flightKeyboard = new FlightKeyboardControls();
     private Control nextPrediction;
     private long lastServerTick=Long.MIN_VALUE;
     private VehiclePose previousVisual,currentVisual;
@@ -161,7 +163,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         flightPhase=hover?POWERED_FLIGHT:TAKEOFF_ROLL;
         flightViewYaw=hover?MathHelper.wrapDegrees(rotationYaw):Float.NaN;
         flightPitch=flightBank=flightRollRate=flightElevatorRate=0;landedFromFlight=false;cruisingRecovery=false;initialClimb=0;driveSpeed=Math.max(0,driveSpeed);
-        serverInputs.clear();forward=strafe=0;brake=false;
+        serverInputs.clear();flightKeyboard.clear();forward=strafe=0;brake=false;
         taxiReturnPending=false;
         if(hover)VehicleLandingGear.refreshSignals(this);
     }
@@ -290,7 +292,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         if(value==hover)return true;
         if(value)try{VehicleFlight.requireThruster(structure);}catch(IllegalArgumentException unavailable){return false;}
         if(!value){clearance=VehicleFlight.clearance(this);clearanceAt=world.getTotalWorldTime();if(clearance>3 || !VehicleLandingGear.extended(this))return false;}
-        hover=value;serverInputs.clear();hoverTarget=posY;motionY=0;vertical=0;taxiReturnPending=false;
+        hover=value;serverInputs.clear();flightKeyboard.clear();hoverTarget=posY;motionY=0;vertical=0;taxiReturnPending=false;
         if(view!=null)view.hover=hover;
         if(value)VehicleLandingGear.refreshSignals(this);
         return true;
@@ -652,7 +654,8 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         if(transferInProgress||player.getRidingEntity()!=this)return;
         if(cabin.walking(player)){cabin.input(player,sequence,forward,strafe,brake);return;}
         if(getControllingPassenger()!=player)return;
-        if(!(hover||poweredFlight()||flying()?serverInputs.offerLatest(sequence,forward,strafe,brake,flying()):serverInputs.offer(sequence,forward,strafe,brake)))return;
+        if(!(hover||poweredFlight()||flying()?serverInputs.offerLatest(sequence,forward,strafe,brake):serverInputs.offer(sequence,forward,strafe,brake)))return;
+        if (flying()) flightKeyboard.receive(forward, strafe);
         couplingInput(forward,strafe,brake);
         recordCurrentCouplingDriver();
         lastInput=world.getTotalWorldTime();
@@ -669,7 +672,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         return standingPilot;
     }
     private void resetHelmInput(){
-        serverInputs.clear();pendingInputs.clear();lastAcknowledgement=-1;lastInput=-100;
+        serverInputs.clear();flightKeyboard.clear();pendingInputs.clear();lastAcknowledgement=-1;lastInput=-100;
         forward=strafe=vertical=0;verticalAt=-100;brake=false;
     }
     // Vanilla otherwise sends client vehicle positions, overriding the server controller.
@@ -745,7 +748,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         if(wasDriver&&structure!=null)taxiReturnSeat=seatForPassenger(passenger);
         super.removePassenger(passenger);
         if(!world.isRemote){cabin.remove(passenger);assignSeat(passenger,null);recordCurrentCouplingDriver();}
-        if(wasDriver){serverInputs.clear();pendingInputs.clear();lastAcknowledgement=-1;lastInput=-100;forward=strafe=0;vertical=0;verticalAt=-100;}
+        if(wasDriver){serverInputs.clear();flightKeyboard.clear();pendingInputs.clear();lastAcknowledgement=-1;lastInput=-100;forward=strafe=0;vertical=0;verticalAt=-100;}
         if(world.isRemote || collision==null || VehicleTransfer.isMutating(world) || passenger==teleportingPassenger)return;
         if(wasDriver&&flying()&&getControllingPassenger()==null)beginFlightRecovery(RECOVER_FLIGHT);
         else if(wasDriver && hover && !autopilot.enabled())holdHoverPosition();
@@ -758,7 +761,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         if(!isDead && passenger instanceof EntityPlayerMP && getPassengers().isEmpty() && !hover && !flying() && !takeoffRoll() && !autopilot.enabled() && VehicleTaxiMode.enabled(structure,taxiReturnSeat))
             VehicleService.taxiParking((EntityPlayerMP)passenger,this);
     }
-    public void stopForParking(){forward=strafe=0;brake=true;driveSpeed=0;steering=0;motionX=motionY=motionZ=0;pendingInputs.clear();serverInputs.clear();nextPrediction=null;}
+    public void stopForParking(){forward=strafe=0;brake=true;driveSpeed=0;steering=0;motionX=motionY=motionZ=0;pendingInputs.clear();serverInputs.clear();flightKeyboard.clear();nextPrediction=null;}
     private void holdHoverPosition(){stopForParking();vertical=0;verticalAt=-100;lastInput=-100;hoverTarget=posY;}
     @Override public boolean canBeCollidedWith(){return !isDead;}
     @Override public boolean canRiderInteract(){return true;}
@@ -909,6 +912,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     }
 
     private void advanceFlight(boolean controlled){
+        flightKeyboard.advance(controlled && initialClimb == 0);
         boolean hasPilot=!getPassengers().isEmpty();
         boolean powered=flightReadout.thrust>0;
         if(flightPhase==POWERED_FLIGHT){
@@ -942,11 +946,10 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         landedFromFlight=false;onGround=false;
         double response=FlightEnvelope.response(flightReadout.effectiveMass,flightReadout.thrust);
         boolean launching=initialClimb>0;
-        int steer=controlled&&!launching?strafe:0;
-        flightRollRate=AircraftAttitude.rollRate(flightRollRate,steer,response);
+        flightRollRate=AircraftAttitude.rollRate(flightRollRate,flightKeyboard.strafe(),response);
         float bank=AircraftAttitude.bank(flightBank,flightRollRate);
         double roll=Math.toRadians(bank);
-        flightElevatorRate=AircraftAttitude.elevatorRate(flightElevatorRate,controlled&&!launching?-forward*(float)(FlightTuning.PITCH_RATE+FlightTuning.PITCH_RATE_PER_RESPONSE*response):0);
+        flightElevatorRate=AircraftAttitude.elevatorRate(flightElevatorRate,-flightKeyboard.forward()*(float)(FlightTuning.PITCH_RATE+FlightTuning.PITCH_RATE_PER_RESPONSE*response));
         float elevator=flightElevatorRate;
         float pitch=AircraftAttitude.pitch(flightPitch,(float)(elevator*Math.cos(roll)));
         float yaw=rotationYaw+AircraftAttitude.coordinatedTurn(roll,response)+(float)(elevator*Math.sin(roll));

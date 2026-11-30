@@ -32,11 +32,9 @@ public final class AircraftAttitudeTest {
         }
         require(inverted&&travel>360,"continuous bank completes an actual rotation");
         require(AircraftAttitude.rollRate(0,-1,2)==-AircraftAttitude.rollRate(0,1,2),"left and right use symmetric rates");
-        for(int tick=0;tick<10;tick++){
-            rate=AircraftAttitude.rollRate(rate,0,2);
-            bank=AircraftAttitude.bank(bank,rate);
-        }
-        require(rate==0&&Math.abs(bank)>20&&AircraftAttitude.bank(bank,rate)==bank,"released controls hold the selected bank");
+        rate=AircraftAttitude.rollRate(rate,0,2);
+        require(rate==0&&Math.abs(bank)>20&&AircraftAttitude.bank(bank,rate)==bank,
+                "the first neutral step holds the selected bank");
         require(AircraftAttitude.levelBank(-179)==-175&&AircraftAttitude.levelBank(3)==0,"recovery levels the bank on the shorter arc");
         require(AircraftAttitude.coordinatedTurn(Math.PI/4,2)>0&&AircraftAttitude.coordinatedTurn(-Math.PI/4,2)<0,
                 "turn follows the lowered wing");

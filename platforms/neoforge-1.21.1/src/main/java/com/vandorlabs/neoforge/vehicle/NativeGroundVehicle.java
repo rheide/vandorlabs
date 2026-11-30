@@ -19,6 +19,7 @@ import com.vandorlabs.neoforge.seating.NativeCarriedSeat;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
 import com.vandorlabs.persistence.ChairSettings;
 import com.vandorlabs.physics.FlightEnvelope;
+import com.vandorlabs.physics.FlightKeyboardControls;
 import com.vandorlabs.physics.FlightSpeedHold;
 import com.vandorlabs.physics.AircraftAttitude;
 import com.vandorlabs.physics.FlightTuning;
@@ -74,8 +75,6 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             "NeoForgeData", "neoforge:attachments");
     public static final int TAXI = 0, HOVER = 1, FLIGHT = 2;
     private static final int NO_FLIGHT = 0, RUNWAY = 1, CRUISE = 2, LANDING = 3, RETURN_HOVER = 4, CRUISE_RETURN_HOVER = 5;
-    private static final int ATTITUDE_INPUTS = NativeVehicleInput.FORWARD | NativeVehicleInput.BACK
-            | NativeVehicleInput.LEFT | NativeVehicleInput.RIGHT;
     private static final EntityDataAccessor<Boolean> READY = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<CompoundTag> ARM_POSES = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<BlockPos> PILOT = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.BLOCK_POS);
@@ -173,7 +172,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private int flightPhase, launchTicks;
     private long inputAt = Long.MIN_VALUE, usedAt = Long.MIN_VALUE, awaitingPilotUntil = Long.MIN_VALUE;
     private long emergencyDeadline;
-    private int keys, appliedKeys, deferredKeys = -1;
+    private int keys;
+    private final FlightKeyboardControls flightKeyboard = new FlightKeyboardControls();
     private Vec3 target;
     private float targetYaw, clientPitch, previousClientPitch, clientBank, previousClientBank;
     private int interpolation;
@@ -777,8 +777,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     private void resetHelmInput() {
-        keys = appliedKeys = 0;
-        deferredKeys = -1;
+        keys = 0;
+        flightKeyboard.clear();
         inputAt = Long.MIN_VALUE;
     }
 
@@ -1055,13 +1055,10 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         }
         if (actor != pilot()) return;
         if (emergencyOwner == null) {
-            int pendingAttitude = keys & ATTITUDE_INPUTS;
-            if (flightPhase == CRUISE && pendingAttitude != 0 && pendingAttitude != (appliedKeys & ATTITUDE_INPUTS)
-                    && pendingAttitude != (mask & ATTITUDE_INPUTS)) {
-                deferredKeys = mask;
-            } else {
-                keys = mask;
-                deferredKeys = -1;
+            keys = mask;
+            if (flightPhase >= CRUISE) {
+                flightKeyboard.receive(axis(mask, NativeVehicleInput.FORWARD, NativeVehicleInput.BACK),
+                        axis(mask, NativeVehicleInput.RIGHT, NativeVehicleInput.LEFT));
             }
             inputAt = now;
         }
@@ -1114,17 +1111,16 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         return previousClientBounds == null ? current : current.minmax(previousClientBounds);
     }
 
+    private static int axis(int keys, int positive, int negative) {
+        return ((keys & positive) != 0 ? 1 : 0) - ((keys & negative) != 0 ? 1 : 0);
+    }
+
     private void drive() {
         var pilot = pilot();
         boolean active = pilot != null && !walkingInCabin(pilot) && inputAt >= 0 && level().getGameTime() - inputAt <= 10;
         int motion = active ? keys : 0;
-        appliedKeys = motion;
-        if (deferredKeys >= 0) {
-            keys = deferredKeys;
-            deferredKeys = -1;
-        }
-        int forward = ((motion & NativeVehicleInput.FORWARD) != 0 ? 1 : 0) - ((motion & NativeVehicleInput.BACK) != 0 ? 1 : 0);
-        int strafe = ((motion & NativeVehicleInput.RIGHT) != 0 ? 1 : 0) - ((motion & NativeVehicleInput.LEFT) != 0 ? 1 : 0);
+        int forward = axis(motion, NativeVehicleInput.FORWARD, NativeVehicleInput.BACK);
+        int strafe = axis(motion, NativeVehicleInput.RIGHT, NativeVehicleInput.LEFT);
         boolean braking = (motion & NativeVehicleInput.BRAKE) != 0;
         int riseInput = (motion & NativeVehicleInput.BRAKE) != 0 ? 1 : 0;
         int descentInput = (motion & NativeVehicleInput.DOWN) != 0 ? 1 : 0;
@@ -1134,7 +1130,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if (autonavigation.tick(braking)) return;
         if (flightPhase >= CRUISE) {
             entityData.set(STEERING, 0F);
-            flight(active, forward, strafe, mass, thrust);
+            flightKeyboard.advance(active && launchTicks == 0);
+            flight(active, flightKeyboard.forward(), flightKeyboard.strafe(), mass, thrust);
             entityData.set(SPEED, (float)speed);
             fallDistance = 0;
             return;
@@ -1405,8 +1402,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private void setMode(int mode, int phase) {
         if (phase != NO_FLIGHT && autonavigation != null && autonavigation.active()) autonavigation.stop(NativeVehicleAutonavigation.Status.OFF);
         flightPhase = phase;
-        appliedKeys = 0;
-        deferredKeys = -1;
+        flightKeyboard.clear();
         entityData.set(MODE, (byte)mode);
         if (mode != FLIGHT) cabin.clear();
     }
@@ -1468,8 +1464,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         }
         emergencyOwner = actor.getUUID();
         emergencyDeadline = level().getGameTime() + 1200;
-        keys = appliedKeys = 0;
-        deferredKeys = -1;
+        keys = 0;
+        flightKeyboard.clear();
         inputAt = Long.MIN_VALUE;
         speed = 0;
         if (mode() != TAXI) setMode(FLIGHT, LANDING);

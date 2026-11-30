@@ -1,6 +1,6 @@
 package com.vandorlabs.physics;
 
-/** Control rates and lift response shared by Forge's aircraft and its tests. */
+/** Control rates and lift response shared by the Flight runtimes. */
 public final class AircraftAttitude {
     // Values live in FlightTuning; keep docs/flight-calculator.html in sync with any change.
     public static final float TRIM_PITCH = FlightTuning.TRIM_PITCH, MAX_PITCH = FlightTuning.MAX_PITCH, MIN_PITCH = FlightTuning.MIN_PITCH;
@@ -15,8 +15,9 @@ public final class AircraftAttitude {
     }
 
     public static float rollRate(float current, int steer, double response) {
+        if (steer == 0) return 0;
         float target = ROLL_RATE * steer * (float) (FlightTuning.ROLL_SHARE + FlightTuning.ROLL_SHARE_PER_RESPONSE * response);
-        return approach(current, target, steer == 0 ? 2.25F : 1.35F);
+        return approach(current, target, 1.35F);
     }
 
     /**
