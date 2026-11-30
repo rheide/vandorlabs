@@ -21,8 +21,9 @@ same permission checks and journal as the manual buttons.
 
 An upward-facing Turntable carries a standing player and turns their view.
 The player must be on the disc or supported by the captured blocks. Eligible
-pigs and cows ride within their current entity chunk. The Turntable stops if
-a rider's path is obstructed or the sweep reaches an unsupported actor.
+pigs, cows and dropped item stacks ride within their current entity chunk.
+Each dropped stack keeps its item data and pickup delay. The Turntable stops
+if a rider's path is obstructed or the sweep reaches an unsupported actor.
 Use Restore after riders clear the placement volume.
 
 The scan finds a complete loaded square from the controller's horizontal

@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
@@ -25,7 +26,7 @@ final class NativeTurntableRiders {
 
     static boolean eligible(Entity actor) {
         return NativeRampRiders.eligible(actor) && !actor.isVehicle()
-                && (actor instanceof Player || actor instanceof Pig pig && !pig.isLeashed()
+                && (actor instanceof Player || actor instanceof ItemEntity || actor instanceof Pig pig && !pig.isLeashed()
                 || actor instanceof Cow cow && !cow.isLeashed());
     }
 

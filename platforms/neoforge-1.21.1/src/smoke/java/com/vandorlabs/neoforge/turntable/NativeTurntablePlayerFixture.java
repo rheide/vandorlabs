@@ -13,13 +13,19 @@ import com.vandorlabs.neoforge.surface.NativeSurfaceBindings;
 import com.vandorlabs.neoforge.surface.NativeSurfaceBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -41,6 +47,23 @@ public final class NativeTurntablePlayerFixture {
     private static int signalStage;
     private static long phaseTick;
     private static int riderStage;
+    private static final java.util.UUID ITEM_RIDER = new java.util.UUID(0, 4931);
+    static final String ITEM_DONE = "Turntable item fixture complete";
+
+    static String itemPhase() { return System.getProperty("vandorlabs.turntableItemRiders", ""); }
+
+    static Vec3 itemFeet(boolean turned) {
+        return new Vec3(ROOT.getX() + 2 - .4, CUBE.getY() + 1, ROOT.getZ() + 1 + (turned ? -.4 : .4));
+    }
+
+    static ItemStack itemStack() {
+        var item = new ItemStack(Items.IRON_INGOT, 17);
+        item.set(DataComponents.CUSTOM_NAME, Component.literal("Turntable rider witness"));
+        var data = new CompoundTag();
+        data.putIntArray("CargoReceipt", new int[]{16, 28, 13});
+        item.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
+        return item;
+    }
 
     static Vec3 feet(BlockPos block) {
         return Vec3.atBottomCenterOf(block.above(2));
@@ -50,7 +73,7 @@ public final class NativeTurntablePlayerFixture {
     static boolean optional() { return Boolean.getBoolean("vandorlabs.optionalTurntablePlayer"); }
 
     @SubscribeEvent public static void started(ServerStartedEvent event) {
-        if (!enabled()) return;
+        if (!enabled() || itemPhase().equals("reopen")) return;
         var world = event.getServer().overworld();
         if (world.getRecipeManager().byKey(NativeTurntableBindings.ID).isEmpty()) {
             throw new AssertionError("Turntable recipe unavailable");
@@ -89,10 +112,23 @@ public final class NativeTurntablePlayerFixture {
         if (!enabled() || reported || player == null || player.isRemoved()) return;
         var world = player.serverLevel();
         if (!(world.getBlockEntity(ROOT) instanceof NativeTurntableEntity controller)) return;
+        if (itemPhase().equals("reopen")) {
+            if (world.getEntity(ITEM_RIDER) instanceof ItemEntity item) finishItem(controller, item);
+            return;
+        }
         if (controller.hasCapture() && world.getBlockState(SOURCE).isAir()) captured = true;
         if (riderStage == 0 && captured && !controller.busy()) {
             var feet = feet(SOURCE);
             player.connection.teleport(feet.x, feet.y, feet.z, 20, 0);
+            if (itemPhase().equals("turn")) {
+                var point = itemFeet(false);
+                var item = new ItemEntity(world, point.x, point.y, point.z, itemStack());
+                item.setUUID(ITEM_RIDER);
+                item.setNeverPickUp();
+                item.setDeltaMovement(Vec3.ZERO);
+                item.setOnGround(true);
+                if (!world.addFreshEntity(item)) throw new AssertionError("Could not add the physical item rider");
+            }
             riderStage = 1;
         }
         if (riderStage == 1 && controller.positionAngle() == 90 && !controller.moving()
@@ -104,6 +140,11 @@ public final class NativeTurntablePlayerFixture {
             player.connection.teleport(ACTOR.x, ACTOR.y, ACTOR.z, 0, 0);
             riderStage = 2;
             System.out.println("[vandorlabs][turntable-player] authoritative rider pose PASS");
+            if (itemPhase().equals("turn")) {
+                if (!(world.getEntity(ITEM_RIDER) instanceof ItemEntity item)) throw new AssertionError("Item rider lost its UUID");
+                finishItem(controller, item);
+                return;
+            }
         }
         if (controller.busy() || !captured || !(player.containerMenu instanceof NativeTurntableMenu)
                 || !player.getMainHandItem().is(VandorLabsBootstrap.CONFIGURIZER.get())) return;
@@ -161,6 +202,21 @@ public final class NativeTurntablePlayerFixture {
             }
             default -> throw new AssertionError("Unknown Turntable signal stage");
         }
+    }
+
+    private static void finishItem(NativeTurntableEntity controller, ItemEntity item) {
+        var world = player.serverLevel();
+        var matches = world.getEntitiesOfClass(ItemEntity.class, new AABB(ROOT).inflate(6),
+                actor -> ItemStack.matches(actor.getItem(), itemStack()));
+        if (!controller.hasCapture() || controller.positionAngle() != 90
+                || !item.isAlive() || !item.hasPickUpDelay() || matches.size() != 1 || matches.getFirst() != item
+                || item.position().distanceToSqr(itemFeet(true)) > .01) {
+            throw new AssertionError("Loose Turntable item expected at " + itemFeet(true) + ", got " + item.position()
+                    + "; angle=" + controller.positionAngle() + ", physical owners=" + matches.size());
+        }
+        reported = true;
+        System.out.println("[vandorlabs][turntable-player] server PASS physical item UUID, 17 named items, components and position " + itemPhase());
+        player.displayClientMessage(Component.literal(ITEM_DONE), true);
     }
 
     private static void pulse(int channel) {

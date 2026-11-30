@@ -19,6 +19,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
@@ -33,6 +34,12 @@ public final class NativeTurntablePlayerChecks {
     private static int stage;
     private static int ticks;
     private static int window;
+    private static boolean itemReady;
+
+    @SubscribeEvent public static void chat(net.neoforged.neoforge.client.event.ClientChatReceivedEvent.System event) {
+        if (!NativeTurntablePlayerFixture.itemPhase().isEmpty()
+                && event.getMessage().getString().equals(NativeTurntablePlayerFixture.ITEM_DONE)) itemReady = true;
+    }
 
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if (!NativeTurntablePlayerFixture.enabled()) return;
@@ -49,6 +56,18 @@ public final class NativeTurntablePlayerChecks {
             throw new AssertionError("Turntable stage=" + stage + " mode=" + mc.gameMode.getPlayerMode()
                     + " slot=" + mc.player.getInventory().selected + " held=" + mc.player.getMainHandItem()
                     + " pos=" + mc.player.position() + " screen=" + screen + " status=" + (menu == null ? "" : menu.status()));
+        }
+        var itemPhase = NativeTurntablePlayerFixture.itemPhase();
+        if (itemPhase.equals("reopen") || itemPhase.equals("turn") && stage == 9) {
+            if (!itemReady || screen != null) return;
+            var goal = NativeTurntablePlayerFixture.itemFeet(true);
+            var items = mc.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(goal, goal).inflate(1));
+            if (items.stream().noneMatch(item -> item.position().distanceToSqr(goal) < .027
+                    && ItemStack.matches(item.getItem(), NativeTurntablePlayerFixture.itemStack()))) return;
+            System.out.println("[vandorlabs][turntable-player] client PASS tracked item at rotated Surface " + itemPhase);
+            mc.stop();
+            return;
         }
         switch (stage) {
             case 0 -> {
