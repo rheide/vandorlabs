@@ -74,6 +74,8 @@ public final class VehicleArmObserverLiveChecks {
     private static int settledOff,rackCharge;
     private static String state="";
     private static Exception failure;
+    private static VehicleNetwork.Packet priorScreen;
+    private static int replayStep;
 
     public static boolean tick(Minecraft mc)throws Exception{
         mc.gameSettings.pauseOnLostFocus=false;
@@ -83,6 +85,7 @@ public final class VehicleArmObserverLiveChecks {
             if(pending.get())return true;
             pending=null;
         }
+        if(stage==20)return overlappingSnapshots(mc);
         sampleClient(mc);
         pending=mc.getIntegratedServer().callFromMainThread(()->advance(mc.getIntegratedServer().getWorld(0),
             mc.getIntegratedServer().getPlayerList().getPlayers().get(0)));
@@ -94,6 +97,18 @@ public final class VehicleArmObserverLiveChecks {
         Entity raw=mc.world.getEntityByID(craft.getEntityId());
         if(!(raw instanceof EntityGroundVehicle)||((EntityGroundVehicle)raw).view==null)return;
         EntityGroundVehicle copy=(EntityGroundVehicle)raw;
+        if(stage==18&&priorScreen==null){
+            BlockPos pos=TRIGGER.subtract(origin);
+            TileEntityAnimatedScreenSelector screen=(TileEntityAnimatedScreenSelector)copy.view.getTileEntity(pos);
+            if(!screen.redstoneScreen(0).rows().get(0).active()){
+                priorScreen=new VehicleNetwork.Packet(VehicleNetwork.TILE);
+                priorScreen.entity=copy.getEntityId();priorScreen.token=copy.getUniqueID();priorScreen.origin=pos;
+                priorScreen.sequence=Block.getStateId(copy.view.getBlockState(pos));
+                java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+                net.minecraft.nbt.CompressedStreamTools.writeCompressed(screen.getUpdateTag(),bytes);
+                priorScreen.data=bytes.toByteArray();
+            }
+        }
         GearTileEntity arm=arm(copy);
         clientCaptured=arm.payload()!=null&&!arm.payload().materialized();
         clientArmTile=arm;
@@ -229,13 +244,29 @@ public final class VehicleArmObserverLiveChecks {
                 need(rack().batteryEnergy()==rackCharge,"disabled Dishes leave the RF reserve unchanged");
                 if(settledOff<10)return false;
             }
-            if(stage==19){
-                System.out.println("[vandorlabs] vehicle-arm-observer PASS hull/Arm ownership, real diagonal Dish row on/off/on with wired RF and with only onboard Battery Module reserve, stable client view, reload");
-                return true;
-            }
             next();
         }
         return false;
+    }
+
+    private static boolean overlappingSnapshots(Minecraft mc)throws Exception{
+        EntityGroundVehicle copy=(EntityGroundVehicle)mc.world.getEntityByID(craft.getEntityId());
+        if(com.vandorlabs.client.VehicleClient.snapshotPending(copy.getUniqueID()))return false;
+        TileEntityAnimatedScreenSelector screen=(TileEntityAnimatedScreenSelector)copy.view.getTileEntity(TRIGGER.subtract(origin));
+        boolean active=screen.redstoneScreen(0).rows().get(0).active();
+        need(active==(replayStep<2),"row matches the last snapshot or subsequent tile update, step="+replayStep);
+        if(replayStep<2){
+            need(priorScreen!=null,"captured earlier OFF row");
+            VehicleNetwork.Packet snapshot=new VehicleNetwork.Packet(VehicleNetwork.SNAPSHOT);
+            snapshot.entity=copy.getEntityId();snapshot.token=copy.getUniqueID();
+            snapshot.data=copy.structure.encode();snapshot.total=snapshot.data.length;
+            com.vandorlabs.client.VehicleClient.receive(snapshot);
+            com.vandorlabs.client.VehicleClient.receive(priorScreen);
+            if(replayStep==0)com.vandorlabs.client.VehicleClient.receive(snapshot);
+            replayStep++;return false;
+        }
+        System.out.println("[vandorlabs] vehicle-arm-observer PASS hull/Arm ownership, real diagonal Dish row on/off/on with wired RF and with only onboard Battery Module reserve, stable client view, reload and overlapping snapshots");
+        return true;
     }
 
     private static void click(EntityPlayerMP player,BlockPos at){

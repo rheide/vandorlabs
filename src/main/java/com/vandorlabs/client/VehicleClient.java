@@ -84,7 +84,16 @@ public final class VehicleClient {
     private static final class Incoming {
         final VehicleNetwork.Packet header;final byte[] bytes;final long created=System.currentTimeMillis();int next;VehicleStructure structure;net.minecraft.nbt.NBTTagCompound controlData;
         java.util.concurrent.Future<net.minecraft.nbt.NBTTagCompound> parsed;
-        Incoming(VehicleNetwork.Packet p){header=p;bytes=new byte[p.total];}
+        // Structure updates already queued when this snapshot started are included in its cells.
+        // Keep them available until decoding and ownership validation both succeed.
+        final Set<VehicleNetwork.Packet> includedUpdates;
+        Incoming(VehicleNetwork.Packet p){
+            header=p;bytes=new byte[p.total];
+            ArrayDeque<VehicleNetwork.Packet> queued=p.type==VehicleNetwork.SNAPSHOT?deferred.get(p.token):null;
+            if(queued==null){includedUpdates=Collections.emptySet();return;}
+            includedUpdates=new HashSet<>();
+            for(VehicleNetwork.Packet packet:queued)if(packet.type!=VehicleNetwork.STATE)includedUpdates.add(packet);
+        }
     }
     public static void receive(VehicleNetwork.Packet p) {
         Minecraft mc=Minecraft.getMinecraft();mc.addScheduledTask(()->{
@@ -170,7 +179,10 @@ public final class VehicleClient {
             Entity e=mc.world.getEntityByID(i.header.entity);
             if(e instanceof EntityGroundVehicle && e.getUniqueID().equals(i.header.token)){
                 if(!((EntityGroundVehicle)e).installScopedSnapshot(i.structure,i.header.associationOwner,i.header.associationGeneration,i.header.serverTick)){iterator.remove();VehicleNetwork.request((EntityGroundVehicle)e);continue;}iterator.remove();
-                ArrayDeque<VehicleNetwork.Packet> queued=deferred.remove(i.header.token);if(queued!=null)for(VehicleNetwork.Packet packet:queued)receive(packet);
+                ArrayDeque<VehicleNetwork.Packet> queued=deferred.remove(i.header.token);
+                if(queued!=null)for(VehicleNetwork.Packet packet:queued){
+                    if(!i.includedUpdates.contains(packet))receive(packet);
+                }
                 GearMotionClient.installed((EntityGroundVehicle)e);
             }
             else if(System.currentTimeMillis()-i.created>10000)iterator.remove();

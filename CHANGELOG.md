@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- On Forge, a vehicle refresh keeps the latest onboard screen, Arm and door settings when multiple vehicle snapshots arrive together.
+
 - Choose Hazard Shutter, Pressure Seal or Sensor Interlock under **Doors → Iris**. Each finish has its own artwork for four through eight blades.
 
 - Choose Navigation on Programmable Glass or Programmable Diagonal Glass to view and control a surveyed map through the pane.
