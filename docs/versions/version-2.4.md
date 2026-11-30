@@ -2,7 +2,7 @@
 
 Version 2.4 focuses on dedicated-server stability, safe saved-data recovery and
 smaller vehicle movement packets. See the [changelog](../../CHANGELOG.md) and
-[detailed server compatibility notes](../server-compatibility.md).
+[detailed server compatibility notes](../../engineering/server-compatibility.md).
 
 ## Dedicated-server fixes
 

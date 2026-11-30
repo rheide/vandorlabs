@@ -17,7 +17,7 @@ Loaded-chunk lookups from global collision handlers also remain non-allocating,
 including canopy discovery during a saved vehicle's gear movement.
 
 Existing vehicles retain their saved configuration. Install 2.5 on the server and
-clients. See [server compatibility](../server-compatibility.md) for the regression
+clients. See [server compatibility](../../engineering/server-compatibility.md) for the regression
 checks and physical-server test options, and the [changelog](../../CHANGELOG.md)
 for the complete changes.
 

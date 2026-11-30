@@ -8,6 +8,6 @@ Build the Forge 1.12.2 JAR with Java 8 and the root Gradle wrapper. On Linux, `.
 | Porting gameplay | [Platform boundaries](multiversion-boundaries.md), [coverage](notes/feature-coverage.md), [native cell transfers](notes/native-cell-transfers.md) |
 | Vehicle and mechanism ownership | [Coupler constraints](notes/coupler-graph-constraints.md), [Turntables](notes/native-turntable.md), [Ramp recovery](native-ramp-recovery.md) |
 | Rendering, models and performance | [Renderer notes](render-performance.md), [benchmark archive](performance/), [model sources](models/) |
-| Documentation assets | [Gallery conventions](../docs/gallery/CONTRIBUTING.md), [texture generator](../tools/generate_texture_browser.py), [motion capture](motion-capture.md) |
+| Documentation assets | [Gallery conventions](gallery.md), [texture generator](../tools/generate_texture_browser.py), [motion capture](motion-capture.md) |
 
 [Subsystem notes](notes/) retain implementation contracts and focused regression evidence. The [player handbook](../docs/index.html) covers construction, controls and supported blocks.

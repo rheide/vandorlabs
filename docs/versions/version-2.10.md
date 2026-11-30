@@ -195,7 +195,7 @@ geometry. Other stationary panes, partially transparent emissive frames and
 Porthole geometry reuse retained render groups, with separate ownership for
 frames and panes. Joined holes remain holes, and each surface retains its
 artwork, lighting and opacity. Moving, animated and fluid cases retain their
-appropriate fallbacks. See [stationary Glass and Porthole rendering](../stationary-glass-rendering.md)
+appropriate fallbacks. See [stationary Glass and Porthole rendering](../../engineering/stationary-glass-rendering.md)
 for the supported paths and diagnostic command.
 
 ## Coupler ownership recovery

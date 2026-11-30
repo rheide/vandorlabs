@@ -451,7 +451,7 @@ See the [2.11 showcase](docs/versions/version-2.11.md) for the three builders in
 - Retain grouped fallback VBOs for stationary flat panes, including faint palette artwork and static custom atlas inserts. Share each coplanar section/material group across main and shadow passes, preserve holes and per-cell light/UV data, and remove nonanchor pane-only tiles from renderer admission.
 - Withdraw native pane snapshots through a completed replacement-build fence when an extension cannot expose installed vertex records, then hand ownership to retained groups. Keep explicit frame-only shadows on an optimized retained main-view path.
 - Retain stationary Porthole housing and pane geometry in independent groups, covering flat, full-depth, diagonal, bent and T-bar apertures. Preserve authored material, opacity, glimmer, per-owner light and moving/fluid/animated fallbacks; retire buffers when their owner, format, resources or world changes.
-- Add actual chunk-builder/publication, emissive-frame, retained-buffer and framebuffer regressions. `/vandorglassprofile` records frame intervals, optional asynchronous GPU timings and ownership/rejection counters without changing the camera or graphics settings. See [stationary glass rendering](docs/stationary-glass-rendering.md) for behavior, settings and validation limits.
+- Add actual chunk-builder/publication, emissive-frame, retained-buffer and framebuffer regressions. `/vandorglassprofile` records frame intervals, optional asynchronous GPU timings and ownership/rejection counters without changing the camera or graphics settings. See [stationary glass rendering](engineering/stationary-glass-rendering.md) for behavior, settings and validation limits.
 
 ### Rendering and client-server performance (Forge 1.12.2)
 
