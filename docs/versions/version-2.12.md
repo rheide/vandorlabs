@@ -60,6 +60,8 @@ NeoForge 1.21.1 includes:
 - the joined Large Door improvements: edge and face placement, full-width rotating leaves, Tile glass and group-wide edits;
 - horizontal hatches and Sliding Split;
 - Arm resource routing and In/Out artwork;
+- Arm columns through open Large Doors, a horizontal Large Door seated across
+  a retracted Extender, and a 3×3 Programmable Surface through open leaves;
 - Module Rack charging and the observer power changes;
 - programmable armor and the wide-trapdoor fixes.
 
@@ -72,7 +74,6 @@ It also adds:
 The Turntable Controller is experimental; enable it with `-Dvandorlabs.turntableControllers=true`. [NeoForge coverage](../development/feature-coverage.md)
 
 These 2.12 features remain Forge 1.12.2 only:
-- Building Arm columns through open Large Doors, and seating a Large Door across a retracted Extender. NeoForge Arms already move through open doors.
 - Everything involving vehicles, which are not yet ported to NeoForge.
 - RFTools, Thermal and Mekanism support, because those integrations exist only for the 1.12.2 versions of the mods.
 

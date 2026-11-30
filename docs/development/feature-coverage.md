@@ -24,9 +24,15 @@ Grounded, grid-aligned vehicles can attach and release a parked rigid section th
 
 NeoForge has every 2.12 corner block (Corner Glass, Diagonal Corner Glass, Corner Wall, Diagonal Corner Wall), the joined Large Door work, horizontal hatches and Sliding Split, Arm resource routing and In/Out artwork, Module Rack charging, the centre observer Power Port, programmable armor and the wide-trapdoor leaf reach. The joined Large Door work covers placement from either wall, edge and face placement, carrying by a joining neighbour, global drawing, full-width rotating leaves, group-sized Tile glass and group-wide dialog edits.
 
-Not ported:
-- Building Arm columns through open Large Doors, and seating a Large Door across a retracted Extender. NeoForge Arms already move through open doors.
-- Wide Arm attachments (a 3×3 Surface) passing an open door's leaf edges. Not yet verified on NeoForge.
+Arm columns can span an open Large Door while the door keeps its own cells.
+A horizontal Large Door can seat across a fully retracted Extender and restore
+the original section when removed. Unclaimed Programmable Surface layers can
+travel through the open leaves. Connected-player checks cover a joined vertical
+doorway, 3×3 Surfaces in both directions, and reload of the seated hatch.
+See the [native Arm guide](../native-joined-arm-platforms.md#pass-through-a-large-door).
+
+Remaining parity work:
+
 - Articulated coupling, third-party conduit networks and some vehicle-carried mechanisms. See the 3.0 Vehicle guide for supported blocks.
 - RFTools, Thermal Dynamics and Mekanism Arm support, because those adapters exist only for the 1.12.2 mods.
 

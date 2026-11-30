@@ -17,9 +17,13 @@ additional carried mechanisms and third-party conduit networks are still under d
 The [feature inventory](feature-coverage.md) records other platform limits.
 
 On both platforms, Large Doors can mount horizontally, split into upper and
-lower leaves, or join compatible modules into a 3×6, 6×3, or 6×6 opening. Arms
-can pass through the open aperture. Grid-aligned Arms can route RF, fluids or
-items and show the selected Port bar and transfer activity on the base.
+lower leaves, or join compatible modules into a 3×6, 6×3, or 6×6 opening.
+Standalone Arm columns can span an open Large Door, and an unclaimed 3×3
+Programmable Surface can move through the open leaves. A horizontal Large
+Door can seat across a fully retracted Extender and restore its original
+section when removed. Connected-player checks include cold reload of the
+seated hatch. Grid-aligned Arms can route RF, fluids or items and show the
+selected Port bar and transfer activity on the base.
 Survey Dishes and Sentinel Arrays take RF through their bottom inputs.
 Programmable Blocks in any finish form constructor frames. Standalone
 Programmable Matter Blocks migrate to the default Matter finish, and the
