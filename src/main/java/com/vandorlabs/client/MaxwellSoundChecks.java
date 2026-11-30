@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.EnumFacing;
+import net.minecraft.util.SoundCategory;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.GameType;
 import net.minecraft.world.WorldServer;
@@ -28,6 +29,8 @@ final class MaxwellSoundChecks {
     private static Future<?> pending;
     private static int stage,ticks;
     private static int craftId;
+    private static float blocksVolume,masterVolume;
+    private static String firstMutedSource,secondMutedSource;
 
     private MaxwellSoundChecks(){}
 
@@ -37,6 +40,11 @@ final class MaxwellSoundChecks {
         require(++ticks<600,"timeout voices="+MaxwellSoundPlayer.describe());
         if(stage==0){
             mc.gameSettings.pauseOnLostFocus=false;
+            // The isolated Linux and Windows test profiles start muted.
+            blocksVolume=mc.gameSettings.getSoundLevel(SoundCategory.BLOCKS);
+            masterVolume=mc.gameSettings.getSoundLevel(SoundCategory.MASTER);
+            mc.gameSettings.setSoundLevel(SoundCategory.BLOCKS,1);
+            mc.gameSettings.setSoundLevel(SoundCategory.MASTER,1);
             pending=mc.getIntegratedServer().addScheduledTask(()->build(mc));
             writeSamples(output);
             stage=1;return false;
@@ -51,6 +59,24 @@ final class MaxwellSoundChecks {
             require(MaxwellSoundPlayer.voices()==2&&a.playing&&b.playing,"both active drives play");
             require(soundSystemPlaying(mc,a.name)&&soundSystemPlaying(mc,b.name),"the sound system reports both sources playing");
             require(b.distance>a.distance&&b.gain>a.gain&&b.width==9&&a.width==3,"the 9 x 9 x 12 is louder and carries farther");
+            firstMutedSource=a.name;secondMutedSource=b.name;
+            mc.gameSettings.setSoundLevel(SoundCategory.BLOCKS,0);
+            ticks=0;stage=7;return false;
+        }
+        if(stage==7||stage==9||stage==11){
+            if(MaxwellSoundPlayer.voices()!=0||soundSystemPlaying(mc,firstMutedSource)||soundSystemPlaying(mc,secondMutedSource))return false;
+            mc.gameSettings.setSoundLevel(stage==9?SoundCategory.MASTER:SoundCategory.BLOCKS,1);
+            ticks=0;stage++;return false;
+        }
+        if(stage==8||stage==10){
+            MaxwellSoundPlayer.Voice a=MaxwellSoundPlayer.voice(small),b=MaxwellSoundPlayer.voice(large);
+            if(a==null||b==null||a.synth.level()<.6||b.synth.level()<.6||!soundSystemPlaying(mc,a.name)||!soundSystemPlaying(mc,b.name))return false;
+            require(!a.name.equals(firstMutedSource)&&!b.name.equals(secondMutedSource),"unmuting recreates released sources");
+            if(stage==8){
+                firstMutedSource=a.name;secondMutedSource=b.name;
+                mc.gameSettings.setSoundLevel(SoundCategory.MASTER,0);
+                ticks=0;stage=9;return false;
+            }
             pending=mc.getIntegratedServer().addScheduledTask(()->{
                 WorldServer world=player(mc).getServerWorld();
                 TileEntityConstructor tile=(TileEntityConstructor)world.getTileEntity(SMALL);
@@ -70,6 +96,14 @@ final class MaxwellSoundChecks {
             MaxwellSoundPlayer.Voice preview=MaxwellSoundPlayer.voice(large);
             if(preview==null||preview.synth.level()<.6)return false;
             require(preview.playing&&large.maxwellActiveLevel()==0,"preview plays an idle drive");
+            firstMutedSource=secondMutedSource=preview.name;
+            mc.gameSettings.setSoundLevel(SoundCategory.BLOCKS,0);
+            ticks=0;stage=11;return false;
+        }
+        if(stage==12){
+            MaxwellSoundPlayer.Voice preview=MaxwellSoundPlayer.voice(large);
+            if(preview==null||preview.synth.level()<.6||!soundSystemPlaying(mc,preview.name))return false;
+            require(MaxwellSoundPlayer.preview==large&&!preview.name.equals(firstMutedSource),"muting preserves preview selection and unmuting resumes it");
             MaxwellSoundPlayer.preview=null;
             pending=mc.getIntegratedServer().addScheduledTask(()->{
                 TileEntityConstructor tile=(TileEntityConstructor)player(mc).getServerWorld().getTileEntity(SMALL);
@@ -116,7 +150,9 @@ final class MaxwellSoundChecks {
             }
             if(!heard)return false;
             require(mc.player.getRidingEntity()==null,"Taxi engine is audible to a bystander");
-            System.out.println("[vandorlabs] maxwell-sound PASS two drives play positional sources, larger is louder and farther, Sound Off and shutdown end them, preview plays an idle drive");
+            mc.gameSettings.setSoundLevel(SoundCategory.BLOCKS,blocksVolume);
+            mc.gameSettings.setSoundLevel(SoundCategory.MASTER,masterVolume);
+            System.out.println("[vandorlabs] maxwell-sound PASS two drives play positional sources, mute releases sources and unmute resumes them, larger is louder and farther, Sound Off and shutdown end them, preview plays an idle drive");
             return true;
         }
         return false;

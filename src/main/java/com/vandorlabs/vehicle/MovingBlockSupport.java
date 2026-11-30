@@ -16,7 +16,7 @@ public final class MovingBlockSupport {
     public static void validateCopy(VehicleStructure source,VehicleWorld view){if(view.structure!=source)throw new IllegalArgumentException("Matching copy source view required");view.requireCouplerScope();VehicleRotation.validateCopy(source,view);}
     public static boolean supported(VehicleStructure.Cell cell,TileEntity tile) {
         if(tile instanceof com.vandorlabs.coupler.TileCoupler&&(((com.vandorlabs.coupler.TileCoupler)tile).quarantined()||!((com.vandorlabs.coupler.TileCoupler)tile).acceptFrame(cell.state)))return false;
-        if(cell.tileData()!=null && tile==null)return false;
+        if(cell.hasTileData() && tile==null)return false;
         if(cell.state.getBlock() instanceof com.vandorlabs.ports.ResourcePortBlock){com.vandorlabs.ports.ResourcePortBlock.Kind kind=((com.vandorlabs.ports.ResourcePortBlock)cell.state.getBlock()).kind;return kind==com.vandorlabs.ports.ResourcePortBlock.Kind.POWER?tile instanceof com.vandorlabs.ports.PowerPortTile:kind==com.vandorlabs.ports.ResourcePortBlock.Kind.FLUID?tile instanceof com.vandorlabs.ports.FluidPortTile:tile instanceof com.vandorlabs.ports.MatterPortTile;}
         String domain=cell.state.getBlock().getRegistryName().getResourceDomain();
         if(TransferNetworkCompat.onboard(tile)||TransferNetworkCompat.galacticraftStorage(tile))return true;
@@ -41,8 +41,8 @@ public final class MovingBlockSupport {
             if(tile instanceof TileEntityTurntableSurface)return ((TileEntityTurntableSurface)tile).owner==null;
             if(tile instanceof TileEntityRampController){
                 TileEntityRampController ramp=(TileEntityRampController)tile;
-                return !ramp.isMoving() && !cell.tileData().getBoolean("RecoveryPending")
-                        && (cell.tileData().getBoolean("VehicleRampFrozen") || !ramp.attached() && ramp.vehicleCells().isEmpty());
+                return !ramp.isMoving() && !cell.tileBoolean("RecoveryPending")
+                        && (cell.tileBoolean("VehicleRampFrozen") || !ramp.attached() && ramp.vehicleCells().isEmpty());
             }
             return true;
         }

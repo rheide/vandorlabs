@@ -713,6 +713,29 @@ public final class NativeVehiclePlayerFixture {
                 require(craft.mode() == NativeGroundVehicle.HOVER && !craft.onGround()
                         && Math.abs(rack.y - marker.getY() - 1 - height) < .002,
                         "powered craft settles at each authored hover height before starting the timer, sensor " + rack);
+                var saved = craft.saveWithoutId(new CompoundTag());
+                var restored = new NativeGroundVehicle(NativeVehicleBindings.VEHICLE, craft.level());
+                restored.load(saved);
+                require(restored.admitted() && restored.mode() == NativeGroundVehicle.HOVER
+                        && restored.autonavigationRunning()
+                        && restored.autonavigationStatus().equals("Waiting at waypoint"),
+                        "fresh entity restores an active Hover waypoint wait");
+                require(restored.saveWithoutId(new CompoundTag()).getCompound("Vehicle").getCompound("Autonavigation")
+                        .equals(saved.getCompound("Vehicle").getCompound("Autonavigation")),
+                        "Hover reload retains the exact waypoint, route leg, arrival time and departure state");
+                var stopped = saved.copy();
+                stopped.getCompound("Vehicle").remove("Autonavigation");
+                restored.load(stopped);
+                require(restored.admitted() && restored.mode() == NativeGroundVehicle.HOVER
+                        && !restored.autonavigationRunning()
+                        && !restored.saveWithoutId(new CompoundTag()).getCompound("Vehicle").contains("Autonavigation"),
+                        "stopped Hover route remains stopped after reload");
+                var malformed = saved.copy();
+                malformed.getCompound("Vehicle").getCompound("Autonavigation").putInt("Direction", 4);
+                restored.load(malformed);
+                require(!restored.admitted() && !restored.autonavigationRunning()
+                        && restored.saveWithoutId(new CompoundTag()).getCompound("Vehicle").equals(malformed.getCompound("Vehicle")),
+                        "invalid Hover route retains the original vehicle inert for recovery");
             }
             stoppedAt = now;
             pulsedAt = -1;

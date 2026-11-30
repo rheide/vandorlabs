@@ -110,6 +110,10 @@ public final class NativeVehicleTransferChecks {
         if (phase().isEmpty()) return;
         try {
             world = event.getServer().overworld();
+        if (phase().equals("roundtrip")) {
+            NativeVehiclePropulsionGroupsChecks.run();
+            NativeVehicleSaveChecks.run(world);
+        }
             for (int x = 0; x <= 1; x++) {
                 world.setChunkForced(x, 0, true);
                 world.getChunk(x, 0);

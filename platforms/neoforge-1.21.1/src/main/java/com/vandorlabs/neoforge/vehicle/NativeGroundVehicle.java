@@ -1919,7 +1919,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             setMode(saved.mode, saved.route != null && saved.flightPhase == RETURN_HOVER ? CRUISE_RETURN_HOVER : saved.flightPhase);
             if (hasSpeedModule()) entityData.set(SPEED_HOLD, saved.speedHold);
             publishSpeedHold();
-            if (mode() == TAXI) autonavigation.load(tag.getCompound(SAVE_KEY).getCompound("Autonavigation"));
+            if (mode() == TAXI || mode() == HOVER) autonavigation.load(tag.getCompound(SAVE_KEY).getCompound("Autonavigation"));
             publishAutonavigation();
             cruise.restore(saved.route);
             entityData.set(SEAT_ASSIGNMENTS, saved.seatAssignments);

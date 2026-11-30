@@ -19,5 +19,6 @@ public final class NativeGlassClientBindings {
  public static boolean installed(){return BuiltInRegistries.BLOCK.get(ID) instanceof NativeGlassBlock;}
  @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers e){if(installed())e.registerBlockEntityRenderer(NativeGlassRegistrations.ENTITY.get(),NativeGlassBlockEntityRenderer::new);}
  @SubscribeEvent public static void screens(RegisterMenuScreensEvent e){if(installed())e.<NativeGlassMenu,NativeGlassScreen>register(NativeGlassRegistrations.MENU.get(),NativeGlassScreen::new);}
+ @SubscribeEvent public static void reload(RegisterClientReloadListenersEvent e){e.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)manager->NativeGlassInstrumentRenderer.clear());}
  private NativeGlassClientBindings(){}
 }

@@ -127,13 +127,14 @@ public final class DisplayArmGeometryTest {
     private static void allMounts() {
         int[][] angles = {{0, 0, 0}, {45, 30, -45}, {-180, -90, 180},
                 {180, 90, -180}, {-135, 75, 110}};
-        for (boolean half : new boolean[]{false, true}) for (boolean input : new boolean[]{false, true})
+        for (boolean small : new boolean[]{false, true})
+            for (boolean half : new boolean[]{false, true}) for (boolean input : new boolean[]{false, true})
             for (int facing = 2; facing < 6; facing++) for (int[] angle : angles) {
                 DisplayArmSettings s = new DisplayArmSettings(half, input, -7, 5, 12,
                         angle[0], angle[1], angle[2]);
-                DisplayArmGeometry reference = DisplayArmGeometry.create(0, facing, s);
+                DisplayArmGeometry reference = DisplayArmGeometry.create(0, facing, s, small);
                 for (int mount = 0; mount < 6; mount++) {
-                    DisplayArmGeometry geometry = DisplayArmGeometry.create(mount, facing, s);
+                    DisplayArmGeometry geometry = DisplayArmGeometry.create(mount, facing, s, small);
                     near(geometry.display.center, reference.display.center, "mount-independent screen center");
                     near(geometry.display.xAxis, reference.display.xAxis, "mount-independent screen X");
                     near(geometry.display.yAxis, reference.display.yAxis, "mount-independent screen Y");
@@ -152,8 +153,9 @@ public final class DisplayArmGeometryTest {
                     ScreenSurface.Quad screen = geometry.surface(0), deck = geometry.surface(1);
                     need(screen == reference.surface(0) && deck == reference.surface(1),
                             "pose changes reuse canonical surface identities");
-                    near(screen.topRight.x - screen.topLeft.x, 16, "both sizes retain full width");
-                    near(screen.topRight.y - screen.bottomRight.y, half ? 8 : 16, "screen height variant");
+                    double width = small ? 12 : 16;
+                    near(screen.topRight.x - screen.topLeft.x, width, "screen width variant");
+                    near(screen.topRight.y - screen.bottomRight.y, half ? width / 2 : width, "screen height variant");
                     near(screen.nz, -1, "screen artwork faces front");
                     near(deck.ny, 1, "input artwork faces upward");
                     near(deck.topLeft.z - deck.bottomLeft.z, 8, "input deck projects eight pixels");

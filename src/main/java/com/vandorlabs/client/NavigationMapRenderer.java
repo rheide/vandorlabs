@@ -31,12 +31,18 @@ public final class NavigationMapRenderer {
     public static long mapUploads,uiUploads,acknowledgements;
     private static final String[] LABELS={"<",">","^","v","+","-","","SET"};
     private static final class Entry {
-        TileEntity tile;final int slot;final boolean glass;float opacity=1;boolean vehicleFollow,vehicleMissing;NavigationCanvas canvas;Object shape;DynamicTexture texture,ui;ResourceLocation resource,uiResource;
+        TileEntity tile;final net.minecraft.block.Block block;final int slot;final boolean glass;float opacity=1;boolean vehicleFollow,vehicleMissing;NavigationCanvas canvas;Object shape;DynamicTexture texture,ui;ResourceLocation resource,uiResource;
         int textureWidth = 1, textureHeight = 1;
         int serial,revision,promptHeight;long requested,received,due;boolean waiting,pending,interactionPending;double loadingStarted;MessageNavigationImage data,queued;final NavigationMotion motion=new NavigationMotion();int targetZoom=4;
         // Logical pixels -> local render coordinates, recalculated only when the surface changes.
         double ox,oy,oz,ux,uy,uz,vx,vy,vz,nx,ny,nz;Object geometry;
-        Entry(TileEntity tile,int slot){this.tile=tile;this.slot=slot;glass=tile instanceof TileEntityProgrammableGlass||tile.getBlockType() instanceof BlockProgrammableDiagonalGlass;}
+        Entry(TileEntity tile,int slot){this.tile=tile;block=tile.getBlockType();this.slot=slot;glass=tile instanceof TileEntityProgrammableGlass||block instanceof BlockProgrammableDiagonalGlass;}
+        /** Coupling can rebase a different display into this local position in the same vehicle. */
+        boolean rebind(TileEntity replacement){
+            if(tile.getClass()!=replacement.getClass()||block!=replacement.getBlockType())return false;
+            if(tile!=replacement){tile=replacement;shape=null;}
+            return true;
+        }
         void delete(){Minecraft mc=Minecraft.getMinecraft();if(resource!=null)mc.getTextureManager().deleteTexture(resource);if(uiResource!=null)mc.getTextureManager().deleteTexture(uiResource);}
         int bytes(){return (texture==null?0:texture.getTextureData().length*8)+(ui==null?0:ui.getTextureData().length*8)+(data==null||data.pixels==null?0:data.pixels.length*4)+(queued==null||queued.pixels==null?0:queued.pixels.length*4)+640;}
     }
@@ -50,7 +56,7 @@ public final class NavigationMapRenderer {
     private static Map<BlockPos,Entry> images(TileEntity tile){if(!NavigationVehicle.carried(tile))return IMAGES;com.vandorlabs.vehicle.EntityGroundVehicle craft=NavigationVehicle.craft(tile.getWorld());return CARRIED_IMAGES.computeIfAbsent(craft,k->new LinkedHashMap<BlockPos,Entry>(16,.75F,true));}
     private static Entry entry(TileEntity raw,int slot){
         checkWorld();TileEntity tile=NavigationService.owner(raw);if(tile==null)tile=raw;Map<BlockPos,Entry> cache=images(tile);Entry e=cache.get(tile.getPos());
-        if(e==null||!NavigationVehicle.carried(tile)&&e.tile!=tile||e.slot!=slot){if(e!=null)e.delete();e=new Entry(tile,slot);cache.put(tile.getPos(),e);}else if(e.tile!=tile){e.tile=tile;e.shape=null;}
+        if(e==null||!NavigationVehicle.carried(tile)&&e.tile!=tile||e.slot!=slot||!e.rebind(tile)){if(e!=null)e.delete();e=new Entry(tile,slot);cache.put(tile.getPos(),e);}
         refresh(e);
         if(e.texture==null){e.texture=new DynamicTexture(1,1);e.texture.getTextureData()[0]=NavigationMap.OUTSIDE;e.texture.updateDynamicTexture();e.resource=Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation("navigation_map",e.texture);updateUI(e);trim();}
         return e;
@@ -73,7 +79,7 @@ public final class NavigationMapRenderer {
             for(Iterator<Map.Entry<com.vandorlabs.vehicle.EntityGroundVehicle,Map<BlockPos,Entry>>> it=CARRIED_IMAGES.entrySet().iterator();it.hasNext();){Map.Entry<com.vandorlabs.vehicle.EntityGroundVehicle,Map<BlockPos,Entry>> group=it.next();com.vandorlabs.vehicle.EntityGroundVehicle craft=group.getKey();if(!NavigationVehicle.live(craft)||mc.world.getEntityByID(craft.getEntityId())!=craft){for(Entry e:group.getValue().values())e.delete();it.remove();continue;}tick(group.getValue(),now);}
         }finally{ticking=false;if(trimPending){trimPending=false;trim();}}
     }
-    private static void tick(Map<BlockPos,Entry> images,long now){Minecraft mc=Minecraft.getMinecraft();for(Iterator<Entry> it=images.values().iterator();it.hasNext();){Entry e=it.next();boolean carried=NavigationVehicle.carried(e.tile);if(carried){TileEntity current=e.tile.getWorld().getTileEntity(e.tile.getPos());if(current!=null&&NavigationService.owner(current)==current&&current!=e.tile){e.tile=current;e.shape=null;}}
+    private static void tick(Map<BlockPos,Entry> images,long now){Minecraft mc=Minecraft.getMinecraft();for(Iterator<Entry> it=images.values().iterator();it.hasNext();){Entry e=it.next();boolean carried=NavigationVehicle.carried(e.tile);if(carried){TileEntity current=e.tile.getWorld().getTileEntity(e.tile.getPos());if(current!=null&&NavigationService.owner(current)==current&&current!=e.tile&&!e.rebind(current)){e.delete();it.remove();continue;}}
         if(e.tile.isInvalid()||NavigationService.owner(e.tile)!=e.tile){e.delete();it.remove();continue;}refresh(e);
         net.minecraft.world.World context=e.tile.getWorld();if(!context.isBlockLoaded(e.tile.getPos(),false)||context.getTileEntity(e.tile.getPos())!=e.tile||!NavigationService.selected(e.tile,e.slot)||!NavigationService.usable(mc.player,e.tile))continue;
         if(e.queued!=null&&!e.motion.settling(visualTicks)){MessageNavigationImage queued=e.queued;e.queued=null;apply(e,queued);}

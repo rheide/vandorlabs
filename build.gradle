@@ -169,6 +169,24 @@ task testVehicleWorldCompatibility(type: JavaExec) {
 }
 check.dependsOn testVehicleWorldCompatibility
 
+task testPropulsionGroups(type: JavaExec) {
+    group = 'verification'
+    description = 'Check joined propulsion parity and bound partition/NBT-copy work'
+    dependsOn compileNonRenderingChecks
+    classpath = sourceSets.main.runtimeClasspath + files(compileNonRenderingChecks.destinationDir)
+    main = 'com.vandorlabs.vehicle.PropulsionGroupsChecks'
+}
+check.dependsOn testPropulsionGroups
+
+task testVehicleLegacyTiles(type: JavaExec) {
+    group = 'verification'
+    description = 'Check pre-3.1 moving tile snapshots, migration and strict data preservation'
+    dependsOn compileNonRenderingChecks
+    classpath = sourceSets.main.runtimeClasspath + files(compileNonRenderingChecks.destinationDir)
+    main = 'com.vandorlabs.client.VehicleLegacyTileChecks'
+}
+check.dependsOn testVehicleLegacyTiles
+
 task testTriggerArtwork(type: JavaExec) {
     group = 'verification'
     dependsOn compileNonRenderingChecks
@@ -408,6 +426,42 @@ task checkPortableBoundary(type: Exec) {
     description = 'Compile shared behavior without Minecraft or loader dependencies'
     commandLine pythonExecutable, 'tools/check_portable_boundary.py'
 }
+
+task testCopyChannelFields(type: JavaExec) {
+    group = 'verification'
+    description = 'Check copied APU activation and telemetry channel translation and opaque data ownership'
+    dependsOn compilePortableTests
+    classpath = files("$buildDir/portable-tests")
+    main = 'com.vandorlabs.copier.core.CopyChannelFieldsTest'
+}
+check.dependsOn testCopyChannelFields
+
+task testMaxwellSoundSelection(type: JavaExec) {
+    group = 'verification'
+    description = 'Compare bounded Maxwell voice selection with the previous stable full sort'
+    dependsOn compilePortableTests
+    classpath = files("$buildDir/portable-tests")
+    main = 'com.vandorlabs.drives.MaxwellSoundSelectionTest'
+}
+check.dependsOn testMaxwellSoundSelection
+
+task testNavigationCacheHosts(type: JavaExec) {
+    group = 'verification'
+    description = 'Check navigation map cache rebinding after carried tile and block replacement'
+    dependsOn compileNonRenderingChecks
+    classpath = sourceSets.main.runtimeClasspath + files(compileNonRenderingChecks.destinationDir)
+    main = 'com.vandorlabs.client.NavigationCacheHostChecks'
+}
+check.dependsOn testNavigationCacheHosts
+
+task testApuBudgets(type: JavaExec) {
+    group = 'verification'
+    description = 'Check shared APU capability/push delivery limits and exact partial-fuel generation'
+    dependsOn compileNonRenderingChecks
+    classpath = sourceSets.main.runtimeClasspath + files(compileNonRenderingChecks.destinationDir)
+    main = 'com.vandorlabs.client.ApuBudgetChecks'
+}
+check.dependsOn testApuBudgets
 
 task testDisplayArmGeometry(type: JavaExec) {
     group = 'verification'

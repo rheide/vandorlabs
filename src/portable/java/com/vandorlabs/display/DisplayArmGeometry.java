@@ -19,12 +19,17 @@ public final class DisplayArmGeometry {
     private static final Vec[] DIRECTIONS = {
             new Vec(0, -1, 0), UP, new Vec(0, 0, -1), SOUTH,
             new Vec(-1, 0, 0), EAST};
-    // Frame renderers cache canonical quads by identity. Pose edits must reuse these four.
+    // Frame renderers cache quads by identity. Both widths must reuse a finite set across pose edits.
     private static final ScreenSurface.Quad[][] SURFACES = {
             {ScreenSurface.quad(-8, 8, -8, -1.02, 8, -1.02),
                     ScreenSurface.quad(-8, 8, -7.98, -9, -7.98, -1)},
             {ScreenSurface.quad(-8, 8, -4, -1.02, 4, -1.02),
                     ScreenSurface.quad(-8, 8, -3.98, -9, -3.98, -1)}};
+    private static final ScreenSurface.Quad[][] SMALL_SURFACES = {
+            {ScreenSurface.quad(-6, 6, -6, -1.02, 6, -1.02),
+                    ScreenSurface.quad(-6, 6, -5.98, -9, -5.98, -1)},
+            {ScreenSurface.quad(-6, 6, -3, -1.02, 3, -1.02),
+                    ScreenSurface.quad(-6, 6, -2.98, -9, -2.98, -1)}};
 
     /** Outward-wound faces of Box.corners(), in -X,+X,-Y,+Y,-Z,+Z order. */
     public static final int[][] FACES = {
@@ -87,8 +92,9 @@ public final class DisplayArmGeometry {
         if (s.input)
             parts.add(new Box(HOUSING, display.point(0, -halfHeight - .5, -5),
                     display.xAxis, display.yAxis, display.zAxis, halfWidth, .5, 4));
-        screen = small ? ScreenSurface.quad(-6,6,-halfHeight,-1.02,halfHeight,-1.02) : SURFACES[s.half ? 1 : 0][0];
-        deck = small ? ScreenSurface.quad(-6,6,-halfHeight+.02,-9,-halfHeight+.02,-1) : SURFACES[s.half ? 1 : 0][1];
+        ScreenSurface.Quad[] surfaces = (small ? SMALL_SURFACES : SURFACES)[s.half ? 1 : 0];
+        screen = surfaces[0];
+        deck = surfaces[1];
         boxes = Collections.unmodifiableList(parts);
         Bounds all = parts.get(0).bounds();
         for (int i = 1; i < parts.size(); i++) all = all.union(parts.get(i).bounds());

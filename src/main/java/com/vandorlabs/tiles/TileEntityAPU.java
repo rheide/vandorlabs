@@ -37,7 +37,7 @@ public final class TileEntityAPU extends TileEntity implements ITickable,Redston
     private final IFluidHandler inlet=tank.inlet(()->true);
     private final IEnergyStorage outlet=new IEnergyStorage(){
         @Override public int receiveEnergy(int max,boolean simulate){return 0;}
-        @Override public int extractEnergy(int max,boolean simulate){int amount=Math.max(0,Math.min(Math.min(max,ApuRules.OUTPUT_RF_PER_TICK),energy));if(!simulate&&amount>0){energy-=amount;energyChanged();}return amount;}
+        @Override public int extractEnergy(int max,boolean simulate){return supply(max,simulate);}
         @Override public int getEnergyStored(){return energy;}
         @Override public int getMaxEnergyStored(){return ApuRules.ENERGY_CAPACITY;}
         @Override public boolean canExtract(){return true;}
@@ -73,24 +73,32 @@ public final class TileEntityAPU extends TileEntity implements ITickable,Redston
     /** One generator tick: fill the buffer from fuel while enabled. Placed APUs also push RF out of their bottom. */
     public void generate(){
         boolean enabled=ApuRules.enabled(mode,signal());
-        int made=ApuRules.generation(enabled,energy,tank.amount());
+        int made=(int)Math.min(ApuRules.generation(enabled,energy,tank.amount()),
+                tank.remainingMicroUnits()*ApuRules.RF_PER_MB/com.vandorlabs.physics.FlightTuning.MAXWELL_BURN_MICRO_PER_MB);
         boolean was=running;running=made>0||enabled&&energy>0&&tank.amount()>0;
         if(made>0){tank.burn(ApuRules.burnMicro(made,com.vandorlabs.physics.FlightTuning.MAXWELL_BURN_MICRO_PER_MB));energy+=made;energyChanged();}
         if(was!=running)sync();
     }
     /** RF a carried vehicle may take this tick (observers first, then Battery Modules while running). */
     public int supply(int maximum,boolean simulate){
+        beginDeliveryTick();
         int amount=Math.max(0,Math.min(Math.min(maximum,ApuRules.OUTPUT_RF_PER_TICK-deliveredThisTick),energy));
         if(!simulate&&amount>0){energy-=amount;deliveredThisTick+=amount;energyChanged();}
         return amount;
     }
     private int deliveredThisTick;
+    private long deliveryTick=Long.MIN_VALUE;
+    private void beginDeliveryTick(){
+        if(world==null)return;
+        long now=world.getTotalWorldTime();
+        if(deliveryTick!=now){deliveryTick=now;deliveredThisTick=0;}
+    }
     /** Called once per tick by the carrying vehicle. */
-    public void vehicleTick(){deliveredThisTick=0;generate();}
+    public void vehicleTick(){beginDeliveryTick();generate();}
 
     @Override public void update(){
         if(world==null||world.isRemote||world instanceof com.vandorlabs.vehicle.VehicleWorld)return;
-        deliveredThisTick=0;
+        beginDeliveryTick();
         if(world.getTotalWorldTime()-lastInletCheck>=20)checkInlet();
         generate();
         if(energy>0){

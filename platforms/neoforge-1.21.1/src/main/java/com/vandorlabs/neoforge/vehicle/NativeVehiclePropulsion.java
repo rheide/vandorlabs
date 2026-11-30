@@ -18,6 +18,7 @@ import com.vandorlabs.propulsion.PropulsionEmission;
 import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.render.ConnectedSquare;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -63,6 +64,7 @@ public final class NativeVehiclePropulsion {
         saved = source;
         var cells = new LinkedHashMap<BlockPos, NativeRawCell>();
         for (var cell : source.cells()) cells.put(cell.pos, cell);
+        var efficiencies = new HashMap<BlockPos, Double>();
         for (var cell : source.cells()) {
             if (cell.state.getBlock() instanceof NativeBuilderCoreBlock core
                     && core.design.drive() == NativeDriveDesign.LONGBURN
@@ -110,7 +112,7 @@ public final class NativeVehiclePropulsion {
                 }
             }
             if (cell.state.getBlock() instanceof NativePropulsionBlock nozzle) {
-                double efficiency = efficiency(cell, cells, nozzle);
+                double efficiency = efficiency(cell, cells, nozzle, efficiencies);
                 switch (nozzle.definition().id) {
                     case "antigravity_plate" -> {
                         liftBlocks++;
@@ -133,11 +135,13 @@ public final class NativeVehiclePropulsion {
     }
 
     private static boolean joins(NativeRawCell cell) {
-        var tag = cell.tile();
-        return tag == null || !tag.contains("PropulsionJoin") || tag.getBoolean("PropulsionJoin");
+        return cell.tileBoolean("PropulsionJoin", true);
     }
 
-    private static double efficiency(NativeRawCell cell, Map<BlockPos, NativeRawCell> cells, NativePropulsionBlock nozzle) {
+    static double efficiency(NativeRawCell cell, Map<BlockPos, NativeRawCell> cells, NativePropulsionBlock nozzle,
+                             Map<BlockPos, Double> efficiencies) {
+        var cached = efficiencies.get(cell.pos);
+        if (cached != null) return cached;
         int maximum = nozzle.definition().maxConnected;
         if (maximum == 0 || !joins(cell)) return 1;
         Direction face = cell.state.getValue(NativePropulsionBlock.FACING);
@@ -148,7 +152,11 @@ public final class NativeVehiclePropulsion {
             return peer != null && peer.state.is(nozzle) && peer.state.getValue(NativePropulsionBlock.FACING) == face
                     && joins(peer);
         });
-        return FlightEnvelope.joinedEfficiency(part.size);
+        double efficiency = FlightEnvelope.joinedEfficiency(part.size);
+        // Every member sees the same partition. Resolve a square only once per immutable hull.
+        for (int x = 0; x < part.size; x++) for (int y = 0; y < part.size; y++)
+            efficiencies.put(cell.pos.relative(right, x - part.x).relative(up, y - part.y), efficiency);
+        return efficiency;
     }
 
     double hoverCapacity() { return Math.floor(liftCapacity + 1e-9); }

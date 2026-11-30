@@ -53,7 +53,7 @@ public final class RedstoneScreenContents implements com.vandorlabs.screen.Scree
         List<Row> next=new ArrayList<>();
         for(int i=0;i<labels.size();i++) {
             Row row=new Row(labels.get(i).trim(),channels.get(i));
-            if(i<rows.size()){row.latched=rows.get(i).latched.intersect(row.channels);row.levels.putAll(rows.get(i).levels);row.slider=rows.get(i).slider;row.pulse=rows.get(i).pulse;row.status=rows.get(i).status;row.min=rows.get(i).min;row.max=rows.get(i).max;}
+            if(i<rows.size()){row.latched=rows.get(i).latched.intersect(row.channels);row.levels.putAll(rows.get(i).levels);row.slider=rows.get(i).slider;row.pulse=rows.get(i).pulse;row.status=rows.get(i).status;row.statusPresent=rows.get(i).statusPresent;row.min=rows.get(i).min;row.max=rows.get(i).max;}
             if(options!=null)row.readOptions(options.getCompoundTagAt(i));
             next.add(row);
         }
@@ -168,6 +168,8 @@ public final class RedstoneScreenContents implements com.vandorlabs.screen.Scree
         private ChannelList latched=ChannelList.EMPTY;
         private boolean active;
         public boolean slider,pulse,status;
+        // 2.12 rows lack this false default; retaining its absence keeps old snapshots exact.
+        private boolean statusPresent=true;
         private long pulseUntil;
         public long pulseUntil(){return pulseUntil;}
         public boolean expirePulse(long now){if(pulseUntil<=0||now<pulseUntil)return false;pulseUntil=0;changed();return true;}
@@ -178,9 +180,9 @@ public final class RedstoneScreenContents implements com.vandorlabs.screen.Scree
         public int segments(){return 4;}
         public int segmentValue(int index){return TileEntitySignalControl.levelForStep(index,min,max);}
         public int selectedSegment(){return TileEntitySignalControl.stepForLevel(level,min,max);}
-        void writeOptions(NBTTagCompound tag){tag.setBoolean("Slider",slider);tag.setBoolean("Pulse",pulse);tag.setBoolean("Status",status);tag.setInteger("Min",min);tag.setInteger("Max",max);}
+        void writeOptions(NBTTagCompound tag){tag.setBoolean("Slider",slider);tag.setBoolean("Pulse",pulse);if(statusPresent||status)tag.setBoolean("Status",status);tag.setInteger("Min",min);tag.setInteger("Max",max);}
         void readOptions(NBTTagCompound tag){
-            status=tag.getBoolean("Status");pulse=!status&&tag.getBoolean("Pulse");slider=!status&&!pulse&&tag.getBoolean("Slider");if(status)pulseUntil=0;if(status||pulse){latched=ChannelList.EMPTY;levels.clear();}else pulseUntil=0;max=tag.hasKey("Max",3)?Math.max(3,Math.min(15,tag.getInteger("Max"))):15;
+            statusPresent=tag.hasKey("Status");status=tag.getBoolean("Status");pulse=!status&&tag.getBoolean("Pulse");slider=!status&&!pulse&&tag.getBoolean("Slider");if(status)pulseUntil=0;if(status||pulse){latched=ChannelList.EMPTY;levels.clear();}else pulseUntil=0;max=tag.hasKey("Max",3)?Math.max(3,Math.min(15,tag.getInteger("Max"))):15;
             // Older range sliders included Off in Min and allowed collapsed ranges.
             int savedLow=tag.getInteger("Min");min=Math.max(1,Math.min(max-2,savedLow==0?5:savedLow));
         }

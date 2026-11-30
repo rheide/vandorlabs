@@ -1,6 +1,7 @@
 package com.vandorlabs.neoforge.builders.client;
 
 import com.vandorlabs.drives.MaxwellEngine;
+import com.vandorlabs.drives.MaxwellSoundSelection;
 import com.vandorlabs.drives.MaxwellSoundSynth;
 import com.vandorlabs.neoforge.builders.NativeBuilderBindings;
 import com.vandorlabs.neoforge.builders.NativeBuilderEntity;
@@ -8,9 +9,7 @@ import com.vandorlabs.neoforge.builders.NativeDriveSettings.Engine;
 import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -78,7 +77,7 @@ public final class NativeMaxwellSound {
             preview = menu.craft() == null ? menu.tile : new Carried(menu.craft(), menu.root());
         }
 
-        var candidates = new ArrayList<Candidate>();
+        var candidates = new MaxwellSoundSelection<Candidate>(MAX_VOICES);
         for (var tile : PLACED) {
             if (tile.getLevel() != level || tile.isRemoved()) continue;
             var layout = tile.layout();
@@ -101,9 +100,8 @@ public final class NativeMaxwellSound {
                         MaxwellSoundSynth.engineLevel(gauge & 15, gauge >>> 4 > 0, settings.redstone()), preview, previewSettings);
             }
         }
-        candidates.sort(Comparator.comparing(Candidate::preview).reversed().thenComparingDouble(Candidate::distance));
         var kept = new HashSet<Object>();
-        for (int i = 0; i < candidates.size() && i < MAX_VOICES; i++) {
+        for (int i = 0; i < candidates.size(); i++) {
             var candidate = candidates.get(i);
             var current = VOICES.get(candidate.key);
             if (current != null && (!current.matches(candidate) || !sounds.isActive(current))) {
@@ -126,7 +124,7 @@ public final class NativeMaxwellSound {
         });
     }
 
-    private static void consider(ArrayList<Candidate> candidates, Vec3 listener, Object key, Engine settings, int width, Vec3 position,
+    private static void consider(MaxwellSoundSelection<Candidate> candidates, Vec3 listener, Object key, Engine settings, int width, Vec3 position,
                                  double level, Object preview, Engine previewSettings) {
         boolean listening = key.equals(preview);
         if (listening) {
@@ -137,7 +135,8 @@ public final class NativeMaxwellSound {
         if (settings.sound() == MaxwellSoundSynth.OFF || settings.volume() == 0 || level == 0 && !VOICES.containsKey(key)) return;
         double distance = listening ? 0 : listener.distanceToSqr(position);
         double radius = MaxwellSoundSynth.fadeDistance(width);
-        if (distance < radius * radius) candidates.add(new Candidate(key, settings, width, position, level, distance, listening));
+        if (distance < radius * radius)
+            candidates.offer(new Candidate(key, settings, width, position, level, distance, listening), distance, listening);
     }
 
     private static final class Voice extends AbstractTickableSoundInstance {

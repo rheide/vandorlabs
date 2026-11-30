@@ -18,12 +18,14 @@ import java.util.function.IntSupplier;
  */
 public final class MaxwellTank {
     private static final String FUEL_TAG = "MaxwellFuel";
-    /** 3.0 partial-millibucket counter in throttle level-ticks; read for migration only. */
+    /** 3.0 partial-millibucket counter in throttle level-ticks; retained until fuel consumption changes it. */
     private static final String LEGACY_BURN_TAG = "MaxwellBurnUnits";
     public static final String BURN_TAG = "MaxwellBurnMicro";
     private static final int MICRO_PER_MB = com.vandorlabs.physics.FlightTuning.MAXWELL_BURN_MICRO_PER_MB;
     private FluidStack fuel;
     private int burnUnits;
+    private int legacyBurnUnits;
+    private boolean legacyBurnPresent;
     private final Runnable changed;
     private final IntSupplier capacity;
 
@@ -32,6 +34,9 @@ public final class MaxwellTank {
     public int capacity() { return capacity.getAsInt(); }
 
     public int amount() { return fuel == null ? 0 : fuel.amount; }
+
+    /** Unspent fuel, including the partially consumed final millibucket. */
+    public long remainingMicroUnits() { return (long) amount() * MICRO_PER_MB - burnUnits; }
 
     public FluidStack contents() { return fuel == null ? null : fuel.copy(); }
 
@@ -83,6 +88,7 @@ public final class MaxwellTank {
     /** Burns {@code microUnits} millionths of a millibucket; see {@link MaxwellEngine#burnMicroUnits}. */
     public void burn(long microUnits) {
         if (fuel == null || microUnits <= 0) return;
+        legacyBurnPresent = false;
         long total = burnUnits + microUnits;
         long whole = total / MICRO_PER_MB;
         burnUnits = (int) (total % MICRO_PER_MB);
@@ -98,6 +104,7 @@ public final class MaxwellTank {
         if (fuel == null) return;
         fuel = null;
         burnUnits = 0;
+        legacyBurnPresent = false;
         changed.run();
     }
 
@@ -107,10 +114,16 @@ public final class MaxwellTank {
         if (fuel == null) burnUnits = 0;
         else if (tag.hasKey(BURN_TAG, 3)) burnUnits = Math.max(0, Math.min(MICRO_PER_MB - 1, tag.getInteger(BURN_TAG)));
         else burnUnits = MaxwellEngine.legacyBurnToMicro(Math.min(MaxwellEngine.BURN_UNITS_PER_MB - 1, tag.getInteger(LEGACY_BURN_TAG)));
+        legacyBurnUnits = tag.getInteger(LEGACY_BURN_TAG);
+        legacyBurnPresent = fuel != null && !tag.hasKey(BURN_TAG) && tag.hasKey(LEGACY_BURN_TAG, 3)
+                && legacyBurnUnits >= 0 && legacyBurnUnits < MaxwellEngine.BURN_UNITS_PER_MB;
     }
 
     public void write(NBTTagCompound tag) {
         if (fuel != null) tag.setTag(FUEL_TAG, fuel.writeToNBT(new NBTTagCompound()));
-        if (burnUnits != 0) tag.setInteger(BURN_TAG, burnUnits);
+        // Unchanged old snapshots must still match their journal, including nested arm payloads.
+        tag.removeTag(LEGACY_BURN_TAG);tag.removeTag(BURN_TAG);
+        if (legacyBurnPresent) tag.setInteger(LEGACY_BURN_TAG, legacyBurnUnits);
+        else if (burnUnits != 0) tag.setInteger(BURN_TAG, burnUnits);
     }
 }

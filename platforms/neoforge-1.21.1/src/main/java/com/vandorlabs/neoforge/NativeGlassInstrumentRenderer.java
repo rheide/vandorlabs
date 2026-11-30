@@ -36,6 +36,9 @@ public final class NativeGlassInstrumentRenderer {
         reserves = new NativeReservesRenderer(font);
     }
 
+    /** Cached glyph UVs belong to the font atlas generation that produced them. */
+    public static void clear() { instance = null; }
+
     public static void render(BlockEntity owner, NativeGroundVehicle craft, BlockPos local, PoseStack poses,
                               MultiBufferSource buffers, RenderType paneLayer) {
         var panel = NativeGlassDisplay.live(owner);

@@ -159,8 +159,10 @@ public final class MaxwellRuntimeChecks {
         legacy.removeTag(MaxwellTank.BURN_TAG);
         legacy.setInteger("MaxwellBurnUnits", 1500);
         engine.readFromNBT(legacy);
-        require(engine.maxwellFuel() == 1000 && engine.writeToNBT(new NBTTagCompound()).getInteger(MaxwellTank.BURN_TAG) == micro / 2,
-                "3.0 fuel above the new capacity and partial burn load without loss");
+        NBTTagCompound legacyWritten = engine.writeToNBT(new NBTTagCompound());
+        require(engine.maxwellFuel() == 1000 && legacyWritten.getInteger("MaxwellBurnUnits") == 1500
+                        && !legacyWritten.hasKey(MaxwellTank.BURN_TAG),
+                "3.0 fuel and unchanged partial burn retain the exact saved representation");
         require(inlet.fill(new FluidStack(ethanol, 1), true) == (cap > 1000 ? 1 : 0), "an over-full 3.0 tank accepts no fuel until it burns below capacity");
         engine.purgeMaxwell();
         String[] supported = {"refined_fuel", "ethanol", "fuelium", "rocketfuel", "fuelgc", "fuel"};

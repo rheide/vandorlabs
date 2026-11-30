@@ -1,7 +1,9 @@
 package com.vandorlabs.client;
 
 import com.vandorlabs.drives.DriveSettings;
+import com.vandorlabs.drives.MaxwellSoundSelection;
 import com.vandorlabs.drives.MaxwellSoundSynth;
+import com.vandorlabs.navigation.NavigationVehicle;
 import com.vandorlabs.tiles.TileEntityConstructor;
 import com.vandorlabs.vehicle.EntityGroundVehicle;
 import com.vandorlabs.vehicle.VehicleLookup;
@@ -62,11 +64,6 @@ public final class MaxwellSoundPlayer {
         long start;long fed;boolean playing;double gain,volume,distance;Vec3d position;boolean wanted;
         Voice(String name,int variant,int width){this.name=name;this.variant=variant;this.width=width;synth=new MaxwellSoundSynth(variant,width,name.hashCode());}
     }
-    private static final class Candidate {
-        final TileEntityConstructor tile;final Vec3d position;final double distance;
-        Candidate(TileEntityConstructor tile,Vec3d position,double distance){this.tile=tile;this.position=position;this.distance=distance;}
-    }
-
     private MaxwellSoundPlayer(){}
 
     @SubscribeEvent public static synchronized void tick(TickEvent.ClientTickEvent event){
@@ -77,15 +74,20 @@ public final class MaxwellSoundPlayer {
         if(system==null)return;
         if(mc.world==null||mc.player==null){stopAll(system);return;}
         if(mc.isGamePaused()){stopAll(system);return;}
+        // Raw sources otherwise keep synthesizing and feeding PCM even when Minecraft is muted.
+        if(mc.gameSettings.getSoundLevel(SoundCategory.MASTER)<=0||mc.gameSettings.getSoundLevel(SoundCategory.BLOCKS)<=0){stopAll(system);return;}
+        Vec3d listener=mc.player.getPositionEyes(1);
+        MaxwellSoundSelection<TileEntityConstructor> nearest=nearest(mc,listener);
         for(Voice voice:VOICES.values())voice.wanted=false;
-        for(Candidate candidate:nearest(mc)){
-            DriveSettings settings=soundSettings(mc,candidate.tile);
-            Voice voice=VOICES.get(candidate.tile);
-            if(voice!=null&&(voice.variant!=settings.sound||voice.width!=candidate.tile.structureWidth())){release(system,voice);VOICES.remove(candidate.tile);voice=null;}
-            if(voice==null){voice=new Voice("vandorlabs_maxwell_"+(nextName++),settings.sound,candidate.tile.structureWidth());VOICES.put(candidate.tile,voice);}
-            voice.wanted=true;voice.position=candidate.tile==preview?mc.player.getPositionEyes(1):candidate.position;
+        for(int i=0;i<nearest.size();i++){
+            TileEntityConstructor tile=nearest.get(i);
+            DriveSettings settings=soundSettings(mc,tile);
+            Voice voice=VOICES.get(tile);
+            if(voice!=null&&(voice.variant!=settings.sound||voice.width!=tile.structureWidth())){release(system,voice);VOICES.remove(tile);voice=null;}
+            if(voice==null){voice=new Voice("vandorlabs_maxwell_"+(nextName++),settings.sound,tile.structureWidth());VOICES.put(tile,voice);}
+            voice.wanted=true;voice.position=tile==preview?listener:position(tile,NavigationVehicle.craft(tile.getWorld()));
             voice.synth.shape(settings.tone,settings.rumble);
-            voice.synth.throttle(candidate.tile==preview?1:engineLevel(candidate.tile));
+            voice.synth.throttle(tile==preview?1:engineLevel(tile));
             voice.distance=MaxwellSoundSynth.fadeDistance(voice.width);
             voice.gain=Math.sqrt(settings.volume/15D)*MaxwellSoundSynth.sizeGain(voice.width);
             // The sound system already applies Master gain to its listener.
@@ -101,26 +103,27 @@ public final class MaxwellSoundPlayer {
     }
 
     /** Active (or previewed, or still spooling down) drives with sound, nearest first, within their audible distance. */
-    private static List<Candidate> nearest(Minecraft mc){
-        List<Candidate> found=new ArrayList<>();
-        for(TileEntity tile:mc.world.loadedTileEntityList)consider(mc,found,tile,null);
+    private static MaxwellSoundSelection<TileEntityConstructor> nearest(Minecraft mc,Vec3d listener){
+        MaxwellSoundSelection<TileEntityConstructor> found=new MaxwellSoundSelection<>(MAX_VOICES);
+        for(TileEntity tile:mc.world.loadedTileEntityList)consider(mc,found,tile,null,listener);
         for(EntityGroundVehicle craft:VehicleLookup.loaded(mc.world))
-            if(!craft.isDead&&craft.view!=null)for(TileEntity tile:craft.view.tiles.values())consider(mc,found,tile,craft);
-        found.sort(java.util.Comparator.comparing((Candidate c)->c.tile!=preview).thenComparingDouble(c->c.distance));
-        return found.size()>MAX_VOICES?found.subList(0,MAX_VOICES):found;
+            if(!craft.isDead&&craft.view!=null)for(TileEntity tile:craft.view.tiles.values())consider(mc,found,tile,craft,listener);
+        return found;
     }
-    private static void consider(Minecraft mc,List<Candidate> found,TileEntity raw,EntityGroundVehicle craft){
+    private static void consider(Minecraft mc,MaxwellSoundSelection<TileEntityConstructor> found,TileEntity raw,EntityGroundVehicle craft,Vec3d listener){
         if(!(raw instanceof TileEntityConstructor))return;
         TileEntityConstructor tile=(TileEntityConstructor)raw;
         if(tile.isInvalid()||!tile.maxwell()||soundSettings(mc,tile).sound==MaxwellSoundSynth.OFF)return;
         Voice existing=VOICES.get(tile);
         if(engineLevel(tile)<=0&&tile!=preview&&existing==null)return;
+        double distance=position(tile,craft).distanceTo(listener);
+        if(distance>MaxwellSoundSynth.fadeDistance(tile.structureWidth())&&tile!=preview)return;
+        found.offer(tile,distance,tile==preview);
+    }
+    private static Vec3d position(TileEntityConstructor tile,EntityGroundVehicle craft){
         AxisAlignedBB box=tile.getRenderBoundingBox();
         Vec3d centre=new Vec3d((box.minX+box.maxX)/2,(box.minY+box.maxY)/2,(box.minZ+box.maxZ)/2);
-        if(craft!=null)centre=craft.toWorld(centre);
-        double distance=centre.distanceTo(mc.player.getPositionEyes(1));
-        if(distance>MaxwellSoundSynth.fadeDistance(tile.structureWidth())&&tile!=preview)return;
-        found.add(new Candidate(tile,centre,distance));
+        return craft==null?centre:craft.toWorld(centre);
     }
 
     private static DriveSettings soundSettings(Minecraft mc,TileEntityConstructor tile){

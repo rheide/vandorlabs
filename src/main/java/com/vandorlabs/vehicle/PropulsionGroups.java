@@ -5,7 +5,6 @@ import com.vandorlabs.blocks.BlockPropulsionLight;
 import com.vandorlabs.blocks.PanelPlane;
 import com.vandorlabs.physics.FlightEnvelope;
 import com.vandorlabs.render.ConnectedSquare;
-import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
 import java.util.Collections;
@@ -51,14 +50,18 @@ public final class PropulsionGroups {
                     VehicleStructure.Cell other=structure.at(at);
                     return other!=null&&other.state.getBlock()==block&&other.state.getValue(BlockPropulsionLight.FACING)==facing&&joins(other);
                 });
-                if(part.size>1)sizes.put(cell.pos,part.size);
+                // The partition is invariant under the queried member. Reuse the
+                // complete square instead of repeating its search for every block.
+                // Singletons already use the default efficiency and need no map entry.
+                if(part.size>1)for(int x=0;x<part.size;x++)for(int y=0;y<part.size;y++)
+                    sizes.put(move(move(cell.pos,plane.right,x-part.x),plane.up,y-part.y),part.size);
             }
         SIZES.put(structure,sizes);
         return sizes;
     }
     private static boolean joins(VehicleStructure.Cell cell){
-        NBTTagCompound data=cell.tileData();
-        return data==null||!data.hasKey("PropulsionJoin")||data.getBoolean("PropulsionJoin");
+        // Read immutable scalar fields without copying the tile's opaque NBT.
+        return !cell.hasTileKey("PropulsionJoin")||cell.tileBoolean("PropulsionJoin");
     }
     private static BlockPos move(BlockPos pos,EnumFacing direction,int distance){
         return pos.add(direction.getFrontOffsetX()*distance,direction.getFrontOffsetY()*distance,direction.getFrontOffsetZ()*distance);

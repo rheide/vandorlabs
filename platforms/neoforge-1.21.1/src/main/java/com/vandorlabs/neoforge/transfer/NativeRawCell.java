@@ -26,6 +26,8 @@ public final class NativeRawCell {
     }
     public CompoundTag tile(){return raw==null?null:raw.copy();}
     public boolean hasTile(){return raw!=null;}
+    /** Scalar queries preserve ownership without copying the tile's opaque payload. */
+    public boolean tileBoolean(String key,boolean fallback){return raw==null||!raw.contains(key)?fallback:raw.getBoolean(key);}
     public boolean identical(NativeRawCell other){return other!=null&&pos.equals(other.pos)&&state==other.state&&Objects.equals(raw,other.raw);}
     /** Callers select missing legacy properties explicitly for a recognized block; supplied values are never changed. */
     public static BlockState decodePalette(HolderLookup.Provider registries,CompoundTag input,Map<String,String> missingProperties){

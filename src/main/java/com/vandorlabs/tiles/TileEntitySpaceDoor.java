@@ -51,6 +51,8 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
 
     private int slideDirection;
     private int irisBlades=5;
+    // Old captured structures must round-trip without inventing a new default field.
+    private boolean irisBladesPresent=true;
     public int irisBlades(){return irisBlades;}
     public boolean fullIris(){return slideDirection==com.vandorlabs.persistence.SpaceDoorData.IRIS_FULL;}
     public void setIrisBlades(int count){
@@ -67,6 +69,7 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
         return direction;
     }
     private void readIrisBlades(NBTTagCompound tag){
+        irisBladesPresent=tag.hasKey("IrisBlades");
         int saved=tag.getInteger("IrisBlades");
         irisBlades=saved>=4&&saved<=8?saved:5;
     }
@@ -311,7 +314,8 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
         new com.vandorlabs.persistence.SpaceDoorData(design,detail,framed,slideDirection,middle,sliding,hinges,trigger,panel)
                 .write(new com.vandorlabs.persistence.NbtPrimitiveData(tag));
         writeFrameCorners(tag);
-        tag.setInteger("IrisBlades",irisBlades);tag.setInteger("DoorFaceTexture",faceTexture);tag.setBoolean("DoorTileTexture",tileTexture);tag.setInteger("DoorTextureLayout",getTextureLayout());
+        if(irisBladesPresent||irisBlades!=5)tag.setInteger("IrisBlades",irisBlades);else tag.removeTag("IrisBlades");
+        tag.setInteger("DoorFaceTexture",faceTexture);tag.setBoolean("DoorTileTexture",tileTexture);tag.setInteger("DoorTextureLayout",getTextureLayout());
         tag.setInteger("SpaceDoorPlacementDepth", placementDepth);
         writeSecurity(tag,true);fluids.write(tag);tag.setInteger("DoorWaterOutlets",waterOutlets);return tag;
     }
