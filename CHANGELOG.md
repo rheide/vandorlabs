@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.1.0
 
 - On Forge, a vehicle refresh keeps the latest onboard screen, Arm and door settings when multiple vehicle snapshots arrive together.
 
@@ -33,8 +33,6 @@
 - Use captured Barrels and Signs on NeoForge Turntables. A stopped Taxi can turn with its pilot and passengers aboard.
 
 - Carry and rotate Immersive Engineering structural blocks and Chisel Reborn finishes on NeoForge. The Synthesis Tower also learns their eligible blocks, Industrial Renewal structural parts, and pristine Carpenter blocks and hatches.
-
-## 3.1.0
 
 - Drive NeoForge vehicles with articulated Couplers. Each section follows the turn with its own collision geometry, seats and controls, and its pose survives a world reload.
 - Carry Arm-owned cargo and hidden Extender sections through vehicle assembly, motion and parking. A barrel restored at a grid endpoint retains its contents.

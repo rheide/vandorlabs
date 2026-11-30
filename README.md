@@ -2,7 +2,7 @@
 
 **[Player handbook](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/index.html) · [3.1 showcase](https://github.com/rheide/vandorlabs/blob/master/docs/versions/version-3.1.md) · [Flight calculator](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/flight-calculator.html) · [Mod compatibility](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.html)**
 
-Build, furnish and fly science-fiction ships in Minecraft. Forge **1.12.2** is the main release. NeoForge **1.21.1** is experimental and has its own [vehicle guide](docs/vehicles-1.21.md).
+Build, furnish and fly science-fiction ships in Minecraft. Version **3.1.0** is available for Forge **1.12.2** and experimental NeoForge **1.21.1**. Both builds support Taxi, Hover and Flight. See the [NeoForge vehicle guide](docs/vehicles-1.21.md) for the supported blocks and controls.
 
 https://github.com/user-attachments/assets/79555d3d-ffe0-4c12-aef1-74007e17762a
 

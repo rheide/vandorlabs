@@ -4,9 +4,9 @@ Vandor Labs 3.1 rebalances Flight on Forge 1.12.2 and NeoForge 1.21.1 so that a 
 
 Plan a build with the [flight calculator](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/flight-calculator.html), or open `docs/flight-calculator.html` from a checkout to use it offline. It shows every number below for your own craft, including a takeoff and climb profile, range by throttle and how long a trip takes. **Copy link** saves the build in a short link you can share.
 
-## After 3.1.0
+## Glass, doors and vehicle controls
 
-- Choose Hazard Shutter, Pressure Seal or Sensor Interlock under **Doors → Iris**. Each finish has its own artwork for four through eight blades.
+- On Forge, the Arm and Segmented Door keep their selected positions when the client refreshes a moving Taxi after an onboard screen-row click.
 
 - Iris (Inset) takes about 50% longer to open. Iris (Full) takes four times its previous opening time. Both close at their usual speed. Regular and Large Programmable Doors have a **Corners** control on the **Frame** tab. With ordinary door motion, choose **Diagonal** for solid chamfered corners.
 
@@ -90,7 +90,7 @@ On Forge and NeoForge, the **APU** burns Maxwell Drive fuel into RF. On a vehicl
 
 ## Iris doors
 
-Forge Iris doors have four to eight solid pivoting blades. Inset has four straight diagonal corners. Other framed doors can use them too through the Frame tab. Full opens the corners. The leaves remain visible beyond the frame in both modes. Choose Plain, Windowed or Industrial in **Doors → Iris**. See [Programmable Doors](../space-doors.md).
+Forge Iris doors have four to eight solid pivoting blades. Inset has four straight diagonal corners. Other framed doors can use them too through the Frame tab. Full opens the corners. The leaves remain visible beyond the frame in both modes. Under **Doors → Iris**, choose Plain, Windowed, Industrial, Hazard Shutter, Pressure Seal or Sensor Interlock. Each of the three new finishes has separate artwork for four through eight blades. See [Programmable Doors](../space-doors.md).
 
 ![Iris doors](../images/gallery/version-3.1/door-iris.png)
 

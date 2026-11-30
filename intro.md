@@ -11,7 +11,7 @@ customisable building blocks, animated displays, working mechanisms and
 redstone-controlled lighting and effects. Start with a hull and Pilot Seat, then add propulsion, instruments and control surfaces as your ship grows.
 
 [Download on CurseForge](https://www.curseforge.com/minecraft/mc-mods/vandor-labs).
-The NeoForge **1.21.1** build is experimental; conversion of the remaining standalone mechanisms and Vehicle Mode is incomplete.
+Version **3.1.0** also has an experimental NeoForge **1.21.1** build. You can pilot a craft in Taxi, Hover or Flight, carry passengers and tow an articulated trailer. See the [NeoForge vehicle guide](https://github.com/rheide/vandorlabs/blob/master/docs/vehicles-1.21.md).
 
 - **Navigate:** pan and zoom a [Navigation Table](https://github.com/rheide/vandorlabs/blob/master/docs/navigation-displays.md), mark locations on a chip and take surveyed coverage with you on a Navigation Data Module.
 - **Print and scan:** make books and maps from Data Chips, scan originals back into chips, and furnish the room with [Printer, Scanner and AC presets](https://github.com/rheide/vandorlabs/blob/master/docs/appliances.md).
@@ -35,7 +35,7 @@ The NeoForge **1.21.1** build is experimental; conversion of the remaining stand
 - **Control:** [buttons, switches, levers, sliders, aircraft throttles, screen controls and triggers](https://github.com/rheide/vandorlabs/blob/master/docs/gallery/controls.md), linked by redstone channels carrying levels 0-15. Transmitting blocks have a built-in [range slider and independent local redstone setting](https://github.com/rheide/vandorlabs/blob/master/docs/redstone-transmitters.md); no inserted transmitter item is needed. Screen and cockpit controls share their host range while keeping separate channel targets.
 - **Customise:** edit settings with the [Configurizer](https://github.com/rheide/vandorlabs/blob/master/docs/CONFIGURIZER.md), copy them with the [Duplifier](https://github.com/rheide/vandorlabs/blob/master/docs/DUPLIFIER.md), and choose [materials or custom artwork](https://github.com/rheide/vandorlabs/blob/master/docs/unified-materials.md). Company logos, murals and backgrounds have their own Corp category.
 
-See [what's new in 2.11](https://github.com/rheide/vandorlabs/blob/master/docs/versions/version-2.11.md)
+See [what's new in 3.1.0](https://github.com/rheide/vandorlabs/blob/master/docs/versions/version-3.1.md)
 and the [full changelog](https://github.com/rheide/vandorlabs/blob/master/CHANGELOG.md).
 
 Browse the [illustrated block guide](https://github.com/rheide/vandorlabs/blob/master/docs/gallery/README.md)
