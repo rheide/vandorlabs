@@ -240,7 +240,9 @@ continuous tread coverage and loop boundaries for every allowed tread size.
 
 Horizontal escalators use height 0 and retain the Escalator Up/Down mode names: Up moves forward and Down moves backward relative to Ramp direction. Their original top texture scrolls with the belt; no extra stripes are drawn. Linear, Curve In and Curve Out use the same height-profile interpolation as ordinary ramps, with constant horizontal belt speed. At height 0 all three profiles are flat. Rider movement clips against landing floors and side walls; side contact holds the rider without disabling circulation. A blocked upward lift still stops to avoid pushing a rider through a ceiling. Walking against an uphill belt can step onto the fixed lower landing using normal player step height and head clearance.
 
-An extended ramp stays extended when assembled into a ground vehicle. Its generated segments, source materials, collision and recovery data travel together. An escalator keeps its captured tread pose with the belt paused while in vehicle mode. Parking preserves the extended pose and resumes normal redstone operation. Cancelled assembly restores the exact original expanded geometry and recovery data.
+**Forge 1.12.2.** An extended ramp stays extended when assembled into a ground vehicle. Its generated segments, source materials, collision and recovery data travel together. An escalator keeps its captured tread pose with the belt paused while in vehicle mode. Parking preserves the extended pose and resumes normal redstone operation. Cancelled assembly restores the exact original expanded geometry and recovery data.
+
+**NeoForge 1.21.1.** Retract the ramp before assembling the vehicle. Assembly refuses an extended ramp so its generated blocks and stored source materials stay together in the world.
 
 Dropped items are supported belt passengers. While supported, the belt cancels their sideways push-out drift and sends position updates to nearby tracking clients; items keep normal gravity, pickup and despawn behavior. Item transport adds tracking traffic only while items are being carried.
 

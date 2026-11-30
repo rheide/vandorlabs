@@ -1,5 +1,7 @@
 # Moving optional machines
 
+This guide covers moving machines on Forge 1.12.2. Choose your Minecraft version in the [mod compatibility chart](mod-compatibility.html) for supported vehicle, Turntable and Synthesis Tower operations.
+
 Arms support standalone Thermal Expansion machines and dynamos, Energy Cells,
 Fluid Tanks and Caches. Supported standalone Mekanism machines include the
 processing machines and factories, chemical processors, Electrolytic Separator,

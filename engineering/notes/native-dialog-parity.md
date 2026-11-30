@@ -37,7 +37,7 @@ The table tracks which definitions the two Minecraft clients consume. A shared s
 | `NativeGearScreen` | `GuiModularGear` | Consumes `GearDialog` controls and panel size, Source header-free teal shell/title/logo, notebook tabs and ordinary buttons. Dedicated slider variants still require their Source-specific skin review. |
 | `NativeTrackScreen` | `GuiTrack` | Both consume `TrackDialog` for the header-free body, style selector, appearance and diagnostic text, reverse cycling, and Done control. |
 | `NativeLegacyLandingScreen` | `GuiLandingGear` | Both consume `LandingGearDialog` for the adaptive panel, General and Redstone tabs, activation order, extension-length slider, per-footprint labels, receiving-field hints and Done control. |
-| `NativeSeatScreen` | `GuiProgrammableChair`, `GuiConnectedSeat`, pilot-height dialog | Source Chair/connected-seat shell/title/logo and ordinary-button skin are bound. Dimensions, preview, button/slider placement, height labels and style lists still need a per-role shared contract. |
+| `NativeSeatScreen` | `GuiProgrammableChair`, `GuiConnectedSeat`, pilot-height dialog | Both bind `SeatDialogLayout` for the Programmable Chair and the connected Luxury and Military seats, including the preview, style, angle and height controls. |
 | `NativePlateScreen` | `GuiPressurePlate` | Both consume `PlateDialog` for the adaptive programmable panel, tabs, picker, output and sensitivity choices, inline transmitter anchor, explanatory text and Done control. |
 | `NativePortScreen` | `GuiResourcePort` | Both consume `ResourcePortDialog`: Source 308×280 geometry, viewport scale restoration, three notebook pages, six faces, throughput/channels, option labels/order, reverse cycling and horizontal battery gauge. Native legacy widget IDs remain mapped without changing transport. |
 | `NativeBufferScreen` | `GuiStorageStatus` | Both consume `BufferDialog` for adaptive 354×238 limits, the GUI-scale fallback, tabs, material picker, status gauge and shape/texture choices. Batteries open the dedicated Resource Port editor. |
@@ -54,6 +54,9 @@ The table tracks which definitions the two Minecraft clients consume. A shared s
 | `NativeCockpitScreen` | `GuiCockpit` | `CockpitDialogLayout` and `RedstoneRowsLayout` describe monitor, casing, pilot and control-row pages. |
 | `NativeArmorScreen` | `GuiProgrammableArmor` | `ArmorDialog` defines the adaptive panel, item preview, material picker and Done button. |
 | `NativeApplianceScreen` | `GuiChipAppliance` | `ApplianceDialog` defines the inventory, chip slot and redstone pages. |
+| `NativeNavigationTableScreen` | `GuiNavigationTable` | Both use `NavigationTableDialog` for the display and receiving-channel pages. |
+| `NativeWaypointScreen` | `GuiAutopilot` | Both use `WaypointDialog` for route and waypoint editing. |
+| `NativeObserverScreen` | Observer in `GuiNavigationTable` | Both use `ObserverDialog` for scan state, RF status and separate receive and transmit settings. |
 
 ## Widget artwork boundary
 
@@ -69,7 +72,7 @@ Authored notebook tabs are not vanilla buttons. Their idle/hover/selected fills,
 
 `DialogPage` carries resolved control IDs, logical bounds, widget kinds, labels and enabled states. Dialog adapters bind these controls to Minecraft widgets and actions. For example, both Maxwell editors consume `DriveDialog` and both Display Arm pose editors consume `DisplayArmDialog`.
 
-`DialogWidgetPlacement` runs the same fixture through the production Forge and NeoForge widgets at 320×240, 427×240 and 641×361 logical pixels. It checks positions, dimensions, labels, enabled states and a grid of clicks spanning each widget's four edges. The framebuffer fixture covers selected and idle tabs, normal and extra-wide buttons, a field, a slider and the header logo. To reproduce the focused adapter check:
+`DialogWidgetPlacement` runs the same fixture through the production Forge and NeoForge widgets at 320×240, 427×240 and 641×361 logical pixels. It checks positions, dimensions, labels, enabled states and a grid of clicks spanning each widget's four edges. The framebuffer fixture covers selected and idle tabs, normal and extra-wide buttons, a field, a slider, a boxed activation selector and the header logo. To reproduce the focused adapter check:
 
 1. Run `VANDOR_DIALOG_GALLERY=true VANDOR_DIALOG_WIDGETS_ONLY=true tools/focus.sh utility26 --shots` for Forge.
 2. Run `python3 platforms/neoforge-1.21.1/test_dialog_parity.py --widgets-only --xvfb` for NeoForge.
