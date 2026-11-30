@@ -264,6 +264,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     boolean couplersParkable() { return articulation == null || articulation.parkable(); }
     boolean sectionLift() { return articulation == null || articulation.sectionLift(); }
     NativeVehicleArticulation articulation() { return articulation; }
+    NativeVehicleHull hull() { return hull; }
     public NativeVehicleVisual visual() { return visual; }
     public NativeVehicleCanopies.Visual canopy(BlockPos local) { return visual == null ? null : visual.canopies().get(local); }
     public List<NativeVehicleStatus.Panel> statusPanels() { return status; }
@@ -453,7 +454,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             if (appearance.sizeInBytes() > NativeVehicleVisual.MAX_BYTES)
                 throw new IllegalArgumentException("Vehicle appearance limit");
         }
-        var geometry = new NativeVehicleHull(states, () -> Map.of(BlockPos.ZERO, resources.armCollision()), customCollision,
+        var geometry = new NativeVehicleHull(states, resources::armCollisionByRoot, customCollision,
                 NativeVehicleCanopies.ownedCollision(NativeVehicleCanopies.owners(blocks)), topology);
         articulation = topology;
         entityData.set(JOINT_POSES, topology.network());
@@ -1101,6 +1102,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         boolean supported = dy < 0 && lowered.position().y > turning.position().y + dy + 1e-5 && motion.stopSupported(lowered);
         var alongX = moveArticulated(motion, lowered, dx, 0, 0);
         var settled = moveArticulated(motion, alongX, 0, 0, dz);
+        if (hover && settled == start) settled = motion.settle(start);
         if (supported && !matches(settled.position(), turning.position().add(dx, settled.position().y - turning.position().y, dz))) {
             var raised = moveArticulated(motion, turning, 0, .5, 0);
             double rise = raised.position().y - turning.position().y;
@@ -1524,6 +1526,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         double accepted = advanceVertical(descent, 0);
         if (accepted != 0) {
             setPos(getX(), getY() + accepted, getZ());
+            setBoundingBox(makeBoundingBox());
             setDeltaMovement(0, accepted, 0);
             return;
         }

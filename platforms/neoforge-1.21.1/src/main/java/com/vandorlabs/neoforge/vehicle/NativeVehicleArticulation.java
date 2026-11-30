@@ -163,6 +163,9 @@ final class NativeVehicleArticulation {
     }
 
     boolean active() { return !joints.isEmpty(); }
+    boolean isJoint(BlockPos head) {
+        return joints.stream().anyMatch(joint -> joint.heads.first.equals(head) || joint.heads.second.equals(head));
+    }
     boolean sectionLift() { return sectionLift; }
     int bodies() { return bounds.length; }
     Vec3 pivot() {

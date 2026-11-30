@@ -49,6 +49,7 @@ public final class NativeVehicleTransfer {
     private static final String ESCROW = "VandorLabsVehicleEscrow";
     private static final Set<String> RECIPE_FIELDS = Set.of("Schema", "Parking", "Pilot", "Facing", "Quarter", "Entity");
     private static final Set<String> SPLIT_FIELDS = Set.of("Schema", "Head", "Entity");
+    private static final Set<String> ARTICULATED_SPLIT_FIELDS = Set.of("Schema", "Head", "Entity", NativeVehicleArticulatedSplit.DESTINATION);
     private static final Set<String> DETACHED_ENTITY_FIELDS = Set.of("Motion","Rotation","FallDistance","Fire","Air",
             "OnGround","Invulnerable","PortalCooldown");
     private static final Set<String> COUPLING_FIELDS = Set.of("Schema", "Attach", "Head", "Entity");
@@ -141,9 +142,16 @@ public final class NativeVehicleTransfer {
             }
             var root = anchor(craft);
             var entity = canonicalActor(save(craft));
-            var rotation = couplingRotation(root, entity);
             var hull = craft.snapshot();
             boolean attach = !NativeVehicleCouplings.attached(hull, head);
+            if (!attach && NativeVehicleCouplings.detachedController(NativeVehicleCouplings.separate(hull, head)) != null
+                    && craft.articulation().isJoint(head)) {
+                splitArticulated(world, player, craft, root, entity, head);
+                return;
+            }
+            if (!craft.couplersAligned())
+                throw new IllegalArgumentException("Straighten the articulated sections before transferring terrain ownership");
+            var rotation = couplingRotation(root, entity);
             var clicked = root.offset(head.rotate(rotation));
             if (player.getEyePosition().distanceToSqr(clicked.getCenter()) > 64
                     || !NativeVehicleScan.requireLoaded(world, clicked).getBlockState(clicked).isAir()) {
@@ -154,17 +162,17 @@ public final class NativeVehicleTransfer {
                 var first = hull.cells().stream().filter(cell -> cell.pos.equals(head)).findFirst().orElseThrow();
                 var mate = root.offset(head.relative(NativeCouplerBlock.facing(first.state)).rotate(rotation));
                 var parked = NativeVehicleScan.trailer(world, mate, root, craft.owner(), player.getUUID());
-                plan = NativeVehicleCouplings.attach(hull, head, root, rotation, parked);
+                plan = NativeVehicleCouplings.attach(hull, head, root, rotation, parked, world.registryAccess(), true);
             } else {
                 var sections = NativeVehicleCouplings.separate(hull, head);
                 if (NativeVehicleCouplings.detachedController(sections) != null) {
                     split(world, player, craft, root, entity, head, rotation);
                     return;
                 }
-                plan = NativeVehicleCouplings.detach(hull, head, root, rotation);
+                plan = NativeVehicleCouplings.detach(hull, head, root, rotation, world.registryAccess(), true);
             }
             var data = new CompoundTag();
-            data.putInt("Schema", 2);
+            data.putInt("Schema", 5);
             data.putBoolean("Attach", attach);
             data.putLong("Head", head.asLong());
             data.put("Entity", entity);
@@ -188,6 +196,44 @@ public final class NativeVehicleTransfer {
         data.putLong("Head", head.asLong());
         data.put("Entity", entity);
         submit(world, player, root, craft.owner(), witness, witness, held, data);
+    }
+
+    private static void splitArticulated(ServerLevel world, ServerPlayer player, NativeGroundVehicle craft, BlockPos root,
+                                         CompoundTag old, BlockPos head) {
+        var saved = NativeGroundVehicle.readSavedVehicle(old, world.registryAccess());
+        var sections = NativeVehicleCouplings.separate(saved.snapshot(), head);
+        var controller = NativeVehicleCouplings.detachedController(sections);
+        var centre = craft.toWorld(controller, new Vec3(controller.getX(), controller.getY(), controller.getZ()));
+        var clicked = saved.snapshot().cells().stream().filter(cell -> cell.pos.equals(head)).findFirst().orElseThrow();
+        var face = NativeCouplerBlock.facing(clicked.state);
+        var from = craft.toWorld(head);
+        var toward = craft.toWorld(head, new Vec3(head.getX() + face.getStepX(), head.getY() + .5 + face.getStepY(),
+                head.getZ() + face.getStepZ())).subtract(from);
+        if (sections.detached().cells().stream().anyMatch(cell -> cell.pos.equals(head))) toward = toward.scale(-1);
+        var witness = new NativeTransferSnapshot(List.of(new NativeRawCell(root,
+                NativeVehicleScan.requireLoaded(world, root).getBlockState(root), null, LIMITS.tileBytes())), LIMITS);
+        var heights = new LinkedHashSet<Double>();
+        heights.add(centre.y);
+        heights.add(Math.rint(centre.y * 16) / 16);
+        heights.add(Math.rint(centre.y * 2) / 2);
+        for (double height : heights) for (double separation : new double[]{0, .125, .25}) {
+            var candidate = new Vec3(centre.x, height, centre.z).add(toward.scale(separation));
+            var plan = new NativeVehicleArticulatedSplit(old, saved, head, candidate, world.registryAccess());
+            var retained = loadActor(world, plan.retainedActor);
+            var detached = loadActor(world, plan.detachedActor);
+            if (!retained.admitted() || !detached.admitted()
+                    || detached.turntableBounds(detached.position(), detached.getYRot()) == null
+                    || retained.hull().intersects(retained, detached)
+                    || !craft.hull().articulate(craft, 0).releaseSweep(plan.before, plan.after)) continue;
+            var data = new CompoundTag();
+            data.putInt("Schema", 6);
+            data.putLong("Head", head.asLong());
+            data.put("Entity", old);
+            data.put(NativeVehicleArticulatedSplit.DESTINATION, NativeVehicleArticulatedSplit.positionTag(candidate));
+            submit(world, player, root, craft.owner(), witness, witness, plan.held, data);
+            return;
+        }
+        throw new IllegalArgumentException("The detached section cannot settle clear of terrain");
     }
 
     private static NativeTransferSnapshot emptyDestination(ServerLevel world, NativeTransferSnapshot occupied) {
@@ -248,8 +294,8 @@ public final class NativeVehicleTransfer {
         if (schema == 2 || schema == 3 || data.getBoolean("Parking")) {
             PENDING_ACTORS.computeIfAbsent(world, unused -> new HashSet<>()).add(data.getCompound("Entity").getUUID("UUID"));
         }
-        var message = schema == 3 ? "Preparing vehicle separation"
-            : schema == 2 ? data.getBoolean("Attach") ? "Preparing Coupler attachment" : "Preparing Coupler release"
+        var message = schema == 3 || schema == 6 ? "Preparing vehicle separation"
+            : schema == 2 || schema == 5 ? data.getBoolean("Attach") ? "Preparing Coupler attachment" : "Preparing Coupler release"
             : data.getBoolean("Parking") ? "Preparing vehicle parking" : "Preparing vehicle assembly";
         actor.displayClientMessage(Component.literal(message), true);
     }
@@ -329,6 +375,7 @@ public final class NativeVehicleTransfer {
         final BlockPos coupler;
         final NativeTransferSnapshot occupied;
         final Set<BlockPos> held;
+        NativeVehicleArticulatedSplit articulated;
         NativeEntityCheckpoint checkpoint;
         boolean checkpointRollback;
         final Map<UUID, NativeGroundVehicle> staged = new HashMap<>();
@@ -396,8 +443,9 @@ public final class NativeVehicleTransfer {
                                   CompoundTag encoded) {
         if (encoded.contains("Schema", Tag.TAG_INT)) {
             int schema = encoded.getInt("Schema");
-            if (schema == 2) return decodeCoupling(registries, header, before, after, held, encoded);
+            if (schema == 2 || schema == 5) return decodeCoupling(registries, header, before, after, held, encoded);
             if (schema == 3) return decodeSplit(registries, header, before, after, held, encoded);
+            if (schema == 6) return decodeArticulatedSplit(registries, header, before, after, held, encoded);
         }
         int schema = encoded.getInt("Schema");
         if (!encoded.getAllKeys().equals(RECIPE_FIELDS) || !encoded.contains("Schema", Tag.TAG_INT)
@@ -499,8 +547,10 @@ public final class NativeVehicleTransfer {
             throw new IllegalArgumentException("Coupler journal terrain differs from its reserved section");
         }
 
-        var plan = attach ? NativeVehicleCouplings.attach(saved.snapshot(), head, root, rotation, occupied)
-            : NativeVehicleCouplings.detach(saved.snapshot(), head, root, rotation);
+        if (!saved.articulation().aligned()) throw new IllegalArgumentException("Coupler transfer requires aligned sections");
+        boolean capturedArms = encoded.getInt("Schema") == 5;
+        var plan = attach ? NativeVehicleCouplings.attach(saved.snapshot(), head, root, rotation, occupied, registries, capturedArms)
+            : NativeVehicleCouplings.detach(saved.snapshot(), head, root, rotation, registries, capturedArms);
         if (!plan.terrain().write().equals(occupied.write())) {
             throw new IllegalArgumentException("Coupler journal terrain differs from its exclusive owner");
         }
@@ -508,7 +558,7 @@ public final class NativeVehicleTransfer {
         if (header.operation().equals(old.getUUID("UUID"))) throw new IllegalArgumentException("Duplicate Coupler vehicle identity");
         var next = old.copy();
         next.putUUID("UUID", header.operation());
-        next.getCompound("Vehicle").put("Blocks", plan.retained().write());
+        writeReplacement(next, plan.retained(), saved.articulation(), BlockPos.ZERO);
         NativeGroundVehicle.readSavedVehicle(next, registries);
         if (!attach && plan.terrain().cells().stream().anyMatch(cell -> cell.state.is(NativeVehicleBindings.CONTROLLER)))
             throw new IllegalArgumentException("A controlled section must separate as its own vehicle");
@@ -556,7 +606,7 @@ public final class NativeVehicleTransfer {
 
         var retainedActor = old.copy();
         retainedActor.putUUID("UUID", header.operation());
-        retainedActor.getCompound("Vehicle").put("Blocks", sections.retained().write());
+        writeReplacement(retainedActor, sections.retained(), saved.articulation(), BlockPos.ZERO);
 
         // Block/entity attachments stay with their owning cells. The new actor receives only vanilla pose state.
         var detachedActor = new CompoundTag();
@@ -573,18 +623,83 @@ public final class NativeVehicleTransfer {
                 detachedPosition.getDouble(2)).equals(detachedAnchor)) throw new IllegalArgumentException("Split anchor pose changed");
         detachedActor.put("Pos", detachedPosition);
         var body = old.getCompound("Vehicle").copy();
-        body.put("Blocks", detached.write());
+        detachedActor.put("Vehicle", body);
+        writeReplacement(detachedActor, detached, saved.articulation(), controller);
         body.putLong("Pilot", pilot.seat().asLong());
         body.putInt("Facing", pilot.facing().get3DDataValue());
         body.putDouble("HoverTarget", detachedPosition.getDouble(1));
         body.remove("PilotAssignment");
         body.remove("SpeedHold");
         body.remove("Autonavigation");
-        detachedActor.put("Vehicle", body);
         NativeGroundVehicle.readSavedVehicle(retainedActor, registries);
         NativeGroundVehicle.readSavedVehicle(detachedActor, registries);
         return new Receipt(false, new ActorReceipt(old, root), new ActorReceipt(retainedActor, root),
                 new ActorReceipt(detachedActor, detachedAnchor), root.offset(head.rotate(rotation)), projected, held);
+    }
+
+    private static void writeReplacement(CompoundTag actor, NativeTransferSnapshot snapshot,
+                                         NativeVehicleArticulation old, BlockPos offset) {
+        var body = actor.getCompound("Vehicle");
+        body.put("Blocks", snapshot.write());
+        var topology = NativeVehicleArticulation.build(snapshot);
+        topology.copyAngles(old, offset);
+        var pose = topology.save();
+        if (pose.isEmpty()) body.remove(NativeVehicleArticulation.POSE);
+        else body.put(NativeVehicleArticulation.POSE, pose);
+    }
+
+    private static Receipt decodeArticulatedSplit(HolderLookup.Provider registries, NativeCellTransactions.Header header,
+                                                  NativeTransferSnapshot before, NativeTransferSnapshot after,
+                                                  Set<BlockPos> held, CompoundTag recipe) {
+        if (!recipe.getAllKeys().equals(ARTICULATED_SPLIT_FIELDS) || !recipe.contains("Head", Tag.TAG_LONG)
+                || !recipe.contains("Entity", Tag.TAG_COMPOUND)
+                || !recipe.contains(NativeVehicleArticulatedSplit.DESTINATION, Tag.TAG_LIST)
+                || !header.actor().equals(header.owner())) throw new IllegalArgumentException("Malformed articulated separation recipe");
+        var original = recipe.getCompound("Entity");
+        if (!original.hasUUID("UUID") || original.contains("Passengers") || original.contains("id")
+                || original.getCompound("NeoForgeData").contains(ESCROW) || !original.getBoolean("OnGround"))
+            throw new IllegalArgumentException("Invalid articulated separation owner receipt");
+        var saved = NativeGroundVehicle.readSavedVehicle(original, registries);
+        var movement = NativeVehicleArticulatedSplit.position(original.getList("Motion", Tag.TAG_DOUBLE));
+        if (!header.owner().equals(saved.owner()) || saved.mode() != NativeGroundVehicle.TAXI || Math.abs(saved.speed()) >= .001
+                || movement.lengthSqr() >= 1e-6 || !saved.seatAssignments().isEmpty())
+            throw new IllegalArgumentException("Articulated separation requires a stopped, empty Taxi vehicle");
+        var head = BlockPos.of(recipe.getLong("Head"));
+        if (!saved.articulation().isJoint(head)) throw new IllegalArgumentException("The selected Coupler does not articulate");
+        var destination = NativeVehicleArticulatedSplit.position(recipe.getList(NativeVehicleArticulatedSplit.DESTINATION, Tag.TAG_DOUBLE));
+        var plan = new NativeVehicleArticulatedSplit(original, saved, head, destination, registries);
+        var witness = before.cells().getFirst();
+        if (!plan.root.equals(header.root()) || !plan.held.equals(held) || before.cells().size() != 1
+                || after.cells().size() != 1 || !witness.identical(after.cells().getFirst())
+                || !witness.pos.equals(plan.root) || !witness.state.isAir() || witness.hasTile())
+            throw new IllegalArgumentException("Articulated separation reservations changed");
+        var detachedId = UUID.nameUUIDFromBytes(("vandorlabs:articulated_split/" + header.operation())
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        if (header.operation().equals(original.getUUID("UUID")) || detachedId.equals(original.getUUID("UUID"))
+                || detachedId.equals(header.operation())) throw new IllegalArgumentException("Duplicate articulated separation identity");
+        plan.retainedActor.putUUID("UUID", header.operation());
+        plan.detachedActor.putUUID("UUID", detachedId);
+        NativeGroundVehicle.readSavedVehicle(plan.retainedActor, registries);
+        NativeGroundVehicle.readSavedVehicle(plan.detachedActor, registries);
+        var receipt = new Receipt(false, new ActorReceipt(original, plan.root), new ActorReceipt(plan.retainedActor, plan.root),
+                new ActorReceipt(plan.detachedActor, plan.detachedAnchor), plan.clicked, before, held);
+        receipt.articulated = plan;
+        return receipt;
+    }
+
+    private static NativeGroundVehicle loadActor(ServerLevel world, CompoundTag data) {
+        var craft = create(world);
+        craft.load(data.copy());
+        return craft;
+    }
+
+    private static NativeGroundVehicle stagedActor(ServerLevel world, Receipt receipt, ActorReceipt actor) {
+        return receipt.staged.computeIfAbsent(actor.identity(), unused -> {
+            var staged = loadActor(world, actor.tag());
+            if (!sameActor(actor, staged, null))
+                throw new IllegalStateException("Vehicle actor factory changed its saved receipt");
+            return staged;
+        });
     }
 
     private static final NativeCellTransactions.Family<Receipt> FAMILY = new NativeCellTransactions.Family<>() {
@@ -635,11 +750,21 @@ public final class NativeVehicleTransfer {
                 if (!world.getEntities(craft, bounds).isEmpty()) {
                     throw new IllegalArgumentException("Clear players and other entities from the coupled hull");
                 }
-                for (var cell : receipt.occupied.cells()) {
-                    NativeVehicleScan.requireLoaded(world, cell.pos);
-                    requirePermission(world, header, actor, cell.pos);
+                for (var pos : receipt.held) {
+                    NativeVehicleScan.requireLoaded(world, pos);
+                    requirePermission(world, header, actor, pos);
                 }
-                for (var candidate : receipt.staged.values()) {
+                if (receipt.articulated != null) {
+                    var plan = receipt.articulated;
+                    var retained = stagedActor(world, receipt, receipt.coupled);
+                    var detached = stagedActor(world, receipt, receipt.detached);
+                    if (!craft.hull().articulate(craft, 0).releaseSweep(plan.before, plan.after)
+                            || retained.hull().intersects(retained, detached)) {
+                        throw new IllegalArgumentException("The detached section cannot settle clear of the original hull");
+                    }
+                }
+                for (var actorReceipt : receipt.expected(false)) {
+                    var candidate = stagedActor(world, receipt, actorReceipt);
                     if (candidate.turntableBounds(candidate.position(), candidate.getYRot()) == null)
                         throw new IllegalArgumentException("Both sections must have clear poses and ground support");
                 }
@@ -718,12 +843,7 @@ public final class NativeVehicleTransfer {
 
         @Override public boolean readyAdditional(ServerLevel world, NativeCellTransactions.Header header, boolean rollback, Receipt receipt) {
             if (!receipt.checkpoint(world, header, rollback).loaded()) return false;
-            for (var actor : receipt.expected(rollback)) if (!receipt.staged.containsKey(actor.identity())) {
-                var staged = create(world);
-                staged.load(actor.tag().copy());
-                if (!sameActor(actor, staged, null)) throw new IllegalStateException("Vehicle actor factory changed its saved receipt");
-                receipt.staged.put(actor.identity(), staged);
-            }
+            for (var actor : receipt.expected(rollback)) stagedActor(world, receipt, actor);
             return true;
         }
 

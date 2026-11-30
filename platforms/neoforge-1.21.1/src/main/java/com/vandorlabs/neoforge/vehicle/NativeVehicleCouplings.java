@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.world.level.block.Rotation;
 
 /** Planning and recovery both derive trailer ownership from one exact coupler contact. */
@@ -32,13 +33,14 @@ final class NativeVehicleCouplings {
     }
 
     static Plan attach(NativeTransferSnapshot original, BlockPos head, BlockPos anchor, Rotation rotation,
-                       NativeTransferSnapshot physical) {
+                       NativeTransferSnapshot physical, HolderLookup.Provider registries, boolean capturedArms) {
         var before = map(original);
         var first = requireHead(before.get(head));
         var face = NativeCouplerBlock.facing(first.state);
         var mate = head.relative(face);
-        var shifted = NativeVehicleStructure.translate(physical, BlockPos.ZERO.subtract(anchor), Rotation.NONE);
-        var local = NativeVehicleStructure.translate(shifted, BlockPos.ZERO, inverse(rotation));
+        var source = capturedArms ? NativeVehicleArms.capture(physical, registries) : physical;
+        var shifted = NativeVehicleStructure.translate(source, BlockPos.ZERO.subtract(anchor), Rotation.NONE, registries);
+        var local = NativeVehicleStructure.translate(shifted, BlockPos.ZERO, inverse(rotation), registries);
         var incoming = map(local);
         var second = requireHead(incoming.get(mate));
         requirePair(first, second, face);
@@ -63,9 +65,11 @@ final class NativeVehicleCouplings {
         return new Plan(new NativeTransferSnapshot(joined, LIMITS), physical);
     }
 
-    static Plan detach(NativeTransferSnapshot original, BlockPos clicked, BlockPos anchor, Rotation rotation) {
+    static Plan detach(NativeTransferSnapshot original, BlockPos clicked, BlockPos anchor, Rotation rotation,
+                       HolderLookup.Provider registries, boolean capturedArms) {
         var sections = separate(original, clicked);
-        var fragment = NativeVehicleStructure.translate(sections.detached(), anchor, rotation);
+        var fragment = NativeVehicleStructure.translate(sections.detached(), anchor, rotation, registries);
+        if (capturedArms) fragment = NativeVehicleArms.parking(fragment, registries);
         return new Plan(sections.retained(), fragment);
     }
 

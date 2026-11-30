@@ -393,6 +393,29 @@ final class NativeVehicleHull {
             return sweeps(from, next) ? next : null;
         }
 
+        Pose settle(Pose pose) {
+            var root = transform(pose.position, pose.yaw, pose.pitch, pose.bank, craft.facing());
+            var candidate = articulation.propose(base, original, root, airborne, this::ground);
+            var next = next(pose, pose.position, pose.yaw, pose.pitch, pose.bank, candidate);
+            return next == null ? pose : next;
+        }
+
+        boolean releaseSweep(RigidTransform[] source, RigidTransform[] target) {
+            double distance = 0;
+            for (var group : activeGroups)
+                distance = Math.max(distance, displacement(group.bounds, source[group.body], target[group.body]));
+            int steps = Math.max(1, (int)Math.ceil(distance / .045));
+            if (distance > 1.5) return false;
+            for (int step = 1; step <= steps; step++) {
+                double part = (double)step / steps;
+                var transforms = new RigidTransform[source.length];
+                for (int body = 0; body < transforms.length; body++)
+                    transforms[body] = RigidTransform.interpolate(source[body], target[body], part);
+                if (!safe(transforms)) return false;
+            }
+            return true;
+        }
+
         boolean stopSupported(Pose pose) {
             var root = transform(pose.position, pose.yaw, pose.pitch, pose.bank, craft.facing());
             var below = RigidTransform.translation(0, -.035, 0).then(root);
@@ -456,8 +479,11 @@ final class NativeVehicleHull {
         }
 
         boolean safe(RigidTransform root, NativeVehicleArticulation.Frame frame) {
+            return safe(bodyTransforms(root, frame));
+        }
+
+        private boolean safe(RigidTransform[] transforms) {
             if (!spend(15 * activeGroups.size())) return false;
-            var transforms = bodyTransforms(root, frame);
             var volumes = new AABB[activeGroups.size()];
             var exact = new OrientedBounds[activeGroups.size()][];
             for (int i = 0; i < activeGroups.size(); i++) {
@@ -508,6 +534,32 @@ final class NativeVehicleHull {
             for (int i = 0; i < result.length; i++) result[i] = shape(group.shapes.get(i), transform);
             return result;
         }
+    }
+
+    boolean intersects(NativeGroundVehicle first, NativeGroundVehicle second) {
+        if (!first.getBoundingBox().intersects(second.getBoundingBox())) return false;
+        var aPose = transform(first.position(), first.getYRot(), first.hullPitch(), first.hullBank(), first.facing());
+        var bPose = transform(second.position(), second.getYRot(), second.hullPitch(), second.hullBank(), second.facing());
+        var aFrame = articulation.current();
+        var other = second.hull();
+        var bFrame = other.articulation.current();
+        int work = 0;
+        for (var a : com.google.common.collect.Iterables.concat(groups, mechanismGroups())) {
+            var aTransform = aPose.then(aFrame.bodies[a.body]);
+            var aBounds = broad(shape(a.bounds, aTransform));
+            for (var b : com.google.common.collect.Iterables.concat(other.groups, other.mechanismGroups())) {
+                if (++work > 800_000) return true;
+                var bTransform = bPose.then(bFrame.bodies[b.body]);
+                if (!aBounds.intersects(broad(shape(b.bounds, bTransform)))) continue;
+                for (var aPart : a.shapes) {
+                    var posed = shape(aPart, aTransform);
+                    for (var bPart : b.shapes) {
+                        if (++work > 800_000 || posed.intersects(shape(bPart, bTransform))) return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private static double displacement(AABB box, RigidTransform first, RigidTransform second) {
