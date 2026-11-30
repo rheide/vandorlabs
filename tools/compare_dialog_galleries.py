@@ -16,7 +16,7 @@ FAMILIES = {
     'BinaryControl': 'RedstoneChannel', 'Buffer': 'StorageStatus', 'Builder': 'SynthesisTower',
     'Canopy': 'LargeCanopy', 'Copifier': 'Duplifier', 'Copy': 'CopyController',
     'Coupler': 'Coupler', 'CredentialReader': 'TokenSlot', 'Cube': 'ProgrammableWall',
-    'Door': 'SpaceDoor', 'Drive': 'MaxwellDrive', 'Gear': 'ModularGear',
+    'Trigger': 'ProgrammableTrigger', 'Door': 'SpaceDoor', 'Drive': 'MaxwellDrive', 'Gear': 'ModularGear',
     'Glass': 'ProgrammableGlass', 'Infuser': 'MatterInfuser', 'LegacyLanding': 'LandingGear',
     'Light': 'ProgrammableLight', 'NavigationTable': 'NavigationTable', 'Observer': 'Observer',
     'Plate': 'PressurePlate', 'Port': 'ResourcePort', 'Programmer': 'Programmer',
@@ -38,7 +38,7 @@ def read(path):
 
 
 def key(label):
-    return re.sub(r'^\d+-', '', re.sub(r'[^a-z0-9]+', '-', label.lower())).strip('-')
+    return '-'.join(part for part in re.split(r'[^a-z0-9]+', label.lower()) if part and not part.isdigit())
 
 
 def pair(source, native):
@@ -60,10 +60,29 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ('forge', 'neo', 'output'):
         parser.add_argument(arg, type=Path)
+    parser.add_argument('--forge-maxwell', type=Path, help='Forge maxwell-drive focus screenshots')
+    parser.add_argument('--cockpit', nargs=2, type=Path, metavar=('FORGE', 'NEO'),
+                        help='Directories containing corresponding cockpit-editor-* captures')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     source, native = read(args.forge), read(args.neo)
     grouped = []
+    if args.forge_maxwell:
+        source['GuiMaxwellDrive'] = [
+            (name, args.forge_maxwell / ('shot_maxwell-' + name.lower() + '-dialog.png'))
+            for name in ('Engine', 'Redstone')
+        ]
+    if args.cockpit:
+        def cockpit_pages(directory):
+            return [(p.stem, p) for p in sorted(directory.glob('cockpit-editor-*.png'))]
+        left, right = (cockpit_pages(directory) for directory in args.cockpit)
+        if not left or not right:
+            parser.error('--cockpit requires cockpit editor screenshots from both clients')
+        # Indexed monitors on the cockpit must retain their identifiers when pairing.
+        by_name = dict(right)
+        pairs = [(name, path, by_name.pop(name, None)) for name, path in left]
+        pairs.extend((name, None, path) for name, path in by_name.items())
+        grouped.append(('Cockpit', pairs))
     for family, forge in FAMILIES.items():
         targets = native.pop(('' if family == 'Transmitter' else 'Native') + family + 'Screen', [])
         grouped.append((forge, list(pair(source.pop('Gui' + forge, []), targets))))
