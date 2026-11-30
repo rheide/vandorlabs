@@ -220,6 +220,9 @@ final class DisplayArmDialogChecks {
                 require(icons.size()==3,"distinct Alignifier hotbar models");
                 ImageIO.write(ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),
                         "png",new File(output,"display-arm-alignifier-hotbar.png"));
+                stage=8;return false;
+            case 8:
+                if(!AlignifierFixtureChecks.tick(mc))return false;
                 System.out.println("[vandorlabs][reprolab] display-arm PASS checks=" + checks
                         + " six clicked mounts, independent west-facing pose, settings widgets,"
                         + " geometry packets, ordinary/Configurizer dialogs, rendered variants");
