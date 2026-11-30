@@ -1,0 +1,63 @@
+package com.vandorlabs.neoforge.builders;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.regex.Pattern;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+
+/** Reviewed stock building items. Optional mods require no runtime linkage. */
+final class NativeOptionalChipMaterials {
+    private static final Set<String> MEKANISM_MATERIALS = Set.of(
+            "block_osmium", "block_bronze", "block_refined_obsidian", "block_charcoal", "block_refined_glowstone",
+            "block_steel", "steel_casing", "block_tin", "block_salt", "osmium_ore", "tin_ore",
+            "deepslate_osmium_ore", "deepslate_tin_ore");
+    private static final Set<String> COLORS = Set.of(
+            "aqua", "black", "blue", "brown", "cyan", "dark_red", "gray", "green", "light_blue", "light_gray",
+            "lime", "magenta", "orange", "pink", "purple", "red", "white", "yellow");
+    private static final Set<String> PLASTICS = plasticDesigns();
+    private static final Set<String> CRYSTAL_QUARTZ = Set.of(
+            "chiseled_crystal_quartz", "crystal_quartz", "crystal_quartz_bricks", "crystal_quartz_pillar",
+            "crystal_quartz_slab", "crystal_quartz_stairs", "smooth_crystal_quartz", "smooth_crystal_quartz_slab",
+            "smooth_crystal_quartz_stairs");
+    private static final Pattern SCP_MATERIAL = Pattern.compile(
+            "(?:new_)?(?:black|blue|brown|cyan|gray|green|lightblue|lightgray|lime|magenta|orange|pink|purple|red|white|yellow)"
+                    + "_(?:hcz_wall(?:_b)?|tile_floor(?:_b)?|metal_panel|metal_wall_[ab]|reinforced_wall)");
+    private static final Set<String> SCP_SIGNS = Set.of(
+            "airlock_sign", "bio_hazard_sign", "big_scp_logo", "big_scp_logo_2", "biological_containment_sign",
+            "auxiliary_containment_sign", "alpha_warhead_control_sign", "alert_supervisor_poster", "ask_yourself_poster");
+
+    static boolean supports(ResourceLocation id, BlockItem item, ItemStack stack) {
+        var block = item.getBlock();
+        if (block.asItem() != item || !stack.getComponentsPatch().isEmpty()) return false;
+        String path = id.getPath();
+        // The native glass has a separate item from the Laser Focus Matrix. Only its pristine item is admitted.
+        if (id.getNamespace().equals("mekanismgenerators")) return path.equals("reactor_glass");
+        if (block.defaultBlockState().hasBlockEntity()) return false;
+        return switch (id.getNamespace()) {
+            case "mekanism" -> MEKANISM_MATERIALS.contains(path);
+            case "mekanismadditions" -> PLASTICS.contains(path);
+            case "securitycraft" -> CRYSTAL_QUARTZ.contains(path);
+            case "scpfr" -> SCP_MATERIAL.matcher(path).matches() || SCP_SIGNS.contains(path)
+                    || block instanceof SlabBlock && path.endsWith("_slab")
+                    || block instanceof StairBlock && path.endsWith("_stairs");
+            default -> false;
+        };
+    }
+
+    private static Set<String> plasticDesigns() {
+        var ids = new HashSet<String>();
+        for (String color : COLORS) {
+            for (String type : Set.of("_plastic", "_slick_plastic", "_plastic_glow", "_reinforced_plastic",
+                    "_plastic_road", "_plastic_fence")) {
+                ids.add(color + type);
+            }
+        }
+        return Set.copyOf(ids);
+    }
+
+    private NativeOptionalChipMaterials() {}
+}

@@ -64,7 +64,7 @@ Core in the processing chamber. The next queued input waits for the output
 to be removed. Dismantling returns unprocessed inventory and refunds the
 Programmable Block of an unfinished build; spent RF is not refunded.
 
-The Forge Production tab shows the selected design’s RF cost above the preview. Tower Core designs currently cost 16,000 RF each. A digitized copy of the same Core has the same production cost. Digitizing the sample costs 8,000 RF.
+The Production tab shows the selected design’s RF cost above the preview on both platforms. Tower Core designs currently cost 16,000 RF each. A digitized copy of the same Core has the same production cost. Digitizing the sample costs 8,000 RF.
 
 ### Digitize a block
 
@@ -87,6 +87,8 @@ levers, switches, canopies and arms cannot be scanned. Scanning preserves
 supported appearance settings, never an inventory or external capability data.
 
 On Forge, the Tower also learns selected optional-mod materials, ducts and empty factory machines. The chip preserves the item variant, including Mekanism plastic colours, Galacticraft glass frames and supported Thermal factory tiers. [Supported families](mod-compatibility.md)
+
+On NeoForge, the Tower learns selected stock building items from Mekanism, Mekanism Additions, Mekanism Generators, SCP Foundation Requisites and SecurityCraft. [Supported items](mod-compatibility.md)
 
 The source block and chip remain physical inventory items until completion.
 Removing either cancels the current scan; dismantling returns retained items.
@@ -118,7 +120,7 @@ including through saving and reloading. RF can still recharge its modules.
 On Forge 1.12.2, a [Catalog Chip (Master)](data-chips.md) adds its explicitly
 stored Tower designs to the three default builder Cores. Each machine reads
 only its own design list; a Press or Gantry cannot produce Tower Cores.
-NeoForge 1.21.1 retains the three default Tower recipes. The chamber shows the selected Core forming from
+NeoForge 1.21.1 also has three default Tower recipes and reads supported Master Catalog designs. The chamber shows the selected Core forming from
 the bottom upwards. Four scanning beams follow its growing surface while RF
 is being spent; paused or unpowered work retains its partial Core without
 beams. The smaller square screen and its projecting keyboard sit to the left

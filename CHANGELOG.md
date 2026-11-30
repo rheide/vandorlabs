@@ -11,7 +11,7 @@
 - Add full- and half-height Fuel and Battery vehicle screens for Maxwell tanks and rack-mounted Battery Modules.
 - Extend Forge vehicle rotation and Synthesis Tower digitization to reviewed optional-mod decorations. The [compatibility chart](docs/mod-compatibility.md) lists individual families and exceptions.
 
-- Show the selected Synthesis Tower design’s RF cost in Production, including scanned designs. Synthesizing a scanned Core costs the same as its built-in design.
+- Show the selected Synthesis Tower design’s RF cost in Production on Forge and NeoForge, including scanned designs. Synthesizing a scanned Core costs the same as its built-in design. On NeoForge, the Tower learns selected Mekanism, SCP Foundation Requisites and SecurityCraft building items.
 
 - Add the three-mode Alignifier, eight-pixel arm adjustments, Full/Small display widths and a wider arm mount.
 - Animate the active APU fan and repeat original door artwork per joined Large Door module in Tile mode.

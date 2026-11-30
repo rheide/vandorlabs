@@ -29,6 +29,10 @@ The [moving machines guide](moving-optional-machines.md) lists supported machine
 
 Thermal Foundation building materials, stock Thermal ducts and empty Thermal Expansion blocks, Mekanism building materials and pristine Reactor Glass, and Galacticraft Core and Planets construction items can be learned on Forge 1.12.2. The chart lists the eligible families and variants.
 
+On NeoForge 1.21.1, the Synthesis Tower learns stock Mekanism osmium, bronze, refined obsidian, charcoal, refined glowstone, steel and tin blocks, Steel Casing, Salt, and regular and deepslate osmium and tin ores. Mekanism Additions supplies plain, slick, glowing, reinforced and road plastics, plus plastic fences, in their registered colours. Mekanism Generators supplies Reactor Glass. Each optional item must be pristine, with its default item components.
+
+The NeoForge Tower also learns SCP Foundation Requisites stairs, slabs, selected coloured floors, wall panels and signs, and SecurityCraft's ordinary Crystal Quartz building blocks and variants. Reinforced SecurityCraft blocks with ownership data are ineligible.
+
 The Synthesis Tower learns selected vanilla, Vandor and optional-mod building items, including the pristine, single-cell decorative items identified in the chart. The scanner rejects foreign block-entity data and capability payloads.
 
 <!-- Keep this page current: update it in the same change as any optional-mod adapter, copy, transfer or rendering integration (see agent-notes/feature-regressions.md, Optional mod adapters). -->

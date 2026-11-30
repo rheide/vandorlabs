@@ -32,8 +32,11 @@ recipes; a powered Synthesis Tower can subsequently produce all three designs.
 Right-click the formed tower or use the Configurizer on a reserved member to
 open the same Production dialog. Select a design from the list; its textured,
 rotating preview shows the complete multiblock. Supply one Programmable Matter
-Block in the Matter slot. One Core costs **16,000 RF**, consumed at **20 RF per
-tick**, for a minimum of forty seconds at normal server speed.
+Block in the Matter slot. Production shows the selected design's RF cost above the
+preview. The Tower spends up to **20 RF per tick**. Core designs cost **16,000 RF**
+and need at least forty seconds at normal server speed. A Core learned from a scan
+costs the same as its built-in design. Selecting another design or replacing a chip
+leaves an active job's design and cost committed.
 
 Install up to four **10,000 RF Battery Modules** in the flush four-bay rack or
 its four dialog slots, for **40,000 RF** total, or connect an external RF source.
@@ -70,8 +73,19 @@ automatically. A full or unavailable destination leaves the output in the tower.
 Data Chips can be inserted and retrieved through their physical mount or the
 dialog. All three default Core designs work without a chip. The Master
 Catalog also adds Sentinel Array, Survey Dish, Maxwell, Seyr Meridian, Oculus and
-Vector Fold Array Cores and the full-block Ramp Controller. A Ramp Controller consumes one Programmable
+Vector Fold Array Cores and the full-block Ramp Controller. A Ramp Controller consumes one
 Programmable Block and **8,000 RF** at **20 RF per tick**.
+
+### Digitize a block
+
+Switch to **Digitize** with the processing slots empty and insert one supported block
+and a writable Data Chip. A completed scan consumes the block and **8,000 RF**,
+then programs the chip with the exact accepted item. Switch back to Synthesize and
+select the learned design from that chip. Optional inputs include stock Mekanism
+building materials and Reactor Glass, Mekanism Additions plastics, selected SCP
+Foundation Requisites finishes and signs, and SecurityCraft Crystal Quartz
+building blocks.
+[Optional-mod compatibility](mod-compatibility.md)
 
 ## Assembly Press operation
 

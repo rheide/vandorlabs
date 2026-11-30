@@ -1,16 +1,49 @@
 #!/usr/bin/env python3
 """Native completion-owned Digitize work, actual cold partial save and exact dynamic manufacturing."""
+import argparse
+import hashlib
 import os
 from pathlib import Path
 from test_transmitter import ROOT,command,run,jdk_home
 from test_sampled_materials import fixture_world
 from navigation_test_artifact import snapshot
 from native_test_artifacts import artifact_directory,retain_artifacts
+
+OPTIONAL_MOD_FIXTURES = {
+    'mekanism': ('Mekanism-1.21.1-10.7.19.85.jar', '004dbc9f3106f4d192aeaa1ee1190dd16ec9ca8059ed3d093b80034f4c574f43'),
+    'mekanismadditions': ('MekanismAdditions-1.21.1-10.7.19.85.jar', '3d8a6ed67f5ccf3797ad9d5236ec4e22b74481aa9cd45636feb16f89e1d56311'),
+    'mekanismgenerators': ('MekanismGenerators-1.21.1-10.7.19.85.jar', '0e5783b111e756f27b48c62b2f0e02fff750c77f7985ff809bfadc5f444ba4ac'),
+    'scpfr': ('SCP Foundation Requisites 4.0.jar', '7e7f58ac323fd557f82009dee02161d51fa348f5b1d71034b5162a09f6633f0e'),
+    'securitycraft': ('[1.21.1] SecurityCraft v1.10.2.1.jar', '75ac9e73c60caf58df7069f167dbacc00a640e1418207dff654f56a5fdb5f229'),
+}
+
+def optional_properties(out, directory):
+    build = ROOT / 'platforms/neoforge-1.21.1/build'
+    mods = {'vandorlabs': os.pathsep.join(str(build / path) for path in (
+        'classes/java/main', 'resources/main', 'classes/java/smoke', 'resources/smoke'))}
+    hashes = []
+    for mod_id, (name, expected) in OPTIONAL_MOD_FIXTURES.items():
+        path = (directory / name).resolve()
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if digest != expected:
+            raise ValueError('Optional fixture hash mismatch: ' + str(path))
+        mods[mod_id] = str(path)
+        hashes.append(f'{digest}  {name}')
+    properties = out / 'dev-mod-folders.properties'
+    properties.write_text(''.join(key+'='+value.replace('\\','\\\\')+'\n' for key,value in mods.items()))
+    (out / 'optional-mods.sha256').write_text('\n'.join(hashes)+'\n')
+    return f' -Dvandorlabs.tower31Optional=true -Dfml.modFoldersFile="{properties.resolve()}"'
+
 @retain_artifacts
 def main():
- out=Path(artifact_directory(prefix='digitize-',dir=ROOT/'build/test-artifacts'));saved=out/'saved-world';fixture_world(saved,0);frozen=snapshot(out,'before')
+ parser=argparse.ArgumentParser();parser.add_argument('--tower-31',action='store_true');parser.add_argument('--optional-mods-dir',type=Path);options=parser.parse_args()
+ if options.optional_mods_dir and not options.tower_31:parser.error('--optional-mods-dir requires --tower-31')
+ base=ROOT/'build/test-artifacts';base.mkdir(parents=True,exist_ok=True)
+ out=Path(artifact_directory(prefix='digitize-',dir=base));saved=out/'saved-world';fixture_world(saved,0);frozen=snapshot(out,'before')
  env=dict(os.environ,JAVA_HOME=str(jdk_home(21)),JAVA_TOOL_OPTIONS=os.environ.get('JAVA_TOOL_OPTIONS','')+' -Dvandorlabs.digitizeChecks=true')
- for phase in ('save','read'):
+ if options.tower_31:env['JAVA_TOOL_OPTIONS']+=' -Dvandorlabs.tower31Checks=true'
+ if options.optional_mods_dir:env['JAVA_TOOL_OPTIONS']+=optional_properties(out,options.optional_mods_dir)
+ for phase in ('tower31',) if options.tower_31 else ('save','read'):
   phase_env=dict(env,JAVA_TOOL_OPTIONS=env['JAVA_TOOL_OPTIONS']+' -Dvandorlabs.digitizePhase='+phase)
   run(command('runServer','-PmodernServerRunDirectory='+str(saved),'-x','compileJava','-x','compileSmokeJava','-x','processResources'),out/(phase+'.log'),'[vandorlabs][digitize] '+phase+' PASS',phase_env)
  snapshot(out,'after',frozen,require_source_unchanged=False)

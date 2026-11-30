@@ -131,4 +131,8 @@ Digitized recipes appear in the Tower's production list and in Catalog previews 
 
 Supported inputs include regular single-block vanilla models, stairs, slabs and trapdoors, plus the native programmable block, slab, Screen, Console, builder/observer core, propulsion and Ramp Controller families. Plants, logs, leaves, paired blocks and inventory or ownership-bearing data are refused. Empty regular-model containers can qualify; their contents cannot. The Enclosed Gantry and the Vehicle Controller use different capture rules. The Controller checks every supported container and machine before moving a hull.
 
+The Production preview shows the selected design's RF cost. A learned Core costs the same 16,000 RF as its built-in design, and a Digitize scan costs 8,000 RF. The [compatibility guide](../../docs/mod-compatibility.md) lists supported optional building items.
+
 Run `test_digitize.py` for dedicated save/restart, admission, malformed-data retention, recipe immutability and durable mining checks. `test_builder_client.py --xvfb` exercises actual Survival enclosure interactions, both tabs, mode changes and reverse animation; `test_builder_render.py --xvfb` checks emitted geometry and resource reloads. Existing `test_builder_runtime.py` and `test_builder_recovery.py` cover adjacent formation, production and abrupt partial-save recovery. These focused checks use frozen production inputs matching the standard JAR; they are separate from a full release gate.
+
+Use `test_digitize.py --tower-31` for learned Core pricing. Add `--optional-mods-dir <folder>` to exercise current optional-mod block items. The runner lists and verifies the required fixture JARs.

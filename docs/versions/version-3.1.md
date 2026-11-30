@@ -12,7 +12,7 @@ The [Forge mod compatibility chart](../mod-compatibility.md) lists which decorat
 
 ## Synthesis Tower
 
-The Forge Production tab shows the RF cost of the selected design. Each Core currently costs 16,000 RF, including a Core learned from a chip. [Tower operation](../universal-constructors.md#digitize-a-block)
+The Production tab shows the RF cost of the selected design on Forge and NeoForge. Each Core currently costs 16,000 RF, including a Core learned from a chip. A scan costs 8,000 RF. NeoForge supports stock items from Mekanism, Mekanism Additions, Mekanism Generators, SCP Foundation Requisites and SecurityCraft. [Tower operation](../universal-constructors.md#digitize-a-block)
 
 ## Forge rendering
 
