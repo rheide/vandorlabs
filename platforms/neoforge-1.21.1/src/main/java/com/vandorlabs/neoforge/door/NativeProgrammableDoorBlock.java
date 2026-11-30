@@ -103,7 +103,8 @@ public abstract class NativeProgrammableDoorBlock extends BaseEntityBlock implem
         return super.playerWillDestroy(level,pos,state,player);
     }
     @Override protected void onRemove(BlockState state,Level level,BlockPos pos,BlockState next,boolean moving){
-        if(!state.is(next.getBlock())&&!NativeDoorPlacement.mutating(level,pos)){
+        if(!state.is(next.getBlock())&&!NativeDoorPlacement.mutating(level,pos)
+                &&!com.vandorlabs.neoforge.transfer.NativeTransferHolds.publicationAdmitted(level,pos)){
             if(!level.isClientSide&&level.getBlockEntity(pos) instanceof NativeProgrammableDoorEntity owner){
                 var recovery=owner.takeCreativeRecoveryDrop();if(!recovery.isEmpty())Block.popResource(level,pos,recovery);
                 for(int side=0;side<2;side++){var token=owner.takeCredentialForDrop(side);if(!token.isEmpty())Block.popResource(level,pos,token);}

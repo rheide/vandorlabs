@@ -20,6 +20,7 @@ import com.vandorlabs.neoforge.transfer.client.NativeSnapshotPalette;
 import com.vandorlabs.neoforge.transfer.client.NativeSnapshotPalette.Palette;
 import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
 import com.vandorlabs.neoforge.vehicle.NativeVehicleCanopies;
+import com.vandorlabs.neoforge.vehicle.NativeVehicleMechanisms;
 import com.vandorlabs.neoforge.vehicle.NativeVehicleBindings;
 import com.vandorlabs.neoforge.vehicle.NativeVehicleVisual;
 import java.util.ArrayList;
@@ -60,7 +61,9 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
     private static Object level;
 
     private record Key(BlockState state, BlockPos tile, CompoundTag appearance) {}
-    private record Cell(BlockPos pos, Palette palette, NativeGearEntity arm, NativeVehicleCanopies.Visual canopy) {}
+    private record Cell(BlockPos pos, Palette palette, NativeGearEntity arm, NativeVehicleCanopies.Visual canopy) {
+        boolean mechanism() { return palette == null && arm == null && canopy == null; }
+    }
     private static final class Mesh {
         final List<List<Cell>> bodies;
         final int bytes;
@@ -122,6 +125,12 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
                     cells.add(new Cell(cell.pos(), null, null, canopy));
                     bytes += 1024;
                 }
+                continue;
+            }
+            if (NativeVehicleMechanisms.block(cell.state())) {
+                var mechanisms = craft.mechanisms();
+                if (mechanisms.door(cell.pos()) != null || mechanisms.trapdoor(cell.pos()) != null
+                        || mechanisms.segmented(cell.pos()) != null) cells.add(new Cell(cell.pos(), null, null, null));
                 continue;
             }
             var at = craft.blockPosition().offset(cell.pos());
@@ -200,6 +209,10 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
                         poses.pushPose();
                         try {
                             poses.translate(cell.pos.getX(), cell.pos.getY(), cell.pos.getZ());
+                            if (cell.mechanism()) {
+                                renderMechanism(craft, cell.pos, poses, buffers, cellLight);
+                                continue;
+                            }
                             if (cell.canopy != null) {
                                 var canopy = cell.canopy;
                                 var bake = NativeCanopyRenderer.currentBake();
@@ -284,6 +297,30 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
             }
         } finally {
             poses.popPose();
+        }
+    }
+
+    private static void renderMechanism(NativeGroundVehicle craft, BlockPos pos, PoseStack poses,
+                                        MultiBufferSource buffers, int light) {
+        var mechanism = craft.mechanisms();
+        var trapdoor = mechanism.trapdoor(pos);
+        if (trapdoor != null) {
+            com.vandorlabs.neoforge.NativeTrapdoorRenderer.render(trapdoor, craft, pos, poses, buffers, light,
+                    OverlayTexture.NO_OVERLAY);
+            return;
+        }
+        var door = mechanism.door(pos);
+        if (door != null) {
+            com.vandorlabs.neoforge.NativeDoorRenderer.renderCarried(door, craft, pos, poses, buffers, light,
+                    OverlayTexture.NO_OVERLAY);
+            return;
+        }
+        var segmented = mechanism.segmented(pos);
+        if (segmented != null) {
+            var lights = new int[segmented.visual().height()];
+            java.util.Arrays.fill(lights, light);
+            com.vandorlabs.neoforge.NativeSegmentedRenderer.render(segmented.visual(), segmented.motion(), craft, pos,
+                    poses, buffers, lights, OverlayTexture.NO_OVERLAY);
         }
     }
 

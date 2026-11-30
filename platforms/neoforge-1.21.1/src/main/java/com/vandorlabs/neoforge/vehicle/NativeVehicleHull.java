@@ -83,7 +83,7 @@ final class NativeVehicleHull {
             AABB volume = new AABB(at).move(-.5, 0, -.5);
             envelope = envelope == null ? volume : envelope.minmax(volume);
             bodyBounds[body] = bodyBounds[body] == null ? volume : bodyBounds[body].minmax(volume);
-            if (NativeVehicleCanopies.block(state)) continue;
+            if (NativeVehicleCanopies.block(state) || NativeVehicleMechanisms.block(state)) continue;
             var custom = customCollision.get(at);
             var outline = custom == null ? state.getShape(view, at, CollisionContext.empty()).toAabbs() : custom;
             if (!outline.isEmpty()) {
@@ -770,6 +770,18 @@ final class NativeVehicleHull {
                 if (next < distance) {
                     distance = next;
                     result = target.pos;
+                }
+            }
+        }
+        for (var target : craft.mechanisms().selection().entrySet()) {
+            var ray = targetRay(craft, rootRay, rays, target.getKey(), partial);
+            for (var shape : target.getValue()) {
+                var hit = shape.clip(ray.start(), ray.end());
+                if (hit.isEmpty()) continue;
+                double next = ray.start().distanceToSqr(hit.get());
+                if (next < distance) {
+                    distance = next;
+                    result = target.getKey();
                 }
             }
         }

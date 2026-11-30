@@ -219,6 +219,8 @@ final class NativeVehicleCouplings {
                 if (cells.containsKey(part) && seen.add(part)) queue.add(part);
             for (var part : NativeVehicleCanopies.links(cell, false))
                 if (cells.containsKey(part) && seen.add(part)) queue.add(part);
+            for (var part : NativeVehicleMechanisms.links(cell))
+                if (cells.containsKey(part) && seen.add(part)) queue.add(part);
             if (NativeVehicleCanopies.helper(cell)) continue;
             for (var side : Direction.values()) {
                 var next = at.relative(side);

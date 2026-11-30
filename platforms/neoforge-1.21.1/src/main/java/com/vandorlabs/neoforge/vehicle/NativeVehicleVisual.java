@@ -162,6 +162,7 @@ public final class NativeVehicleVisual {
     private static CompoundTag projectCell(BlockPos pos, BlockState state, CompoundTag raw, HolderLookup.Provider registries) {
         if (NativeVehicleArms.block(state)) return NativeVehicleArms.appearance(pos, state, raw, registries);
         if (NativeVehicleCanopies.block(state)) return NativeVehicleCanopies.project(state, raw);
+        if (NativeVehicleMechanisms.block(state)) return NativeVehicleMechanisms.appearance(state, raw);
         return NativeSnapshotAppearance.project(state, raw, registries);
     }
 

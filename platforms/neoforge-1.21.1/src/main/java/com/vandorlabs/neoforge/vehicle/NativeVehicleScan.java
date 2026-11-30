@@ -100,6 +100,9 @@ final class NativeVehicleScan {
             for (var part : NativeVehicleCanopies.links(cell, true)) {
                 if (visited.add(part)) pending.add(part);
             }
+            for (var part : NativeVehicleMechanisms.links(cell)) {
+                if (visited.add(part)) pending.add(part);
+            }
             if (NativeVehicleCanopies.helper(cell) || exclusivelyOwned.contains(pos)) continue;
             for (var side : Direction.values()) {
                 if (!NativeVehicleStructure.connectingFace(state, side)) continue;

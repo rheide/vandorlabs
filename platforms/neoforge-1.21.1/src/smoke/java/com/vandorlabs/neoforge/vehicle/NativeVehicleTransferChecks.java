@@ -76,6 +76,7 @@ public final class NativeVehicleTransferChecks {
     private static NativeVehicleResourceFixture transit;
     private static NativeVehicleArmFixture arms;
     private static NativeVehicleGlassFixture glass;
+    private static NativeVehicleMechanismFixture mechanisms;
     private static CompoundTag originalActor;
     private static int ticks, stage, glassGalleryTicks;
     private static boolean blockedBreak, blockedPlace, faulted, formed;
@@ -157,6 +158,10 @@ public final class NativeVehicleTransferChecks {
             }
             if (phase().equals("arms") || phase().equals("crash-arm-park")) arms = new NativeVehicleArmFixture(world, ROOT);
             if (phase().equals("glass")) glass = new NativeVehicleGlassFixture(world, ROOT);
+            if (phase().equals("mechanisms")) {
+                mechanisms = new NativeVehicleMechanismFixture(world, ROOT, player);
+                movePlayer(ROOT);
+            }
             event.getServer().saveEverything(true, true, true);
             NativeBuilderJournalFault.set(NativeVehicleTransferChecks::fault);
         } catch (Throwable failure) { fail(failure); }
@@ -241,6 +246,7 @@ public final class NativeVehicleTransferChecks {
                 require(world.getBlockState(ROOT.below(2)).is(Blocks.SMOOTH_STONE), "top-slab deck leaves the terrain in place");
                 craft = world.getEntitiesOfClass(NativeGroundVehicle.class, VOLUME).getFirst();
                 requireCarried(craft);
+                if (mechanisms != null) mechanisms.carried(craft, player);
                 if (transit != null || arms != null) {
                     stage = 5;
                     return;
@@ -299,6 +305,12 @@ public final class NativeVehicleTransferChecks {
             require(world.getBlockState(parked(BARREL)).getValue(BlockStateProperties.FACING) == Direction.WEST,
                 "native barrel facing rotates");
             requireInventory(parked(BARREL));
+            if (mechanisms != null) {
+                mechanisms.parked(PARK);
+                requireNoDrops();
+                pass("survivalPlacement/openClose/collision/fourCardinalRotations/rotatedParking");
+                return;
+            }
             if (arms != null) {
                 arms.parked(PARK);
                 pass("realArmPlacement/settledRF/movingAndFoldedGate/reverseFluid/componentItems/exactCapturedBarrelAndHiddenStrut/rotatedParking");

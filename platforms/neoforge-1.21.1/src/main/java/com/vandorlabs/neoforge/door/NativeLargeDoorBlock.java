@@ -85,7 +85,8 @@ public class NativeLargeDoorBlock extends BaseEntityBlock implements SimpleWater
 
     @Override protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
         var part = !state.is(next.getBlock()) && level.getBlockEntity(pos) instanceof NativeLargeDoorEntity tile ? tile : null;
-        if (!state.is(next.getBlock()) && (part == null || !part.retainedSeatedArm()))
+        if (!state.is(next.getBlock()) && (part == null || !part.retainedSeatedArm())
+                && !com.vandorlabs.neoforge.transfer.NativeTransferHolds.publicationAdmitted(level,pos))
             NativeLargeDoorLifecycle.removed(level, pos, state, this);
         super.onRemove(state, level, pos, next, moving);
         if (part != null) NativeLargeDoorLifecycle.restoreDisplaced(level, pos, state, part);

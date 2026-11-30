@@ -17,7 +17,7 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 /** Discover adjacent, independently possessed 3×3 doors on the level thread. */
 @EventBusSubscriber(modid="vandorlabs")
-final class NativeLargeDoorJoins {
+public final class NativeLargeDoorJoins {
     private record Changed(BlockPos anchor,Direction face,boolean horizontal){}
     private static final Map<Level,Set<Changed>> PENDING=new IdentityHashMap<>();
 
@@ -25,7 +25,7 @@ final class NativeLargeDoorJoins {
         return settings.securityMode()==0;
     }
 
-    static boolean compatible(NativeDoorSettings first,NativeDoorSettings second){
+    public static boolean compatible(NativeDoorSettings first,NativeDoorSettings second){
         var a=first.door();
         var b=second.door();
         return eligible(first)&&eligible(second)&&first.panelMode()==second.panelMode()&&first.depth()==second.depth()

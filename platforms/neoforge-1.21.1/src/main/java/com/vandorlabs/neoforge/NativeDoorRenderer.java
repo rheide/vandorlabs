@@ -191,6 +191,18 @@ public final class NativeDoorRenderer implements BlockEntityRenderer<NativeProgr
   if(!covered)renderBody(bake,draw,cfg,paired,right,face,progress,depth,1,1,1,motion,poses,buffers,light,overlay);
   panels(bake,draw,visual,tile.getLevel(),owner,face,depth,time,visual.side(),1,poses,buffers,light,overlay);
  }
+ public static void renderCarried(com.vandorlabs.neoforge.vehicle.NativeVehicleMechanisms.Door door, Object craft,
+                                  BlockPos pos, PoseStack poses, MultiBufferSource buffers, int light, int overlay) {
+  var current=active;
+  if(current==null)return;
+  var visual=door.visual();
+  var settings=visual.settings();
+  double time=CLOCK.sample(System.nanoTime(),Minecraft.getInstance().isPaused());
+  float progress=pose(craft,pos,door.open(),time,settings.openingTicks(visual.large()),settings.closingTicks(visual.large()));
+  if(visual.large())renderLargeGroup(current.bake,visual,craft,pos,progress,time,poses,buffers,light,overlay,
+      door.horizontal(),door.columns(),door.rows());
+  else renderAt(current.bake,visual,craft,pos,progress,time,poses,buffers,light,overlay);
+ }
  static void renderAt(Bake bake,NativeProgrammableDoorEntity.Visual visual,Object world,BlockPos owner,float progress,double time,PoseStack poses,MultiBufferSource buffers,int light,int overlay){
   var cfg=visual.settings();
   var state=visual.state();
@@ -325,12 +337,19 @@ public final class NativeDoorRenderer implements BlockEntityRenderer<NativeProgr
    renderLargeAt(bake,visual,tile.getLevel(),tile.getBlockPos(),progress,time,poses,buffers,light,overlay,tile.isHorizontal(),1,1,!covered);
    return;
   }
-  var box=LargeDoorJoin.project(AABB::new,geometry.key().face().get2DDataValue(),tile.isHorizontal(),geometry.columns(),geometry.rows(),0,0,0,1,1,1);
+  renderLargeGroup(bake,visual,tile.getLevel(),tile.getBlockPos(),progress,time,poses,buffers,light,overlay,
+      tile.isHorizontal(),geometry.columns(),geometry.rows());
+ }
+ private static void renderLargeGroup(Bake bake,NativeProgrammableDoorEntity.Visual visual,Object world,BlockPos owner,
+                                      float progress,double time,PoseStack poses,MultiBufferSource buffers,int light,int overlay,
+                                      boolean horizontal,int columns,int rows){
+  var facing=visual.state().getValue(NativeProgrammableDoorBlock.FACING);
+  var box=LargeDoorJoin.project(AABB::new,facing.get2DDataValue(),horizontal,columns,rows,0,0,0,1,1,1);
   poses.pushPose();
   try{
    poses.translate(box.minX,box.minY,box.minZ);
    poses.scale((float)box.getXsize(),(float)box.getYsize(),(float)box.getZsize());
-   renderLargeAt(bake,visual,tile.getLevel(),tile.getBlockPos(),progress,time,poses,buffers,light,overlay,tile.isHorizontal(),geometry.columns(),geometry.rows());
+   renderLargeAt(bake,visual,world,owner,progress,time,poses,buffers,light,overlay,horizontal,columns,rows);
   }finally{poses.popPose();}
  }
  private static final class Layers {

@@ -78,6 +78,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     public static final int TAXI = 0, HOVER = 1, FLIGHT = 2;
     private static final int NO_FLIGHT = 0, RUNWAY = 1, CRUISE = 2, LANDING = 3, RETURN_HOVER = 4, CRUISE_RETURN_HOVER = 5;
     private static final EntityDataAccessor<Boolean> READY = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<CompoundTag> DOOR_POSES = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<CompoundTag> ARM_POSES = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<BlockPos> PILOT = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.BLOCK_POS);
     private static final EntityDataAccessor<Float> CUSHION = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.FLOAT);
@@ -160,6 +161,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private Set<BlockPos> clientEngineCells = Set.of();
     private Map<BlockPos, Integer> clientEngineCapacities = Map.of();
     private CompoundTag visualTag;
+    private NativeVehicleMechanisms mechanisms;
+    private long mechanismRevision;
     private NativeVehiclePropulsion.Readout clientReadout = NativeVehiclePropulsion.Readout.EMPTY;
     private final Map<Integer, Integer> clientGauges = new HashMap<>();
     public record MaxwellSettings(NativeDriveSettings.Engine engine, boolean redstone) {
@@ -216,6 +219,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         data.define(STEERING, 0F);
         data.define(METER_LEVELS,new CompoundTag());
         data.define(ARM_POSES, new CompoundTag());
+        data.define(DOOR_POSES, new CompoundTag());
         data.define(JOINT_POSES, new CompoundTag());
         data.define(MAXWELL_SETTINGS, new CompoundTag());
         data.define(FLIGHT_READOUT, new CompoundTag());
@@ -228,6 +232,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var saved = propulsion == null ? snapshot : propulsion.snapshot(registries);
         if (resources != null) saved = resources.snapshot(saved, registries);
         if (meters != null) saved = meters.snapshot(saved);
+        if (mechanisms != null) saved = mechanisms.snapshot(saved);
         if (!waypointSnapshotChanged || saved == null) return saved;
         if (waypointSnapshotInput != saved) {
             var cells = new java.util.ArrayList<com.vandorlabs.neoforge.transfer.NativeRawCell>(saved.cells().size());
@@ -273,6 +278,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     NativeVehicleArticulation articulation() { return articulation; }
     NativeVehicleHull hull() { return hull; }
     public NativeVehicleVisual visual() { return visual; }
+    public NativeVehicleMechanisms mechanisms() { return mechanisms; }
     public NativeVehicleCanopies.Visual canopy(BlockPos local) { return visual == null ? null : visual.canopies().get(local); }
     public List<NativeVehicleStatus.Panel> statusPanels() { return status; }
     public BlockPos pilotSeat() { return pilot != null ? pilot : entityData.get(PILOT); }
@@ -381,6 +387,10 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
+        if (level().isClientSide && key.equals(DOOR_POSES) && mechanisms != null) {
+            mechanisms.receive(entityData.get(DOOR_POSES), level().getGameTime());
+            if (hull != null) setBoundingBox(makeBoundingBox());
+        }
         if (level().isClientSide && key.equals(CABIN)) cabin.receive(entityData.get(CABIN));
         if (level().isClientSide && key.equals(JOINT_POSES) && articulation != null) {
             articulation.receive(entityData.get(JOINT_POSES), tickCount < 2);
@@ -469,8 +479,12 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             if (appearance.sizeInBytes() > NativeVehicleVisual.MAX_BYTES)
                 throw new IllegalArgumentException("Vehicle appearance limit");
         }
-        var geometry = new NativeVehicleHull(states, resources::armCollisionByRoot, customCollision,
+        var mechanisms = NativeVehicleMechanisms.server(blocks, level().registryAccess(), level().getGameTime());
+        var geometry = new NativeVehicleHull(states, mechanisms.collisionWith(resources::armCollisionByRoot), customCollision,
                 NativeVehicleCanopies.ownedCollision(NativeVehicleCanopies.owners(blocks)), topology);
+        this.mechanisms = mechanisms;
+        mechanismRevision = mechanisms.revision();
+        entityData.set(DOOR_POSES, mechanisms.publicData());
         articulation = topology;
         entityData.set(JOINT_POSES, topology.network());
         snapshot = blocks;
@@ -811,6 +825,11 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         }
         BlockPos target = traced.pos();
         if (target == null) return InteractionResult.PASS;
+        var mechanismUse = mechanisms.interact(this, target, actor);
+        if (mechanismUse != InteractionResult.PASS) {
+            if (!level().isClientSide && mechanismUse.consumesAction()) setBoundingBox(makeBoundingBox());
+            return mechanismUse;
+        }
         if (hull.isCoupler(target) && actor.getItemInHand(hand).isEmpty() && (!actor.isPassenger() || actor.getVehicle() == this)) {
             if (actor instanceof ServerPlayer server) NativeVehicleTransfer.toggleCoupler(server, this, target);
             return InteractionResult.sidedSuccess(level().isClientSide);
@@ -950,6 +969,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if (cockpitHit(actor, ray, traced.distance()) != null) return true;
         BlockPos target = traced.pos();
         if (target == null) return false;
+        if (mechanisms.contains(target)) return true;
         var targetRay = ray.inBody(bodyTransform(bodyAt(target), 1F));
         if (navigationAction(actor, targetRay, target) != 0) return true;
         if (walkingInCabin(actor)) return seats.clicked(target) != null && actor.getMainHandItem().isEmpty();
@@ -1126,7 +1146,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             articulation.clientTick();
             tickInterpolation();
             cabin.clientTick();
-            if (articulation.active()) setBoundingBox(makeBoundingBox());
+            var shapes = mechanisms.collision();
+            mechanisms.advance(level().getGameTime());
+            if (articulation.active() || shapes != mechanisms.collision()) setBoundingBox(makeBoundingBox());
             return;
         }
         if (NativeVehicleTransfer.escrowed(this)) {
@@ -1136,6 +1158,13 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if (highFlight() && pilot() == null && level().getGameTime() < awaitingPilotUntil) return;
         meters.expire(level().getGameTime());
         resources.tick(this);
+        var mechanismShapes = mechanisms.collision();
+        mechanisms.tick(this, resources, level().getGameTime());
+        if (mechanismRevision != mechanisms.revision()) {
+            mechanismRevision = mechanisms.revision();
+            entityData.set(DOOR_POSES, mechanisms.publicData());
+        }
+        if (mechanismShapes != mechanisms.collision()) setBoundingBox(makeBoundingBox());
         if (armRevision != resources.armRevision()) {
             armRevision = resources.armRevision();
             entityData.set(ARM_POSES, resources.armPoses());
@@ -1813,7 +1842,10 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             clientEngineCapacities = Map.copyOf(capacities);
             seats = NativeVehicleSeats.build(states, seatSettings, customCollision);
             var topology = NativeVehicleArticulation.fromLayout(states, tag.getCompound(NativeVehicleArticulation.LAYOUT));
-            hull = new NativeVehicleHull(states, null, customCollision, NativeVehicleCanopies.ownedCollision(appearance.canopies()), topology);
+            mechanisms = NativeVehicleMechanisms.client(appearance, buffer.registryAccess(), level().getGameTime());
+            mechanisms.receive(entityData.get(DOOR_POSES), level().getGameTime());
+            hull = new NativeVehicleHull(states, mechanisms::collision, customCollision,
+                    NativeVehicleCanopies.ownedCollision(appearance.canopies()), topology);
             articulation = topology;
             articulation.receive(entityData.get(JOINT_POSES), true);
             var panels = new java.util.ArrayList<NativeVehicleStatus.Panel>();

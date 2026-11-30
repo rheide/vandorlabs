@@ -144,6 +144,12 @@ public class NativeTrapdoorEntity extends BlockEntity implements NativeChannelMe
     private void installProjection(NativeTrapdoorVisual visual){publication=prepareProjection(visual);fluidState.localChanged();NativeTrapdoorTargets.add(this);}
     private void publishSingle(){try{installProjection(resolveVisual(List.of(this),false));}catch(RuntimeException invalid){inert=true;failure=invalid.toString();publication=null;}}
     private Direction outside(List<NativeTrapdoorEntity> all){var reference=all.stream().min(Comparator.comparing(NativeTrapdoorEntity::getBlockPos)).orElse(this);boolean bent=false;for(var tile:all)if(tile.worldPosition.getY()>reference.worldPosition.getY()&&(tile.inverted()^(tile.facing()==reference.facing().getOpposite()))!=reference.inverted())bent=true;return reference.inverted()^bent?reference.facing().getOpposite():reference.facing();}
+    /** Project a privately staged assembly without querying the terrain under a moving vehicle. */
+    public NativeTrapdoorVisual carriedVisual(List<NativeTrapdoorEntity> all) {
+        if (level != null || all.stream().anyMatch(tile -> tile.level != null))
+            throw new IllegalStateException("Carried Trapdoor projection requires detached members");
+        return resolveVisual(all, false);
+    }
     private NativeTrapdoorVisual resolveVisual(List<NativeTrapdoorEntity> all){return resolveVisual(all,true);}
     private NativeTrapdoorVisual resolveVisual(List<NativeTrapdoorEntity> all,boolean allowNeighbors){
         boolean reverse=links.reverse(),closedReverse=reverse;int lift=1;double hinge=links.assembly().isEmpty()?1D/16:links.hinge(),travel=links.assembly().isEmpty()?15D/16:links.travel(),overhang=1D/16;

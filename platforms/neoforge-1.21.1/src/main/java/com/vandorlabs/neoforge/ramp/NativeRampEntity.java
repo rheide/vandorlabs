@@ -14,6 +14,9 @@ public class NativeRampEntity extends BlockEntity implements NativeChannelMember
  private final boolean slab;private CompoundTag retained=new CompoundTag();private NativeRampSettings settings=NativeRampSettings.defaults();private boolean inert;private int received,physical;private volatile Visual visual;private NativeRampReservations.View reservationView;
  private NativeRampController controller;private java.util.UUID ownerIdentity;private NativeRampRuntime loadedRuntime;
  public NativeRampEntity(BlockEntityType<?> type,BlockPos pos,BlockState state,boolean slab){super(type,pos,state);this.slab=slab;retained.putString("Status","Retracted");retained.putInt("Duration",60);retained.putInt("Length",1);retained.putInt("Facing",2);publish();}
+ /** Active generated cells belong to the stationary Ramp journal until it releases them. */
+ public final boolean canCarryWithVehicle(){return !inert&&loadedRuntime==null
+     &&(controller==null||controller.runtimeSnapshot()==null)&&!getBlockState().getValue(NativeRampBlock.ACTIVE);}
  public final NativeRampSettings settings(){return settings;}public final Visual visual(){return visual;}public final boolean inert(){return inert;}public final boolean slab(){return slab;}
  /** Old private fixtures keep their settings-only hosts; canonical bindings supply the part factory. */
  public final NativeRampController controller(){if(controller==null&&getBlockState().getBlock() instanceof NativeRampBlock block&&block.runtimeParts()!=null)controller=new NativeRampController(this,block.runtimeParts());return controller;}
