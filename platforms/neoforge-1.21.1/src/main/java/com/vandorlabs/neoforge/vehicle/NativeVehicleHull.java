@@ -230,6 +230,38 @@ final class NativeVehicleHull {
         return broad(shape(local, transform(craft.position(), craft.getYRot(), craft.hullPitch(), craft.hullBank(), craft.facing())));
     }
 
+    /** The Arm's swept box is expressed in its own section's controller-relative coordinates. */
+    boolean armSweepClear(NativeGroundVehicle craft, BlockPos owner, AABB local) {
+        int body = articulation.bodyAt(owner);
+        var relative = articulation.current().bodies[body];
+        if (articulation.active()) {
+            var posed = shape(local, relative);
+            if (intersectsOtherBody(posed, body, groups) || intersectsOtherBody(posed, body, mechanismGroups())) return false;
+        }
+        var root = transform(craft.position(), craft.getYRot(), craft.hullPitch(), craft.hullBank(), craft.facing());
+        var posed = shape(local, root.then(relative));
+        var bounds = broad(posed);
+        var level = craft.level();
+        if (!loadedColumns(level, bounds) || !level.getWorldBorder().isWithinBounds(bounds)) return false;
+        for (var collision : level.getBlockCollisions(craft, bounds)) {
+            for (var box : collision.toAabbs()) if (posed.intersects(shape(box, RigidTransform.IDENTITY))) return false;
+        }
+        for (var entity : level.getEntities(craft, bounds, e -> !e.isSpectator() && e.getRootVehicle() != craft)) {
+            if (posed.intersects(shape(entity.getBoundingBox(), RigidTransform.IDENTITY))) return false;
+        }
+        return true;
+    }
+
+    private boolean intersectsOtherBody(OrientedBounds sweep, int owner, List<Group> candidates) {
+        for (var group : candidates) {
+            if (group.body == owner) continue;
+            var pose = articulation.current().bodies[group.body];
+            if (!sweep.intersects(shape(group.bounds, pose))) continue;
+            for (var box : group.shapes) if (sweep.intersects(shape(box, pose))) return true;
+        }
+        return false;
+    }
+
     static boolean loadedColumns(Level world, AABB bounds) {
         for (int x = Mth.floor(bounds.minX) >> 4; x <= Mth.floor(bounds.maxX) >> 4; x++) {
             for (int z = Mth.floor(bounds.minZ) >> 4; z <= Mth.floor(bounds.maxZ) >> 4; z++) {

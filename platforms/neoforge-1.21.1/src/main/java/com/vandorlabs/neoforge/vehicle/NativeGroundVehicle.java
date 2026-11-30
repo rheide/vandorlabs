@@ -131,6 +131,10 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private Set<BlockPos> visualPayloadRoots = Set.of();
     Set<BlockPos> armPayloadRoots() { return resources == null ? visualPayloadRoots : resources.armPayloadRoots(); }
 
+    boolean armSweepClear(BlockPos owner, AABB centeredSweep) {
+        return hull != null && hull.armSweepClear(this, owner, centeredSweep);
+    }
+
     public NativeGearEntity visualArm(BlockPos root) { return visualArms.get(root); }
 
     NativeVehicleHull.TargetHit closerArmPayload(BlockPos root, Vec3 start, Vec3 end, NativeVehicleHull.TargetHit previous) {

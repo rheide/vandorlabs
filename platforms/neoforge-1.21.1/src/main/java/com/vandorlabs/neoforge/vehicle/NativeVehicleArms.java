@@ -448,7 +448,7 @@ final class NativeVehicleArms {
             if (sweep.getXsize() <= 0 || sweep.getYsize() <= 0 || sweep.getZsize() <= 0) continue;
             for (var at : BlockPos.betweenClosed(BlockPos.containing(sweep.minX, sweep.minY, sweep.minZ),
                 BlockPos.containing(sweep.maxX, sweep.maxY, sweep.maxZ))) {
-                if (owner.clearCells.contains(at) || !hull.containsKey(at)) continue;
+                if (owner.clearCells.contains(at) || !hull.containsKey(at) || craft.bodyAt(at) != craft.bodyAt(owner.cell.pos)) continue;
                 var cell = new AABB(at);
                 if (!cell.intersects(sweep)) continue;
                 // A single level hinge starting at zero moves the socket monotonically away from
@@ -458,16 +458,10 @@ final class NativeVehicleArms {
                 return false;
             }
             for (var other : arms) {
-                if (other == owner) continue;
+                if (other == owner || craft.bodyAt(other.cell.pos) != craft.bodyAt(owner.cell.pos)) continue;
                 for (var box : other.gear.interactionBoxes(other.gear.progress())) if (box.intersects(sweep)) return false;
             }
-            var physical = NativeVehicleHull.worldBox(craft, sweep.move(-.5, 0, -.5));
-            if (!NativeVehicleHull.loadedColumns(craft.level(), physical)
-                || !craft.level().getWorldBorder().isWithinBounds(physical)
-                || craft.level().getBlockCollisions(craft, physical).iterator().hasNext()
-                || !craft.level().getEntities(craft, physical, entity -> !entity.isSpectator() && entity.getRootVehicle() != craft).isEmpty()) {
-                return false;
-            }
+            if (!craft.armSweepClear(owner.cell.pos, sweep.move(-.5, 0, -.5))) return false;
         }
         return true;
     }
