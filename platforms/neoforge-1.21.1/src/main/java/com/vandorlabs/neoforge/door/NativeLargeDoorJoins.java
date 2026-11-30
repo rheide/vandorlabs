@@ -29,7 +29,8 @@ final class NativeLargeDoorJoins {
         var a=first.door();
         var b=second.door();
         return eligible(first)&&eligible(second)&&first.panelMode()==second.panelMode()&&first.depth()==second.depth()
-                &&a.sliding==b.sliding&&a.direction==b.direction&&a.framed==b.framed&&a.trigger==b.trigger;
+                &&a.sliding==b.sliding&&a.direction==b.direction&&a.framed==b.framed
+                &&first.diagonalFrame()==second.diagonalFrame()&&a.trigger==b.trigger;
     }
 
     static LargeDoorJoin.Group<NativeLargeDoorEntity> group(NativeLargeDoorEntity root){

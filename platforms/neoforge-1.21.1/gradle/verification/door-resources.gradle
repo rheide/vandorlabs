@@ -21,7 +21,10 @@ tasks.register('generateDoorResources', Exec) {
     }
     outputs.dir('build/generated/door-resources')
 }
-tasks.named('processResources') { dependsOn 'generateDoorResources' }
+tasks.named('processResources') {
+    dependsOn 'generateDoorResources'
+    from('../../texture-packs/additional') { include 'assets/vandorlabs/textures/iris/*.png' }
+}
 tasks.register('testDoorResourceProjection', Exec) {
     group = 'verification'
     dependsOn 'generateDoorResources'

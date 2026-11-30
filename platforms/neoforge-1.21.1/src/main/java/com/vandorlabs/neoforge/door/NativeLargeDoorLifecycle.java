@@ -35,7 +35,8 @@ public final class NativeLargeDoorLifecycle {
     public static boolean isOpenPassage(Level level,BlockPos pos,BlockState state){
         if(!(state.getBlock() instanceof NativeLargeDoorBlock)||!state.getValue(NativeLargeDoorBlock.OPEN))return false;
         NativeLargeDoorEntity root=root(level,pos);
-        return root!=null&&root.getBlockState().getValue(NativeLargeDoorBlock.OPEN);
+        return root!=null&&root.getBlockState().getValue(NativeLargeDoorBlock.OPEN)
+                &&(!root.settings().iris()||root.irisStep(true)==com.vandorlabs.render.IrisShutter.STEPS);
     }
     public static boolean isOpenHorizontal(Level level,BlockPos pos,BlockState state){
         return isOpenPassage(level,pos,state)&&root(level,pos).isHorizontal();
@@ -243,6 +244,7 @@ public final class NativeLargeDoorLifecycle {
         var anchor=root.getBlockPos();
         var face=root.getBlockState().getValue(NativeLargeDoorBlock.FACING);
         boolean changed=root.getBlockState().getValue(NativeLargeDoorBlock.OPEN)!=open;
+        if(changed&&root.settings().iris())root.irisStep(!open);
         for(int x=0;x<3;x++)for(int y=0;y<3;y++){
             var pos=cell(anchor,face,root.isHorizontal(),x,y);
             var old=level.getBlockState(pos);
@@ -251,6 +253,7 @@ public final class NativeLargeDoorLifecycle {
             level.setBlock(pos,next,Block.UPDATE_CLIENTS);
             com.vandorlabs.neoforge.fluid.NativeFluidWorld.queueAt(level,pos);
         }
+        if(changed&&root.settings().iris())root.irisStep(root.getBlockState().getValue(NativeLargeDoorBlock.OPEN));
         return changed;
     }
 

@@ -28,21 +28,23 @@ public final class NativeDoorScreen extends AbstractContainerScreen<NativeDoorMe
     private ChannelList lastValidChannels;
     private NativeDoorGlass glass;
     private FrameSettings frames,frameDraft;
-    private int page,frameFace,design,detail,depth,trigger,panelMode,securityMode,allowed,faceTexture,layout;
-    private boolean framed,hinges;
+    private int page,frameFace,design,detail,depth,trigger,panelMode,securityMode,allowed,faceTexture,layout,irisBlades;
+    private boolean framed,hinges,diagonalFrameCorners;
     private SpaceDoorMotion motion;
     public NativeDoorScreen(NativeDoorMenu menu,Inventory inventory,Component title,NativeCredentialFilter credentials){
         super(menu,inventory,title);this.credentials=Objects.requireNonNull(credentials);var initial=menu.tile.settings();var door=initial.door();
         design=door.design;detail=0;framed=door.framed;depth=initial.depth();trigger=door.trigger;panelMode=initial.panelMode();securityMode=initial.securityMode();allowed=initial.securityAllowed();faceTexture=initial.faceTexture();layout=initial.textureLayout();motion=SpaceDoorMotion.fromSettings(door.sliding,door.direction);hinges=door.hinges;glass=initial.glass();frames=initial.frames();lastValidChannels=menu.tile.getRedstoneChannels();
+        irisBlades=initial.irisBlades();diagonalFrameCorners=initial.diagonalFrameCorners();
         if(menu.tile instanceof NativeLargeDoorEntity large)join=large.joinEnabled();
         if(faceTexture>=0&&ModernFinishCatalog.option(faceTexture).door()!=null)faceTexture=doorChoice(ModernFinishCatalog.option(faceTexture).door().design(),0);
     }
     private boolean join;
+    private boolean irisMotion(){return motion==SpaceDoorMotion.IRIS||motion==SpaceDoorMotion.IRIS_FULL;}
     private boolean canJoin(){return menu.tile.large()&&securityMode==0;}
     private static int doorChoice(int design,int detail){for(int i=0;i<ModernFinishCatalog.ENTRIES.size();i++){var metadata=ModernFinishCatalog.ENTRIES.get(i).door();if(metadata!=null&&metadata.design()==design&&metadata.detail()==Math.min(detail,1))return i;}return 0;}
     private static String securityLabel(int mode){return mode==0?"Security: Off":new String[]{"","Return After Open: Pulse","Stay Inserted","Stay Inserted: Pulse","Return After Open: Toggle"}[mode];}
     public ProgrammableDialogLayout panel(){return panel;}public NativeMaterialPicker activePicker(){return picker;}
-    public int page(){return page;}public NativeDoorEdit edit(){return new NativeDoorEdit(design,detail,framed,motion.direction,depth,motion.sliding,hinges,trigger,panelMode>0,panelMode,securityMode,allowed,faceTexture,layout);}
+    public int page(){return page;}public NativeDoorEdit edit(){return new NativeDoorEdit(design,detail,framed,motion.direction,depth,motion.sliding,hinges,trigger,panelMode>0,panelMode,securityMode,allowed,faceTexture,layout,irisBlades,diagonalFrameCorners);}
     public EditBox channelField(){return channels;}public Button button(int id){return buttons.get(id);}
     private int selected(){return page==4?glass.material==DoorGlassData.ORIGINAL?-1:glass.material<0?PortholeDialog.shadeChoice(glass.shade):glass.material:page==1?frameFace==0?frameDraft.front:frameDraft.interior:faceTexture>=0?faceTexture:doorChoice(design,detail);}
     private NativeMaterialPicker createPicker(int key){
@@ -58,8 +60,9 @@ public final class NativeDoorScreen extends AbstractContainerScreen<NativeDoorMe
     private void rebuild(boolean center){
         String channelText=channels==null?lastValidChannels.toString():channels.getValue();clearWidgets();buttons.clear();tabs.clear();picker=null;
         boolean glassPage=SpaceDoorDialog.glassPage(design)||faceTexture>=0&&ModernFinishCatalog.option(faceTexture).id().equals("utility_door_reactor");if(page==4&&!glassPage)page=0;var pages=glassPage?new int[]{0,1,4,3,2}:new int[]{0,1,3,2};int tabWidth=(panel.width-22)/pages.length;for(int i=0;i<pages.length;i++)tab(190+pages[i],panel.left+12+i*tabWidth,panel.top+30,tabWidth-2,SpaceDoorDialog.pageLabel(pages[i]),pages[i]!=page);
-        if(page==0){option(10,54,motion.label,true);option(15,78,SpaceDoorDialog.hingesLabel(motion,hinges),SpaceDoorDialog.hingesEnabled(motion));option(13,102,SpaceDoorDialog.positionLabel(depth),true);option(18,126,"Texture: "+TextureLayoutMode.label(layout),true);if(menu.tile.large())option(23,150,join?"Join: On":"Join: Off",join||canJoin());}
-        if(page==1){if(frameDraft==null)frameDraft=frames.editor(false,false,NativeWallDialog.defaultScreen());int span=(panel.width-24)/2;tab(3000,panel.left+12,panel.top+54,span-2,"Front",frameFace!=0);tab(3001,panel.left+12+span,panel.top+54,span-2,"Interior",frameFace!=1);option(3008,78,framed?"Framed":"Bare",true);}
+        if(page==0){option(10,54,motion.label,true);if(irisMotion())option(24,78,"Blades: "+irisBlades,true);else option(15,78,SpaceDoorDialog.hingesLabel(motion,hinges),SpaceDoorDialog.hingesEnabled(motion));option(13,102,SpaceDoorDialog.positionLabel(depth),true);option(18,126,"Texture: "+TextureLayoutMode.label(layout),true);if(menu.tile.large())option(23,150,join?"Join: On":"Join: Off",join||canJoin());}
+        if(page==1){if(frameDraft==null)frameDraft=frames.editor(false,false,NativeWallDialog.defaultScreen());int span=(panel.width-24)/2;tab(3000,panel.left+12,panel.top+54,span-2,"Front",frameFace!=0);tab(3001,panel.left+12+span,panel.top+54,span-2,"Interior",frameFace!=1);option(3008,78,framed?"Framed":"Bare",true);
+            option(3009,102,(irisMotion()?motion==SpaceDoorMotion.IRIS:diagonalFrameCorners)?"Corners: Diagonal":"Corners: Square",true);}
         if(page==2){channels=new EditBox(font,panel.left+12,panel.top+68,panel.width-24,18,Component.literal("Redstone channels"));channels.setMaxLength(ChannelList.MAX_TEXT_LENGTH);channels.setValue(channelText);channels.setResponder(value->{validity();if(ChannelList.parse(value)!=null)send();});addRenderableWidget(channels);option(16,panel.left+12,panel.top+96,panel.width-24,20,"Activation: "+RedstoneActivation.label(trigger),true);}
         if(page==3){option(17,64,SpaceDoorDialog.panelLabel(panelMode),true);option(19,90,securityLabel(securityMode),true);}
         if(page==4){option(20,54,"Tint: "+GlassTextures.tintLabel(glass.tint),glass.material!=DoorGlassData.ORIGINAL);if(glass.material>=0)option(21,78,"Texture: "+TextureLayoutMode.label(glass.layout),true);option(22,102,"Original glass",glass.material!=DoorGlassData.ORIGINAL);}
@@ -84,13 +87,16 @@ public final class NativeDoorScreen extends AbstractContainerScreen<NativeDoorMe
             PacketDistributor.sendToServer(new LargeDoorJoinPayload(menu.tile.getBlockPos(),menu.containerId,!join));
             return;
         }
-        switch(id){case 10->motion=SpaceDoorDialog.nextMotion(motion,menu.tile.large(),direction);case 12,3008->framed=!framed;case 13->{depth=DialogInput.cycle(depth,3,direction);panelMode=SpaceDoorDialog.panelAfterPosition(panelMode,depth);}case 15->{if(!motion.sliding)hinges=!hinges;}case 16->trigger=DialogInput.cycle(trigger,3,direction);case 17->panelMode=SpaceDoorDialog.nextPanel(panelMode,depth,direction);case 18->layout=DialogInput.cycle(layout,3,direction);case 19->securityMode=SpaceDoorDialog.nextSecurity(securityMode,direction);case 20->{glass=new NativeDoorGlass(glass.material,glass.shade,DialogInput.cycle(glass.tint,GlassTextures.TINT_COUNT,direction),glass.layout);sendGlass();rebuild(false);return;}case 21->{glass=new NativeDoorGlass(glass.material,glass.shade,glass.tint,DialogInput.cycle(glass.layout,3,direction));sendGlass();rebuild(false);return;}case 22->{glass=NativeDoorGlass.DEFAULT;sendGlass();rebuild(false);return;}default->{return;}}
+        switch(id){case 10->motion=SpaceDoorDialog.nextMotion(motion,menu.tile.large(),direction,true);case 12,3008->framed=!framed;case 13->{depth=DialogInput.cycle(depth,3,direction);panelMode=SpaceDoorDialog.panelAfterPosition(panelMode,depth);}case 15->{if(!motion.sliding)hinges=!hinges;}case 16->trigger=DialogInput.cycle(trigger,3,direction);case 17->panelMode=SpaceDoorDialog.nextPanel(panelMode,depth,direction);case 18->layout=DialogInput.cycle(layout,3,direction);case 19->securityMode=SpaceDoorDialog.nextSecurity(securityMode,direction);case 20->{glass=new NativeDoorGlass(glass.material,glass.shade,DialogInput.cycle(glass.tint,GlassTextures.TINT_COUNT,direction),glass.layout);sendGlass();rebuild(false);return;}case 21->{glass=new NativeDoorGlass(glass.material,glass.shade,glass.tint,DialogInput.cycle(glass.layout,3,direction));sendGlass();rebuild(false);return;}case 22->{glass=NativeDoorGlass.DEFAULT;sendGlass();rebuild(false);return;}
+            case 24->irisBlades=4+DialogInput.cycle(irisBlades-4,5,direction);
+            case 3009->{framed=true;if(irisMotion())motion=motion==SpaceDoorMotion.IRIS?SpaceDoorMotion.IRIS_FULL:SpaceDoorMotion.IRIS;else diagonalFrameCorners=!diagonalFrameCorners;}
+            default->{return;}}
         send();rebuild(false);
     }
     public void choose(int choice){
         if(page==4){int shade=PortholeDialog.choiceShade(choice);glass=new NativeDoorGlass(choice==-1?DoorGlassData.ORIGINAL:shade>=0?-1:choice,shade>=0?shade:glass.shade,glass.tint,glass.layout);if(faceTexture<0||!ModernFinishCatalog.option(faceTexture).id().equals("utility_door_reactor"))faceTexture=-1;send();sendGlass();}
         else if(page==1){frameDraft=new FrameSettings(frameFace==0?choice:frameDraft.front,frameFace==1?choice:frameDraft.interior,frameDraft.exterior,frameDraft.artworkVersion,frameDraft.splitTop,frameDraft.splitBottom,frameDraft.tile,frameDraft.displayFit,frameDraft.split,frameDraft.bare);sendFrame();}
-        else{var artwork=ModernFinishCatalog.option(choice).door();if(artwork!=null){design=artwork.design();detail=artwork.detail();faceTexture=-1;}else faceTexture=choice;send();}rebuild(false);
+        else{var artwork=ModernFinishCatalog.option(choice).door();if(artwork!=null){design=artwork.design();detail=artwork.detail();faceTexture=-1;}else{faceTexture=choice;if(NativeDoorSettings.irisArtwork(choice)&&!irisMotion())motion=SpaceDoorMotion.IRIS;}send();}rebuild(false);
     }
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button==0||button==1){for(var tab:tabs)if(tab.enabled&&x>=tab.x&&x<tab.x+tab.width&&y>=tab.y&&y<tab.y+tab.height){action(tab.id,1);return true;}if(button==1)for(var entry:buttons.entrySet())if(entry.getKey()!=1&&entry.getValue().active&&entry.getValue().isMouseOver(x,y)){action(entry.getKey(),-1);return true;}}

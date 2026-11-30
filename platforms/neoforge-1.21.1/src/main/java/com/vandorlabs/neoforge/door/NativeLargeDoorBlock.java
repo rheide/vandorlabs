@@ -21,7 +21,16 @@ public class NativeLargeDoorBlock extends BaseEntityBlock implements SimpleWater
     private final Supplier<BlockEntityType<NativeLargeDoorEntity>> entities;private final Supplier<Item> canonical;private final Supplier<net.minecraft.world.inventory.MenuType<NativeDoorMenu>> menus;
     protected NativeLargeDoorBlock(Properties properties,Supplier<BlockEntityType<NativeLargeDoorEntity>> entities,Supplier<Item> canonical){this(properties,entities,()->null,canonical);}
     protected NativeLargeDoorBlock(Properties properties,Supplier<BlockEntityType<NativeLargeDoorEntity>> entities,Supplier<net.minecraft.world.inventory.MenuType<NativeDoorMenu>> menus,Supplier<Item> canonical){super(properties.noOcclusion().dynamicShape().isRedstoneConductor((s,l,p)->false).isSuffocating((s,l,p)->false).isViewBlocking((s,l,p)->false));this.entities=entities;this.canonical=canonical;this.menus=menus;registerDefaultState(stateDefinition.any().setValue(FACING,Direction.NORTH).setValue(OPEN,false).setValue(POWERED,false).setValue(PAIRED,false).setValue(HALF,DoubleBlockHalf.LOWER).setValue(HINGE,DoorHingeSide.LEFT));}
-    protected VoxelShape largeShape(Level level,BlockPos pos,boolean collision){if(!(level.getBlockEntity(pos) instanceof NativeLargeDoorEntity part))return collision?Shapes.empty():Shapes.block();var p=part.largeVisual();if(p==null||p.geometry()==null)return collision?Shapes.empty():Shapes.block();var shape=p.geometry().part(p.column(),p.row());return collision?shape.collisionShape():shape.outlineShape();}
+    protected VoxelShape largeShape(Level level,BlockPos pos,boolean collision){
+        if(!(level.getBlockEntity(pos) instanceof NativeLargeDoorEntity part))return collision?Shapes.empty():Shapes.block();
+        var p=part.largeVisual();
+        var shape=p!=null&&p.shared().settings().iris()?part.irisCollisionPart():null;
+        if(shape==null){
+            if(p==null||p.geometry()==null)return collision?Shapes.empty():Shapes.block();
+            shape=p.geometry().part(p.column(),p.row());
+        }
+        return collision?shape.collisionShape():shape.outlineShape();
+    }
     protected void dropOwnedContents(Level level,BlockPos broken,NativeLargeDoorEntity root){var recovery=root.takeCreativeRecoveryDrop();if(!recovery.isEmpty())Block.popResource(level,broken,recovery);for(int side=0;side<2;side++){var token=root.takeCredentialForDrop(side);if(!token.isEmpty())Block.popResource(level,broken,token);}}
     protected void publishPart(Level level,BlockPos pos,BlockState state){level.sendBlockUpdated(pos,state,state,Block.UPDATE_CLIENTS);level.updateNeighborsAt(pos,this);}
     protected boolean stagePart(Level level,BlockPos pos,BlockState state){return level.setBlock(pos,state,Block.UPDATE_KNOWN_SHAPE);}

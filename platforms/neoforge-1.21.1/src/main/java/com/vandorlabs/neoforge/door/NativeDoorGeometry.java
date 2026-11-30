@@ -2,8 +2,12 @@ package com.vandorlabs.neoforge.door;
 
 import com.vandorlabs.neoforge.NativeVoxelShapes;
 import com.vandorlabs.persistence.SpaceDoorData;
+import com.vandorlabs.render.IrisShutter;
+import com.vandorlabs.render.LegacyBoxTrace;
 import com.vandorlabs.render.SpaceDoorBounds;
 import com.vandorlabs.render.SpaceDoorControlPanel;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import net.minecraft.core.Direction;
@@ -18,6 +22,10 @@ public final class NativeDoorGeometry {
     private static final AtomicReferenceArray<Entry> CACHE=new AtomicReferenceArray<>(KEYS);
     private static final int[] FIFO=new int[KEYS];private static int head,size,retained;
     private record Entry(AABB bounds,VoxelShape shape,int cost){}
+    private record ShutterKey(Direction face,double offset,boolean full,boolean frame,int blades,int step,int width,int column,int row,AABB leaf){}
+    private record Shutter(List<AABB> boxes,VoxelShape shape,int cost){}
+    private static final LinkedHashMap<ShutterKey,Shutter> SHUTTERS=new LinkedHashMap<>();
+    private static int shutterBytes;
     private NativeDoorGeometry(){}
     private static int face(Direction face){int value=face.get3DDataValue()-2;if(value<0||value>3)throw new IllegalArgumentException("Ordinary door facing must be horizontal");return value;}
     private static void depth(int value){if(value<0||value>2)throw new IllegalArgumentException("Ordinary door depth");}
@@ -40,7 +48,42 @@ public final class NativeDoorGeometry {
         VoxelShape shape=NativeVoxelShapes.union(List.of(bounds),BUDGET-FIXED_BYTES);return new Entry(bounds,shape,NativeVoxelShapes.retainedCost(shape,1)+128);
     }
     public static AABB outline(NativeDoorSettings settings,Direction face,boolean open,boolean hingeLeft,boolean paired){var d=settings.door();return entry(leafKey(d.sliding,d.framed,d.hinges,settings.depth(),face,open,hingeLeft,paired,false)).bounds;}
-    public static VoxelShape shape(NativeDoorSettings settings,Direction face,boolean open,boolean hingeLeft,boolean paired,boolean collision){var d=settings.door();if(collision&&d.sliding&&open)return Shapes.empty();return entry(leafKey(d.sliding,d.framed,d.hinges,settings.depth(),face,open,hingeLeft,paired,false)).shape;}
+    public static VoxelShape shape(NativeDoorSettings settings,Direction face,boolean open,boolean hingeLeft,boolean paired,boolean collision){
+        return shape(settings,face,open,hingeLeft,paired,false,open?IrisShutter.STEPS:0,collision);
+    }
+    public static VoxelShape shape(NativeDoorSettings settings,Direction face,boolean open,boolean hingeLeft,boolean paired,boolean upper,int step,boolean collision){
+        if(settings.iris())return shutter(settings,face,hingeLeft,paired,upper,step,null).shape();
+        var d=settings.door();
+        boolean clear=collision&&d.sliding&&open;
+        if(settings.diagonalFrame())return shutter(settings,face,hingeLeft,paired,upper,0,clear?null:outline(settings,face,open,hingeLeft,paired)).shape();
+        if(clear)return Shapes.empty();
+        return entry(leafKey(d.sliding,d.framed,d.hinges,settings.depth(),face,open,hingeLeft,paired,false)).shape;
+    }
+    private static Shutter shutter(NativeDoorSettings settings,Direction face,boolean hingeLeft,boolean paired,boolean upper,int step,AABB leaf){
+        int width=paired?2:1,column=paired&&hingeLeft?1:0,row=upper?1:0;
+        var d=settings.door();boolean frame=settings.diagonalFrame();
+        double offset=SpaceDoorData.positionOffset(d.sliding,d.framed,d.hinges,settings.depth())+(frame&&!d.sliding?5.24/16:0);
+        var key=new ShutterKey(face,offset,settings.fullIris(),frame,frame?0:settings.irisBlades(),step,width,column,row,leaf);
+        synchronized(SHUTTERS){
+            var found=SHUTTERS.get(key);
+            if(found!=null)return found;
+            var strips=IrisShutter.collision(key.full(),key.frame(),key.blades(),key.step(),width,2,column,row,1,1,offset,face.get2DDataValue());
+            List<AABB> boxes=new ArrayList<>(strips.size()+1);
+            for(var strip:strips)boxes.add(new AABB(strip.x0,strip.y0,strip.z0,strip.x1,strip.y1,strip.z1));
+            if(leaf!=null)boxes.add(leaf);
+            var shape=NativeVoxelShapes.union(boxes,BUDGET);
+            int cost=256+boxes.size()*80+NativeVoxelShapes.retainedCost(shape,boxes.size());
+            while(shutterBytes+cost>BUDGET&&!SHUTTERS.isEmpty()){
+                var entries=SHUTTERS.values().iterator();
+                shutterBytes-=entries.next().cost();
+                entries.remove();
+            }
+            var built=new Shutter(List.copyOf(boxes),shape,cost);
+            SHUTTERS.put(key,built);
+            shutterBytes+=cost;
+            return built;
+        }
+    }
     /** Missing-host fallback is the block prototype, not a newly configured near-edge door. */
     public static AABB orphanOutline(boolean slidingModel,Direction face,boolean open,boolean hingeLeft,boolean paired){return entry(leafKey(slidingModel,true,false,0,face,open,hingeLeft,paired,true)).bounds;}
     public static VoxelShape orphanShape(boolean slidingModel,Direction face,boolean open,boolean hingeLeft,boolean paired,boolean collision){if(collision&&slidingModel&&open)return Shapes.empty();return entry(leafKey(slidingModel,true,false,0,face,open,hingeLeft,paired,true)).shape;}
@@ -62,7 +105,19 @@ public final class NativeDoorGeometry {
     }
     /** Scalar adapter avoids creating local-coordinate vectors for every indexed owner. */
     public static com.vandorlabs.render.LegacyBoxTrace.Hit trace(NativeDoorSettings settings,boolean slidingPrototype,Direction face,boolean open,boolean hingeLeft,boolean paired,SpaceDoorControlPanel.Side side,boolean upper,boolean missingLower,double sx,double sy,double sz,double ex,double ey,double ez){
-        var hit=clip(settings==null||missingLower?orphanOutline(slidingPrototype,face,open,hingeLeft,paired):outline(settings,face,open,hingeLeft,paired),sx,sy,sz,ex,ey,ez);
+        return trace(settings,slidingPrototype,face,open,hingeLeft,paired,side,upper,missingLower,open?IrisShutter.STEPS:0,sx,sy,sz,ex,ey,ez);
+    }
+    public static LegacyBoxTrace.Hit trace(NativeDoorSettings settings,boolean slidingPrototype,Direction face,boolean open,boolean hingeLeft,boolean paired,SpaceDoorControlPanel.Side side,boolean upper,boolean missingLower,int irisStep,double sx,double sy,double sz,double ex,double ey,double ez){
+        LegacyBoxTrace.Hit hit;
+        if(settings!=null&&!missingLower&&(settings.iris()||settings.diagonalFrame())){
+            hit=settings.iris()?NativeIrisGeometry.overhang(settings.fullIris(),settings.irisBlades(),SpaceDoorData.positionOffset(true,false,false,settings.depth()),
+                    face,false,irisStep,paired?2:1,2,paired&&hingeLeft?1:0,upper?1:0,sx,sy,sz,ex,ey,ez):null;
+            var leaf=settings.iris()?null:outline(settings,face,open,hingeLeft,paired);
+            for(var box:shutter(settings,face,hingeLeft,paired,upper,settings.iris()?irisStep:0,leaf).boxes()){
+                var candidate=clip(box,sx,sy,sz,ex,ey,ez);
+                if(candidate!=null&&(hit==null||candidate.distance(sx,sy,sz)<hit.distance(sx,sy,sz)))hit=candidate;
+            }
+        }else hit=clip(settings==null||missingLower?orphanOutline(slidingPrototype,face,open,hingeLeft,paired):outline(settings,face,open,hingeLeft,paired),sx,sy,sz,ex,ey,ez);
         if(missingLower||settings==null||side==SpaceDoorControlPanel.Side.NONE)return hit;
         int priority=(side==SpaceDoorControlPanel.Side.RIGHT?face.getClockWise():face.getCounterClockWise()).get3DDataValue();
         for(int index=0;index<(settings.panelMode()==2?2:1);index++){

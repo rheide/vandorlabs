@@ -9,6 +9,7 @@ public final class DuplifierSettingSelection {
     private static final DuplifierOptionMask MASK=new DuplifierOptionMask(OPTIONS.length);
     private static final String[][] DEPENDENCIES={
         {"door_sliding","trapdoor_hinge_side","trapdoor_rotation_flipped","trapdoor_slide_into_wall","trapdoor_slide_over_surface"},
+        {"door_slide_direction","door_iris_blades"},
         {"diagonal_geometry","diagonal_full_width"},
         {"slab_tile_sides","texture_layout"},
         {"light_face_texture","light_off_face_texture"},

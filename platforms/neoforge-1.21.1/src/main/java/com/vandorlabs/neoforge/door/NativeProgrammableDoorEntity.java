@@ -1,10 +1,12 @@
 package com.vandorlabs.neoforge.door;
 
+import com.vandorlabs.animation.DoorAnimation;
 import com.vandorlabs.neoforge.ModernHousingTags;
 import com.vandorlabs.neoforge.credentials.*;
 import com.vandorlabs.neoforge.fluid.*;
 import com.vandorlabs.persistence.RedstoneData;
 import com.vandorlabs.redstone.ChannelList;
+import com.vandorlabs.render.IrisShutter;
 import net.minecraft.core.*;
 import net.minecraft.nbt.*;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -39,7 +41,9 @@ public class NativeProgrammableDoorEntity extends BlockEntity implements com.van
     final net.minecraft.world.item.ItemStack takeCreativeRecoveryDrop(){var result=creativeRecoveryDrop;creativeRecoveryDrop=net.minecraft.world.item.ItemStack.EMPTY;return result;}
     private final NativeFluidSlots fluids=new NativeFluidSlots();
     private static final NativeFluidVolume NO_FLUID_VOLUME=NativeFluidVolume.build(java.util.List.of(new net.minecraft.world.phys.AABB(0,0,0,1,1,1)),NativeFluidVolume.SINGLE_SIDE);
-    private record FluidKey(boolean sliding,boolean framed,boolean hinges,int depth,Direction face,boolean open,boolean left,boolean paired){}
+    private record FluidKey(boolean sliding,boolean framed,boolean hinges,int depth,Direction face,boolean open,boolean left,boolean paired,int irisDirection,int irisBlades,int irisStep,boolean diagonalFrame){
+        boolean shaped(){return irisBlades!=0||diagonalFrame;}
+    }
     private record FluidGeometry(FluidKey key,NativeDoorFluidGeometry.Plane plane,NativeFluidVolume volume,long revision){}
     private volatile FluidGeometry fluidGeometry=new FluidGeometry(null,null,NO_FLUID_VOLUME,0);
     private NativeFluidSlots.Snapshot effectiveBase;
@@ -50,6 +54,9 @@ public class NativeProgrammableDoorEntity extends BlockEntity implements com.van
     private BlockState lastRawState;
     private final boolean large;
     private volatile NativeDoorSettings settings;
+    private DoorAnimation irisMotion;
+    private boolean irisTargetOpen;
+    private int lastIrisFluidStep=-1;
     private CompoundTag retained=new CompoundTag();
     private ChannelList channels=ChannelList.EMPTY;
     private boolean channelSignal,securityToggled,legacyMotionPending;
@@ -74,6 +81,38 @@ public class NativeProgrammableDoorEntity extends BlockEntity implements com.van
     public final Visual doorVisual(){return visual;}
     public final boolean large(){return large;}
     public final NativeDoorSettings settings(){return settings;}
+    private void installSettings(NativeDoorSettings next){
+        if(settings.iris()!=next.iris()||settings.fullIris()!=next.fullIris()){
+            irisMotion=null;lastIrisFluidStep=-1;
+        }
+        settings=next;
+    }
+    /** Owning level thread, shared by collision, targeting and contained fluid geometry. */
+    public final int irisStep(boolean open){
+        var profile=settings;
+        if(level==null||!profile.iris())return open?IrisShutter.STEPS:0;
+        int duration=profile.openingTicks(large);
+        double time=level.getGameTime();
+        if(irisMotion==null||irisMotion.duration()!=duration){
+            irisMotion=new DoorAnimation(duration,profile.closingTicks(large));
+            irisTargetOpen=open;
+        }else if(irisTargetOpen!=open){
+            irisMotion.sample(irisTargetOpen,time);
+            irisTargetOpen=open;
+        }
+        return (int)Math.round(IrisShutter.STEPS*irisMotion.sample(open,time));
+    }
+    private void tickIris(){
+        if(!settings.iris()){
+            irisMotion=null;lastIrisFluidStep=-1;
+            return;
+        }
+        int step=irisStep(getBlockState().getValue(NativeProgrammableDoorBlock.OPEN));
+        if(step!=lastIrisFluidStep){
+            lastIrisFluidStep=step;
+            queueFluidParts();
+        }
+    }
     /** Owning-thread bounded clipboard view; legacy model migration uses the installed ordinary role. */
     public final com.vandorlabs.neoforge.copifier.NativeCopifierDoorEdit.State copiedState(){
         if(!(level instanceof net.minecraft.server.level.ServerLevel server)||!server.getServer().isSameThread()||!isChannelMemberActive()||controlRoot()!=this)throw new IllegalArgumentException("Unavailable copied Door owner");
@@ -84,7 +123,7 @@ public class NativeProgrammableDoorEntity extends BlockEntity implements com.van
         if(!(level instanceof net.minecraft.server.level.ServerLevel server)||!server.getServer().isSameThread()||!isChannelMemberActive()||controlRoot()!=this)return false;
         final com.vandorlabs.neoforge.copifier.NativeCopifierDoorEdit.Plan plan;try{plan=com.vandorlabs.neoforge.copifier.NativeCopifierDoorEdit.prepare(copiedState(),large,values);}catch(IllegalArgumentException malformed){return false;}if(!plan.applicable())return false;
         com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.batch(server,()->{
-            var next=plan.state();membershipDirty|=!channels.equals(next.channels());settings=next.settings();channels=next.channels();legacyMotionPending=false;
+            var next=plan.state();membershipDirty|=!channels.equals(next.channels());installSettings(next.settings());channels=next.channels();legacyMotionPending=false;
             if(plan.resetSecurity())securityToggled=false;
             if(values.contains("door_security",net.minecraft.nbt.Tag.TAG_COMPOUND)){credentials.configureLocal(settings.securityMode(),settings.securityAllowed());refreshReaderProjection();}
             visualDirty=true;localDirty=true;publish();
@@ -103,7 +142,7 @@ public class NativeProgrammableDoorEntity extends BlockEntity implements com.van
             settingsTag=tag.copy();
             settingsTag.remove("SpaceSlideDirection");
         }
-        settings=NativeDoorSettings.read(settingsTag);
+        installSettings(NativeDoorSettings.read(settingsTag));
         if(receivingProjection)readerProjection=NativeDoorCredentialService.readProjection(tag);
         else{credentials.read(tag,registries,settings.securityMode(),settings.securityAllowed());nextCredentialTick=0;}
         ChannelList fallback=ChannelList.of(Math.max(0,tag.getInt("RedstoneChannel")));
@@ -121,18 +160,18 @@ public class NativeProgrammableDoorEntity extends BlockEntity implements com.van
     public final CompoundTag itemSettings(){CompoundTag tag=new CompoundTag();settings.write(tag);tag.putInt("SpaceDoorChannel",channels.first());tag.putIntArray("RedstoneChannels",channels.toArray());writeItemChoices(tag);return tag;}
     protected void writeItemChoices(CompoundTag tag){}
     private boolean placementRecovery;
-    final void installPlacement(NativeDoorSettings next,ChannelList bank){settings=next;channels=bank;credentials.configureLocal(next.securityMode(),next.securityAllowed());refreshReaderProjection();legacyMotionPending=false;membershipDirty=true;publishLocalVisual();}
+    final void installPlacement(NativeDoorSettings next,ChannelList bank){installSettings(next);channels=bank;credentials.configureLocal(next.securityMode(),next.securityAllowed());refreshReaderProjection();legacyMotionPending=false;membershipDirty=true;publishLocalVisual();}
     final void retainPlacementRecovery(){placementRecovery=true;publishLocalVisual();preparePublication();setChanged();requestModelDataUpdate();}
     public final boolean placementRecovery(){return placementRecovery;}
     public static boolean validFrames(com.vandorlabs.persistence.FrameSettings f){return f!=null&&NativeDoorSettings.frame(f.front)&&NativeDoorSettings.surface(f.interior)&&NativeDoorSettings.surface(f.exterior)&&(f.artworkVersion==0||f.artworkVersion==1)&&(f.splitTop==-1||com.vandorlabs.neoforge.ModernFinishCatalog.validChoice(f.splitTop))&&(f.splitBottom==-1||com.vandorlabs.neoforge.ModernFinishCatalog.validChoice(f.splitBottom));}
-    final boolean stageFrames(com.vandorlabs.persistence.FrameSettings frames){var old=settings;var next=new NativeDoorSettings(old.door(),old.faceTexture(),old.rawLayout(),old.tileTexture(),old.depth(),old.rawPanelMode(),old.securityMode(),old.securityAllowed(),frames,old.glass());if(old.same(next))return false;settings=next;refreshVisual(false);return true;}
-    final boolean stageGlass(NativeDoorGlass glass){if(settings.glass().same(glass))return false;var old=settings;settings=new NativeDoorSettings(old.door(),old.faceTexture(),old.rawLayout(),old.tileTexture(),old.depth(),old.rawPanelMode(),old.securityMode(),old.securityAllowed(),old.frames(),glass);refreshVisual(false);return true;}
+    final boolean stageFrames(com.vandorlabs.persistence.FrameSettings frames){var old=settings;var next=new NativeDoorSettings(old.door(),old.faceTexture(),old.rawLayout(),old.tileTexture(),old.depth(),old.rawPanelMode(),old.securityMode(),old.securityAllowed(),frames,old.glass(),old.irisBlades(),old.diagonalFrameCorners());if(old.same(next))return false;settings=next;refreshVisual(false);return true;}
+    final boolean stageGlass(NativeDoorGlass glass){if(settings.glass().same(glass))return false;var old=settings;settings=new NativeDoorSettings(old.door(),old.faceTexture(),old.rawLayout(),old.tileTexture(),old.depth(),old.rawPanelMode(),old.securityMode(),old.securityAllowed(),old.frames(),glass,old.irisBlades(),old.diagonalFrameCorners());refreshVisual(false);return true;}
     final boolean accepts(NativeDoorEdit edit){return edit!=null&&edit.accepts(large);}
     final boolean stage(NativeDoorEdit edit,ChannelList next){
         NativeDoorSettings updated=edit.apply(settings);boolean changed=!settings.same(updated)||!channels.equals(next);
         if(!changed)return false;
         if(settings.securityMode()!=updated.securityMode()||settings.securityAllowed()!=updated.securityAllowed())securityToggled=false;
-        settings=updated;membershipDirty|=!channels.equals(next);channels=next;legacyMotionPending=false;
+        installSettings(updated);membershipDirty|=!channels.equals(next);channels=next;legacyMotionPending=false;
         credentials.configureLocal(updated.securityMode(),updated.securityAllowed());refreshReaderProjection();
         refreshVisual(false);return true;
     }
@@ -161,7 +200,7 @@ public class NativeProgrammableDoorEntity extends BlockEntity implements com.van
         if(notify&&level.isClientSide)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
     }
     public final void tickWaterGush(){if(level!=null&&!level.isClientSide&&getBlockState().getValue(NativeProgrammableDoorBlock.HALF)==net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER&&(waterGushDirty||level.getGameTime()>=nextWaterGushTick))NativeDoorWaterGush.update(this,false);}
-    public final void tickDoor(){if(getBlockState()!=lastRawState){visualDirty=true;localDirty=true;NativeFluidWorld.queue(this);}if(level==null)return;if(!controlRole()){visualDirty=false;localDirty=false;lastRawState=getBlockState();return;}if(level.isClientSide){if(visualDirty)refreshVisual();return;}if(!visualDirty&&!localDirty)return;if(!isChannelMemberActive()){visualDirty=false;localDirty=false;lastRawState=getBlockState();return;}if(visualDirty)refreshVisual();if(placementRecovery||!localDirty)return;localDirty=false;migrateSavedModel();controlPowerChanged();}
+    public final void tickDoor(){if(getBlockState()!=lastRawState){visualDirty=true;localDirty=true;NativeFluidWorld.queue(this);}if(level==null)return;if(!controlRole()){visualDirty=false;localDirty=false;lastRawState=getBlockState();return;}tickIris();if(level.isClientSide){if(visualDirty)refreshVisual();return;}if(!visualDirty&&!localDirty)return;if(!isChannelMemberActive()){visualDirty=false;localDirty=false;lastRawState=getBlockState();return;}if(visualDirty)refreshVisual();if(placementRecovery||!localDirty)return;localDirty=false;migrateSavedModel();controlPowerChanged();}
     public final NativeDoorCredentialService.Projection readerProjection(){return readerProjection;}
     private void refreshReaderProjection(){readerProjection=credentials.projection(level==null?0:level.getGameTime());}
     protected NativeProgrammableDoorEntity credentialMate(){if(level==null||!(getBlockState().getBlock() instanceof NativeProgrammableDoorBlock block))return null;var other=NativeDoorLifecycle.mate(level,worldPosition,block);return other==null?null:NativeDoorLifecycle.root(level,other);}
@@ -180,7 +219,7 @@ public class NativeProgrammableDoorEntity extends BlockEntity implements com.van
     public final void tickCredentialReaders(){if(!(level instanceof net.minecraft.server.level.ServerLevel server)||server.getGameTime()<nextCredentialTick||controlRoot()!=this)return;nextCredentialTick=Long.MAX_VALUE;credentials.scheduledTick();}
     @Override public void beforeChannelRegistration(){migrateSavedModel();credentials.resume();refreshReaderProjection();localDirty=true;tickDoor();membershipDirty=false;}
     protected Boolean legacySlidingModel(){return getBlockState().getBlock() instanceof NativeProgrammableDoorBlock block?block.slidingModel():null;}
-    private void migrateSavedModel(){if(!legacyMotionPending)return;Boolean model=legacySlidingModel();if(model==null)return;var old=settings;var data=old.door();boolean sliding=model;var migrated=new com.vandorlabs.persistence.SpaceDoorData(data.design,data.detail,data.framed,data.direction,sliding||data.middle,sliding,data.hinges,data.trigger,data.panel);settings=new NativeDoorSettings(migrated,old.faceTexture(),old.rawLayout(),old.tileTexture(),sliding?0:old.depth(),old.rawPanelMode(),old.securityMode(),old.securityAllowed(),old.frames(),old.glass());legacyMotionPending=false;publishLocalVisual();visualDirty=true;if(level!=null&&!level.isClientSide){preparePublication();setChanged();}}
+    private void migrateSavedModel(){if(!legacyMotionPending)return;Boolean model=legacySlidingModel();if(model==null)return;var old=settings;var data=old.door();boolean sliding=model;var migrated=new com.vandorlabs.persistence.SpaceDoorData(data.design,data.detail,data.framed,data.direction,sliding||data.middle,sliding,data.hinges,data.trigger,data.panel);settings=new NativeDoorSettings(migrated,old.faceTexture(),old.rawLayout(),old.tileTexture(),sliding?0:old.depth(),old.rawPanelMode(),old.securityMode(),old.securityAllowed(),old.frames(),old.glass(),old.irisBlades(),old.diagonalFrameCorners());legacyMotionPending=false;publishLocalVisual();visualDirty=true;if(level!=null&&!level.isClientSide){preparePublication();setChanged();}}
     @Override public void onLoad(){super.onLoad();NativeDoorTargets.add(this);waterGushDirty=true;NativeFluidWorld.queue(this);localDirty=true;visualDirty=true;if(level!=null){if(level.isClientSide)migrateSavedModel();else if(controlRole())com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.queueRegistration(this);}}
     @Override public void setRemoved(){NativeDoorTargets.remove(this);NativeFluidWorld.removed(this);com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.unregister(this);super.setRemoved();}
     @Override public void onChunkUnloaded(){NativeDoorTargets.remove(this);NativeFluidWorld.unloaded(this);com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.unregister(this);super.onChunkUnloaded();}
@@ -188,7 +227,10 @@ public class NativeProgrammableDoorEntity extends BlockEntity implements com.van
     @Override public BlockEntity fluidOwner(){return this;}
     @Override public NativeFluidSlots containedFluids(){return fluids;}
     private final NativeOpeningFluidRegions fluidSurfaceRegions=new NativeOpeningFluidRegions();
-    @Override public NativeFluidRegions fluidSurfaceRegions(){return fluidSurfaceRegions.snapshot();}
+    @Override public NativeFluidRegions fluidSurfaceRegions(){
+        var key=fluidGeometry.key();
+        return key!=null&&key.shaped()?null:fluidSurfaceRegions.snapshot();
+    }
     @Override public NativeFluidSlots.Snapshot effectiveFluidSnapshot(){return effectiveFluids;}
     @Override public NativeFluidVolume fluidVolumeSnapshot(){return fluidGeometry.volume();}
     @Override public long fluidGeometryRevision(){return fluidGeometry.revision();}
@@ -205,12 +247,17 @@ public class NativeProgrammableDoorEntity extends BlockEntity implements com.van
         var old=fluidGeometry;var root=level==null?null:NativeDoorLifecycle.root(level,worldPosition);
         if(root==null||root.large()){if(old.key()!=null)fluidGeometry=new FluidGeometry(null,null,NO_FLUID_VOLUME,old.revision()+1);publishEffectiveFluids(0);fluidSurfaceRegions.clear();return;}
         var state=NativeDoorLifecycle.resolved(level,worldPosition,getBlockState());var profile=root.settings();var door=profile.door();
-        var key=new FluidKey(door.sliding,door.framed,door.hinges,profile.depth(),state.getValue(NativeProgrammableDoorBlock.FACING),state.getValue(NativeProgrammableDoorBlock.OPEN),state.getValue(NativeProgrammableDoorBlock.HINGE)==net.minecraft.world.level.block.state.properties.DoorHingeSide.LEFT,state.getValue(NativeProgrammableDoorBlock.PAIRED));
-        int water=NativeDoorOpeningFluids.sources(level,worldPosition,key.face(),root.getBlockState().getValue(NativeProgrammableDoorBlock.OPEN),fluids.snapshot());publishEffectiveFluids(water);
-        if(key.equals(old.key())){prepareFluidSurfaces(root.getBlockState().getValue(NativeProgrammableDoorBlock.OPEN));return;}
-        var built=NativeDoorFluidGeometry.build(profile,key.face(),key.open(),key.left(),key.paired(),worldPosition.getX(),worldPosition.getY(),worldPosition.getZ());
+        boolean open=state.getValue(NativeProgrammableDoorBlock.OPEN),rootOpen=root.getBlockState().getValue(NativeProgrammableDoorBlock.OPEN);
+        boolean iris=profile.iris();
+        var key=new FluidKey(door.sliding,door.framed,door.hinges,profile.depth(),state.getValue(NativeProgrammableDoorBlock.FACING),open,
+                state.getValue(NativeProgrammableDoorBlock.HINGE)==net.minecraft.world.level.block.state.properties.DoorHingeSide.LEFT,
+                state.getValue(NativeProgrammableDoorBlock.PAIRED),iris?door.direction:0,iris?profile.irisBlades():0,iris?root.irisStep(rootOpen):0,profile.diagonalFrame());
+        int water=NativeDoorOpeningFluids.sources(level,worldPosition,key.face(),rootOpen,fluids.snapshot());publishEffectiveFluids(water);
+        if(key.equals(old.key())){if(!key.shaped())prepareFluidSurfaces(rootOpen);return;}
+        boolean upper=state.getValue(NativeProgrammableDoorBlock.HALF)==net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER;
+        var built=NativeDoorFluidGeometry.build(profile,key.face(),open,key.left(),key.paired(),upper,key.irisStep(),worldPosition.getX(),worldPosition.getY(),worldPosition.getZ());
         fluidGeometry=new FluidGeometry(key,built.plane(),built.volume(),old.revision()+1);
-        prepareFluidSurfaces(root.getBlockState().getValue(NativeProgrammableDoorBlock.OPEN));
+        if(key.shaped())fluidSurfaceRegions.clear();else prepareFluidSurfaces(rootOpen);
     }
     private void prepareFluidSurfaces(boolean open){var plane=fluidGeometry.plane();fluidSurfaceRegions.prepareDoor(this,plane.x(),plane.z(),plane.near(),plane.far(),open,effectiveFluids);}
     private void publishEffectiveFluids(int water){var stored=fluids.snapshot();if(effectiveBase!=null&&stored.revision==effectiveBase.revision&&water==effectiveWater)return;effectiveBase=stored;effectiveWater=water;effectiveFluids=stored.withOpeningWater(water,++effectiveRevision);}

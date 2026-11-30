@@ -23,8 +23,10 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 @EventBusSubscriber(modid="vandorlabs")
 public final class LargeDoorWorldClientFixture {
  public static final BlockPos POS=horizontalOnly()?new BlockPos(8,95,8):new BlockPos(0,95,0);private static int canonicalDrops;private static boolean completed;
+ static final BlockPos IRIS_GROUP=POS.offset(12,5,0);
  static final BlockPos TERRAIN=POS.offset(5,5,5);
  public static boolean enabled(){return System.getProperty("vandorlabs.transmitterPhase","").startsWith("large-door-world-client");}
+ public static boolean irisOnly(){return "large-door-world-client-iris".equals(System.getProperty("vandorlabs.transmitterPhase",""));}
  public static boolean joinedOnly(){return "large-door-world-client-joined".equals(System.getProperty("vandorlabs.transmitterPhase",""));}
  public static boolean horizontalOnly(){return "large-door-world-client-horizontal".equals(System.getProperty("vandorlabs.transmitterPhase",""));}
  private static void need(boolean yes,String why){if(!yes)throw new IllegalStateException("Canonical Large Door client server: "+why);}
@@ -99,6 +101,41 @@ public final class LargeDoorWorldClientFixture {
      if(member.stageGlass(new NativeDoorGlass(material,0,1,com.vandorlabs.render.TextureLayoutMode.TILE)))member.publish();
      need(member.settings().door().design==15&&member.settings().glass().material==material&&member.settings().glass().layout==com.vandorlabs.render.TextureLayoutMode.TILE,"joined member has the glass design and Tile glass");}
     System.out.println("[vandorlabs][large-door-world-client] joined glass tile");
+   }
+   case 23->{
+    need(irisOnly() && tile.settings().fullIris() && tile.settings().irisBlades()==6,
+         "authoritative Full Iris with six blades");
+    need(com.vandorlabs.neoforge.ModernFinishCatalog.option(tile.settings().faceTexture()).id().equals("iris_blade_hazard_shutter"),
+         "authoritative Hazard Shutter finish");
+    world.setBlock(POS.offset(1,1,9),Blocks.STONE.defaultBlockState(),Block.UPDATE_ALL);
+    pose(player,1.5,POS.getY()+2,9.5,new Vec3(1.5,POS.getY()+1.5,.5));
+    System.out.println("[vandorlabs][large-door-world-client] iris-settings PASS");
+   }
+   case 24->{
+    need(irisOnly() && NativeLargeDoorLifecycle.toggle(world,POS,player),"toggle configured Iris");
+    need(tile.getBlockState().getValue(NativeLargeDoorBlock.OPEN),"Iris opened");
+    completed=true;
+    System.out.println("[vandorlabs][large-door-world-client] iris-open PASS");
+   }
+   case 25->{
+    need(irisOnly(),"Iris fixture mode");
+    LargeDoorJoinChecks.prepareClient(world,IRIS_GROUP);
+    var leader=(NativeLargeDoorEntity)world.getBlockEntity(IRIS_GROUP);
+    for(var member:NativeLargeDoorJoins.group(leader).members){
+     var d=member.settings();var door=d.door();
+     var edit=new NativeDoorEdit(door.design,door.detail,true,com.vandorlabs.persistence.SpaceDoorData.IRIS,
+         d.depth(),true,false,door.trigger,false,0,0,0,tile.settings().faceTexture(),0,8);
+     if(member.stage(edit,member.getRedstoneChannels()))member.publish();
+    }
+    var group=NativeLargeDoorJoins.group(leader);
+    need(group.columns==2 && group.rows==2 && group.anchor.settings().irisBlades()==8,"joined 6x6 eight-blade Iris");
+    world.setBlock(IRIS_GROUP.offset(3,1,11),Blocks.STONE.defaultBlockState(),Block.UPDATE_ALL);
+    pose(player,IRIS_GROUP.getX()+3.5,IRIS_GROUP.getY()+2,11.5,Vec3.atCenterOf(IRIS_GROUP.offset(3,2,0)));
+   }
+   case 26->{
+    var leader=(NativeLargeDoorEntity)world.getBlockEntity(IRIS_GROUP);
+    need(NativeLargeDoorLifecycle.setState(world,leader,false,true),"open joined inset Iris");
+    System.out.println("[vandorlabs][large-door-world-client] joined-iris PASS");
    }
    case 22->{
       LargeDoorJoinChecks.prepareTerrain(world,TERRAIN);

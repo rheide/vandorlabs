@@ -33,14 +33,24 @@ public final class LargeDoorWorldClientChecks {
  @SuppressWarnings("unchecked") private static void renderer(Minecraft mc,boolean enable,NativeLargeDoorEntity owner){try{if(rendererField==null){rendererField=net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher.class.getDeclaredField("renderers");rendererField.setAccessible(true);}var dispatcher=mc.getBlockEntityRenderDispatcher();if(!enable){savedRenderers=rendererField.get(dispatcher);var copy=new HashMap<>((Map<Object,Object>)savedRenderers);copy.remove(owner.getType());rendererField.set(dispatcher,copy);}else{rendererField.set(dispatcher,savedRenderers);savedRenderers=null;mc.levelRenderer.setSectionDirty(0,LargeDoorWorldClientFixture.POS.getY()>>4,0);}}catch(ReflectiveOperationException error){throw new IllegalStateException("Isolated renderer negative control",error);}}
  private static boolean allAir(Minecraft mc){for(int x=0;x<3;x++)for(int y=0;y<3;y++)if(!mc.level.getBlockState(LargeDoorWorldClientFixture.POS.east(x).above(y)).isAir())return false;return true;}
  private static boolean allOpen(Minecraft mc){for(int x=0;x<3;x++)for(int y=0;y<3;y++)if(!mc.level.getBlockState(LargeDoorWorldClientFixture.POS.east(x).above(y)).getValue(NativeLargeDoorBlock.OPEN))return false;return true;}
- @SubscribeEvent public static void tick(ClientTickEvent.Post event){if(!LargeDoorWorldClientFixture.enabled())return;var mc=Minecraft.getInstance();if(mc.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen screen){screen.onClose();return;}if(stage==30&&mc.level==null){String cases=LargeDoorWorldClientFixture.joinedOnly()?"joined Large Door world geometry, actual follower editor and both click directions":LargeDoorWorldClientFixture.horizontalOnly()?"four survival side placements, real hatch clicks and joined arm travel":"upright and horizontal survival placement, reader controls, moved-leaf use, harvest and joined arm travel";System.out.println("[vandorlabs][large-door-world-client] client PASS checks="+checks+" "+cases+"; renderer masks checked separately");mc.stop();stage=31;return;}if(mc.player==null||mc.level==null||mc.gameMode==null)return;
+ @SubscribeEvent public static void tick(ClientTickEvent.Post event){if(!LargeDoorWorldClientFixture.enabled())return;var mc=Minecraft.getInstance();if(mc.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen screen){screen.onClose();return;}if(stage==30&&mc.level==null){String cases=LargeDoorWorldClientFixture.irisOnly()?"survival Iris placement, Full/Inset settings and joined blades":LargeDoorWorldClientFixture.joinedOnly()?"joined Large Door world geometry, actual follower editor and both click directions":LargeDoorWorldClientFixture.horizontalOnly()?"four survival side placements, real hatch clicks and joined arm travel":"upright and horizontal survival placement, reader controls, moved-leaf use, harvest and joined arm travel";System.out.println("[vandorlabs][large-door-world-client] client PASS checks="+checks+" "+cases+"; renderer masks checked separately");mc.stop();stage=31;return;}if(mc.player==null||mc.level==null||mc.gameMode==null)return;
   need(++ticks<3000,"timeout mode="+mc.gameMode.getPlayerMode()+" slot="+mc.player.getInventory().selected+" held="+mc.player.getMainHandItem()+" pos="+mc.player.position()+" pitch="+mc.player.getXRot()+" hit="+mc.hitResult+" screen="+mc.screen);var tile=tile(mc);var root=LargeDoorWorldClientFixture.POS;
   if(stage>=40&&stage<=46||stage==48)need(ticks<wait+240,"horizontal fixture="+horizontal+" camera="+mc.player.position()+" hit="+mc.hitResult+" held="+mc.player.getMainHandItem()+" captured="+captured+" tile="+horizontalTile(mc));
   switch(stage){
    case 0->{if(ticks<80||!actor(mc,GameType.SURVIVAL,LargeDoorWorldClientFixture.item())||mc.player.getMainHandItem().getCount()!=2||mc.player.getZ()<2.9)return;if(!(mc.hitResult instanceof BlockHitResult hit)||!hit.getBlockPos().equals(root.east().below())||hit.getDirection()!=net.minecraft.core.Direction.UP)return;var model=mc.getItemRenderer().getModel(mc.player.getMainHandItem(),mc.level,mc.player,0);need(model instanceof NativeDoorItemModel.Selected selected&&selected.modelId().contains("rotating"),"plain public Large icon binds measured source rotating policy");call(mc,"startUseItem");stage=1;wait=ticks;}
    case 1->{if(tile==null||mc.level.getBlockEntity(root.east(2).above(2))==null||mc.player.getMainHandItem().getCount()!=1||ticks<wait+20)return;need(!tile.settings().door().sliding&&mc.level.getBlockState(root).getRenderShape()==net.minecraft.world.level.block.RenderShape.MODEL,"public Large prototype and contained-fluid chunk bridge");need((Object)mc.getBlockEntityRenderDispatcher().getRenderer(tile) instanceof NativeDoorRenderer,"public Large production shared BER binding");need("Large Programmable Door".equals(LargeDoorWorldClientFixture.item().getDescription().getString()),"public Large locale");mode(0);stage=2;}
    case 2->{if(!actor(mc,GameType.SURVIVAL,VandorLabsBootstrap.CONFIGURIZER.get())||ticks<wait+20)return;var target=NativeDoorSelection.update(1);if(target==null||!target.hit().getBlockPos().equals(root.east(2).above(2)))return;call(mc,"startUseItem");stage=3;}
-   case 3->{if(!(mc.screen instanceof NativeDoorScreen screen))return;need(screen.getMenu().getType()==NativeDoorRegistrations.MENU.get()&&screen.getMenu().tile.large(),"public shared dedicated Large menu");tab(screen,3);click(screen,SpaceDoorDialog.SECURITY);need(screen.edit().securityMode()==2,"source Stay Inserted option");var p=screen.panel();need(screen.mouseClicked(p.controlsX+144,p.top+144,0)&&screen.edit().allowed()==2,"real nonconsuming company picker");tab(screen,0);click(screen,SpaceDoorDialog.MOTION,1);need(screen.edit().sliding()&&screen.edit().direction()==3,"actual right-click selects preceding Large X motion");stage=4;wait=ticks;}
+   case 3->{if(!(mc.screen instanceof NativeDoorScreen screen))return;need(screen.getMenu().getType()==NativeDoorRegistrations.MENU.get()&&screen.getMenu().tile.large(),"public shared dedicated Large menu");if(LargeDoorWorldClientFixture.irisOnly()){
+    screen.activePicker().searchField().setValue("hazard shutter");
+    int finish=screen.activePicker().rows().stream().filter(id->ModernFinishCatalog.option(id).id().equals("iris_blade_hazard_shutter")).findFirst().orElseThrow();
+    screen.choose(finish);
+    need(screen.button(SpaceDoorDialog.MOTION).getMessage().getString().contains("Iris (Inset)"),"Iris artwork selects inset motion");
+    click(screen,24);
+    click(screen,SpaceDoorDialog.MOTION);
+    need(screen.button(SpaceDoorDialog.MOTION).getMessage().getString().contains("Iris (Full)"),"Iris Full motion");
+    click(screen,1);stage=70;wait=ticks;return;
+   }
+   tab(screen,3);click(screen,SpaceDoorDialog.SECURITY);need(screen.edit().securityMode()==2,"source Stay Inserted option");var p=screen.panel();need(screen.mouseClicked(p.controlsX+144,p.top+144,0)&&screen.edit().allowed()==2,"real nonconsuming company picker");tab(screen,0);for(int i=0;i<3;i++)click(screen,SpaceDoorDialog.MOTION,1);need(screen.edit().sliding()&&screen.edit().direction()==3,"actual right-click selects preceding Large X motion");stage=4;wait=ticks;}
    case 4->{if(tile.settings().securityMode()!=2||tile.settings().securityAllowed()!=2||!tile.settings().door().sliding||tile.settings().door().direction!=3||ticks<wait+20)return;need(mc.player.getInventory().countItem(NativeCredentialItems.ACCESS_CARD.get())==1,"filter retains physical card");click((NativeDoorScreen)mc.screen,1);mode(1);stage=5;}
    case 5->{if(mc.screen!=null||!actor(mc,GameType.SURVIVAL,NativeCredentialItems.ACCESS_CARD.get())||mc.player.getMainHandItem().getCount()!=1||ticks<wait+20)return;if(NativeDoorSelection.update(1)==null)return;call(mc,"startUseItem");stage=6;wait=ticks;}
    case 6->{if(!tile.readerProjection().front().visual().occupied()||!allOpen(mc)||mc.player.getInventory().countItem(NativeCredentialItems.ACCESS_CARD.get())!=0||ticks<wait+30)return;var visual=tile.largeVisual();need(visual!=null&&visual.geometry()!=null&&visual.geometry().key().sliding()&&visual.geometry().key().direction()==3,"actual X open geometry reaches immutable Large client projection");need(tile.readerProjection().front().visual().company()==1,"occupied company visual reaches production client");mode(2);stage=7;}
@@ -50,7 +60,7 @@ public final class LargeDoorWorldClientChecks {
    case 10->{if(!captured)return;renderer(mc,false);need(mc.getBlockEntityRenderDispatcher().getRenderer(tile)==null,"Large renderer-disabled negative control");capture("canonical-large-upper-negative.png");stage=11;}
    case 11->{if(!captured)return;renderer(mc,true);need((Object)mc.getBlockEntityRenderDispatcher().getRenderer(tile) instanceof NativeDoorRenderer,"Large renderer restored");mc.options.hideGui=false;mc.options.fov().set(70);mode(4);stage=12;}
    case 12->{if(!actor(mc,GameType.SURVIVAL,VandorLabsBootstrap.CONFIGURIZER.get())||ticks<wait+25)return;if(NativeDoorSelection.update(1)==null)return;call(mc,"startUseItem");stage=13;}
-   case 13->{if(!(mc.screen instanceof NativeDoorScreen screen))return;tab(screen,3);click(screen,SpaceDoorDialog.SECURITY,1);need(screen.edit().securityMode()==0,"security previous option uses right-click");tab(screen,0);for(int i=0;i<3;i++)click(screen,SpaceDoorDialog.MOTION);need(screen.edit().sliding()&&screen.edit().direction()==1,"real motion options select Sliding Up from X");click(screen,1);stage=14;wait=ticks;}
+   case 13->{if(!(mc.screen instanceof NativeDoorScreen screen))return;tab(screen,3);click(screen,SpaceDoorDialog.SECURITY,1);need(screen.edit().securityMode()==0,"security previous option uses right-click");tab(screen,0);for(int i=0;i<5;i++)click(screen,SpaceDoorDialog.MOTION);need(screen.edit().sliding()&&screen.edit().direction()==1,"real motion options select Sliding Up from X");click(screen,1);stage=14;wait=ticks;}
    case 14->{if(mc.screen!=null||tile.settings().securityMode()!=0||tile.settings().door().direction!=1||ticks<wait+20)return;mode(7);stage=15;}
    case 15->{if(!actor(mc,GameType.SURVIVAL,Items.AIR)||ticks<wait+25)return;if(NativeDoorSelection.update(1)==null)return;call(mc,"startUseItem");stage=16;wait=ticks;}
    case 16->{if(!allOpen(mc)||tile.largeVisual().geometry().bounds().maxY<root.getY()+5||ticks<wait+30)return;mode(8);stage=17;}
@@ -62,6 +72,45 @@ public final class LargeDoorWorldClientChecks {
    case 22->{if(!allAir(mc))return;mc.options.keyAttack.setDown(false);wait=ticks;stage=23;}
    case 23->{if(ticks<wait+25)return;need(mc.player.getInventory().getItem(4).is(NativeCredentialItems.ACCESS_CARD.get())&&mc.player.getInventory().getItem(4).getCount()==1,"returned credential survives actual all9 harvest");mode(6);stage=24;}
    case 24->{if(ticks<wait+30)return;mode(10);stage=40;}
+   case 70->{
+    if(mc.screen!=null || tile==null || !tile.settings().fullIris() || tile.settings().irisBlades()!=6)return;
+    mode(23);stage=71;
+   }
+   case 71->{
+    if(Math.abs(mc.player.getZ()-9.5)>.03 || ticks<wait+25)return;
+    mc.options.hideGui=true;mc.options.fov().set(65);mc.options.bobView().set(false);
+    mc.options.cloudStatus().set(CloudStatus.OFF);
+    capture("iris-closed.png");stage=72;
+   }
+   case 72->{if(!captured)return;mode(24);stage=73;}
+   case 73->{
+    if(!allOpen(mc)||ticks<wait+80)return;
+    capture("iris-open.png");stage=74;
+   }
+   case 74->{
+    if(!captured)return;
+    renderer(mc,false,tile);
+    capture("iris-open-no-renderer.png");stage=75;
+   }
+   case 75->{
+    if(!captured)return;
+    renderer(mc,true,tile);
+    mode(25);stage=76;
+   }
+   case 76,78->{
+    var at=LargeDoorWorldClientFixture.IRIS_GROUP;
+    if(!(mc.level.getBlockEntity(at) instanceof NativeLargeDoorEntity leader) ||
+       leader.largeVisual().geometry()==null || leader.largeVisual().geometry().columns()!=2 ||
+       leader.largeVisual().geometry().rows()!=2 || leader.settings().irisBlades()!=8 ||
+       Math.abs(mc.player.getZ()-11.5)>.03 || ticks<wait+55)return;
+    boolean open=stage==78;
+    if(leader.getBlockState().getValue(NativeLargeDoorBlock.OPEN)!=open)return;
+    capture(open?"iris-joined-open.png":"iris-joined-closed.png");stage++;
+   }
+   case 77->{if(!captured)return;mode(26);stage=78;}
+   case 79->{if(!captured)return;
+    mc.level.disconnect();mc.disconnect();stage=30;
+   }
    case 50->{
     if(tile==null||tile.largeVisual().geometry()==null||tile.largeVisual().geometry().columns()!=2||ticks<80
             ||!actor(mc,GameType.SURVIVAL,VandorLabsBootstrap.CONFIGURIZER.get()))return;

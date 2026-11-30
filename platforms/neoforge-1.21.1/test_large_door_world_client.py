@@ -18,8 +18,9 @@ def main():
     focus=parser.add_mutually_exclusive_group()
     focus.add_argument('--joins-only',action='store_true',help='Run joined door rendering and the real Join editor.')
     focus.add_argument('--horizontal-only',action='store_true',help='Run the side-mounted scenarios and arm travel only.')
+    focus.add_argument('--iris-only',action='store_true',help='Check Iris finishes, blade counts, opening choices and world rendering.')
     args=parser.parse_args()
-    phase='large-door-world-client-joined' if args.joins_only else 'large-door-world-client-horizontal' if args.horizontal_only else 'large-door-world-client'
+    phase='large-door-world-client-iris' if args.iris_only else 'large-door-world-client-joined' if args.joins_only else 'large-door-world-client-horizontal' if args.horizontal_only else 'large-door-world-client'
     if args.xvfb and os.name=='nt':parser.error('--xvfb requires Linux')
     env=dict(os.environ,JAVA_HOME=str(jdk_home(21)))
     env.pop("VANDOR_DOOR_RESOURCE_CHECK",None)
@@ -43,7 +44,8 @@ def main():
             if server.poll() is not None or time.monotonic()>deadline:raise RuntimeError('Authoritative logout missing: '+str(server_log))
             time.sleep(.1)
         markers=['horizontal-south','horizontal-west','horizontal-north','horizontal-east','horizontal-arm','logout']
-        if args.joins_only:markers=['join-editor','logout']
+        if args.iris_only:markers=['placement','iris-settings','iris-open','joined-iris','logout']
+        elif args.joins_only:markers=['join-editor','logout']
         elif not args.horizontal_only:
             markers+=['placement','configuration','reader-insert','reader-eject','motion','configured-pick','harvest']
         for marker in markers:check_log(server_log,'[vandorlabs][large-door-world-client] '+marker+' PASS')
@@ -52,6 +54,17 @@ def main():
     while time.monotonic()<deadline and 'All dimensions are saved' not in (saved/'logs/latest.log').read_text(errors='replace'):time.sleep(.1)
     check_log(saved/'logs/latest.log','All dimensions are saved')
     from PIL import Image,ImageChops
+    if args.iris_only:
+        shots=client/'screenshots'
+        def pixels(a,b):
+            with Image.open(shots/a) as first, Image.open(shots/b) as second:
+                diff=ImageChops.difference(first.convert('RGB'),second.convert('RGB'))
+                return sum(max(rgb)>20 for rgb in diff.getdata())
+        for a,b in [('iris-closed.png','iris-open.png'),('iris-open.png','iris-open-no-renderer.png'),('iris-joined-closed.png','iris-joined-open.png')]:
+            delta=pixels(a,b)
+            if delta<1500:raise AssertionError(f'{a} and {b} differ by only {delta} pixels')
+        print('Native Iris editor and rendered closed/open/parked blades PASS '+str(output),flush=True)
+        return
     if args.joins_only:
         positive=Image.open(client/'screenshots/joined-large-positive.png').convert('RGB')
         negative=Image.open(client/'screenshots/joined-large-negative.png').convert('RGB')

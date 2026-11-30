@@ -21,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Loaded ordinary-door leaf and pad rays, including geometry outside the owner's voxel. */
 public final class NativeDoorTargets {
+    private static final int SEARCH_MARGIN=6; // A paired Full Iris can park outside either leaf's two-cell aperture.
     private static final NativeLoadedTileIndex<NativeProgrammableDoorEntity> INDEX=new NativeLoadedTileIndex<>(NativeProgrammableDoorEntity.class);
     private static final ThreadLocal<Finder> FINDER=ThreadLocal.withInitial(Finder::new);
     public record Target(BlockPos root,BlockHitResult hit){}
@@ -33,7 +34,7 @@ public final class NativeDoorTargets {
     public static Target trace(Level level,Vec3 start,Vec3 end){
         if(!NativeFluidWorld.open(level)||!finite(start)||!finite(end)||start.distanceToSqr(end)>64*64||!INDEX.hasMembers(level))return null;
         var finder=FINDER.get();if(finder.active)finder=new Finder();finder.active=true;finder.level=level;finder.start=start;finder.end=end;finder.distance=Double.POSITIVE_INFINITY;
-        try{INDEX.visit(level,new AABB(start,end).inflate(5),null,finder);return finder.best;}
+        try{INDEX.visit(level,new AABB(start,end).inflate(SEARCH_MARGIN),null,finder);return finder.best;}
         finally{finder.clear();}
     }
     /** Replaces ordinary-door voxel rays while retaining nearer non-door blocks and unloaded-cell barriers. */
@@ -64,9 +65,11 @@ public final class NativeDoorTargets {
         @Override public void accept(NativeProgrammableDoorEntity host){
             var root=host.getBlockPos();if(host.large()||NativeDoorLifecycle.root(level,root)!=host)return;
             var block=(NativeProgrammableDoorBlock)host.getBlockState().getBlock();var settings=host.settings();
+            int step=settings.iris()?host.irisStep(host.getBlockState().getValue(NativeProgrammableDoorBlock.OPEN)):0;
             for(int half=0;half<2;half++){
                 var pos=half==0?root:root.above();var state=block.resolved(level,pos,level.getBlockState(pos));
-                var hit=NativeDoorGeometry.trace(settings,block.slidingModel(),state.getValue(NativeProgrammableDoorBlock.FACING),state.getValue(NativeProgrammableDoorBlock.OPEN),state.getValue(NativeProgrammableDoorBlock.HINGE)==DoorHingeSide.LEFT,state.getValue(NativeProgrammableDoorBlock.PAIRED),NativeDoorLifecycle.panelSide(host,state),half!=0,false,start.x-pos.getX(),start.y-pos.getY(),start.z-pos.getZ(),end.x-pos.getX(),end.y-pos.getY(),end.z-pos.getZ());
+                boolean open=state.getValue(NativeProgrammableDoorBlock.OPEN);
+                var hit=NativeDoorGeometry.trace(settings,block.slidingModel(),state.getValue(NativeProgrammableDoorBlock.FACING),open,state.getValue(NativeProgrammableDoorBlock.HINGE)==DoorHingeSide.LEFT,state.getValue(NativeProgrammableDoorBlock.PAIRED),NativeDoorLifecycle.panelSide(host,state),half!=0,false,step,start.x-pos.getX(),start.y-pos.getY(),start.z-pos.getZ(),end.x-pos.getX(),end.y-pos.getY(),end.z-pos.getZ());
                 if(hit==null)continue;double x=hit.x+pos.getX(),y=hit.y+pos.getY(),z=hit.z+pos.getZ(),dx=x-start.x,dy=y-start.y,dz=z-start.z,d=dx*dx+dy*dy+dz*dz;
                 if(d<distance){distance=d;best=new Target(root,new BlockHitResult(new Vec3(x,y,z),Direction.from3DDataValue(hit.face),pos,false));}
             }

@@ -7,6 +7,7 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import net.minecraft.core.*;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** Exact released Large collision boxes. Raw cache is world-free; world snapshots retain source rounding. */
@@ -15,11 +16,16 @@ public final class NativeLargeDoorGeometry {
     private record Raw(List<LargeDoorGeometry.Box> boxes,int cost){}
     private static final LinkedHashMap<Integer,Raw> CACHE=new LinkedHashMap<>();private static int retained;
     private NativeLargeDoorGeometry(){}
-    public record Key(boolean sliding,boolean framed,boolean hinges,int direction,int depth,boolean panel,int panelMode,boolean security,Direction face,boolean open,boolean horizontal){}
+    public record Key(boolean sliding,boolean framed,boolean hinges,int direction,int depth,boolean panel,int panelMode,boolean security,Direction face,boolean open,boolean horizontal,int irisBlades,int irisStep,boolean diagonalFrame){
+        public boolean iris(){return irisBlades!=0;}
+        boolean shaped(){return iris()||diagonalFrame;}
+        double depthOffset(){return SpaceDoorData.positionOffset(sliding,framed,hinges,depth);}
+    }
     public static Key key(NativeDoorSettings s,Direction face,boolean open){return key(s,face,open,false);}
-    public static Key key(NativeDoorSettings s,Direction face,boolean open,boolean horizontal){if(face.getAxis()==Direction.Axis.Y||s.depth()<0||s.depth()>2)throw new IllegalArgumentException("Large Door pose");var d=s.door();return new Key(d.sliding,d.framed,d.hinges,d.sliding?d.direction:0,s.depth(),d.panel,s.panelMode(),s.securityMode()>0,face,open,horizontal);}
-    private static Raw raw(Key k){int key=k.face().get2DDataValue()|(k.sliding()?4:0)|(k.framed()?8:0)|(k.hinges()?16:0)|(k.direction()<<5)|(k.depth()<<8)|(k.panel()?1<<10:0)|(k.open()?1<<11:0);
-        synchronized(CACHE){var found=CACHE.get(key);if(found!=null)return found;double offset=SpaceDoorData.positionOffset(k.sliding(),k.framed(),k.hinges(),k.depth());var boxes=List.copyOf(LargeDoorGeometry.boxes(k.framed(),k.sliding(),k.direction(),k.open(),offset,k.face().get2DDataValue(),k.panel(),k.depth()==2));int cost=512+boxes.size()*80;if(cost+128>BUDGET)throw new IllegalStateException("Large Door raw geometry exceeds byte budget");while(retained+cost+128>BUDGET){var it=CACHE.entrySet().iterator();var victim=it.next();retained-=victim.getValue().cost();it.remove();}var built=new Raw(boxes,cost);CACHE.put(key,built);retained+=cost;return built;}
+    public static Key key(NativeDoorSettings s,Direction face,boolean open,boolean horizontal){return key(s,face,open,horizontal,open?IrisShutter.STEPS:0);}
+    public static Key key(NativeDoorSettings s,Direction face,boolean open,boolean horizontal,int irisStep){if(face.getAxis()==Direction.Axis.Y||s.depth()<0||s.depth()>2)throw new IllegalArgumentException("Large Door pose");var d=s.door();return new Key(d.sliding,d.framed,d.hinges,d.sliding?d.direction:0,s.depth(),d.panel,s.panelMode(),s.securityMode()>0,face,open,horizontal,s.iris()?s.irisBlades():0,s.iris()?irisStep:0,s.diagonalFrame());}
+    private static Raw raw(Key k){boolean open=k.iris()||k.open();int key=k.face().get2DDataValue()|(k.sliding()?4:0)|(k.framed()?8:0)|(k.hinges()?16:0)|(k.direction()<<5)|(k.depth()<<8)|(k.panel()?1<<10:0)|(open?1<<11:0);
+        synchronized(CACHE){var found=CACHE.get(key);if(found!=null)return found;var boxes=List.copyOf(LargeDoorGeometry.boxes(k.framed(),k.sliding(),k.direction(),open,k.depthOffset(),k.face().get2DDataValue(),k.panel(),k.depth()==2));int cost=512+boxes.size()*80;if(cost+128>BUDGET)throw new IllegalStateException("Large Door raw geometry exceeds byte budget");while(retained+cost+128>BUDGET){var it=CACHE.entrySet().iterator();var victim=it.next();retained-=victim.getValue().cost();it.remove();}var built=new Raw(boxes,cost);CACHE.put(key,built);retained+=cost;return built;}
     }
     public static final class Snapshot {
         private final Key key;private final BlockPos root;private final List<AABB> boxes;private final AABB bounds;private final AtomicReferenceArray<Part> parts;private final int columns,rows;private int cost;private volatile List<VoxelShape> worldShapes;
@@ -37,9 +43,18 @@ public final class NativeLargeDoorGeometry {
         return build(settings,face,open,root,horizontal,1,1);
     }
     public static Snapshot build(NativeDoorSettings settings,Direction face,boolean open,BlockPos root,boolean horizontal,int columns,int rows){
+        return build(key(settings,face,open,horizontal),root,columns,rows);
+    }
+    public static Snapshot build(Key k,BlockPos root,int columns,int rows){
         if(columns<1||columns>2||rows<1||rows>2)throw new IllegalArgumentException("Large Door group size");
-        var k=key(settings,face,open,horizontal);var source=raw(k).boxes();List<AABB> boxes=new ArrayList<>(source.size()+1);for(var b:source)boxes.add(new AABB(b.x0,b.y0,b.z0,b.x1,b.y1,b.z1).move(root));
+        var face=k.face();boolean horizontal=k.horizontal();
+        var source=raw(k).boxes();List<AABB> boxes=new ArrayList<>(source.size()+1);for(var b:source)boxes.add(new AABB(b.x0,b.y0,b.z0,b.x1,b.y1,b.z1).move(root));
         if(k.panel()&&!boxes.isEmpty()){var pad=boxes.removeLast().move(-root.getX(),-root.getY(),-root.getZ());if(k.security()){pad=pad.inflate(0,1.05/16,0);pad=face.getAxis()==Direction.Axis.X?pad.inflate(.75/16,0,0):pad.inflate(0,0,.75/16);}boxes.add(pad.move(root));if(k.panelMode()==2)boxes.add(SpaceDoorControlPanel.mirror(AABB::new,pad.minX,pad.minY,pad.minZ,pad.maxX,pad.maxY,pad.maxZ,face.get3DDataValue()).move(root));}
+        if(k.shaped()){
+            double offset=k.depthOffset()+(k.diagonalFrame()&&!k.sliding()?5.24/16:0);
+            var strips=IrisShutter.collision(k.direction()==SpaceDoorData.IRIS_FULL,k.diagonalFrame(),k.irisBlades(),k.irisStep(),3,3,0,0,columns,rows,offset,face.get2DDataValue());
+            for(var b:strips)boxes.add(new AABB(b.x0,b.y0,b.z0,b.x1,b.y1,b.z1).move(root));
+        }
         if(horizontal)boxes.replaceAll(box->LargeDoorMount.horizontal(AABB::new,face.get2DDataValue(),
                 box.minX-root.getX(),box.minY-root.getY(),box.minZ-root.getZ(),
                 box.maxX-root.getX(),box.maxY-root.getY(),box.maxZ-root.getZ()).move(root));
@@ -57,12 +72,20 @@ public final class NativeLargeDoorGeometry {
         var partition=new AABB(min[0],min[1],min[2],max[0],max[1],max[2]);
         var unit=new AABB(pos);
         List<AABB> collisions=new ArrayList<>(),local=new ArrayList<>();AABB outline=null;
-        for(var b:s.boxes){if(b.intersects(partition)){var clipped=b.intersect(partition);collisions.add(clipped);local.add(clipped.move(-pos.getX(),-pos.getY(),-pos.getZ()));}if(b.intersects(unit)){var clipped=b.intersect(unit);outline=outline==null?clipped:outline.minmax(clipped);}}
+        List<AABB> shapedSelection=s.key.shaped()?new ArrayList<>():null;
+        for(var b:s.boxes){
+            if(b.intersects(partition)){var clipped=b.intersect(partition);collisions.add(clipped);local.add(clipped.move(-pos.getX(),-pos.getY(),-pos.getZ()));}
+            if(b.intersects(unit)){
+                var clipped=b.intersect(unit);
+                outline=outline==null?clipped:outline.minmax(clipped);
+                if(shapedSelection!=null)shapedSelection.add(clipped.move(-pos.getX(),-pos.getY(),-pos.getZ()));
+            }
+        }
         boolean clearAperture=outline==null&&s.key.horizontal()&&s.key.open();
         outline=outline==null?new AABB(0,0,0,1,1,1):outline.move(-pos.getX(),-pos.getY(),-pos.getZ());
         var collision=NativeVoxelShapes.union(local,SNAPSHOT_BUDGET);
-        var selection=clearAperture?net.minecraft.world.phys.shapes.Shapes.empty():NativeVoxelShapes.union(List.of(outline),SNAPSHOT_BUDGET);
-        int cost=128+collisions.size()*80+NativeVoxelShapes.retainedCost(collision,local.size())+NativeVoxelShapes.retainedCost(selection,clearAperture?0:1);
+        var selection=shapedSelection!=null?NativeVoxelShapes.union(shapedSelection,SNAPSHOT_BUDGET):clearAperture?Shapes.empty():NativeVoxelShapes.union(List.of(outline),SNAPSHOT_BUDGET);
+        int cost=128+collisions.size()*80+NativeVoxelShapes.retainedCost(collision,local.size())+NativeVoxelShapes.retainedCost(selection,shapedSelection!=null?shapedSelection.size():clearAperture?0:1);
         return new Part(pos,collisions,outline,collision,selection,cost);
     }
     private static void clipAxis(double[] min,double[] max,BlockPos cell,Direction axis,int part,int count){
@@ -75,7 +98,18 @@ public final class NativeLargeDoorGeometry {
         max[index]=coordinate+(positive?high:1-low);
     }
     /** Source Large rays compare every full box in original order; no ordinary-pad priority rule applies. */
-    public static LegacyBoxTrace.Hit trace(Snapshot s,double sx,double sy,double sz,double ex,double ey,double ez){LegacyBoxTrace.Hit best=null;for(var b:s.boxes){var hit=LegacyBoxTrace.clip(b.minX,b.minY,b.minZ,b.maxX,b.maxY,b.maxZ,sx,sy,sz,ex,ey,ez);if(hit!=null&&(best==null||hit.distance(sx,sy,sz)<best.distance(sx,sy,sz)))best=hit;}return best;}
+    public static LegacyBoxTrace.Hit trace(Snapshot s,double sx,double sy,double sz,double ex,double ey,double ez){
+        LegacyBoxTrace.Hit best=null;
+        var key=s.key;
+        if(key.iris()){
+            var root=s.root;
+            var tip=NativeIrisGeometry.overhang(key.direction()==SpaceDoorData.IRIS_FULL,key.irisBlades(),key.depthOffset(),key.face(),key.horizontal(),key.irisStep(),
+                    s.columns*3,s.rows*3,-1,-1,sx-root.getX(),sy-root.getY(),sz-root.getZ(),ex-root.getX(),ey-root.getY(),ez-root.getZ());
+            if(tip!=null)best=new LegacyBoxTrace.Hit(tip.x+root.getX(),tip.y+root.getY(),tip.z+root.getZ(),tip.face);
+        }
+        for(var b:s.boxes){var hit=LegacyBoxTrace.clip(b.minX,b.minY,b.minZ,b.maxX,b.maxY,b.maxZ,sx,sy,sz,ex,ey,ez);if(hit!=null&&(best==null||hit.distance(sx,sy,sz)<best.distance(sx,sy,sz)))best=hit;}
+        return best;
+    }
     /** Same physical owner selection as released MovedDoorInteractions, including negative-width edge ownership. */
     public static BlockPos owner(Snapshot s,double x,double y,double z){
         Direction face=s.key.face(),width=face.getCounterClockWise();

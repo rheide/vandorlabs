@@ -51,10 +51,20 @@ public abstract class NativeProgrammableDoorBlock extends BaseEntityBlock implem
     @Override protected VoxelShape getOcclusionShape(BlockState state,BlockGetter level,BlockPos pos){return Shapes.empty();}
     @Override public BlockEntity newBlockEntity(BlockPos pos,BlockState state){return new NativeProgrammableDoorEntity(entities.get(),pos,state,false,slidingModel);}
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level,BlockState state,BlockEntityType<T> type){return createTickerHelper(type,entities.get(),(world,pos,current,host)->{host.tickDoor();host.tickCredentialReaders();host.tickWaterGush();});}
-    private NativeDoorSettings settings(BlockGetter world,BlockPos pos,BlockState state){return (!(world instanceof ServerLevel server)||com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.open(server))&&world.getBlockEntity(NativeDoorLifecycle.lower(state,pos)) instanceof NativeProgrammableDoorEntity host?host.settings():null;}
     public final BlockState resolved(LevelReader level,BlockPos pos,BlockState state){BlockState actual=NativeDoorLifecycle.resolved(level,pos,state);return actual.setValue(PAIRED,level instanceof Level world&&NativeDoorLifecycle.mate(world,NativeDoorLifecycle.lower(state,pos),this)!=null);}
-    @Override protected VoxelShape getShape(BlockState state,BlockGetter level,BlockPos pos,CollisionContext context){var data=settings(level,pos,state);var resolved=level instanceof LevelReader reader?resolved(reader,pos,state):state;return data==null?orphanShape(resolved,false):doorShape(data,resolved,false);}
-    @Override protected VoxelShape getCollisionShape(BlockState state,BlockGetter level,BlockPos pos,CollisionContext context){var data=settings(level,pos,state);var resolved=level instanceof LevelReader reader?resolved(reader,pos,state):state;return data==null?orphanShape(resolved,true):doorShape(data,resolved,true);}
+    private VoxelShape physicalShape(BlockState state,BlockGetter level,BlockPos pos,boolean collision){
+        var resolved=level instanceof LevelReader reader?resolved(reader,pos,state):state;
+        if(level instanceof ServerLevel server&&!com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.open(server)
+                ||!(level.getBlockEntity(NativeDoorLifecycle.lower(state,pos)) instanceof NativeProgrammableDoorEntity host))return orphanShape(resolved,collision);
+        var settings=host.settings();
+        if(!settings.iris()&&!settings.diagonalFrame())return doorShape(settings,resolved,collision);
+        boolean open=resolved.getValue(OPEN);
+        return NativeDoorGeometry.shape(settings,resolved.getValue(FACING),open,resolved.getValue(HINGE)==DoorHingeSide.LEFT,
+                resolved.getValue(PAIRED),resolved.getValue(HALF)==DoubleBlockHalf.UPPER,
+                settings.iris()?host.irisStep(host.getBlockState().getValue(OPEN)):0,collision);
+    }
+    @Override protected VoxelShape getShape(BlockState state,BlockGetter level,BlockPos pos,CollisionContext context){return physicalShape(state,level,pos,false);}
+    @Override protected VoxelShape getCollisionShape(BlockState state,BlockGetter level,BlockPos pos,CollisionContext context){return physicalShape(state,level,pos,true);}
     @Override public BlockState getStateForPlacement(BlockPlaceContext context){var pos=context.getClickedPos();var facing=context.getHorizontalDirection().getOpposite();var hit=com.vandorlabs.neoforge.placement.NativePlacementHit.hit(context);return defaultBlockState().setValue(FACING,facing).setValue(HINGE,NativeDoorLifecycle.placementHinge(context.getLevel(),pos,this,facing,(float)hit.x,(float)hit.z));}
     @Override protected boolean canSurvive(BlockState state,LevelReader level,BlockPos pos){return state.getValue(HALF)==DoubleBlockHalf.UPPER?NativeDoorLifecycle.complete(level,pos.below(),this):NativeDoorLifecycle.supported(level,pos);}
     @Override public boolean configurationLinksLoaded(NativeProgrammableDoorEntity root){

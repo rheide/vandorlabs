@@ -117,13 +117,15 @@ public class NativeLargeDoorEntity extends NativeProgrammableDoorEntity {
     private void queueAssembly(BlockPos anchor,Direction face){if(level==null)return;for(int x=0;x<3;x++)for(int y=0;y<3;y++){BlockPos pos=NativeLargeDoorLifecycle.cell(anchor,face,horizontal,x,y);if(!pos.equals(worldPosition)&&NativeFluidWorld.loaded(level,pos)&&level.getBlockEntity(pos) instanceof NativeLargeDoorEntity part&&part.anchorPos().equals(anchor))NativeFluidWorld.queue(part);}}
     private NativeLargeDoorGeometry.Snapshot rootGeometry(int columns,int rows){
         var state=getBlockState();var settings=settings();
+        boolean open=state.getValue(NativeLargeDoorBlock.OPEN);
+        int step=settings.iris()?irisStep(open):0;
         if(rootGeometry!=null&&rootGeometrySettings==settings&&rootGeometryState==state&&rootGeometry.key().horizontal()==horizontal
-                &&rootGeometry.columns()==columns&&rootGeometry.rows()==rows)return rootGeometry;
-        var key=NativeLargeDoorGeometry.key(settings,state.getValue(NativeLargeDoorBlock.FACING),state.getValue(NativeLargeDoorBlock.OPEN),horizontal);
+                &&rootGeometry.columns()==columns&&rootGeometry.rows()==rows&&rootGeometry.key().irisStep()==step)return rootGeometry;
+        var key=NativeLargeDoorGeometry.key(settings,state.getValue(NativeLargeDoorBlock.FACING),open,horizontal,step);
         var before=rootGeometry;
         if(before==null||!before.key().equals(key)||before.columns()!=columns||before.rows()!=rows){
-            rootGeometry=NativeLargeDoorGeometry.build(settings,key.face(),key.open(),worldPosition,key.horizontal(),columns,rows);
-            queueAssembly(worldPosition,key.face());
+            rootGeometry=NativeLargeDoorGeometry.build(key,worldPosition,columns,rows);
+            if(!key.iris())queueAssembly(worldPosition,key.face());
         }
         rootGeometrySettings=settings;rootGeometryState=state;
         return rootGeometry;
@@ -132,8 +134,17 @@ public class NativeLargeDoorEntity extends NativeProgrammableDoorEntity {
         var layout=joined;
         return layout.leader()==this?rootGeometry(layout.columns(),layout.rows()):null;
     }
+    final NativeLargeDoorGeometry.Part irisCollisionPart(){
+        var root=level==null?null:NativeLargeDoorLifecycle.root(level,worldPosition);
+        if(root==null)return null;
+        var group=root.joined;
+        var leader=group.leader();
+        if(!leader.settings().iris())return null;
+        var geometry=leader.rootGeometry(group.columns(),group.rows());
+        return geometry.part(column+group.column()*3,row+group.row()*3);
+    }
     private final NativeOpeningFluidRegions largeFluidRegions=new NativeOpeningFluidRegions();
-    @Override public NativeFluidRegions fluidSurfaceRegions(){return largeFluidRegions.snapshot();}
+    @Override public NativeFluidRegions fluidSurfaceRegions(){var geometry=fluidPose.geometry();return geometry!=null&&geometry.key().shaped()?null:largeFluidRegions.snapshot();}
     @Override public void refreshFluidGeometry(){
         var before=fluidPose;var root=level==null?null:NativeLargeDoorLifecycle.root(level,worldPosition);
         if(root==null||column<0||column>2||row<0||row>2){if(before.geometry()!=null){queueAssembly(anchorPos(),getBlockState().getValue(NativeLargeDoorBlock.FACING));fluidPose=new FluidPose(null,column,row,null,EMPTY_VOLUME,before.revision()+1);}publishEffective(0);largeFluidRegions.clear();binding=null;publishProjection(settings(),getBlockState(),anchorPos(),null);return;}
@@ -147,7 +158,8 @@ public class NativeLargeDoorEntity extends NativeProgrammableDoorEntity {
         }
         publishEffective(NativeDoorOpeningFluids.sources(level,worldPosition,fluidFacing(),geometry.key().open(),containedFluids().snapshot()));
         var plane=fluidPose.plane();
-        if(horizontal)largeFluidRegions.prepare(plane.x(),plane.y(),plane.z(),plane.near(),plane.far(),geometry.key().open(),effectiveFluidSnapshot(),.999,.999);
+        if(geometry.key().shaped())largeFluidRegions.clear();
+        else if(horizontal)largeFluidRegions.prepare(plane.x(),plane.y(),plane.z(),plane.near(),plane.far(),geometry.key().open(),effectiveFluidSnapshot(),.999,.999);
         else largeFluidRegions.prepareDoor(this,plane.x(),plane.z(),plane.near(),plane.far(),geometry.key().open(),effectiveFluidSnapshot());
         leader.publishRoot(geometry);
         binding=leader.rootPublication;
@@ -175,7 +187,15 @@ public class NativeLargeDoorEntity extends NativeProgrammableDoorEntity {
     @Override protected void controlPowerChanged(){NativeLargeDoorLifecycle.updatePower(this);controls=controlSignature();}
     @Override protected NativeProgrammableDoorEntity credentialMate(){return null;}
     @Override protected boolean readerUsable(net.minecraft.server.level.ServerPlayer player){return level!=null&&NativeLargeDoorLifecycle.authorized(level,this,player);}
-    @Override protected void queueFluidParts(){NativeFluidWorld.queue(this);}
+    @Override protected void queueFluidParts(){
+        NativeFluidWorld.queue(this);
+        if(level==null||!settings().iris()||!isAnchor())return;
+        var group=joined;
+        if(group.leader()!=this)return;
+        Direction face=getBlockState().getValue(NativeLargeDoorBlock.FACING);
+        for(int column=0;column<group.columns()*3;column++)for(int row=0;row<group.rows()*3;row++)
+            NativeFluidWorld.queueAt(level,NativeLargeDoorLifecycle.cell(worldPosition,face,horizontal,column,row));
+    }
     @Override protected void preparePublication(){NativeLargeDoorJoins.invalidate(this);var before=rootGeometry;boolean update=!java.util.Objects.equals(controls,controlSignature());if(update)controlPowerChanged();refreshFluidGeometry();if(!update&&before!=rootGeometry&&level!=null){Direction face=getBlockState().getValue(NativeLargeDoorBlock.FACING);for(int x=0;x<3;x++)for(int y=0;y<3;y++){BlockPos pos=NativeLargeDoorLifecycle.cell(worldPosition,face,horizontal,x,y);if(NativeFluidWorld.loaded(level,pos)&&level.getBlockEntity(pos) instanceof NativeLargeDoorEntity part&&part.anchorPos().equals(worldPosition))part.refreshFluidGeometry();}}}
     private ControlSignature controlSignature(){var d=settings().door();return new ControlSignature(getRedstoneChannels(),d.trigger,settings().securityMode(),settings().panelMode(),settings().securityMode()>0&&securityOpen(),channelSignal());}
     @Override protected void publicationCompleted(){if(!java.util.Objects.equals(controls,controlSignature()))localInputChanged();}

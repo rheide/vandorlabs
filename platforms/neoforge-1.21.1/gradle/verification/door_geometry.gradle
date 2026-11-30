@@ -15,6 +15,14 @@ tasks.register('testNativeDoorRays', JavaExec) {
     maxHeapSize = '1g'
 }
 
+tasks.register('testNativeIrisGeometry', JavaExec) {
+    group = 'verification'
+    dependsOn tasks.named('compileSmokeJava')
+    classpath = sourceSets.smoke.runtimeClasspath
+    mainClass = 'com.vandorlabs.neoforge.door.NativeIrisGeometryChecks'
+    maxHeapSize = '1G'
+}
+
 tasks.register('testNativeDoorMesh', JavaExec) {
     group = 'verification'
     dependsOn tasks.named('smokeClasses')

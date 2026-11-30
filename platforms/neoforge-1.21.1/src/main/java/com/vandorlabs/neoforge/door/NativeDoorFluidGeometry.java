@@ -2,6 +2,7 @@ package com.vandorlabs.neoforge.door;
 
 import com.vandorlabs.neoforge.fluid.NativeFluidVolume;
 import com.vandorlabs.persistence.SpaceDoorData;
+import com.vandorlabs.render.IrisShutter;
 import java.util.*;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
@@ -23,8 +24,11 @@ public final class NativeDoorFluidGeometry {
     }
     /** World addition/subtraction retains the current Forge cut rounding at large and negative coordinates. */
     public static Snapshot build(NativeDoorSettings settings,Direction face,boolean halfOpen,boolean hingeLeft,boolean paired,int worldX,int worldY,int worldZ){
+        return build(settings,face,halfOpen,hingeLeft,paired,false,halfOpen?IrisShutter.STEPS:0,worldX,worldY,worldZ);
+    }
+    public static Snapshot build(NativeDoorSettings settings,Direction face,boolean halfOpen,boolean hingeLeft,boolean paired,boolean upper,int irisStep,int worldX,int worldY,int worldZ){
         Plane plane=plane(settings,face);List<AABB> solids=new ArrayList<>();
-        for(AABB local:NativeDoorGeometry.shape(settings,face,halfOpen,hingeLeft,paired,true).toAabbs()){
+        for(AABB local:NativeDoorGeometry.shape(settings,face,halfOpen,hingeLeft,paired,upper,irisStep,true).toAabbs()){
             AABB world=local.move(worldX,worldY,worldZ);
             double x0=Math.max(0,world.minX-worldX),y0=Math.max(0,world.minY-worldY),z0=Math.max(0,world.minZ-worldZ),x1=Math.min(1,world.maxX-worldX),y1=Math.min(1,world.maxY-worldY),z1=Math.min(1,world.maxZ-worldZ);
             if(x1>x0&&y1>y0&&z1>z0)solids.add(new AABB(x0,y0,z0,x1,y1,z1));
