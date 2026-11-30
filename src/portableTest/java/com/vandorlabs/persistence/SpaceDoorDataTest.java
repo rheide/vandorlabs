@@ -79,9 +79,9 @@ public final class SpaceDoorDataTest {
     }
     private static void iris(){
         check(com.vandorlabs.render.DoorPanelSplit.forDirection(SpaceDoorData.IRIS)==com.vandorlabs.render.DoorPanelSplit.IRIS,"mechanical shutter selected");
-        for(int count=4;count<=8;count++)for(boolean full:new boolean[]{false,true}){
-            int[] closed=com.vandorlabs.render.IrisShutter.rows(full,count,0);
-            int[] opened=com.vandorlabs.render.IrisShutter.rows(full,count,16);
+        for(int count=4;count<=8;count++)for(boolean full:new boolean[]{false,true})for(int width:new int[]{1,2,5}){
+            int[] closed=com.vandorlabs.render.IrisShutter.rows(full,count,0,width,2);
+            int[] opened=com.vandorlabs.render.IrisShutter.rows(full,count,16,width,2);
             for(int y=0;y<32;y++)for(int x=0;x<32;x++){
                 check((closed[y]&(1<<x))!=0,"closed aperture "+count+"/"+full);
                 boolean framePixel=!full&&com.vandorlabs.render.IrisShutter.framePixel(x,y);

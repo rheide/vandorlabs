@@ -6,6 +6,8 @@ Plan a build with the [flight calculator](https://htmlpreview.github.io/?https:/
 
 ## After 3.1.0
 
+Full Iris doors use larger copies of the Inset blades to cover the corners, including on rectangular openings.
+
 Tap the Flight steering keys for small corrections on either loader. Release the roll key to hold your bank. On Forge, an onboard redstone switch can also operate a Segmented Door in Flight through its channel or an adjacent powered block.
 
 On NeoForge, keep your seat through assembly or parking and stand up to walk in Flight with **Sprint + Sneak**. A carried Coupler can respond to an onboard signal and release an independently controlled section while Taxiing. [Passengers](../vehicles-1.21.md#carry-passengers) · [Couplers](../couplers.md#neoforge-1211)

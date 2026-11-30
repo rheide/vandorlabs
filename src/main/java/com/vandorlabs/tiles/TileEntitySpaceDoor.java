@@ -170,7 +170,7 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
     public java.util.List<com.vandorlabs.render.LargeDoorGeometry.Box> irisCollision(EnumFacing face,int width,int height,int column,int row,int columns,int rows,int step){
         java.util.List<com.vandorlabs.render.LargeDoorGeometry.Box> boxes=new java.util.ArrayList<>();
         int w=width*columns,h=height*rows,d=Math.min(w,h);
-        int[] occupied=com.vandorlabs.render.IrisShutter.rows(fullIris(),irisBlades,step);
+        int[] occupied=com.vandorlabs.render.IrisShutter.rows(fullIris(),irisBlades,step,w,h);
         for(int y=0;y<32;y++)for(int x=0;x<32;){
             int start=x++;
             if((occupied[y]&(1<<start))==0)continue;

@@ -1,6 +1,6 @@
 package com.vandorlabs.render;
 
-/** Dimensions of the five-leaf shutter in pixels of a two-block opening. */
+/** Dimensions of the four- to eight-leaf shutter in pixels of a two-block opening. */
 public final class IrisShutter {
     public static final int SIZE = 32, BLADES = 5;
     /** Sweep the closed plate between its two curved edges. */
@@ -22,43 +22,57 @@ public final class IrisShutter {
     public static final int STEPS=16;
     public static double sweep(boolean full){return full?Math.PI:Math.PI/2;}
     public static double pinAngle(int blades){return Math.PI/blades+Math.toRadians(6);}
-    public static double radius(double angle,boolean full){
-        double square=16/Math.max(Math.abs(Math.cos(angle)),Math.abs(Math.sin(angle)));
-        return full?square:16;
+    /** Physical diameter in opening units. A small allowance covers the chords of the mesh. */
+    public static double diameter(boolean full,double width,double height){
+        return full?Math.hypot(width,height)*1.005:Math.min(width,height);
     }
-    public static double pinRadius(double yaw,int blades,boolean full){
-        // In Full mode a half-turn around a point on the square edge carries the whole plate
-        // to the outside of that edge, with its heel still at the original bearing.
-        return full?radius(yaw+pinAngle(blades),true):16;
+    public static double leafX(int col,int row,int blades){
+        return 2*row*Math.cos(angle(col/16D,row/8D,blades));
     }
-    private static final int[][][][] MASKS=new int[2][5][][];
-    private static int[][] mask(boolean full,int blades){
-        int[][][] variants=MASKS[full?1:0];
-        synchronized(variants){
-            if(variants[blades-4]!=null)return variants[blades-4];
+    public static double leafY(int col,int row,int blades){
+        return 2*row*Math.sin(angle(col/16D,row/8D,blades));
+    }
+
+    private static final java.util.Map<Long,int[][]> MASKS=new java.util.LinkedHashMap<Long,int[][]>(32,.75f,true){
+        private static final long serialVersionUID=1L;
+        @Override protected boolean removeEldestEntry(java.util.Map.Entry<Long,int[][]> oldest){return size()>64;}
+    };
+    public static synchronized int[] rows(boolean full,int blades,int step,int width,int height){
+        int gcd=gcd(width,height);
+        width=full?width/gcd:1;
+        height=full?height/gcd:1;
+        long key=((long)width<<36)|((long)height<<4)|(blades-4)<<1|(full?1:0);
+        int[][] existing=MASKS.get(key);
+        if(existing==null){
+            double scale=diameter(full,width,height);
             int[][] rows=new int[STEPS+1][SIZE];
-            for(int step=0;step<=STEPS;step++){
-                double progress=step/(double)STEPS,turn=sweep(full)*progress,c=Math.cos(turn),s=Math.sin(turn);
+            for(int phase=0;phase<=STEPS;phase++){
+                double progress=phase/(double)STEPS,turn=sweep(full)*progress,c=Math.cos(turn),s=Math.sin(turn);
                 for(int blade=0;blade<blades;blade++){
                     double yaw=2*Math.PI*blade/blades,ca=Math.cos(yaw),sa=Math.sin(yaw);
-                    double pin=pinAngle(blades),rPin=pinRadius(yaw,blades,full);
+                    double pin=pinAngle(blades),rPin=16;
                     double pinX=rPin*Math.cos(pin),pinY=rPin*Math.sin(pin);
                     for(int y=0;y<SIZE;y++)for(int x=0;x<SIZE;x++){
-                        double dx=x-15.5,dy=y-15.5;
+                        double dx=(x-15.5)*width/scale,dy=(y-15.5)*height/scale;
                         double px=ca*dx+sa*dy-pinX,py=-sa*dx+ca*dy-pinY;
                         double bx=pinX+c*px+s*py,by=pinY-s*px+c*py;
                         double bearing=Math.atan2(by,bx);
-                        double r=Math.hypot(bx,by)/radius(bearing+yaw,full);
+                        double r=Math.hypot(bx,by)/16;
                         double middle=angle(.5,r,blades);
                         if((!full&&framePixel(x,y))||(r<=1&&Math.cos(bearing-middle)>=Math.cos(angle(1,r,blades)-middle)-1e-8))
-                            rows[step][y]|=1<<x;
+                            rows[phase][y]|=1<<x;
                     }
                 }
             }
-            return variants[blades-4]=rows;
+            MASKS.put(key,rows);
+            existing=rows;
         }
+        return existing[step];
     }
-    public static int[] rows(boolean full,int blades,int step){return mask(full,blades)[step];}
+    private static int gcd(int a,int b){
+        while(b!=0){int remainder=a%b;a=b;b=remainder;}
+        return a;
+    }
 
     /** Keep the bore round. Only the outside edge of the stationary casing extends on long mounts. */
     public static double coordinate(int edge,double span,double diameter){

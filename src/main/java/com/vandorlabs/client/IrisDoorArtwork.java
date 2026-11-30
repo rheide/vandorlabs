@@ -29,8 +29,8 @@ final class IrisDoorArtwork {
             for(int i=1;i<STYLES.length;i++)if(id.endsWith(STYLES[i]))style=i;
         }
         GlStateManager.translate(paired?(right?0:1):.5,1,0);
-        double width=(paired?2:1)*halfWidth,height=2*halfHeight,diameter=Math.min(width,height);
-        GlStateManager.scale((full?width:diameter)/(32*halfWidth),(full?height:diameter)/(32*halfHeight),1);
+        double width=(paired?2:1)*halfWidth,height=2*halfHeight,diameter=IrisShutter.diameter(full,width,height);
+        GlStateManager.scale(diameter/(32*halfWidth),diameter/(32*halfHeight),1);
         WRITER.xExtent=16*width/diameter;WRITER.yExtent=16*height/diameter;
         GlStateManager.disableLighting();
         GlStateManager.disableCull();
@@ -61,11 +61,11 @@ final class IrisDoorArtwork {
         double pin=IrisShutter.pinAngle(count);
         for(int leaf=0;leaf<count;leaf++){
             double a=leaf*2*Math.PI/count,ca=Math.cos(a),sa=Math.sin(a);
-            double r=IrisShutter.pinRadius(a,count,full),px=r*Math.cos(pin),py=r*Math.sin(pin);
+            double px=16*Math.cos(pin),py=16*Math.sin(pin);
             double dx=px*(1-c)+py*s,dy=py*(1-c)-px*s;
-            int key=count*128+(full?64:0)+(doorArt?32:0)+(style==1?16:0)+leaf;
+            int key=count*64+(doorArt?32+leaf:0)+(style==1?16:0);
             Face[] mesh=BLADES.get(key);
-            if(mesh==null){mesh=blade(style==1,count,full,a,doorArt);BLADES.put(key,mesh);}
+            if(mesh==null){mesh=blade(style==1,count,a,doorArt);BLADES.put(key,mesh);}
             WRITER.mesh(mesh,ca*c-sa*s,sa*c+ca*s,ca*dx-sa*dy,sa*dx+ca*dy,
                     .42+leaf*.022);
         }
@@ -87,23 +87,21 @@ final class IrisDoorArtwork {
             nx=len==0?0:x/len;ny=len==0?0:y/len;nz=len==0?1:z/len;
         }
     }
-    private static double[] surface(int col,int row,double z,int count,boolean full,double yaw,boolean doorArt){
-        double u=col/16D,t=row/8D,a=IrisShutter.angle(u,t,count);
-        double r=IrisShutter.radius(a+yaw,full)*t;
-        if(doorArt)return point(r*Math.cos(a),r*Math.sin(a),z,
-                Math.max(0,Math.min(1,.5+r*Math.cos(a+yaw)/32)),Math.max(0,Math.min(1,.5-r*Math.sin(a+yaw)/32)));
-        return point(r*Math.cos(a),r*Math.sin(a),z,u,1-t);
+    private static double[] surface(int col,int row,double z,int count,double yaw,boolean doorArt){
+        double x=IrisShutter.leafX(col,row,count),y=IrisShutter.leafY(col,row,count);
+        if(doorArt)return point(x,y,z,.5+(x*Math.cos(yaw)-y*Math.sin(yaw))/32,.5-(x*Math.sin(yaw)+y*Math.cos(yaw))/32);
+        return point(x,y,z,col/16D,1-row/8D);
     }
     private static boolean metal(int col,int row,boolean window){
         return col>=0&&col<16&&row>=0&&row<8&&!(window&&((col>=2&&col<6)||(col>=10&&col<14))&&row>=3&&row<6);
     }
-    private static Face[] blade(boolean window,int count,boolean full,double yaw,boolean doorArt){
+    private static Face[] blade(boolean window,int count,double yaw,boolean doorArt){
         List<Face> faces=new ArrayList<>();
         for(int row=0;row<8;row++)for(int col=0;col<16;col++){
             if(!metal(col,row,window))continue;
             double[][] lo=new double[4][],hi=new double[4][];
             int[] cols={col,col,col+1,col+1},rows={row,row+1,row+1,row};
-            for(int i=0;i<4;i++){lo[i]=surface(cols[i],rows[i],-.009,count,full,yaw,doorArt);hi[i]=surface(cols[i],rows[i],.009,count,full,yaw,doorArt);}
+            for(int i=0;i<4;i++){lo[i]=surface(cols[i],rows[i],-.009,count,yaw,doorArt);hi[i]=surface(cols[i],rows[i],.009,count,yaw,doorArt);}
             faces.add(new Face(hi[0],hi[1],hi[2],hi[3]));
             faces.add(new Face(lo[3],lo[2],lo[1],lo[0]));
             boolean[] edge={!metal(col-1,row,window),!metal(col,row+1,window),!metal(col+1,row,window),!metal(col,row-1,window)};

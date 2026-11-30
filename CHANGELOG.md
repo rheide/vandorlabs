@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Full Iris shutters use the same curved blades as Inset shutters, scaled evenly to cover the corners.
+
 - In Forge Flight, onboard controls can open, close and reopen Segmented Doors using their channel or adjacent redstone.
 
 - Short Flight steering taps give fine pitch and roll adjustments on both loaders, including when input packets arrive late. Releasing roll holds the selected bank.
