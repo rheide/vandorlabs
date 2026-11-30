@@ -32,6 +32,8 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -40,12 +42,13 @@ import net.neoforged.neoforge.fluids.FluidStack;
 /** A real moving Rotating Arm and two native fixed Mounts with independently owned endpoints. */
 final class NativeVehicleArmFixture {
     private static final int ENERGY = 77, WATER = 131;
-    private static final ChannelList ACTIVATE = ChannelList.of(721), MOTION = ChannelList.of(722);
-    private final ItemStack activate = transmitter(ACTIVATE), motion = transmitter(MOTION);
+    private static final ChannelList ACTIVATE = ChannelList.of(721), MOTION = ChannelList.of(722), CARGO = ChannelList.of(723);
+    private final ItemStack activate = transmitter(ACTIVATE), motion = transmitter(MOTION), cargoSignal = transmitter(CARGO);
     private final ServerLevel world;
-    private final BlockPos root, rf, fluid, item;
+    private final BlockPos root, rf, fluid, item, cargo, cargoRest, cargoFolded;
     private int step, moving, galleryWait;
-    private boolean placed;
+    private boolean placed, cargoCommanded, cargoRestartChecked;
+    private java.util.UUID hiddenIdentity;
 
     NativeVehicleArmFixture(ServerLevel world, BlockPos root) {
         this.world = world;
@@ -53,6 +56,10 @@ final class NativeVehicleArmFixture {
         rf = root.north(2);
         fluid = rf.east(2);
         item = rf.west(2);
+        cargo = root.offset(0, 1, 2);
+        cargoRest = cargo.above(2);
+        cargoFolded = cargo.above();
+        world.setBlock(cargo.below(), Blocks.IRON_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
         for (int x = -2; x <= 2; x++) world.setBlock(root.north().east(x), Blocks.IRON_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
         port(rf.east(), NativePortKind.POWER, Direction.UP, true, 9, ACTIVATE, nbt -> nbt.putInt("PortEnergy", ENERGY));
         port(rf, NativePortKind.POWER, Direction.UP, true, 9, ACTIVATE, nbt -> nbt.putInt("PortEnergy", ENERGY));
@@ -78,17 +85,55 @@ final class NativeVehicleArmFixture {
             port(fluid.above(2), NativePortKind.FLUID, Direction.DOWN, true, 17, ACTIVATE, nbt ->
                 nbt.put("PortFluid", new FluidStack(Fluids.WATER, WATER).save(world.registryAccess())));
             port(item.above(2), NativePortKind.MATTER, Direction.DOWN, false, 2, ChannelList.EMPTY, nbt -> {});
+            place(actor, cargo.below(), NativeGearDefinition.EXTENDER, ArmResource.DISABLED, false, CARGO);
+            place(actor, cargo, NativeGearDefinition.EXTENDER, ArmResource.DISABLED, false, CARGO);
+            world.setBlock(cargoRest, Blocks.BARREL.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.NORTH), Block.UPDATE_ALL);
+            var parcel = (BarrelBlockEntity) world.getBlockEntity(cargoRest);
+            parcel.setItem(0, parcel());
+            parcel.setChanged();
             placed = true;
             return false;
         }
         for (var holder : new BlockPos[]{rf, rf.east(), fluid, item}) {
             if (!(world.getBlockEntity(holder.above()) instanceof NativeGearEntity gear) || !gear.canCarryWithVehicle()) return false;
         }
+        if (!(world.getBlockEntity(cargo) instanceof NativeGearEntity owner) || !owner.canCarryWithVehicle()) return false;
+        if (!cargoCommanded) {
+            var hidden = (NativeGearEntity) world.getBlockEntity(cargoFolded);
+            hiddenIdentity = hidden.identity();
+            hidden.getPersistentData().putString("ArmSectionFixture", "exact hidden owner");
+            hidden.setChanged();
+            toggle(actor, cargoSignal);
+            cargoCommanded = true;
+            return false;
+        }
+        if (owner.progress() != 0 || owner.payload() == null || !owner.payload().materialized() || !owner.hasStoredSections()) return false;
+        need(world.getBlockEntity(cargoFolded) instanceof BarrelBlockEntity barrel
+            && ItemStack.matches(barrel.getItem(0), parcel()), "native folded endpoint owns one exact item");
         return ((NativeGearEntity) world.getBlockEntity(rf.above())).columns().size() == 2;
     }
 
     boolean transferred(NativeGroundVehicle craft, ServerPlayer actor) {
         var arm = carried(craft, rf.above());
+        var cargoData = carried(craft, cargo);
+        double cargoPhase = cargoData.getDouble("GearProgress");
+        var cargoPayload = cargoData.getCompound("NativeGearPayload");
+        var cargoCells = cargoPayload.getList("Cells", Tag.TAG_COMPOUND);
+        need(cargoCells.size() == 1 && !cargoPayload.getBoolean("Materialized")
+            && ItemStack.matches(ItemStack.parseOptional(world.registryAccess(), cargoCells.getCompound(0).getCompound("Tile")
+                .getList("Items", Tag.TAG_COMPOUND).getCompound(0)), parcel()),
+            "one detached cargo with exact inventory through the stroke");
+        var hiddenSections = cargoData.getCompound("NativeGearStoredSections").getList("Cells", Tag.TAG_COMPOUND);
+        need(hiddenSections.size() == 1 && hiddenIdentity.equals(hiddenSections.getCompound(0).getCompound("Tile").getUUID("NativeGearIdentity"))
+            && !cargoData.getBoolean("GearBlocked"), "one exact concealed strut and unobstructed stroke " + cargoData.getString("GearError"));
+        need(world.getBlockState(cargo).isAir() && world.getBlockState(cargoFolded).isAir() && world.getBlockState(cargoRest).isAir()
+            && craft.snapshot().cells().stream().noneMatch(row -> row.pos.equals(cargoFolded.subtract(root))),
+            "captured payload and strut have no native or rigid hull duplicate");
+        if (!cargoRestartChecked && cargoPhase > .25 && cargoPhase < .75) {
+            var saved = NativeGroundVehicle.readSavedVehicle(craft.saveWithoutId(new CompoundTag()), world.registryAccess());
+            need(saved.snapshot().write().equals(craft.snapshot().write()), "strict midstroke actor save keeps both owners");
+            cargoRestartChecked = true;
+        }
         int source = carried(craft, rf).getInt("PortEnergy"), sink = carried(craft, rf.above(2)).getInt("PortEnergy");
         int waterSource = water(carried(craft, fluid.above(2))), waterSink = water(carried(craft, fluid));
         int itemsSource = items(carried(craft, item)), itemsSink = items(carried(craft, item.above(2)));
@@ -103,6 +148,7 @@ final class NativeVehicleArmFixture {
             galleryWait = 0;
             toggle(actor, motion);
             toggle(actor, activate);
+            toggle(actor, cargoSignal);
             step++;
         } else if (step == 1) {
             need(sink == 0, "RF bypassed a swinging or folded arm: phase=" + progress + " received=" + sink);
@@ -118,9 +164,10 @@ final class NativeVehicleArmFixture {
             }
         } else {
             if (progress < 1) need(sink == 0, "RF bypassed redeploying Arm");
-            if (progress == 1 && sink == ENERGY) {
+            if (progress == 1 && sink == ENERGY && cargoPhase == 1) {
                 need(source == 0 && waterSource == 0 && itemsSource == 0 && craft.resources().armsReadyToPark(),
                     "settled cardinal contact delivered exact amounts");
+                need(cargoRestartChecked, "carried cargo physically advanced through the mid-stroke save");
                 return true;
             }
         }
@@ -128,6 +175,7 @@ final class NativeVehicleArmFixture {
     }
 
     void parked(BlockPos target) {
+        checkCargoParking(world, target, hiddenIdentity);
         var rfBase = rotate(rf, target);
         var arm = (NativeGearEntity)world.getBlockEntity(rfBase.above());
         need(arm != null && arm.controller() && arm.mount() == Direction.UP && arm.progress() == 1 && arm.target(),
@@ -147,6 +195,20 @@ final class NativeVehicleArmFixture {
             need(world.getBlockState(source).isAir() && world.getBlockState(source.above()).isAir()
                 && world.getBlockState(source.above(2)).isAir(), "no abandoned physical owner");
         }
+    }
+
+    static void checkCargoParking(ServerLevel world, BlockPos target, java.util.UUID hiddenIdentity) {
+        var at = target.west(2).above();
+        need(world.getBlockEntity(at) instanceof NativeGearEntity root
+            && root.controller() && root.mount() == Direction.UP && root.progress() == 1 && !root.hasStoredSections()
+            && root.payload() != null && root.payload().materialized(), "single rotated Arm materialized the parked endpoint");
+        need(world.getBlockEntity(at.above()) instanceof NativeGearEntity section
+            && (hiddenIdentity == null || hiddenIdentity.equals(section.identity())) && at.equals(section.owner())
+            && section.getPersistentData().getString("ArmSectionFixture").equals("exact hidden owner"),
+            "restored the original displaced section after quarter-turn parking");
+        need(world.getBlockEntity(at.above(2)) instanceof BarrelBlockEntity barrel
+            && barrel.getBlockState().getValue(BlockStateProperties.FACING) == Direction.EAST
+            && ItemStack.matches(barrel.getItem(0), parcel()), "rotated native cargo barrel retains exact item components");
     }
 
     private BlockPos rotate(BlockPos at, BlockPos target) {
