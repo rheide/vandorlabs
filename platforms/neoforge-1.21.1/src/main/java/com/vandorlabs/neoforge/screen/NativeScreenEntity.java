@@ -75,7 +75,7 @@ public class NativeScreenEntity extends BlockEntity implements NativeScreenContr
  @Override public void beforeChannelRegistration(){controlService.finishLoading();localInputChanged();}
  public final void localInputChanged(){serverThread();if(inert||!(level instanceof ServerLevel)||!isChannelMemberActive())return;NativeScreenPowerService.refresh(this);}
  @Override public void reconcileControlOutput(){if(level instanceof ServerLevel&&isChannelMemberActive()&&localOutput()!=notifiedOutput)changed(false);}
- NativeScreenSurfaceEdit.Result planSurface(NativeScreenSurfaceEdit edit){if((edit.choice()==-3||edit.choice()==com.vandorlabs.screen.VehicleInstrument.RESERVES.choice)&&!com.vandorlabs.neoforge.vehicle.NativeVehicleStatus.supports(getBlockState()))return null;return edit.apply(family,snapshot.settings,catalog);}
+ NativeScreenSurfaceEdit.Result planSurface(NativeScreenSurfaceEdit edit){if(com.vandorlabs.screen.VehicleInstrument.includes(edit.choice())&&!com.vandorlabs.neoforge.vehicle.NativeVehicleStatus.supports(getBlockState()))return null;return edit.apply(family,snapshot.settings,catalog);}
  void installSurface(NativeScreenSurfaceEdit.Result next,int slot){if(next.settings()==snapshot.settings&&controls(slot).enabled()==next.rowsEnabled())return;geometryRevision++;snapshot=new Snapshot(next.settings(),snapshot.frames,snapshot.glass,snapshot.controls,snapshot.present,snapshot.transmission);publishLocal();controlService.setEnabled(slot,next.rowsEnabled());changed(false);}
  boolean applySurface(NativeScreenSurfaceEdit edit){
   serverThread();if(!activationEditAllowed()||edit==null)return false;

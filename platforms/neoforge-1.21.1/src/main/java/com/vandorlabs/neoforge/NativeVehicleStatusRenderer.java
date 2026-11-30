@@ -38,6 +38,7 @@ public final class NativeVehicleStatusRenderer {
     private final NativeOverlayCanvas canvas;
     private final NativeScreenRowsRenderer rows;
     private NativeReservesRenderer reserves;
+    private NativeFlightInstrumentRenderer instruments;
     private NativeGroundVehicle drawingCraft;
     private record ScreenRows(NativeScreenEntity.Visual source,int primary,int secondary,NativeScreenEntity.Visual shown){}
     private final Map<NativeScreenEntity,ScreenRows> liveRows=new WeakHashMap<>();
@@ -95,6 +96,7 @@ public final class NativeVehicleStatusRenderer {
             source = next;
             rows.clear();liveRows.clear();
             reserves=new NativeReservesRenderer(Minecraft.getInstance().font);
+            instruments=new NativeFlightInstrumentRenderer(Minecraft.getInstance().font);
             screens = new NativeScreenRenderer.Bake(next, Minecraft.getInstance().getResourceManager());
         }
         drawingCraft=craft;
@@ -106,7 +108,8 @@ public final class NativeVehicleStatusRenderer {
     private void renderRows(NativeScreenRenderPlan.Binding binding,NativeScreenEntity.Visual visual,
             ScreenFamily.State state,int slot,ScreenSurface.Quad content,Matrix4fc transform,
             PoseStack poses,MultiBufferSource buffers,int light,int overlay,long time){
-        if(binding==NativeScreenRenderPlan.Binding.RESERVES)reserves.draw(reserves.carried(drawingCraft),visual.family().half(slot)?64:128,content,transform,poses,buffers);
+        if(binding==NativeScreenRenderPlan.Binding.INSTRUMENT)instruments.draw(com.vandorlabs.screen.VehicleInstrument.forChoice(visual.appearance().surface(slot)),visual.family().half(slot)?64:128,content,transform,poses,buffers,drawingCraft,drawingCraft.blockPosition(),1,false,false,false);
+        else if(binding==NativeScreenRenderPlan.Binding.RESERVES)reserves.draw(reserves.carried(drawingCraft),visual.family().half(slot)?64:128,content,transform,poses,buffers);
         else if(binding==NativeScreenRenderPlan.Binding.ROWS)
             rows.emit(binding,visual,state,slot,content,transform,poses,buffers,light,overlay,time);
     }

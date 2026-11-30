@@ -12,6 +12,11 @@ public enum VehicleInstrument {
     AUTOPILOT(-28, "Autopilot"),
     RESERVES(-29, "Fuel and Battery");
 
+    public static boolean flightFace(int choice) {
+        VehicleInstrument instrument=forChoice(choice);
+        return instrument!=null&&instrument!=STATUS&&instrument!=AUTOPILOT&&instrument!=RESERVES;
+    }
+
     public boolean isHud() { return this == HUD || this == HUD_LARGE; }
 
 

@@ -20,20 +20,24 @@ public final class NativeVehicleScreenRowsPlayerChecks {
     private static NativeGroundVehicle craft;
     private static int stage,ticks,frames;
     private static boolean capture,complete;
+    private static String picture="parked-reserve-screens.png";
+    private static int instrument;
+    private static final int[] choices={-21,-22,-23,-24,-25,-26};
 
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if (!NativeVehicleScreenRowsFixture.enabled()) return;
         var mc = Minecraft.getInstance();
         if (mc.screen instanceof AccessibilityOnboardingScreen intro) { intro.onClose(); return; }
         var player = mc.player;
-        if (player == null || mc.level == null || mc.gameMode == null || mc.screen != null) return;
+        if (player == null || mc.level == null || mc.gameMode == null || mc.screen != null && stage!=8) return;
         var monitor = NativeVehicleScreenRowsFixture.MONITOR.subtract(NativeVehicleScreenRowsFixture.ROOT);
         int reading = craft == null ? 0 : craft.meterSurface(monitor, 0);
         NativeVehicleScreenRowsFixture.require(++ticks < 1200, "client stage=" + stage + " reading=" + reading
                 + " rider=" + player.getVehicle() + " held=" + player.getMainHandItem() + " slot=" + player.getInventory().selected);
+        if(ticks%200==0)System.out.println("[vandorlabs][vehicle-screen-rows-player] stage="+stage+" selected="+player.getInventory().selected+" held="+player.getMainHandItem()+" pos="+player.position()+" mode="+mc.gameMode.getPlayerMode()+" craft="+craft+" rider="+player.getVehicle());
         switch (stage) {
             case 0 -> {
-                if (!NativeVehicleFlightPlayerChecks.assemblyConfirmed()
+                if (player.distanceToSqr(NativeVehicleScreenRowsFixture.ROOT.getCenter())>36
                         || mc.gameMode.getPlayerMode() != GameType.SURVIVAL || !player.getMainHandItem().isEmpty()) return;
                 var found = mc.level.getEntitiesOfClass(NativeGroundVehicle.class, new AABB(NativeVehicleScreenRowsFixture.ROOT).inflate(7));
                 if (found.size() != 1 || !found.getFirst().admitted()) return;
@@ -87,6 +91,31 @@ public final class NativeVehicleScreenRowsPlayerChecks {
             }
             case 7 -> {
                 if(!complete)return;
+                if(!player.getMainHandItem().is(com.vandorlabs.neoforge.VandorLabsBootstrap.CONFIGURIZER.get()))return;
+                var at=instrument%2==0?NativeVehicleScreenRowsFixture.FULL:NativeVehicleScreenRowsFixture.HALF;
+                mc.gameMode.useItemOn(player,InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(
+                    net.minecraft.world.phys.Vec3.atCenterOf(at),net.minecraft.core.Direction.SOUTH,at,false));
+                stage++;
+            }
+            case 8 -> {
+                if(!(mc.screen instanceof com.vandorlabs.neoforge.client.NativeScreenScreen editor))return;
+                for(int id:new int[]{118,3600-choices[instrument]}){
+                    var widget=editor.button(id);
+                    NativeVehicleScreenRowsFixture.require(widget!=null&&widget.active,"available instrument picker button "+id);
+                    widget.onPress();
+                }
+                editor.onClose();
+                stage++;
+            }
+            case 9 -> {
+                var at=instrument%2==0?NativeVehicleScreenRowsFixture.FULL:NativeVehicleScreenRowsFixture.HALF;
+                var tile=(com.vandorlabs.neoforge.screen.NativeScreenEntity)mc.level.getBlockEntity(at);
+                if(tile.visual().appearance().surface(0)!=choices[instrument])return;
+                frames=0;complete=false;picture="parked-instrument-"+(-choices[instrument])+".png";capture=true;
+                stage=++instrument<choices.length?7:10;
+            }
+            case 10 -> {
+                if(!complete)return;
                 System.out.println("[vandorlabs][vehicle-screen-rows-player] client PASS real carried mouse controls and read-only display");
                 mc.stop();
                 stage++;
@@ -98,7 +127,7 @@ public final class NativeVehicleScreenRowsPlayerChecks {
     @SubscribeEvent public static void frame(net.neoforged.neoforge.client.event.RenderFrameEvent.Post event){
         if(!capture||++frames<8)return;
         capture=false;var mc=Minecraft.getInstance();
-        net.minecraft.client.Screenshot.grab(mc.gameDirectory,"parked-reserve-screens.png",mc.getMainRenderTarget(),message->complete=true);
+        net.minecraft.client.Screenshot.grab(mc.gameDirectory,picture,mc.getMainRenderTarget(),message->complete=true);
     }
 
     private static boolean press(Minecraft mc, int row, int column, boolean writable) {

@@ -16,13 +16,15 @@ public final class NativeVehicleReserves {
     private final List<BlockPos> sources=new ArrayList<>();
     private long visitedAt=Long.MIN_VALUE,finished;
     private boolean partial;
+    private BlockPos controller;
+    public BlockPos controller(){return controller;}
     private Reading value=new Reading();
 
     public Reading parked(Level world,BlockPos screen){
         long now=world.getGameTime();
         if(now==visitedAt)return value;
         if(now<visitedAt||visitedAt==Long.MIN_VALUE||pending.isEmpty()&&now-finished>=40){
-            seen.clear();pending.clear();sources.clear();partial=false;
+            seen.clear();pending.clear();sources.clear();partial=false;controller=null;
             pending.add(screen);seen.add(screen);
         }
         visitedAt=now;
@@ -33,6 +35,7 @@ public final class NativeVehicleReserves {
             if(!world.hasChunkAt(at)){partial=true;continue;}
             var state=world.getBlockState(at);
             if(state.isAir())continue;
+            if(controller==null&&state.getBlock() instanceof NativeVehicleControllerBlock)controller=at;
             if(state.getBlock() instanceof NativeRackBlock||world.getBlockEntity(at) instanceof NativeBuilderEntity)
                 sources.add(at);
             for(var side:Direction.values()){

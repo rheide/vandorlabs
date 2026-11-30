@@ -164,6 +164,9 @@ public final class NativeVehicleScreenRowsFixture {
             require(rack!=null&&rack.batteryEnergy()==4321&&rack.batteryCapacity()==10000,"parking preserves the charged module");
             world.setBlockAndUpdate(FULL.offset(-1,-1,4),Blocks.STONE.defaultBlockState());
             actor.connection.teleport(FULL.getX(),FULL.getY(),FULL.getZ()+4.5,180,17);
+            actor.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
+                    new net.minecraft.world.item.ItemStack(com.vandorlabs.neoforge.VandorLabsBootstrap.CONFIGURIZER.get()));
+            actor.inventoryMenu.broadcastChanges();
             finished = true;
             System.out.println("[vandorlabs][vehicle-screen-rows-player] server PASS toggle, pulse expiry, analog, read-only feedback, owned save and park");
             return;

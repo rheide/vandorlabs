@@ -6,7 +6,7 @@ import java.util.*;
 
 /** World-free choices for the released role branches. Cache only this immutable projection, never a host. */
 public final class NativeScreenRenderPlan {
- public enum Binding {ATLAS,DISPLAY,INPUT,OFF,ROWS,CHIP,NAVIGATION,NONE,RESERVES}
+ public enum Binding {ATLAS,DISPLAY,INPUT,OFF,ROWS,CHIP,NAVIGATION,NONE,RESERVES,INSTRUMENT}
  public enum Light {KEEP,OWNER,FULL}
  public record Fragment(Binding binding,int material,int mode,int speed,double crop,int half,Light light,NativeScreenMediaCatalog.Input input){public Fragment{Objects.requireNonNull(binding);Objects.requireNonNull(light);if(half<0||half>2)throw new IllegalArgumentException("Screen half");}}
  public record Surface(ScreenRenderGeometry.Surface geometry,List<Fragment> fragments,boolean frameBefore){public Surface{Objects.requireNonNull(geometry);fragments=List.copyOf(fragments);}}
@@ -25,6 +25,7 @@ public final class NativeScreenRenderPlan {
    else if(raw==-5){fragments.add(new Fragment(Binding.NAVIGATION,-5,mode,speed,0,0,Light.FULL,null));}
    else if(raw==-4){fragments.add(new Fragment(Binding.CHIP,-4,mode,speed,0,0,Light.KEEP,null));}
    else if(raw==com.vandorlabs.screen.VehicleInstrument.RESERVES.choice){fragments.add(new Fragment(Binding.RESERVES,raw,mode,speed,0,0,Light.FULL,null));}
+   else if(com.vandorlabs.screen.VehicleInstrument.flightFace(raw)){fragments.add(new Fragment(Binding.INSTRUMENT,raw,mode,speed,0,0,Light.FULL,null));}
    else if(raw < -1){fragments.add(new Fragment(Binding.NONE,raw,0,0,0,0,Light.KEEP,null));}
    else if(surface.split&&appearance.split){
     int fallback=raw>=0?raw:catalog.screenArtwork(scalar.selectedScreen);for(int half=0;half<2;half++){int material=half==0?visual.frames().splitTop:visual.frames().splitBottom;if(material<0)material=fallback;fragments.add(new Fragment(display(material,appearance.effectiveMode),material,appearance.effectiveMode,appearance.animationSpeed,crop(material),half+1,main?mainLight(appearance):Light.KEEP,null));}
