@@ -68,6 +68,10 @@ public final class NativeScreenMenu extends AbstractContainerMenu {
  public static boolean applyTransmission(ServerPlayer player,BlockPos pos,int window,NativeScreenTransmissionEdit edit){NativeScreenMenu menu=viewing(player,pos,window);return menu!=null&&!menu.cockpit()&&menu.tile.applyTransmission(edit);}
  public static boolean applyFrames(ServerPlayer player,BlockPos pos,int window,NativeScreenFrameEdit edit){NativeScreenMenu menu=editing(player,pos,window);return menu!=null&&!menu.rowsOnly()&&menu.tile.applyFrames(edit);}
  public static boolean applyLayout(ServerPlayer player,BlockPos pos,int window,NativeScreenLayoutEdit edit){NativeScreenMenu menu=editing(player,pos,window);return menu!=null&&!menu.rowsOnly()&&menu.tile.applyLayout(edit);}
+ public static boolean applyProfile(ServerPlayer player,BlockPos pos,int window,boolean shallow){
+  NativeScreenMenu menu=editing(player,pos,window);
+  return menu!=null&&!menu.cockpit()&&!menu.rowsOnly()&&menu.tile.applyProfile(shallow);
+ }
  public static boolean applyActivation(ServerPlayer player,BlockPos pos,int window,NativeScreenActivationEdit edit){NativeScreenMenu menu=editing(player,pos,window);return menu!=null&&!menu.rowsOnly()&&NativeScreenGroups.applyActivation(menu.tile,edit,target->player.level()==target.getLevel()&&player.level().mayInteract(player,target.getBlockPos())&&player.mayUseItemAt(target.getBlockPos(),net.minecraft.core.Direction.UP,player.getMainHandItem()));}
  public static boolean applySurface(ServerPlayer player,BlockPos pos,int window,NativeScreenSurfaceEdit edit){NativeScreenMenu menu=editing(player,pos,window);return menu!=null&&!menu.rowsOnly()&&NativeScreenSurfaceGroups.apply(menu.tile,edit,target->player.level()==target.getLevel()&&player.level().mayInteract(player,target.getBlockPos())&&player.mayUseItemAt(target.getBlockPos(),net.minecraft.core.Direction.UP,player.getMainHandItem()));}
  public static boolean applyDisplay(ServerPlayer player,BlockPos pos,int window,NativeScreenDisplayEdit edit){NativeScreenMenu menu=editing(player,pos,window);return menu!=null&&!menu.rowsOnly()&&menu.tile.applyDisplay(edit);}

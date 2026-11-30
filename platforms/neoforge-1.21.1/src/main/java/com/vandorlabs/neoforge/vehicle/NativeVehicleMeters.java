@@ -189,7 +189,7 @@ final class NativeVehicleMeters {
             if (!rows.enabled() || rows.rows().isEmpty()) continue;
             int geometrySlot = half ? 0 : slot;
             var projection = arm == null ? ScreenControlLayout.of(family, shape, geometrySlot, scalar.smallInput, scalar.wallPosition,
-                    settings.ceilingMounted(), settings.ceilingPosition(), false) : ScreenControlLayout.forArm(arm, geometrySlot);
+                    settings.ceilingMounted(), settings.ceilingPosition(), false, settings.shallowDiagonal()) : ScreenControlLayout.forArm(arm, geometrySlot);
             if (projection == null) continue;
             if (half) projection = NativeScreenSplitRows.projection(projection, frames, slot);
             var surface = new Surface(rows.title(), projection);

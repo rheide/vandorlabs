@@ -27,12 +27,12 @@ public final class NativeScreenChipInteractions {
   var family=owner.family();int slot=family==ScreenFamily.HALF_CONSOLE?1:0;if(!owner.chips().selected(slot)||(slot==0?owner.screenSettings().primarySurface():owner.screenSettings().secondarySurface())!=-4)return false;
   var block=(NativeScreenBlock)owner.getBlockState().getBlock();var state=block.screenState(owner.getBlockState());var settings=owner.screenSettings();
   if(ScreenChipMount.integrated(family)){
-   var frame=ScreenChipMount.frame(family,state.facing,family==ScreenFamily.DIAGONAL?state.inverted:state.upper,settings.ceilingMounted(),settings.ceilingPosition()<0?1:settings.ceilingPosition());
+   var frame=ScreenChipMount.frame(family,state.facing,family==ScreenFamily.DIAGONAL?state.inverted:state.upper,settings.ceilingMounted(),settings.ceilingPosition()<0?1:settings.ceilingPosition(),settings.shallowDiagonal());
    // A matched tray refuses immediately on invalid contents; it never falls through to a page click.
    if(frame.hit(localEye.x,localEye.y,localEye.z,localEnd.x,localEnd.y,localEnd.z))return level.isClientSide||owner.chips().interact(actor,hand);
   }
   var data=settings.scalar();boolean deck=family==ScreenFamily.HALF_CONSOLE;
-  var projection=ScreenControlLayout.of(family,state,slot,data.smallInput,data.wallPosition,settings.ceilingMounted(),settings.ceilingPosition(),deck);
+  var projection=ScreenControlLayout.of(family,state,slot,data.smallInput,data.wallPosition,settings.ceilingMounted(),settings.ceilingPosition(),deck,settings.shallowDiagonal());
   var sample=projection.sample(localEye.x,localEye.y,localEye.z,localEnd.x,localEnd.y,localEnd.z);double column=sample.column;
   if(sample.row(12)<0||column<0||column>128)return false;
   NativeScreenEntity display=owner;NativeScreenChipView contents;

@@ -16,6 +16,7 @@ public final class SaveSchema {
         public static final String SECONDARY_INPUT="secondaryInputPanel";
         public static final String WALL_POSITION="wallPosition";
         public static final String SMALL_INPUT="smallInput";
+        public static final String SHALLOW_DIAGONAL="ShallowDiagonalScreen";
         public static final String HOUSING_TEXTURE="housingTexture";
         private Screen() { }
     }

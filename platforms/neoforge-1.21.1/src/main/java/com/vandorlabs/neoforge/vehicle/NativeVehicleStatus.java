@@ -124,7 +124,7 @@ public final class NativeVehicleStatus {
         for (int slot = 0; slot < 2; slot++) {
             if (!(slot == 0 && split) && !selected(block.family(), settings, raw, slot)) continue;
             var projection = arm == null ? ScreenControlLayout.of(block.family(), shape, slot, data.smallInput, data.wallPosition,
-                    settings.ceilingMounted(), settings.ceilingPosition(), false) : ScreenControlLayout.forArm(arm, slot);
+                    settings.ceilingMounted(), settings.ceilingPosition(), false, settings.shallowDiagonal()) : ScreenControlLayout.forArm(arm, slot);
             if (projection == null) continue;
             if (slot == 0 && split) {
                 if (VehicleInstrument.interactive(frames.splitTop))

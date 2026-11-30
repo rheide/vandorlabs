@@ -59,12 +59,16 @@ public final class ScreenControlLayout {
         return new Sample(column,line,top);
     }
     public static Projection of(ScreenFamily family,ScreenFamily.State state,int slot,boolean small,int wall,boolean ceiling,int ceilingPosition,boolean chipDeck){
+        return of(family,state,slot,small,wall,ceiling,ceilingPosition,chipDeck,false);
+    }
+    public static Projection of(ScreenFamily family,ScreenFamily.State state,int slot,boolean small,int wall,boolean ceiling,int ceilingPosition,boolean chipDeck,boolean shallowDiagonal){
         ScreenRenderPose.requireState(family,state);if(!family.supportsSlot(slot)||wall< -1||wall>2||ceilingPosition< -1||ceilingPosition>2)throw new IllegalArgumentException("Invalid control surface pose");ScreenSurface.Quad quad;
         if(family.keyboard){boolean full=family==ScreenFamily.INPUT;InputSurfaceLayout.Mounted input=ceiling?InputSurfaceLayout.ceilingInput(full,small,ceilingPosition<0?(full?1:2):ceilingPosition):full?InputSurfaceLayout.fullInput(state.keyboard,state.upper,small):InputSurfaceLayout.halfInput(state.keyboard,state.upper,wall<0?(state.upper?2:0):wall,small);quad=ScreenSurface.input(input.surface);}
         else if(family==ScreenFamily.HALF_DIAGONAL)quad=ScreenSurface.halfDiagonal(state.upper);
         else if(family==ScreenFamily.CONSOLE)quad=slot==1?ScreenSurface.input(InputSurfaceLayout.halfConsoleFront()):ScreenSurface.quad(ScreenSurface.Kind.CONSOLE,false);
         else if(family==ScreenFamily.HALF_CONSOLE){quad=ScreenSurface.input(slot==1?InputSurfaceLayout.halfConsoleRear():InputSurfaceLayout.halfConsoleFront());if(slot==0&&chipDeck)quad=ScreenSurface.inset(quad,.40,0,0,0);}
-        else quad=ScreenSurface.quad(family==ScreenFamily.DIAGONAL?ScreenSurface.Kind.DIAGONAL:ScreenSurface.Kind.FLAT,state.inverted);
+        else if(family==ScreenFamily.DIAGONAL)quad=ScreenSurface.diagonal(state.inverted,shallowDiagonal);
+        else quad=ScreenSurface.quad(ScreenSurface.Kind.FLAT,state.inverted);
         return new Projection(quad,state.facing,family.half(slot));
     }
     private ScreenControlLayout(){}

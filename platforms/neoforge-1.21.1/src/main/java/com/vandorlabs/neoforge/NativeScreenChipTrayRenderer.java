@@ -17,7 +17,7 @@ public final class NativeScreenChipTrayRenderer {
  private static final class Scratch {final PoseStack poses=new PoseStack();boolean busy;}
  private static final ThreadLocal<Scratch> SCRATCH=ThreadLocal.withInitial(Scratch::new);
  private static final double CHIP_SIZE=6D/16;
- private static final int MAX_POSES=7*6*2*2*3;
+ private static final int MAX_POSES=7*6*2*2*3+6*2;
  private static Matrix4f pose(ScreenChipMount.Frame frame){var found=POSES.get(frame);if(found!=null)return found;if(POSES.size()>=MAX_POSES)throw new IllegalStateException("Screen chip tray pose budget");float scale=(float)(Math.min(frame.width,frame.height)/CHIP_SIZE);var next=new Matrix4f().translation((float)frame.center.x,(float)frame.center.y,(float)frame.center.z).mul(new Matrix4f((float)frame.u.x,(float)frame.u.y,(float)frame.u.z,0,(float)frame.v.x,(float)frame.v.y,(float)frame.v.z,0,(float)-frame.normal.x,(float)-frame.normal.y,(float)-frame.normal.z,0,0,0,0,1)).scale(scale).translate(-.5F,-.5F,-1);POSES.put(frame,next);return next;}
  /** Copies the cached read-only affine for independent Source comparison; no mutable cache value escapes. */
  public static void writePose(ScreenChipMount.Frame frame,Matrix4f out){com.mojang.blaze3d.systems.RenderSystem.assertOnRenderThread();out.set(pose(Objects.requireNonNull(frame)));}

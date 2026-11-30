@@ -20,8 +20,8 @@ public final class CopiedSettingsValidation {
     private static final String[] PLAYBACK={GlassPlaybackData.MODE,GlassPlaybackData.SPEED};
     public static <T> boolean valid(T values,Access<T> tags){
         if(values==null)return false;
-        if (tags.contains(values,"door_diagonal_frame") && (!tags.type(values,"door_diagonal_frame",1)
-                || tags.numberByte(values,"door_diagonal_frame") < 0 || tags.numberByte(values,"door_diagonal_frame") > 1)) return false;
+        for(String key:new String[]{"door_diagonal_frame",com.vandorlabs.persistence.SaveSchema.Screen.SHALLOW_DIAGONAL})
+            if(tags.contains(values,key)&&(!tags.type(values,key,1)||tags.numberByte(values,key)<0||tags.numberByte(values,key)>1))return false;
         if(tags.contains(values,"texture_join_policy")){
             if(!tags.type(values,"texture_join_policy",10))return false;
             T policy=tags.compound(values,"texture_join_policy");

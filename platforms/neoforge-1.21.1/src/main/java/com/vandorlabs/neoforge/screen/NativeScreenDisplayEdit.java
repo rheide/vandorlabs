@@ -13,6 +13,6 @@ public record NativeScreenDisplayEdit(String screen,boolean enabled,boolean inve
   int main=catalog.material(housing);boolean nextSmall=family.keyboard?small:data.smallInput;NativeScreenActivation activation=old.activation();if(activation.data().mode>=0){var next=activation.data().withMode(enabled?Math.max(1,activation.data().mode):0);if(next!=activation.data())activation=new NativeScreenActivation(next);}
   if(nextScreen.equals(data.selectedScreen)&&enabled==data.redstoneEnabled&&inverted==old.inverted()&&playback==data.displayMode&&framed==data.framed&&speed==data.animationSpeedIndex&&nextInput.equals(data.inputPanel)&&nextSecondary.equals(data.secondaryInputPanel)&&nextSmall==data.smallInput&&main==data.housingTexture&&main==old.housing().mainTexture&&channels.equals(old.channels())&&activation==old.activation())return old;
   ScreenData scalar=new ScreenData(nextScreen,enabled,playback,framed,speed,nextInput,nextSecondary,data.wallPosition,nextSmall,channels.first(),data.channelSignal,main);
-  return new NativeScreenSettings(scalar,old.housing().withMainTexture(main),activation,channels,old.channelLevel(),inverted,old.primarySurface(),old.secondarySurface(),old.ceilingMounted(),old.ceilingPosition(),old.surfaceLayout(),old.surfaceTileSides());
+  return new NativeScreenSettings(scalar,old.housing().withMainTexture(main),activation,channels,old.channelLevel(),inverted,old.primarySurface(),old.secondarySurface(),old.ceilingMounted(),old.ceilingPosition(),old.surfaceLayout(),old.surfaceTileSides(),old.shallowDiagonal());
  }
 }

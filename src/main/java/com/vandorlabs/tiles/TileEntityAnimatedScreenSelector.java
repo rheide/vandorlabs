@@ -258,7 +258,7 @@ public class TileEntityAnimatedScreenSelector extends TileEntity implements Reds
         if(world!=null){net.minecraft.block.state.IBlockState state=world.getBlockState(pos);world.notifyBlockUpdate(pos,state,state,3);}
     }
     private boolean smallInput = false;
-    public static final String SHALLOW_DIAGONAL="ShallowDiagonalScreen";
+    public static final String SHALLOW_DIAGONAL=com.vandorlabs.persistence.SaveSchema.Screen.SHALLOW_DIAGONAL;
     private boolean shallowDiagonalScreen;
     public boolean isShallowDiagonalScreen(){return shallowDiagonalScreen;}
     public void setShallowDiagonalScreen(boolean shallow){

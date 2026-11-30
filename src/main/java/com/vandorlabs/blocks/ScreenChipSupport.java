@@ -50,13 +50,8 @@ public final class ScreenChipSupport {
         else if(block instanceof BlockProgrammableHalfConsole)family=com.vandorlabs.screen.ScreenFamily.HALF_CONSOLE;
         else if(block instanceof BlockProgrammableConsole)family=com.vandorlabs.screen.ScreenFamily.CONSOLE;
         else{family=com.vandorlabs.screen.ScreenFamily.DIAGONAL;upper=state.getValue(BlockProgrammableDiagonalScreen.INVERTED);}
-        com.vandorlabs.screen.ScreenChipMount.Frame frame=com.vandorlabs.screen.ScreenChipMount.local(family,upper,tile.isCeilingMounted(),tile.getCeilingPosition(1));
-        if(family==com.vandorlabs.screen.ScreenFamily.DIAGONAL&&tile.isShallowDiagonalScreen()) {
-            // Mount across the flat front lip, leaving the drawing surface unobstructed.
-            Vec3d center=new Vec3d(.5,upper?15D/16:1D/16,3.5/16);
-            return new MachineMountSurface(center,new Vec3d(0,0,upper?1:-1),new Vec3d(1,0,0),
-                    new Vec3d(0,upper?-1:1,0),1D/16,frame.height);
-        }
+        com.vandorlabs.screen.ScreenChipMount.Frame frame=com.vandorlabs.screen.ScreenChipMount.local(family,upper,
+                tile.isCeilingMounted(),tile.getCeilingPosition(1),tile.isShallowDiagonalScreen());
         return new MachineMountSurface(vector(frame.center),vector(frame.u),vector(frame.v),vector(frame.normal),frame.width,frame.height);
     }
     private static Vec3d vector(com.vandorlabs.screen.ScreenChipMount.Point point){return new Vec3d(point.x,point.y,point.z);}

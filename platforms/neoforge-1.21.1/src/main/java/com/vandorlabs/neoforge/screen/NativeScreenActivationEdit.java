@@ -14,6 +14,6 @@ public record NativeScreenActivationEdit(int mode,int state,int texture,int play
   var next=old.activation().configure(mode,state,texture,playback,speed);if((previous.mode<0||signature.mode!=mode)&&mode>0)next=next.inheritUnset(inheritedTexture,inheritedPlayback,inheritedSpeed);
   if(next.equals(old.activation())&&scalar.redstoneEnabled==(mode>0)&&old.inverted()==inverted)return old;
   var data=new ScreenData(scalar.selectedScreen,mode>0,scalar.displayMode,scalar.framed,scalar.animationSpeedIndex,scalar.inputPanel,scalar.secondaryInputPanel,scalar.wallPosition,scalar.smallInput,scalar.redstoneChannel,scalar.channelSignal,scalar.housingTexture);
-  return new NativeScreenSettings(data,old.housing(),next,old.channels(),old.channelLevel(),inverted,old.primarySurface(),old.secondarySurface(),old.ceilingMounted(),old.ceilingPosition(),old.surfaceLayout(),old.surfaceTileSides());
+  return new NativeScreenSettings(data,old.housing(),next,old.channels(),old.channelLevel(),inverted,old.primarySurface(),old.secondarySurface(),old.ceilingMounted(),old.ceilingPosition(),old.surfaceLayout(),old.surfaceTileSides(),old.shallowDiagonal());
  }
 }

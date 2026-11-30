@@ -18,8 +18,11 @@ import com.vandorlabs.neoforge.gear.NativeGearBlock;
 import com.vandorlabs.neoforge.gear.NativeGearEntity;
 import com.vandorlabs.neoforge.gear.NativeGearPayloadTrace;
 import com.vandorlabs.neoforge.seating.NativeCarriedSeat;
+import com.vandorlabs.neoforge.screen.NativeScreenBlock;
+import com.vandorlabs.neoforge.screen.NativeScreenGeometry;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
 import com.vandorlabs.persistence.ChairSettings;
+import com.vandorlabs.persistence.SaveSchema;
 import com.vandorlabs.physics.FlightEnvelope;
 import com.vandorlabs.physics.FlightKeyboardControls;
 import com.vandorlabs.physics.FlightSpeedHold;
@@ -27,6 +30,7 @@ import com.vandorlabs.physics.AircraftAttitude;
 import com.vandorlabs.physics.FlightTuning;
 import com.vandorlabs.physics.RigidTransform;
 import com.vandorlabs.screen.SpeedAutopilotPanel;
+import com.vandorlabs.screen.ScreenFamily;
 import com.vandorlabs.screen.VehicleInstrument;
 import com.vandorlabs.screen.VehicleStatusLayout;
 import java.util.HashMap;
@@ -461,6 +465,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         for (var cell : blocks.cells()) {
             states.put(cell.pos, cell.state);
             if (NativeCarriedSeat.root(cell.state)) seatSettings.put(cell.pos, cell.tile());
+            if (cell.state.getBlock() instanceof NativeScreenBlock screen && screen.family()==ScreenFamily.DIAGONAL)
+                addShallowScreen(cell.pos,cell.state,cell.tile(),screen,customCollision);
             if(NativeGlassDisplay.block(cell.state)) {
                 var raw=cell.tile();
                 addGlass(cell.pos,cell.state,raw,customCollision,glassPanels);
@@ -1112,6 +1118,14 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if(selected<0||selected>=VehicleStatusLayout.MODE_COUNT)return -1;
         if(mounted&&selected==VehicleStatusLayout.FLIGHT&&!level().isClientSide)return selected;
         return (selected==VehicleStatusLayout.PARK||mounted)&&(statusModes(actor)&(1<<selected))!=0?selected:-1;
+    }
+
+    private static void addShallowScreen(BlockPos pos,BlockState state,CompoundTag raw,NativeScreenBlock screen,
+                                         Map<BlockPos,List<AABB>> collision){
+        if(raw!=null&&raw.getBoolean(SaveSchema.Screen.SHALLOW_DIAGONAL)){
+            var shape=NativeScreenGeometry.of(screen.family(),screen.screenState(state),false,-1,false,-1,false,true);
+            collision.put(pos,shape.collision());
+        }
     }
 
     private static void addGlass(BlockPos pos,BlockState state,CompoundTag raw,
@@ -1846,6 +1860,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
                     }
                 }
                 if (NativeCarriedSeat.root(cell.state())) seatSettings.put(cell.pos(), cell.appearance());
+                if (cell.state().getBlock() instanceof NativeScreenBlock screen && screen.family()==ScreenFamily.DIAGONAL)
+                    addShallowScreen(cell.pos(),cell.state(),cell.appearance(),screen,customCollision);
                 if(NativeGlassDisplay.block(cell.state()))addGlass(cell.pos(),cell.state(),cell.appearance(),customCollision,glassPanels);
                 var block = cell.state().getBlock();
                 if (block instanceof NativeApuBlock) apus.add(cell.pos());

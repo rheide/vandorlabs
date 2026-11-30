@@ -48,7 +48,7 @@ public final class NativeScreenRenderPlan {
   return of(visual,state,null);
  }
  public static NativeScreenRenderPlan of(NativeScreenEntity.Visual visual,ScreenFamily.State state,com.vandorlabs.display.DisplayArmGeometry arm){
-  Objects.requireNonNull(visual);Objects.requireNonNull(state);var family=visual.family();var settings=visual.settings();var scalar=settings.scalar();var appearance=visual.appearance();var catalog=NativeScreenCatalog.INSTANCE;var geometry=arm==null?ScreenRenderGeometry.of(family,state,scalar.smallInput,scalar.wallPosition,settings.ceilingMounted(),settings.ceilingPosition(),selectedChip(visual)):ScreenRenderGeometry.arm(arm);List<Surface> surfaces=new ArrayList<>(2);
+  Objects.requireNonNull(visual);Objects.requireNonNull(state);var family=visual.family();var settings=visual.settings();var scalar=settings.scalar();var appearance=visual.appearance();var catalog=NativeScreenCatalog.INSTANCE;var geometry=arm==null?ScreenRenderGeometry.of(family,state,scalar.smallInput,scalar.wallPosition,settings.ceilingMounted(),settings.ceilingPosition(),selectedChip(visual),settings.shallowDiagonal()):ScreenRenderGeometry.arm(arm);List<Surface> surfaces=new ArrayList<>(2);
   for(var surface:geometry.surfaces){int slot=surface.slot,raw=appearance.surface(slot),mode=appearance.playback(slot),speed=appearance.speed(slot);boolean main=standardMain(family,slot),early=main||family==ScreenFamily.HALF_DIAGONAL,rows=visual.controls().get(slot).enabled();List<Fragment> fragments=new ArrayList<>(2);boolean before=family==ScreenFamily.HALF_DIAGONAL&&(rows||raw==-4||raw==-5);
    var frames=visual.frames();
    boolean fullSurface=slot==0 && !family.half(slot) && (arm==null || !arm.settings.half);

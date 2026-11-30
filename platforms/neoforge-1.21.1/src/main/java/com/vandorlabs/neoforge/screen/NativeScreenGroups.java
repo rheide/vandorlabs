@@ -31,7 +31,7 @@ public final class NativeScreenGroups {
    public NativeScreenEntity at(int x,int y,int z){var chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);if(chunk==null)return null;var tile=chunk.getBlockEntities().get(new BlockPos(x,y,z));return tile instanceof NativeScreenEntity screen?screen:null;}
    public boolean compatible(NativeScreenEntity ignored,NativeScreenEntity candidate){if(!installed(level,candidate)||candidate.family()!=origin.family()||candidate.getBlockState()!=state)return false;var signature=signatures.computeIfAbsent(candidate,NativeScreenEntity::joinSignature);return power?first.powerMatches(signature):first.editMatches(signature);}
   };
-  return ScreenRectangleGroups.discover(origin,ScreenJoinGeometry.basis(origin.family(),block.screenState(state),origin.screenSettings().ceilingMounted()),access,power?first.powerEligible(origin.family()):first.editEligible(origin.family()));
+  return ScreenRectangleGroups.discover(origin,ScreenJoinGeometry.basis(origin.family(),block.screenState(state),origin.screenSettings().ceilingMounted(),origin.screenSettings().shallowDiagonal()),access,power?first.powerEligible(origin.family()):first.editEligible(origin.family()));
  }
  static boolean installed(ServerLevel level,NativeScreenEntity tile){if(tile.isRemoved()||tile.inert()||tile.getLevel()!=level)return false;var pos=tile.getBlockPos();var chunk=level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);return chunk!=null&&chunk.getBlockEntities().get(pos)==tile&&chunk.getBlockState(pos)==tile.getBlockState()&&tile.getBlockState().getBlock() instanceof NativeScreenBlock block&&block.family()==tile.family();}
 }

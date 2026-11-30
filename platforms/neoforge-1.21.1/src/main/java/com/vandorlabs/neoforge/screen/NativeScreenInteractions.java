@@ -41,7 +41,7 @@ public final class NativeScreenInteractions {
             var settings=visual.settings();var data=settings.scalar();
             boolean chipDeck=owner.family()==ScreenFamily.HALF_CONSOLE&&settings.secondarySurface()==-4&&!visual.controls().get(1).enabled();
             var projection=arm!=null?ScreenControlLayout.forArm(arm,slot):
-                ScreenControlLayout.of(owner.family(),block.screenState(owner.getBlockState()),slot,data.smallInput,data.wallPosition,settings.ceilingMounted(),settings.ceilingPosition(),chipDeck);
+                ScreenControlLayout.of(owner.family(),block.screenState(owner.getBlockState()),slot,data.smallInput,data.wallPosition,settings.ceilingMounted(),settings.ceilingPosition(),chipDeck,settings.shallowDiagonal());
             if(projection==null)continue;
             if(splitFace&&splitRows){
                 for(int half=NativeScreenSplitRows.TOP;half<=NativeScreenSplitRows.BOTTOM;half++){

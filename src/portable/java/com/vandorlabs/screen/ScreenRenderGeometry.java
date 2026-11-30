@@ -29,6 +29,9 @@ public final class ScreenRenderGeometry {
         return of(family,state,small,wall,ceiling,ceilingPosition,false);
     }
     public static ScreenRenderGeometry of(ScreenFamily family,ScreenFamily.State state,boolean small,int wall,boolean ceiling,int ceilingPosition,boolean chip){
+        return of(family,state,small,wall,ceiling,ceilingPosition,chip,false);
+    }
+    public static ScreenRenderGeometry of(ScreenFamily family,ScreenFamily.State state,boolean small,int wall,boolean ceiling,int ceilingPosition,boolean chip,boolean shallowDiagonal){
         ScreenRenderPose.requireState(family,state);
         if(wall < -1||wall>2||ceilingPosition < -1||ceilingPosition>2)throw new IllegalArgumentException("Invalid Screen render geometry");
         List<Body> bodies=new ArrayList<>(2);List<Surface> surfaces=new ArrayList<>(2);
@@ -40,7 +43,7 @@ public final class ScreenRenderGeometry {
         }else if(family==ScreenFamily.INPUT||family==ScreenFamily.HALF_INPUT){
             boolean full=family==ScreenFamily.INPUT;InputSurfaceLayout.Mounted layout=ceiling?InputSurfaceLayout.ceilingInput(full,small,ceilingPosition<0?(full?1:2):ceilingPosition):full?InputSurfaceLayout.fullInput(state.keyboard,state.upper,small):InputSurfaceLayout.halfInput(state.keyboard,state.upper,wall<0?(state.upper?2:0):wall,small);InputSurfaceLayout.Box b=layout.housing;
             bodies.add(new Body(ScreenHousingMesh.box(b.x0,b.y0,b.z0,b.x1,b.y1,b.z1),false,true));surfaces.add(new Surface(ScreenSurface.input(layout.surface),0,!full,true,true,true,false,full));
-        }else if(family==ScreenFamily.DIAGONAL){bodies.add(new Body(ScreenHousingMesh.diagonal(state.inverted),false,false));surfaces.add(new Surface(ScreenSurface.quad(ScreenSurface.Kind.DIAGONAL,state.inverted),0,false,false,true,false,false,true));}
+        }else if(family==ScreenFamily.DIAGONAL){bodies.add(new Body(ScreenHousingMesh.diagonal(state.inverted,shallowDiagonal),false,false));surfaces.add(new Surface(ScreenSurface.diagonal(state.inverted,shallowDiagonal),0,false,false,true,false,false,true));}
         else {if(chip)bodies.add(new Body(ScreenHousingMesh.box(0,state.upper?15:0,0,16,state.upper?16:1,8),false,true,true));bodies.add(new Body(ScreenHousingMesh.diagonal(false),state.upper,true));surfaces.add(new Surface(ScreenSurface.quad(ScreenSurface.Kind.DIAGONAL,false),0,true,false,true,false,state.upper,false));}
         return new ScreenRenderGeometry(bodies,surfaces);
     }

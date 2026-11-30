@@ -95,7 +95,7 @@ public class NativeScreenEntity extends BlockEntity implements NativeScreenContr
  @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
  @Override public BlockEntity channelBlockEntity(){return this;}@Override public ChannelList getRedstoneChannels(){return inert?ChannelList.EMPTY:snapshot.settings.channels();}@Override public boolean isChannelMemberActive(){return !inert&&(!(level instanceof ServerLevel server)||!NativeVehicleTransfer.holdsScreenChannels(server,worldPosition)
   &&!com.vandorlabs.neoforge.copier.NativeCopyService.holdsScreenChannels(server,worldPosition))&&NativeScreenControlService.Host.super.isChannelMemberActive();}
- @Override public void setChannelLevel(int value){serverThread();if(inert||value<0||value>15||!(level instanceof ServerLevel)||!isChannelMemberActive()||snapshot.settings.channelLevel()==value)return;NativeScreenSettings old=snapshot.settings;ScreenData data=old.scalar();ScreenData scalar=new ScreenData(data.selectedScreen,data.redstoneEnabled,data.displayMode,data.framed,data.animationSpeedIndex,data.inputPanel,data.secondaryInputPanel,data.wallPosition,data.smallInput,data.redstoneChannel,value>0,data.housingTexture);NativeScreenSettings next=new NativeScreenSettings(scalar,old.housing(),old.activation(),old.channels(),value,old.inverted(),old.primarySurface(),old.secondarySurface(),old.ceilingMounted(),old.ceilingPosition(),old.surfaceLayout(),old.surfaceTileSides());snapshot=new Snapshot(next,snapshot.frames,snapshot.glass,snapshot.controls,snapshot.present,snapshot.transmission);changed(false);}
+ @Override public void setChannelLevel(int value){serverThread();if(inert||value<0||value>15||!(level instanceof ServerLevel)||!isChannelMemberActive()||snapshot.settings.channelLevel()==value)return;NativeScreenSettings old=snapshot.settings;ScreenData data=old.scalar();ScreenData scalar=new ScreenData(data.selectedScreen,data.redstoneEnabled,data.displayMode,data.framed,data.animationSpeedIndex,data.inputPanel,data.secondaryInputPanel,data.wallPosition,data.smallInput,data.redstoneChannel,value>0,data.housingTexture);NativeScreenSettings next=new NativeScreenSettings(scalar,old.housing(),old.activation(),old.channels(),value,old.inverted(),old.primarySurface(),old.secondarySurface(),old.ceilingMounted(),old.ceilingPosition(),old.surfaceLayout(),old.surfaceTileSides(),old.shallowDiagonal());snapshot=new Snapshot(next,snapshot.frames,snapshot.glass,snapshot.controls,snapshot.present,snapshot.transmission);changed(false);}
  @Override public void beforeChannelRegistration(){controlService.finishLoading();localInputChanged();}
  public final void localInputChanged(){serverThread();if(inert||!(level instanceof ServerLevel)||!isChannelMemberActive())return;NativeScreenPowerService.refresh(this);}
  @Override public void reconcileControlOutput(){if(level instanceof ServerLevel&&isChannelMemberActive()&&localOutput()!=notifiedOutput)changed(false);}
@@ -116,7 +116,25 @@ public class NativeScreenEntity extends BlockEntity implements NativeScreenContr
  }
  boolean applyTransmission(NativeScreenTransmissionEdit edit){serverThread();if(edit==null||!activationEditAllowed())return false;var next=edit.apply(snapshot.transmission);if(next==snapshot.transmission)return true;editingDisplay=true;try{NativeRedstoneChannels.batch((ServerLevel)level,()->{snapshot=new Snapshot(snapshot.settings,snapshot.frames,snapshot.glass,snapshot.controls,snapshot.present|3,next);publishLocal();controlService.transmissionChanged();changed(false);});}finally{editingDisplay=false;}return true;}
  boolean applyFrames(NativeScreenFrameEdit edit){serverThread();if(edit==null||!activationEditAllowed())return false;var next=edit.apply(snapshot.frames);if(next==snapshot.frames)return true;NativeScreenPowerService.queueTopology(this);editingDisplay=true;try{NativeRedstoneChannels.batch((ServerLevel)level,()->{geometryRevision++;snapshot=new Snapshot(snapshot.settings,next,snapshot.glass,snapshot.controls,snapshot.present,snapshot.transmission);publishLocal();controlService.refreshPublication();NativeScreenPowerService.refresh(this);changed(false);});}finally{editingDisplay=false;}return true;}
- boolean applyLayout(NativeScreenLayoutEdit edit){serverThread();if(edit==null||!activationEditAllowed())return false;var next=edit.apply(snapshot.settings);if(next==snapshot.settings)return true;NativeScreenPowerService.queueTopology(this);editingDisplay=true;try{NativeRedstoneChannels.batch((ServerLevel)level,()->{geometryRevision++;snapshot=new Snapshot(next,snapshot.frames,snapshot.glass,snapshot.controls,snapshot.present,snapshot.transmission);publishLocal();NativeScreenPowerService.refresh(this);changed(false);});}finally{editingDisplay=false;}return true;}
+ boolean applyLayout(NativeScreenLayoutEdit edit){
+  serverThread();
+  return edit!=null&&activationEditAllowed()&&applyGeometry(edit.apply(snapshot.settings));
+ }
+ boolean applyProfile(boolean shallow){
+  serverThread();
+  return family==ScreenFamily.DIAGONAL&&activationEditAllowed()&&applyGeometry(snapshot.settings.withShallowDiagonal(shallow));
+ }
+ private boolean applyGeometry(NativeScreenSettings next){
+  if(next==snapshot.settings)return true;
+  NativeScreenPowerService.queueTopology(this);
+  editingDisplay=true;
+  try{NativeRedstoneChannels.batch((ServerLevel)level,()->{
+   snapshot=new Snapshot(next,snapshot.frames,snapshot.glass,snapshot.controls,snapshot.present,snapshot.transmission);
+   geometryRevision++;publishLocal();NativeScreenPowerService.refresh(this);changed(false);
+  });}finally{editingDisplay=false;}
+  return true;
+ }
+
  boolean applyRows(int slot,NativeScreenRowEdit edit){
   serverThread();if(edit==null||!activationEditAllowed()||!supportsRowSlot(slot))return false;
   editingDisplay=true;
