@@ -1,5 +1,8 @@
 package com.vandorlabs.render;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** Dimensions of the four- to eight-leaf shutter in pixels of a two-block opening. */
 public final class IrisShutter {
     public static final int SIZE = 32, BLADES = 5;
@@ -121,6 +124,52 @@ public final class IrisShutter {
         return travel.phases[step];
     }
 
+    /** Forge's aperture strips, in leaf-local coordinates before a Large Door's group projection. */
+    public static List<LargeDoorGeometry.Box> collision(boolean full,boolean frame,int blades,int step,
+            int width,int height,int column,int row,int columns,int rows,double depth,int facing){
+        List<LargeDoorGeometry.Box> boxes=new ArrayList<>();
+        int w=width*columns,h=height*rows,d=Math.min(w,h);
+        int[] occupied=frame?null:rows(full,blades,step,w,h);
+        for(int y=0;y<SIZE;y++){
+            int strip=frame?frameRow(y):occupied[y];
+            if(strip==0)continue;
+            double y0=stripEdge(y,h,d,full,frame)/rows-row;
+            double y1=stripEdge(y+1,h,d,full,frame)/rows-row;
+            for(int x=0;x<SIZE;){
+                int start=x++;
+                if((strip&(1<<start))==0)continue;
+                while(x<SIZE&&(strip&(1<<x))!=0)x++;
+                double x0=stripEdge(start,w,d,full,frame)/columns-column;
+                double x1=stripEdge(x,w,d,full,frame)/columns-column;
+                if(width<3){x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(1,x1);y1=Math.min(1,y1);}
+                if(x0<x1&&y0<y1)LargeDoorGeometry.irisStrip(boxes,x0,y0,x1,y1,depth,facing);
+            }
+        }
+        return boxes;
+    }
+
+    private static double stripEdge(int edge,int span,int diameter,boolean full,boolean frame){
+        return frame?frameCoordinate(edge,span,diameter):coordinate(edge,span,full?span:diameter);
+    }
+
+    /** Test a point on the plane of the moving plates, including their visible overhang. */
+    public static boolean containsBlade(boolean full,int blades,int step,int width,int height,double x,double y){
+        double scale=SIZE/diameter(full,width,height);
+        x=(x-width*.5)*scale;
+        y=(y-height*.5)*scale;
+        // A leaf and its pin each fit within radius 16; a rotated point cannot extend beyond 48.
+        if(x*x+y*y>48*48)return false;
+        Travel travel=travel(full,blades,width,height);
+        double pin=pinAngle(blades),pinX=16*Math.cos(pin),pinY=16*Math.sin(pin);
+        for(int blade=0;blade<blades;blade++){
+            double yaw=2*Math.PI*blade/blades,ca=Math.cos(yaw),sa=Math.sin(yaw);
+            double turn=travel.angle(blade,(double)step/STEPS),c=Math.cos(turn),s=Math.sin(turn);
+            double px=ca*x+sa*y-pinX,py=-sa*x+ca*y-pinY;
+            if(insideBlade(pinX+c*px+s*py,pinY-s*px+c*py,blades))return true;
+        }
+        return false;
+    }
+
     private static int[] mask(Travel travel,boolean full,int blades,int step,int width,int height){
         int[] rows=new int[SIZE];
         if(step==0){java.util.Arrays.fill(rows,-1);return rows;}
@@ -135,14 +184,16 @@ public final class IrisShutter {
                 double dx=(x-15.5)*width/scale,dy=(y-15.5)*height/scale;
                 double px=ca*dx+sa*dy-pinX,py=-sa*dx+ca*dy-pinY;
                 double bx=pinX+c*px+s*py,by=pinY-s*px+c*py;
-                double squared=bx*bx+by*by;
-                if(squared>256)continue;
-                double r=Math.sqrt(squared)/16,middle=angle(.5,r,blades);
-                if(Math.cos(Math.atan2(by,bx)-middle)>=Math.cos(angle(1,r,blades)-middle)-1e-8)
-                    rows[y]|=1<<x;
+                if(insideBlade(bx,by,blades))rows[y]|=1<<x;
             }
         }
         return rows;
+    }
+    private static boolean insideBlade(double x,double y,int blades){
+        double squared=x*x+y*y;
+        if(squared>256)return false;
+        double r=Math.sqrt(squared)/16,middle=angle(.5,r,blades);
+        return Math.cos(Math.atan2(y,x)-middle)>=Math.cos(angle(1,r,blades)-middle)-1e-8;
     }
     private static int gcd(int a,int b){
         while(b!=0){int remainder=a%b;a=b;b=remainder;}
