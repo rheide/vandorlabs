@@ -28,7 +28,7 @@ import java.util.concurrent.Future;
  * mode button reaches the shared Vehicle Status action while the title area does not.
  */
 final class GlassVehicleDisplayChecks {
-    private static final BlockPos ROOT=new BlockPos(90,120,90),FLAT=ROOT.up(),DIAGONAL=ROOT.east();
+    static final BlockPos ROOT=new BlockPos(90,120,90),FLAT=ROOT.up(),DIAGONAL=ROOT.east();
     private static final double EYE=1.62;
     private static LiveGallery before,after,carried;
     private static Future<?> pending;
@@ -162,7 +162,7 @@ final class GlassVehicleDisplayChecks {
 
     private static LiveGallery gallery(String prefix){return new LiveGallery(prefix,ROOT);}
 
-    private static void build(Minecraft mc){
+    static void build(Minecraft mc){
         EntityPlayerMP player=player(mc);WorldServer world=player.getServerWorld();
         world.getGameRules().setOrCreateGameRule("doDaylightCycle","false");world.setWorldTime(6000);world.getWorldInfo().setRaining(false);
         player.setGameType(GameType.CREATIVE);player.capabilities.isFlying=true;player.sendPlayerAbilities();

@@ -443,6 +443,9 @@ case "${1:-}" in
         elif [ "$TARGET" = taxi-wheels ]; then
             PREFIX=taxi_wheels
             export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.taxiWheelChecksOnly=true"
+        elif [ "$TARGET" = glass-navigation ]; then
+            PREFIX=glass_navigation
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.glassNavigationChecksOnly=true"
         elif [ "$TARGET" = glass-status ]; then
             PREFIX=glass_status
             export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.glassStatusChecksOnly=true"
@@ -1494,6 +1497,9 @@ PYIMAGE
     if [ "$TARGET" = taxi-wheels ]; then
         grep -q 'taxi-wheels PASS' "$RUN_OUT/client.log"
         exit 0
+    fi
+    if [ "$TARGET" = glass-navigation ]; then
+        grep -q 'glass-navigation PASS' "$RUN_OUT/client.log"
     fi
     if [ "$TARGET" = glass-status ]; then
         grep -q 'glass-status PASS' "$RUN_OUT/client.log"

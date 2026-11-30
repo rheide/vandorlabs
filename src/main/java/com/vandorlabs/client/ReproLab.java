@@ -805,6 +805,11 @@ public class ReproLab {
             catch(Exception failure){throw new IllegalStateException("Taxi wheels",failure);}
             return;
         }
+        if(Boolean.getBoolean("vandorlabs.glassNavigationChecksOnly")) {
+            try{if(GlassNavigationPlayerChecks.tick(mc,outDir))mc.shutdown();}
+            catch(Exception failure){throw new IllegalStateException("Glass Navigation",failure);}
+            return;
+        }
         if(Boolean.getBoolean("vandorlabs.glassStatusChecksOnly")) {
             try{if(GlassVehicleDisplayChecks.tick(mc,outDir))mc.shutdown();}
             catch(Exception failure){throw new IllegalStateException("Glass Vehicle Status",failure);}
