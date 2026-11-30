@@ -37,6 +37,7 @@ public final class GuiProgrammableLight extends GuiContainer {
     private boolean draggingLevel;
     private ProgrammableDialogLayout layout;
     private int textureTab;
+    private com.vandorlabs.ui.DialogPage page;
     private static final int SLIDER_W = 138;
 
     public GuiProgrammableLight(InventoryPlayer inventory, TileEntityProgrammableLight tile) {
@@ -55,24 +56,27 @@ public final class GuiProgrammableLight extends GuiContainer {
     @Override public void initGui() {
         layout=new ProgrammableDialogLayout(width,height);xSize=layout.width;ySize=layout.height;
         super.initGui();buttonList.clear();Keyboard.enableRepeatEvents(true);
-        channelField=new GuiTextField(0,fontRenderer,guiLeft+12,guiTop+68,xSize-24,18);
+        String draft=channelField==null?ChannelFields.text(tile.getRedstoneChannels()):channelField.getText();
+        page=com.vandorlabs.ui.LightDialog.page(layout.shared(),textureTab,
+                tile.getBlockType() instanceof com.vandorlabs.blocks.BlockProgrammableLightFrame,join,small,textureLayout,offSelected,
+                trigger,signalBrightness,draft,com.vandorlabs.redstone.ChannelList.parse(draft)!=null,I18n.format(join?"options.on":"options.off"));
+        channelField=ForgeDialogWidgets.field(com.vandorlabs.ui.LightDialog.channels(layout.shared(),draft),fontRenderer,com.vandorlabs.redstone.ChannelList.MAX_TEXT_LENGTH);
         ChannelFields.configure(channelField);
-        channelField.setText(ChannelFields.text(tile.getRedstoneChannels()));
-        channelField.setFocused(false);
+        channelField.setVisible(textureTab==3);
+        if(textureTab!=3){
+        com.vandorlabs.ui.DialogControl picker=page.control(com.vandorlabs.ui.LightDialog.PICK);
         java.util.function.IntPredicate include=choice->(editingOff || !ScreenHousingTextures.isLightOff(choice)) && (HousingTextureList.generalTexture(choice) || "Lights".equals(ScreenHousingTextures.category(choice)) || ScreenHousingTextures.lightOnly(choice));
-        faceList=new HousingTextureList(layout.listX,guiTop+54,layout.listWidth,editingOff && offSelected>=0?offSelected:selected,8,null,include).visibleRows(layout.rows(true))
+        faceList=new HousingTextureList(picker.x,picker.y,picker.width,editingOff && offSelected>=0?offSelected:selected,8,null,include).visibleRows(picker.height/HousingTextureList.ROW_HEIGHT)
                 .custom(value->{if(editingOff)offSelected=value;else selected=value;send();});
-        housingList=new HousingTextureList(layout.listX,guiTop+54,layout.listWidth,housing,8,null,include).visibleRows(layout.rows(true))
+        housingList=new HousingTextureList(picker.x,picker.y,picker.width,housing,8,null,include).visibleRows(picker.height/HousingTextureList.ROW_HEIGHT)
                 .custom(value->{housing=value;tile.setHousingTexture(value);send();});
-        buttonList.add(layout.fullTab(90,0,4,"ON"));buttonList.add(layout.fullTab(91,1,4,"OFF"));buttonList.add(layout.fullTab(92,2,4,"Sides"));
-        buttonList.add(layout.fullTab(93,3,4,"Redstone"));
-        buttonList.add(layout.control(101,54,joinLabel()));buttonList.add(new RedstoneActivationButton(102,guiLeft+12,guiTop+96,xSize-24,signalBrightness?3:trigger));
-
-        if(tile.getBlockType() instanceof com.vandorlabs.blocks.BlockProgrammableLightFrame)buttonList.add(layout.control(103,76,sizeLabel()));
-        if(editingOff){GuiButton automatic=layout.control(105,96,offSelected<0?"OFF: Automatic":"Use automatic OFF");automatic.enabled=offSelected>=0;buttonList.add(automatic);}else buttonList.add(layout.control(104,96,sidesLabel()));buttonList.add(layout.done(100));refreshTabs();
+        }
+        for(com.vandorlabs.ui.DialogControl c:page.controls())if(c.tab||c.kind==com.vandorlabs.ui.DialogControl.Kind.BUTTON){
+            GuiButton button=ForgeDialogWidgets.button(c);
+            buttonList.add(c.id==102?RedstoneActivationButton.from(button,signalBrightness?3:trigger):button);
+        }
     }
     private String brightnessLabel(){return signalBrightness?"Brightness: Signal + offset":"Brightness: Slider";}
-    private void refreshTabs(){channelField.setVisible(textureTab==3);if(textureTab!=3)channelField.setFocused(false);for(GuiButton b:buttonList){if(b.id>=90 && b.id<=93)b.enabled=b.id-90!=textureTab;else if(b.id==102||b.id==106)b.visible=textureTab==3;else if(b.id>=101&&b.id<=105)b.visible=textureTab!=3;}}
 
     private String sizeLabel(){return "Size: "+(small?"Small":"Full");}
     private String sidesLabel(){return "Texture: "+com.vandorlabs.render.TextureLayoutMode.label(textureLayout);}
@@ -106,7 +110,7 @@ public final class GuiProgrammableLight extends GuiContainer {
     @Override protected void mouseClicked(int mouseX, int mouseY, int button)
             throws IOException {
         if(GuiOptionCycle.rightClick(mc,buttonList,mouseX,mouseY,button,this::actionPerformed,101,102,103,104))return;
-        int before=faceList.selected();
+
         if(textureTab<2 && faceList.click(mouseX,mouseY,button)){if(faceList.picked()){if(editingOff)offSelected=faceList.selected();else selected=faceList.selected();send();}return;}
         if (textureTab==2 && housingList.click(mouseX, mouseY, button)) {
             if (housing != housingList.selected()) {
@@ -136,7 +140,7 @@ public final class GuiProgrammableLight extends GuiContainer {
 
     @Override protected void mouseReleased(int mouseX, int mouseY, int button) {
         draggingLevel = false;
-        faceList.release();housingList.release();
+        if(faceList!=null)faceList.release();if(housingList!=null)housingList.release();
         super.mouseReleased(mouseX, mouseY, button);
     }
 
@@ -178,7 +182,10 @@ public final class GuiProgrammableLight extends GuiContainer {
             mc.player.closeScreen();
             return;
         }
-        if (textureTab==3 && channelField.textboxKeyTyped(typedChar, keyCode)) send();
+        if (textureTab==3 && channelField.textboxKeyTyped(typedChar, keyCode)) {
+            for(GuiButton b:buttonList)if(b.id==100)b.enabled=com.vandorlabs.redstone.ChannelList.parse(channelField.getText())!=null;
+            send();
+        }
         else super.keyTyped(typedChar, keyCode);
     }
 
@@ -202,13 +209,15 @@ public final class GuiProgrammableLight extends GuiContainer {
         fontRenderer.drawString(I18n.format("gui.vandorlabs.light.title"),guiLeft+12,guiTop+8,0xFFFFFF);
         if(textureTab<2)faceList.draw(fontRenderer,mouseX,mouseY);else if(textureTab==2)housingList.draw(fontRenderer,mouseX,mouseY);
         if(textureTab==0){
-        fontRenderer.drawString((signalBrightness?"Signal offset":I18n.format("gui.vandorlabs.light.level"))+": "+(signalBrightness?offset:level),layout.controlsX,guiTop+136,0xDAE8F0);
-        int sliderX=layout.controlsX+8;
-        drawRect(sliderX,guiTop+156,sliderX+SLIDER_W,guiTop+162,0xFF555560);
+        com.vandorlabs.ui.DialogControl caption=page.control(com.vandorlabs.ui.LightDialog.CAPTION);
+        fontRenderer.drawString((signalBrightness?"Signal offset":I18n.format("gui.vandorlabs.light.level"))+": "+(signalBrightness?offset:level),caption.x,caption.y,0xDAE8F0);
+        com.vandorlabs.ui.DialogControl slider=page.control(com.vandorlabs.ui.LightDialog.LEVEL);
+        int sliderX=slider.x+4;
+        drawRect(sliderX,slider.y+4,sliderX+slider.width-8,slider.y+10,0xFF555560);
         int thumb=sliderX+Math.round(SLIDER_W*(signalBrightness?(offset+15)/2F:level)/15F);
-        drawRect(thumb-3,guiTop+152,thumb+3,guiTop+166,0xFFB8D7E8);
+        drawRect(thumb-3,slider.y,thumb+3,slider.y+slider.height,0xFFB8D7E8);
         }
-        if(textureTab==3){fontRenderer.drawString("Receive channels",guiLeft+12,guiTop+54,0xDAE8F0);
+        if(textureTab==3){com.vandorlabs.ui.DialogControl caption=page.control(com.vandorlabs.ui.LightDialog.CAPTION);fontRenderer.drawString(caption.label,caption.x,caption.y,0xDAE8F0);
         }
         DialogHeader.logo(guiLeft,guiTop,xSize);super.drawScreen(mouseX,mouseY,partialTicks);DialogOverlay.prepare();if(textureTab==3)channelField.drawTextBox();
     }
