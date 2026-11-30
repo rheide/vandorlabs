@@ -228,6 +228,23 @@ public final class NativeArmorClientCheck {
                     return;
                 }
                 System.out.println("[vandorlabs][armor] rotated Storage front, side and top PASS");
+                sampleFace(game, NativeArmorFixture.SLAB, Direction.EAST);
+                stage = 47;
+            }
+            case 47 -> {
+                if (!ModernFinishCatalog.option(14).texture().equals(NativeArmorItem.worldSample(offhand))) return;
+                sampleFace(game, NativeArmorFixture.STAIRS, Direction.UP);
+                stage = 48;
+            }
+            case 48 -> {
+                var pos = NativeArmorFixture.STAIRS;
+                var model = game.getBlockRenderer().getBlockModel(game.level.getBlockState(pos));
+                var data = game.level.getBlockEntity(pos).getModelData();
+                var quads = model.getQuads(game.level.getBlockState(pos), null, net.minecraft.util.RandomSource.create(), data, null);
+                String expected = quads.stream().filter(q -> q.getDirection() == Direction.UP)
+                        .findFirst().orElseThrow().getSprite().contents().name().toString();
+                if (!expected.equals(NativeArmorItem.worldSample(offhand))) return;
+                System.out.println("[vandorlabs][armor] oriented Slab and rolled Stair face samples PASS");
                 sampleFace(game, NativeArmorFixture.CUBE, Direction.NORTH);
                 stage = 25;
             }

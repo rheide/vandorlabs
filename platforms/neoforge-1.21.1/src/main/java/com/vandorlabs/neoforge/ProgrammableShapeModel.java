@@ -64,7 +64,7 @@ final class ProgrammableShapeModel extends BakedModelWrapper<BakedModel> {
         Direction facing=pose.facing;boolean upper=pose.upper;var settings=appearance.housing();List<BakedQuad> result=new ArrayList<>(side==null?0:1);
         int[] locals={1,0,4,5,2,3};for(int index=0;index<6;index++){
             int local=locals[index];Direction world=Direction.from3DDataValue(HousingTexturePolicy.housingWorldFace(local,facing.get3DDataValue()));if(world!=side)continue;
-            int choice=HousingTexturePolicy.baseChoice(local,settings.mainTexture,appearance.sideTexture(),true);if(settings.facesEnabled&&settings.face(local)>=0)choice=settings.face(local);result.add(NativeHousingQuads.slab(upper,facing,index,settings.layout,material(choice)));
+            int choice=appearance.textureForFace(local);result.add(NativeHousingQuads.slab(upper,facing,index,settings.layout,material(choice)));
         }
         return List.copyOf(result);
     }
@@ -73,7 +73,7 @@ final class ProgrammableShapeModel extends BakedModelWrapper<BakedModel> {
         StairGeometry.Shape shape=pose.shape;int geometry=appearance.stairs().packed();
         List<BakedQuad> source;if(geometry==8)source=originalModel.getQuads(state,side,random,data,layer);else{if(side!=null)return List.of();source=NativeHousingQuads.stairs(facing,upper,shape,geometry,material(0).sprite());}
         var settings=appearance.housing();List<BakedQuad> result=new ArrayList<>(source.size());
-        for(var quad:source){Direction textureFace=NativeStairGeometry.unrolledFace(facing,upper,appearance.stairs().roll,quad.getDirection());int local=HousingTexturePolicy.stairLocalFace(textureFace.get3DDataValue(),facing.get3DDataValue());int choice=HousingTexturePolicy.baseChoice(local,settings.mainTexture,appearance.sideTexture(),true);if(settings.facesEnabled&&settings.face(local)>=0)choice=settings.face(local);result.add(NativeHousingQuads.retextureStair(quad,settings.layout,textureFace,material(choice)));}return List.copyOf(result);
+        for(var quad:source){Direction textureFace=NativeStairGeometry.unrolledFace(facing,upper,appearance.stairs().roll,quad.getDirection());int local=HousingTexturePolicy.stairLocalFace(textureFace.get3DDataValue(),facing.get3DDataValue());int choice=appearance.textureForFace(local);result.add(NativeHousingQuads.retextureStair(quad,settings.layout,textureFace,material(choice)));}return List.copyOf(result);
     }
     /** Released slab item normalization is separate from world slab crops and raw invalid modes survive. */
     private static BakedQuad itemLayout(BakedQuad source,int layout,ProgrammableModel.MaterialSnapshot material){

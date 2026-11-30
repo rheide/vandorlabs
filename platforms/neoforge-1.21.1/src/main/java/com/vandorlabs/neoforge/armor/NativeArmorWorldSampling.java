@@ -24,6 +24,13 @@ import com.vandorlabs.neoforge.light.NativeLightArtwork;
 import com.vandorlabs.neoforge.light.NativeLightBlock;
 import com.vandorlabs.neoforge.light.NativeLightEntity;
 import com.vandorlabs.neoforge.shape.NativeDiagonalWallBlock;
+import com.vandorlabs.neoforge.shape.NativeProgrammableSlab;
+import com.vandorlabs.neoforge.shape.NativeProgrammableStairs;
+import com.vandorlabs.neoforge.shape.ProgrammableShapeEntity;
+import com.vandorlabs.neoforge.NativeStairGeometry;
+import com.vandorlabs.render.HousingTexturePolicy;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.Half;
 import com.vandorlabs.neoforge.shape.NativeFlatWallBlock;
 import com.vandorlabs.neoforge.shape.NativeWallEntity;
 import com.vandorlabs.neoforge.trapdoor.NativeTrapdoorBlock;
@@ -167,7 +174,8 @@ public final class NativeArmorWorldSampling {
 
     static boolean usesRendererArtwork(BlockState state) {
         var block = state.getBlock();
-        return block instanceof NativeStorageBlock || block instanceof NativeLightBlock || block instanceof NativeProgrammableDoorBlock
+        return block instanceof NativeProgrammableSlab || block instanceof NativeProgrammableStairs
+                || block instanceof NativeStorageBlock || block instanceof NativeLightBlock || block instanceof NativeProgrammableDoorBlock
                 || block instanceof NativeLargeDoorBlock || block instanceof NativeTrapdoorBlock
                 || block instanceof NativeFlatWallBlock || block instanceof NativeDiagonalWallBlock diagonal && !diagonal.isGlass()
                 || block instanceof NativeScreenBlock screen && screen.family() == ScreenFamily.SCREEN;
@@ -189,6 +197,15 @@ public final class NativeArmorWorldSampling {
             choice = visual.facing() == face
                     ? NativeLightArtwork.face(visual.settings().light(), visual.on() && visual.level() > 0)
                     : visual.housing().mainTexture;
+        } else if (tile instanceof ProgrammableShapeEntity shape && state.getBlock() instanceof NativeProgrammableSlab) {
+            int local = ProgrammableBlock.localTextureFace(face, state.getValue(BlockStateProperties.FACING));
+            choice = shape.appearance().textureForFace(local);
+        } else if (tile instanceof ProgrammableShapeEntity shape && state.getBlock() instanceof NativeProgrammableStairs) {
+            var facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+            boolean upper = state.getValue(BlockStateProperties.HALF) == Half.TOP;
+            var unrolled = NativeStairGeometry.unrolledFace(facing, upper, shape.stairState().roll, face);
+            int local = HousingTexturePolicy.stairLocalFace(unrolled.get3DDataValue(), facing.get3DDataValue());
+            choice = shape.appearance().textureForFace(local);
         } else if (tile instanceof NativeStorageEntity storage && !storage.inert()) {
             var housing=storage.visual().appearance();
             int local=ProgrammableBlock.localTextureFace(face,state.getValue(NativeStorageBlock.FACING));

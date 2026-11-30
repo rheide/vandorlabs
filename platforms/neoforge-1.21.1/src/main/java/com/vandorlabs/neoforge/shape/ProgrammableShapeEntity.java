@@ -14,6 +14,10 @@ import net.minecraft.world.level.block.state.BlockState;
 /** Native shape housing and immutable geometry; owning-thread fluid work is deferred. */
 public class ProgrammableShapeEntity extends ProgrammableBlockEntity implements com.vandorlabs.neoforge.fluid.ContainedFluidHost {
     public record Appearance(ProgrammableBlockDialog.State housing,int sideTexture,StairState stairs) {
+        public int textureForFace(int local) {
+            if (housing.facesEnabled && housing.face(local) >= 0) return housing.face(local);
+            return com.vandorlabs.render.HousingTexturePolicy.baseChoice(local, housing.mainTexture, sideTexture, true);
+        }
         public boolean valid(){
             if(housing==null||stairs==null||!StairState.valid(stairs.tread,stairs.roll)
                     ||housing.layout<0||housing.layout>2||!ModernFinishCatalog.validChoice(housing.mainTexture)
