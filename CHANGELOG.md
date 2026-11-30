@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Restart a Forge Survey Dish after a vehicle Arm captures it. The carried dish resumes scanning when power returns, including after reloading the vehicle.
+
+- Read the Forge Long Canopy HUD from the Pilot Seat with clearer vector markings and a dark outline against bright skies.
+
 - Full Iris shutters use the same curved blades as Inset shutters, scaled evenly to cover the corners. Inset has straight chamfers, also available through the Frame tab on other Forge doors.
 
 - In Forge Flight, onboard controls can open, close and reopen Segmented Doors using their channel or adjacent redstone.

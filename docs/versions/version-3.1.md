@@ -6,6 +6,8 @@ Plan a build with the [flight calculator](https://htmlpreview.github.io/?https:/
 
 ## After 3.1.0
 
+On Forge, an Arm-mounted Survey Dish resumes scanning when its onboard power returns, even after the vehicle reloads. The Long Canopy HUD now uses outlined markings at pilot eye level.
+
 Full Iris doors use larger copies of the Inset blades to cover the corners, including on rectangular openings.
 
 Tap the Flight steering keys for small corrections on either loader. Release the roll key to hold your bank. On Forge, an onboard redstone switch can also operate a Segmented Door in Flight through its channel or an adjacent powered block.
