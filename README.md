@@ -1,8 +1,10 @@
 # Vandor Labs
 
+**[Version 3.1 showcase](docs/versions/version-3.1.md) · [Flight calculator](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/flight-calculator.html) · [Forge mod compatibility chart](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.html)**
+
 https://github.com/user-attachments/assets/79555d3d-ffe0-4c12-aef1-74007e17762a
 
-**Vandor Labs 3.0.0** is in development. See the [3.0 highlights](docs/versions/version-3.0.md), [2.12 highlights](docs/versions/version-2.12.md), [2.11 showcase and animations](docs/versions/version-2.11.md) and [2.10 highlights](docs/versions/version-2.10.md).
+Earlier showcases include the [3.0 highlights](docs/versions/version-3.0.md), [2.12 highlights](docs/versions/version-2.12.md), [2.11 showcase and animations](docs/versions/version-2.11.md) and [2.10 highlights](docs/versions/version-2.10.md).
 
 [Download on CurseForge](https://www.curseforge.com/minecraft/mc-mods/vandor-labs) · [Changelog](CHANGELOG.md) · [Player introduction](intro.md)
 

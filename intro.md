@@ -1,12 +1,14 @@
 # Vandor Labs
 
+**[Version 3.1 showcase](https://github.com/rheide/vandorlabs/blob/master/docs/versions/version-3.1.md) · [Flight calculator](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/flight-calculator.html) · [Forge mod compatibility chart](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.html)**
+
 [![Watch the Vandor Labs demo](https://raw.githubusercontent.com/rheide/vandorlabs/master/docs/images/demo-preview.jpg)](https://github.com/rheide/vandorlabs#readme)
 
 **[Watch the one-minute demo](https://github.com/rheide/vandorlabs#readme).**
 
 Build starships and sci-fi bases in **Minecraft Forge 1.12.2**. Vandor Labs adds
 customisable building blocks, animated displays, working mechanisms and
-redstone-controlled lighting and effects. **Version 2.11** brings powered workshops, seed navigation and document appliances. Watch all three builders fabricate parts and see the map in motion in the [2.11 showcase](https://github.com/rheide/vandorlabs/blob/master/docs/versions/version-2.11.md).
+redstone-controlled lighting and effects. **Version 2.11** introduced powered workshops, seed navigation and document appliances. Watch all three builders fabricate parts and see the map in motion in the [2.11 showcase](https://github.com/rheide/vandorlabs/blob/master/docs/versions/version-2.11.md).
 
 [Download on CurseForge](https://www.curseforge.com/minecraft/mc-mods/vandor-labs).
 The NeoForge **1.21.1** build is experimental; conversion of the remaining standalone mechanisms and Vehicle Mode is incomplete.
