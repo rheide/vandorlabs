@@ -1,33 +1,34 @@
 package com.vandorlabs.neoforge.seating;
 
+import com.vandorlabs.animation.CockpitTimeline;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 
 /** The server owns the original reversible, thirty-tick, 12-pixel lift timeline. */
 public record NativeCockpitLift(boolean retracted, double from, long started, long revision) {
-    public static final String KEY="CockpitScreenLift";
-    public static final int DURATION=30;
-    public static final double TRAVEL=.75;
+    public static final String KEY="CockpitScreenLift", SEAT_KEY="CockpitSeatSlide";
+    public static final int DURATION=CockpitTimeline.DURATION;
+    public static final double TRAVEL=CockpitTimeline.SCREEN_TRAVEL;
     static final NativeCockpitLift DEPLOYED=new NativeCockpitLift(false,0,0,0);
 
-    public double at(double now){
-        if(now<started)return started-now>DURATION*2?(retracted?1:0):from;
-        return interpolate(from,retracted,(now-started)/DURATION);
-    }
+    public double at(double now){return CockpitTimeline.at(from,retracted,started,now);}
+
+    public boolean moving(long now){return CockpitTimeline.moving(from,retracted,started,now);}
 
     public static double interpolate(double from,boolean goal,double fraction){
-        double t=Math.max(0,Math.min(1,fraction));
-        return from+((goal?1:0)-from)*t*t*(3-2*t);
+        return CockpitTimeline.interpolate(from,goal,fraction);
     }
 
     NativeCockpitLift toggle(long now){
         return new NativeCockpitLift(!retracted,at(now),now,revision==Long.MAX_VALUE?revision:revision+1);
     }
 
-    static NativeCockpitLift read(CompoundTag root){
-        if(!root.contains(KEY))return DEPLOYED;
-        if(!root.contains(KEY,Tag.TAG_COMPOUND))throw new IllegalArgumentException("Malformed Cockpit lift");
-        var tag=root.getCompound(KEY);
+    static NativeCockpitLift read(CompoundTag root){return read(root,KEY);}
+
+    static NativeCockpitLift read(CompoundTag root,String key){
+        if(!root.contains(key))return DEPLOYED;
+        if(!root.contains(key,Tag.TAG_COMPOUND))throw new IllegalArgumentException("Malformed Cockpit lift");
+        var tag=root.getCompound(key);
         if(!tag.contains("Target",Tag.TAG_BYTE)||!tag.contains("From",Tag.TAG_DOUBLE)||!tag.contains("Started",Tag.TAG_LONG)
             ||tag.contains("Revision")&&!tag.contains("Revision",Tag.TAG_LONG))throw new IllegalArgumentException("Malformed Cockpit lift fields");
         double from=tag.getDouble("From");
@@ -36,12 +37,14 @@ public record NativeCockpitLift(boolean retracted, double from, long started, lo
         return new NativeCockpitLift(tag.getBoolean("Target"),from,started,revision);
     }
 
-    void write(CompoundTag root){
-        var tag=root.getCompound(KEY).copy();
+    void write(CompoundTag root){write(root,KEY);}
+
+    void write(CompoundTag root,String key){
+        var tag=root.getCompound(key).copy();
         tag.putBoolean("Target",retracted);
         tag.putDouble("From",from);
         tag.putLong("Started",started);
         tag.putLong("Revision",revision);
-        root.put(KEY,tag);
+        root.put(key,tag);
     }
 }

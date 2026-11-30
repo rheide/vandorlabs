@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.vandorlabs.animation.VisualClock;
+import com.vandorlabs.animation.CockpitTimeline;
 import com.vandorlabs.neoforge.seating.NativeChairEntity;
 import com.vandorlabs.neoforge.seating.NativeCockpitSurfaceEdit;
 import com.vandorlabs.neoforge.seating.NativeCockpitThrottle;
@@ -27,7 +28,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 
-/** Only the stock detachable bank and button are submitted here. The static hull remains chunk geometry. */
+/** The Cockpit mechanisms follow their authored positions while its console remains chunk geometry. */
 @EventBusSubscriber(modid="vandorlabs",value=Dist.CLIENT)
 public final class NativeCockpitLiftRenderer implements BlockEntityRenderer<NativeChairEntity> {
     private static final VisualClock CLOCK=new VisualClock();
@@ -79,10 +80,11 @@ public final class NativeCockpitLiftRenderer implements BlockEntityRenderer<Nati
 
     @Override public void render(NativeChairEntity tile,float partial,PoseStack stack,MultiBufferSource buffers,int light,int overlay){
         if(tile.inert()||tile.isRemoved()||tile.getLevel()==null||NativeSeatBlock.proxy(tile.getBlockState()))return;
-        double bank=0;
+        double bank=0,seat=0;
         var facing=tile.getBlockState().getValue(NativeSeatBlock.FACING);
         if(tile.kind()==NativeSeatKind.COCKPIT){
             bank=visualProgress(tile);
+            seat=tile.seatPosition();
             var pose=POSES.get(tile);
             var buffer=buffers.getBuffer(RenderType.cutout());
             stack.pushPose();
@@ -90,8 +92,11 @@ public final class NativeCockpitLiftRenderer implements BlockEntityRenderer<Nati
                 stack.translate(.5,0,.5);
                 stack.mulPose(Axis.YP.rotationDegrees(180-facing.toYRot()));
                 stack.translate(-.5,0,-.5);
-                part(false,bank*NativeCockpitLift.TRAVEL,stack,buffer,light,overlay);
-                part(true,pose.button(clock),stack,buffer,light,overlay);
+                part(NativeSeatModels.cockpitPart(false),bank*NativeCockpitLift.TRAVEL,stack,buffer,light,overlay);
+                stack.translate(0,0,CockpitTimeline.SEAT_TRAVEL*seat);
+                quads(NativeSeatModels.cockpitSeat(tile.throttleCount()==1),stack,buffer,light,overlay);
+                part(NativeSeatModels.cockpitPart(true),pose.button(clock),stack,buffer,light,overlay);
+                part(NativeSeatModels.cockpitSlideButton(),tile.seatButtonDrop(),stack,buffer,light,overlay);
                 for(int side=0;side<tile.throttleCount();side++){
                     stack.pushPose();
                     try{
@@ -106,7 +111,7 @@ public final class NativeCockpitLiftRenderer implements BlockEntityRenderer<Nati
         var panel=tile.cockpitTouch();
         if(panel==null)return;
         for(int slot=0;slot<panel.controlSlots();slot++){
-            var face=panel.surface(facing,slot,bank);
+            var face=panel.surface(facing,slot,bank,seat);
             if(face==null||!panel.active(slot))continue;
             var settings=panel.settings(slot);
             int pixels=panel.visibleHeight(face,slot);
@@ -158,11 +163,11 @@ public final class NativeCockpitLiftRenderer implements BlockEntityRenderer<Nati
         }
     }
 
-    private static void part(boolean button,double drop,PoseStack stack,VertexConsumer buffer,int light,int overlay){
+    private static void part(java.util.List<net.minecraft.client.renderer.block.model.BakedQuad> part,double drop,PoseStack stack,VertexConsumer buffer,int light,int overlay){
         stack.pushPose();
         try{
             stack.translate(0,-drop,0);
-            quads(NativeSeatModels.cockpitPart(button),stack,buffer,light,overlay);
+            quads(part,stack,buffer,light,overlay);
         }finally{stack.popPose();}
     }
 

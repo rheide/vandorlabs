@@ -14,7 +14,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** One stationary owner with the eight cells reserved by the authored Cockpit. */
 final class NativeCockpitBlock extends NativeAdvancedChairBlock {
-    private static final IntegerProperty SECTION = IntegerProperty.create("section", 0, 3);
+    private static final IntegerProperty SECTION = IntegerProperty.create("section", 0, NativeCockpitGeometry.WITH_REAR/2-1);
 
     NativeCockpitBlock(Properties properties) {
         super(NativeSeatKind.COCKPIT, properties);
@@ -27,13 +27,18 @@ final class NativeCockpitBlock extends NativeAdvancedChairBlock {
     @Override BlockState stateFor(BlockState root, int part) {
         return root.setValue(UPPER,(part&1)!=0).setValue(SECTION,part/2);
     }
+    @Override int ownedCells() { return NativeCockpitGeometry.WITH_REAR; }
     @Override int cells() { return NativeCockpitGeometry.CELLS; }
     @Override BlockPos offset(int part, Direction facing) { return NativeCockpitGeometry.offset(part,facing); }
 
     @Override public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
         var owner=owner(world,pos);
         if(proxy(state)&&owner==null)return Shapes.empty();
-        return NativeCockpitGeometry.shape(partIndex(state),state.getValue(FACING),owner==null?0:owner.liftPosition());
+        return NativeCockpitGeometry.shape(partIndex(state),state.getValue(FACING),owner==null?0:owner.liftPosition(),owner==null?0:owner.seatPosition());
+    }
+    @Override void repair(net.minecraft.server.level.ServerLevel level,NativeChairEntity tile){
+        if(!tile.inert())NativeCockpitRear.reconcile(tile,level);
+        if(partIndex(tile.getBlockState())<cells())super.repair(level,tile);
     }
     @Override protected BlockState mirror(BlockState state, Mirror mirror) { return state; }
 }

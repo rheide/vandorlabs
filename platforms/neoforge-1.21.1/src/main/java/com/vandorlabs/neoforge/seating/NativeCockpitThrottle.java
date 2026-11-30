@@ -31,7 +31,7 @@ public final class NativeCockpitThrottle {
         var localEnd=NativeAdvancedChairGeometry.turn(end.subtract(root),inverse);
         Hit nearest=null;
         for(int side=0;side<owner.throttleCount();side++){
-            Vec3 pivot=pivot(side,owner.throttleCount());
+            Vec3 pivot=pivot(side,owner.throttleCount()).add(0,0,owner.seatPosition()*com.vandorlabs.animation.CockpitTimeline.SEAT_TRAVEL);
             float angle=(float)Math.toRadians(angle(side,owner.throttleStep(side),owner.throttleCount()));
             var result=GRIP.clip(localStart.subtract(pivot).xRot(angle),localEnd.subtract(pivot).xRot(angle));
             if(result.isEmpty())continue;

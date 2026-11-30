@@ -69,6 +69,14 @@ class NativeAdvancedChairBlock extends NativeSeatBlock {
     }
 
     int cells() { return NativeAdvancedChairGeometry.CELLS; }
+    int ownedCells() { return cells(); }
+
+    final void whileChanging(Level level,BlockPos root,Direction facing,Runnable operation){
+        var previous=ACTIVE.get();
+        ACTIVE.set(new Change(level,root,facing,this));
+        try{operation.run();}
+        finally{if(previous==null)ACTIVE.remove();else ACTIVE.set(previous);}
+    }
 
     BlockPos offset(int part, Direction facing) {
         return NativeAdvancedChairGeometry.offset(part, facing);
@@ -186,7 +194,7 @@ class NativeAdvancedChairBlock extends NativeSeatBlock {
                     mount.discard();
                 }
             }
-            for (int part = 0; part < cells(); part++) {
+            for (int part = 0; part < ownedCells(); part++) {
                 var cell = root.offset(offset(part, facing));
                 if (cell.equals(pos) || !loaded(level, cell) || level.getBlockState(cell) != stateFor(anchor, part)) continue;
                 if (part == NativeAdvancedChairGeometry.ROOT
@@ -223,7 +231,7 @@ class NativeAdvancedChairBlock extends NativeSeatBlock {
     static boolean mutating(Level level, BlockPos pos) {
         var change = ACTIVE.get();
         if (change == null || change.level() != level) return false;
-        for (int part = 0; part < change.block().cells(); part++) {
+        for (int part = 0; part < change.block().ownedCells(); part++) {
             if (pos.equals(change.root().offset(change.block().offset(part, change.facing())))) return true;
         }
         return false;

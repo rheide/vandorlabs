@@ -86,6 +86,10 @@ The Long Canopy HUD keeps a horizon and aiming mark with three readings: speed o
 
 On Forge and NeoForge, install an Autopilot Module in the Module Rack and select **Vehicle Status → Autopilot** on a full screen, half screen or glass pane. In powered Flight, **Lock IAS** captures your current airspeed and **−10** and **+10** adjust the target in kb/h. Toggle **Autopilot** to hold that speed while you steer. See [Module Rack](../module-rack.md#flight-speed-control).
 
+## Standalone Cockpit seat
+
+On NeoForge, the button behind the throttle slides the seat and both armrests one block backward for exit clearance. A seated player moves with the cushion. The Cockpit checks the rear path and reserves that space until the seat has returned. [Cockpit controls](../cockpits.md#moving-screens-and-exit-clearance)
+
 ## Maxwell Drive engine sound
 
 On Forge and NeoForge, running Maxwell Drives make a generated engine sound: **Rocket** or **Sci-Fi**, with **Tone**, **Rumble** and **Volume** sliders and a **Preview** button in the Engine tab. Fueled drives in flight-demand mode idle audibly in Block and Taxi. Tone changes the colour of the rocket roar or the pitch of the layered Sci-Fi hum. Rumble adds low-frequency pressure and overtones. Bigger drives are louder and carry farther. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).

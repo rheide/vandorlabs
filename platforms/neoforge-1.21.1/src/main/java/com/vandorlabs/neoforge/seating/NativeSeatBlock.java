@@ -57,8 +57,8 @@ public class NativeSeatBlock extends HorizontalDirectionalBlock implements Entit
                 var grip=NativeAdvancedChairGeometry.grip(owner,state.getValue(FACING),pos,start,end);
                 if(grip!=null)return grip.hit();
             }else if(kind==NativeSeatKind.COCKPIT){
-                var control=NativeCockpitGeometry.button(lower(state,pos),state.getValue(FACING),pos,start,end);
-                if(control!=null)return control;
+                var control=NativeCockpitGeometry.button(lower(state,pos),state.getValue(FACING),pos,start,end,owner.seatPosition());
+                if(control!=null)return control.hit();
                 var grip=NativeCockpitThrottle.pick(owner,state.getValue(FACING),pos,start,end);
                 if(grip!=null)return grip.ray();
             }
@@ -87,14 +87,14 @@ public class NativeSeatBlock extends HorizontalDirectionalBlock implements Entit
         }
         if(kind==NativeSeatKind.COCKPIT){
             Vec3 start=actor.getEyePosition(),end=start.add(actor.getViewVector(1).scale(Math.min(8,actor.blockInteractionRange())));
-            var control=NativeCockpitGeometry.button(at,state.getValue(FACING),pos,start,end);
+            var control=NativeCockpitGeometry.button(at,state.getValue(FACING),pos,start,end,owner.seatPosition());
             if(control!=null){
                 if(!world.isClientSide){
                     var first=world.clip(new ClipContext(start,end,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,actor));
-                    if(first.getLocation().distanceToSqr(control.getLocation())>1e-8||!first.getBlockPos().equals(pos)
-                        ||!world.mayInteract(actor,pos)||!actor.mayUseItemAt(pos,control.getDirection(),actor.getMainHandItem()))
+                    if(first.getLocation().distanceToSqr(control.hit().getLocation())>1e-8||!first.getBlockPos().equals(pos)
+                        ||!world.mayInteract(actor,pos)||!actor.mayUseItemAt(pos,control.hit().getDirection(),actor.getMainHandItem()))
                         return InteractionResult.FAIL;
-                    owner.pressLift(actor);
+                    if(control.slide())owner.pressSeat(actor);else owner.pressLift(actor);
                 }
                 return InteractionResult.sidedSuccess(world.isClientSide);
             }

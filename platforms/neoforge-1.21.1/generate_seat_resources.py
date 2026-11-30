@@ -70,7 +70,7 @@ def generate(root,out):
     source_obj=(cockpit/'off.obj').read_text().replace('mtllib materials.mtl','mtllib cockpit.mtl',1)
     (native/'cockpit.obj').write_text(source_obj)
     def split_cockpit(source_obj):
-        detached={part:[] for part in ('screen_bank','screen_lift_button','throttle_left','throttle_right')}
+        detached={part:[] for part in ('screen_bank','screen_lift_button','seat_slide_button','seat_assembly','throttle_left','throttle_right')}
         body=[]
         group=None
         # Retain global OBJ indices in each projected mesh.
@@ -84,11 +84,12 @@ def generate(root,out):
         return body,detached
     body,detached=split_cockpit(source_obj)
     (native/'cockpit_body.obj').write_text('\n'.join(body)+'\n')
-    for part in ('screen_bank','screen_lift_button'):
+    for part in ('screen_bank','screen_lift_button','seat_slide_button','seat_assembly'):
         (native/f'cockpit_{part}.obj').write_text('\n'.join(detached[part])+'\n')
     single=cockpit.with_name('cockpit_single')
     single_obj=(single/'off.obj').read_text().replace('mtllib materials.mtl','mtllib cockpit.mtl',1)
-    single_body,_=split_cockpit(single_obj)
+    single_body,single_parts=split_cockpit(single_obj)
+    (native/'cockpit_single_seat_assembly.obj').write_text('\n'.join(single_parts['seat_assembly'])+'\n')
     (native/'cockpit_single_body.obj').write_text('\n'.join(single_body)+'\n')
     if ((single/'throttle_left.obj').read_bytes()!=(cockpit/'throttle_left.obj').read_bytes()
             or (single/'materials.mtl').read_bytes()!=(cockpit/'materials.mtl').read_bytes()):
@@ -96,7 +97,7 @@ def generate(root,out):
     shutil.copyfile(cockpit/'materials.mtl',native/'cockpit.mtl')
     for entry in (cockpit/'materials.mtl').read_text().splitlines():
         if entry.startswith('map_Kd '):texture(entry.split(None,1)[1])
-    cockpit_models=['cockpit','cockpit_body','cockpit_screen_bank','cockpit_screen_lift_button','cockpit_single_body']
+    cockpit_models=['cockpit','cockpit_body','cockpit_screen_bank','cockpit_screen_lift_button','cockpit_seat_slide_button','cockpit_seat_assembly','cockpit_single_body','cockpit_single_seat_assembly']
     for part in ('throttle_left','throttle_right'):
         (native/f'cockpit_{part}.obj').write_text((cockpit/f'{part}.obj').read_text().replace('mtllib materials.mtl','mtllib cockpit.mtl',1))
         cockpit_models.append(f'cockpit_{part}')
@@ -122,7 +123,7 @@ def generate(root,out):
         if kind=='cockpit':
             states={f'facing={face},section={section},upper={str(upper).lower()}':
                     {'model':'vandorlabs:block/native_seating/'+('empty' if upper or section else base)}
-                    for face in ('north','south','west','east') for upper in (False,True) for section in range(4)}
+                    for face in ('north','south','west','east') for upper in (False,True) for section in range(6)}
         write(f'blockstates/{kind}.json',{'variants':states})
         if kind=='programmable_chair':item=json.loads((source/'models/item/configured/programmable_chair_command.json').read_text())
         elif kind in ('pilot_seat','chair_siderests','cockpit'):item={'display':json.loads((source/'blockstates/pilot_seat.json').read_text())['variants']['inventory'][0]['transform']}

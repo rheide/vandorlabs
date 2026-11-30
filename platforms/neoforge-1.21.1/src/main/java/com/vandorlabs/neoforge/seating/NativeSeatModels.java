@@ -33,7 +33,7 @@ public final class NativeSeatModels {
     public static CacheDiagnostics cacheDiagnostics(){var bake=active;if(bake==null)return new CacheDiagnostics(0,0,0,0,0);bake.selected.cleanUp();var retained=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Selected,Boolean>());retained.addAll(bake.selected.asMap().values());long descriptors=0,defaults=0;for(var item:bake.items){item.components.cleanUp();retained.add(item.plain);defaults+=item.plain.bytes;descriptors+=item.components.size()*256L;}long bytes=0;for(var model:retained)bytes+=model.bytes;return new CacheDiagnostics(bytes,descriptors,16L*1024*1024+defaults,bake.itemBuilds,bake.descriptorHits);}
     private static final ModelProperty<Key> KEY=new ModelProperty<>();
     private record Key(NativeChairEntity.View view,Direction facing,int part,int arms,boolean item){}
-    private static List<String> names(){var out=new ArrayList<String>();for(int style=0;style<5;style++)for(int height=0;height<3;height++)out.add("chair_"+style+"_"+height);for(String kind:new String[]{"luxury_seat","military_seat"})for(int height=0;height<3;height++)for(int part=0;part<4;part++)out.add(kind+"_"+height+"_"+part);for(int height=0;height<4;height++)for(int arms=0;arms<4;arms++)out.add("pilot_"+height+"_"+arms);out.addAll(List.of("advanced_chair","advanced_left","advanced_right","cockpit","cockpit_body","cockpit_single_body","cockpit_screen_bank","cockpit_screen_lift_button","cockpit_throttle_left","cockpit_throttle_right"));return out;}
+    private static List<String> names(){var out=new ArrayList<String>();for(int style=0;style<5;style++)for(int height=0;height<3;height++)out.add("chair_"+style+"_"+height);for(String kind:new String[]{"luxury_seat","military_seat"})for(int height=0;height<3;height++)for(int part=0;part<4;part++)out.add(kind+"_"+height+"_"+part);for(int height=0;height<4;height++)for(int arms=0;arms<4;arms++)out.add("pilot_"+height+"_"+arms);out.addAll(List.of("advanced_chair","advanced_left","advanced_right","cockpit","cockpit_body","cockpit_single_body","cockpit_screen_bank","cockpit_screen_lift_button","cockpit_seat_slide_button","cockpit_seat_assembly","cockpit_single_seat_assembly","cockpit_throttle_left","cockpit_throttle_right"));return out;}
     private static ResourceLocation id(String name){return ResourceLocation.parse("vandorlabs:block/native_seating/"+name);}
     @SubscribeEvent public static void additional(ModelEvent.RegisterAdditional event){if(NativeSeatBindings.enabled())for(var name:names())event.register(ModelResourceLocation.standalone(id(name)));}
     @SubscribeEvent public static void screens(RegisterMenuScreensEvent event){if(NativeSeatBindings.enabled())event.register(NativeSeatBindings.MENU,NativeSeatScreen::new);}
@@ -53,6 +53,16 @@ public final class NativeSeatModels {
         return bake==null?List.of():button?bake.liftButton:bake.screenBank;
     }
 
+    static List<BakedQuad> cockpitSeat(boolean single){
+        var bake=active;
+        return bake==null?List.of():single?bake.singleSeat:bake.seat;
+    }
+
+    static List<BakedQuad> cockpitSlideButton(){
+        var bake=active;
+        return bake==null?List.of():bake.slideButton;
+    }
+
     static List<BakedQuad> cockpitThrottle(int side){
         var bake=active;
         return bake==null?List.of():bake.throttles.get(side);
@@ -68,12 +78,15 @@ public final class NativeSeatModels {
     private static final class Bake {
         final Map<String,BakedModel> bodies=new HashMap<>();final List<ItemModel> items=new ArrayList<>();long itemBuilds,descriptorHits;
         final Cache<Key,Selected> selected=CacheBuilder.newBuilder().maximumWeight(16*1024*1024).weigher((Key key,Selected model)->model.bytes).build();
-        final List<BakedQuad> screenBank,liftButton;
+        final List<BakedQuad> screenBank,liftButton,seat,singleSeat,slideButton;
         final List<List<BakedQuad>> throttles;
         Bake(Map<ModelResourceLocation,BakedModel> models){
             for(var name:names())bodies.put(name,Objects.requireNonNull(models.get(ModelResourceLocation.standalone(id(name))),"Missing authored seat "+name));
             screenBank=part(bodies.get("cockpit_screen_bank"));
             liftButton=part(bodies.get("cockpit_screen_lift_button"));
+            seat=part(bodies.get("cockpit_seat_assembly"));
+            singleSeat=part(bodies.get("cockpit_single_seat_assembly"));
+            slideButton=part(bodies.get("cockpit_seat_slide_button"));
             throttles=List.of(part(bodies.get("cockpit_throttle_left")),part(bodies.get("cockpit_throttle_right")));
         }
         Selected select(Key key,BakedModel transforms){var found=selected.getIfPresent(key);if(found!=null)return found;var result=new Selected(key,Objects.requireNonNull(bodies.get(body(key))),transforms,bodies);if(key.item)itemBuilds++;if(result.bytes<=16*1024*1024)selected.put(key,result);return result;}

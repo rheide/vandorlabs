@@ -149,6 +149,70 @@ public final class NativeChairEntity extends BlockEntity {
         else lift.write(tag);
     }
 
+    private static final String SLIDE_ELAPSED="NativeSeatSlideElapsed";
+    private NativeCockpitLift slide=NativeCockpitLift.DEPLOYED;
+    private boolean receivedSlide;
+    private double slideFrom,slideStarted,slidePressedAt=Double.NEGATIVE_INFINITY;
+
+    public double seatPosition(){
+        if(level==null)return 0;
+        if(!level.isClientSide)return slide.at(level.getGameTime());
+        return NativeCockpitLift.interpolate(slideFrom,slide.retracted(),(liftClock.getAsDouble()-slideStarted)/NativeCockpitLift.DURATION);
+    }
+
+    public double seatButtonDrop(){
+        return .028125*Math.max(0,Math.min(1,(slidePressedAt+8-liftClock.getAsDouble())/4));
+    }
+
+    boolean seatNeedsRear(){
+        return slide.retracted()||level!=null&&slide.at(level.getGameTime())>1e-8;
+    }
+
+    boolean seatReturning(){return !slide.retracted()&&level!=null&&slide.moving(level.getGameTime());}
+
+    boolean pressSeat(Player player){
+        if(!(level instanceof ServerLevel server)||!server.getServer().isSameThread()
+                ||inert||isRemoved()||kind()!=NativeSeatKind.COCKPIT
+                ||level.getBlockEntity(worldPosition)!=this||slide.revision()==Long.MAX_VALUE
+                ||!((NativeSeatBlock)getBlockState().getBlock()).complete(server,worldPosition))return false;
+        var facing=getBlockState().getValue(NativeSeatBlock.FACING);
+        if(!NativeCockpitGeometry.clearSeat(server,worldPosition,facing,seatPosition(),!slide.retracted())
+                ||!NativeCockpitRear.claim(this,server,player)){
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("block.vandorlabs.cockpit.seat_slide_blocked"),true);
+            return false;
+        }
+        slide=slide.toggle(server.getGameTime());
+        NativeSeatUpdates.trackSlide(this);
+        setChanged();
+        server.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
+        return true;
+    }
+
+    private boolean readSlide(CompoundTag tag,boolean update){
+        if(kind()!=NativeSeatKind.COCKPIT||NativeSeatBlock.proxy(getBlockState()))return true;
+        try{
+            var next=NativeCockpitLift.read(tag,NativeCockpitLift.SEAT_KEY);
+            if(update){
+                if(receivedSlide&&next.revision()<=slide.revision())return true;
+                double elapsed=tag.getDouble(SLIDE_ELAPSED);
+                if(!Double.isFinite(elapsed)||elapsed<0||elapsed>NativeCockpitLift.DURATION)return false;
+                double now=liftClock.getAsDouble();
+                slideFrom=receivedSlide?seatPosition():next.from();
+                slideStarted=receivedSlide?now:now-elapsed;
+                if(receivedSlide)slidePressedAt=now;
+                receivedSlide=true;
+            }
+            slide=next;
+            return true;
+        }catch(IllegalArgumentException malformed){return false;}
+    }
+
+    private void writeSlide(CompoundTag tag,boolean item){
+        if(kind()!=NativeSeatKind.COCKPIT||NativeSeatBlock.proxy(getBlockState()))return;
+        if(item||slide.revision()==0)tag.remove(NativeCockpitLift.SEAT_KEY);
+        else slide.write(tag,NativeCockpitLift.SEAT_KEY);
+    }
+
     private ChairSettings settings=new ChairSettings(0,1,0,true);private int pilotHeight,part,arms;private boolean inert,opaqueProxy;
     private CompoundTag retained=new CompoundTag();private boolean retainedItem;private volatile View view;private ItemStack removalDrop;
     public NativeChairEntity(BlockPos pos,BlockState state){super(NativeSeatBindings.type(state),pos,state);left=new NativeChairArmrest(this,kind()==NativeSeatKind.COCKPIT?"throttle_left":"slider_left");right=new NativeChairArmrest(this,kind()==NativeSeatKind.COCKPIT?"throttle_right":"slider_right");cockpitTouch=(kind()==NativeSeatKind.COCKPIT||kind()==NativeSeatKind.ADVANCED)&&!NativeSeatBlock.proxy(state)?new NativeCockpitTouch(this):null;publish();}
@@ -171,7 +235,7 @@ public final class NativeChairEntity extends BlockEntity {
     public ChairSettings settings(){return settings;}public int pilotHeight(){return pilotHeight;}public boolean inert(){return inert;}public View view(){return view;}
     private void publish(){view=inert?new View(kind(),0,1,0,true,0,0,0):new View(kind(),settings.style,settings.height,settings.angle,settings.join,pilotHeight,part,arms,left.level(),right.level(),kind()==NativeSeatKind.COCKPIT&&throttleCount==1);requestModelDataUpdate();}
     public net.minecraft.world.phys.Vec3 cushionOffset(){
-        if(kind()==NativeSeatKind.COCKPIT)return NativeCockpitGeometry.cushion(getBlockState().getValue(NativeSeatBlock.FACING));
+        if(kind()==NativeSeatKind.COCKPIT)return NativeCockpitGeometry.cushion(getBlockState().getValue(NativeSeatBlock.FACING),seatPosition());
         return kind()==NativeSeatKind.ADVANCED?NativeAdvancedChairGeometry.cushion(getBlockState().getValue(NativeSeatBlock.FACING),pilotHeight)
             :new net.minecraft.world.phys.Vec3(.5,cushion(),.5);
     }
@@ -190,7 +254,7 @@ public final class NativeChairEntity extends BlockEntity {
         if(!level.isClientSide)for(var seat:level.getEntitiesOfClass(NativeChairMount.class,new net.minecraft.world.phys.AABB(worldPosition).inflate(2)))if(worldPosition.equals(seat.chairPos()))seat.updatePose(this);
     }
     public CompoundTag configuration(){var tag=new CompoundTag();if(NativeSeatBlock.proxy(getBlockState()))return tag;if(kind()==NativeSeatKind.COCKPIT)return tag;if(kind().adjustablePilotHeight()){tag.putInt(ChairSettings.PILOT_HEIGHT,pilotHeight);}else{tag.putInt(ChairSettings.STYLE,settings.style);tag.putInt(ChairSettings.HEIGHT,settings.height);if(settings.angle!=0)tag.putInt(ChairSettings.ANGLE,settings.angle);if(kind().connected())tag.putBoolean(ChairSettings.JOIN,settings.join);}return tag;}
-    private CompoundTag itemData(){var root=new CompoundTag();if(inert)root.put("NativeChairRetained",retained.copy());else {root.put(ITEM_SETTINGS,configuration());var preserved=retained.copy();writeArmrests(preserved);writeLift(preserved,true);writeTouch(preserved,true);if(!preserved.isEmpty())root.put("NativeChairPreserved",preserved);}return root;}
+    private CompoundTag itemData(){var root=new CompoundTag();if(inert)root.put("NativeChairRetained",retained.copy());else {root.put(ITEM_SETTINGS,configuration());var preserved=retained.copy();writeArmrests(preserved);writeLift(preserved,true);writeSlide(preserved,true);writeTouch(preserved,true);if(!preserved.isEmpty())root.put("NativeChairPreserved",preserved);}return root;}
     public void writeItem(ItemStack stack){stack.applyComponents(collectComponents());}
     private boolean readSettings(CompoundTag tag){
         if(tag.contains("TaxiMode")&&!tag.contains("TaxiMode",Tag.TAG_BYTE))return false;
@@ -200,24 +264,26 @@ public final class NativeChairEntity extends BlockEntity {
         if(tag.contains("SeatRenderPart")&&!tag.contains("SeatRenderPart",Tag.TAG_INT)||tag.contains("PilotArms")&&!tag.contains("PilotArms",Tag.TAG_INT))return false;part=tag.getInt("SeatRenderPart");arms=tag.getInt("PilotArms");if(part<0||part>3||arms<0||arms>3)return false;
         pilotHeight=ChairSettings.pilotHeight(tag.getInt(ChairSettings.PILOT_HEIGHT));return true;
     }
-    @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries){stopTouch();unregisterArmrests();super.loadAdditional(tag,registries);retainedItem=false;retained=tag.copy();for(String key:List.of("id","x","y","z"))retained.remove(key);if(retained.contains("keepPacked",Tag.TAG_BYTE))retained.remove("keepPacked");opaqueProxy=retained.getAllKeys().stream().anyMatch(key->!key.equals("NativeChairSchema")&&!key.equals("NativeChairProxy")&&!(List.of("components","NeoForgeData","neoforge:attachments","ForgeCaps").contains(key)&&retained.contains(key,Tag.TAG_COMPOUND)&&retained.getCompound(key).isEmpty()));try{com.vandorlabs.neoforge.NativePlatformComponents.requireSupported(tag,registries);}catch(IllegalArgumentException unsupported){inert=true;publish();return;}if(tag.contains("NativeChairRetained")){inert=true;if(tag.contains("NativeChairRetained",Tag.TAG_COMPOUND)){retained=tag.getCompound("NativeChairRetained").copy();retainedItem=true;}publish();return;}inert=tag.contains("NativeChairSchema")&&(!tag.contains("NativeChairSchema",Tag.TAG_INT)||tag.getInt("NativeChairSchema")!=1)||!readSettings(tag)||!readArmrests(tag)||!readLift(tag,false)||!readTouch(tag,false);registerArmrests();if(!inert)com.vandorlabs.neoforge.NativePlatformComponents.forgetLoadedFields(retained);publish();}
-    @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registries){if(inert){if(retainedItem){super.saveAdditional(tag,registries);tag.put("NativeChairRetained",retained.copy());}else{com.vandorlabs.neoforge.NativePlatformComponents.clearForInertSave(this);tag.merge(retained);}return;}super.saveAdditional(tag,registries);tag.merge(retained);tag.putInt("NativeChairSchema",1);if(NativeSeatBlock.proxy(getBlockState())){tag.putBoolean("NativeChairProxy",true);return;}tag.merge(configuration());writeArmrests(tag);writeLift(tag,false);writeTouch(tag,false);tag.putInt("SeatRenderPart",part);tag.putInt("PilotArms",arms);if(settings.angle==0)tag.remove(ChairSettings.ANGLE);}
+    @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries){stopTouch();unregisterArmrests();super.loadAdditional(tag,registries);retainedItem=false;retained=tag.copy();for(String key:List.of("id","x","y","z"))retained.remove(key);if(retained.contains("keepPacked",Tag.TAG_BYTE))retained.remove("keepPacked");opaqueProxy=retained.getAllKeys().stream().anyMatch(key->!key.equals("NativeChairSchema")&&!key.equals("NativeChairProxy")&&!(List.of("components","NeoForgeData","neoforge:attachments","ForgeCaps").contains(key)&&retained.contains(key,Tag.TAG_COMPOUND)&&retained.getCompound(key).isEmpty()));try{com.vandorlabs.neoforge.NativePlatformComponents.requireSupported(tag,registries);}catch(IllegalArgumentException unsupported){inert=true;publish();return;}if(tag.contains("NativeChairRetained")){inert=true;if(tag.contains("NativeChairRetained",Tag.TAG_COMPOUND)){retained=tag.getCompound("NativeChairRetained").copy();retainedItem=true;}publish();return;}inert=tag.contains("NativeChairSchema")&&(!tag.contains("NativeChairSchema",Tag.TAG_INT)||tag.getInt("NativeChairSchema")!=1)||!readSettings(tag)||!readArmrests(tag)||!readLift(tag,false)||!readSlide(tag,false)||!readTouch(tag,false);registerArmrests();if(!inert)com.vandorlabs.neoforge.NativePlatformComponents.forgetLoadedFields(retained);publish();}
+    @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registries){if(inert){if(retainedItem){super.saveAdditional(tag,registries);tag.put("NativeChairRetained",retained.copy());}else{com.vandorlabs.neoforge.NativePlatformComponents.clearForInertSave(this);tag.merge(retained);}return;}super.saveAdditional(tag,registries);tag.merge(retained);tag.putInt("NativeChairSchema",1);if(NativeSeatBlock.proxy(getBlockState())){tag.putBoolean("NativeChairProxy",true);return;}tag.merge(configuration());writeArmrests(tag);writeLift(tag,false);writeSlide(tag,false);writeTouch(tag,false);tag.putInt("SeatRenderPart",part);tag.putInt("PilotArms",arms);if(settings.angle==0)tag.remove(ChairSettings.ANGLE);}
     private void retainItem(CompoundTag raw){retained=raw.copy();retainedItem=true;inert=true;publish();}
     @Override protected void applyImplicitComponents(DataComponentInput input){super.applyImplicitComponents(input);var custom=input.get(DataComponents.CUSTOM_DATA);if(custom==null)return;var root=custom.copyTag();if(root.contains("NativeChairRetained")){retainItem(root.contains("NativeChairRetained",Tag.TAG_COMPOUND)?root.getCompound("NativeChairRetained"):root);return;}if(root.contains("NativeChairPreserved")){if(!root.contains("NativeChairPreserved",Tag.TAG_COMPOUND)){retainItem(root);return;}retained=root.getCompound("NativeChairPreserved").copy();if(retained.contains("components")||retained.contains("neoforge:attachments")||retained.contains("NeoForgeData")){retainItem(root);return;}}
         if((kind()==NativeSeatKind.ADVANCED||kind()==NativeSeatKind.COCKPIT)&&!root.contains(ITEM_SETTINGS)&&root.contains("BlockEntityTag")){
             if(!root.contains("BlockEntityTag",Tag.TAG_COMPOUND)){retainItem(root);return;}
             retained=root.getCompound("BlockEntityTag").copy();
             for(String key:List.of("id","x","y","z"))retained.remove(key);
-            if(!readSettings(retained)||!readArmrests(retained)||!readLift(retained,false)||!readTouch(retained,false)){retainItem(root);return;}
+            if(!readSettings(retained)||!readArmrests(retained)||!readLift(retained,false)||!readSlide(retained,false)||!readTouch(retained,false)){retainItem(root);return;}
         }
-        if(root.contains(ITEM_SETTINGS)&&(!root.contains(ITEM_SETTINGS,Tag.TAG_COMPOUND)||!readSettings(root.getCompound(ITEM_SETTINGS)))){retainItem(root);return;}if(!retained.isEmpty()&&(!readArmrests(retained)||!readLift(retained,false)||!readTouch(retained,false))){retainItem(root);return;}publish();}
+        if(root.contains(ITEM_SETTINGS)&&(!root.contains(ITEM_SETTINGS,Tag.TAG_COMPOUND)||!readSettings(root.getCompound(ITEM_SETTINGS)))){retainItem(root);return;}if(!retained.isEmpty()&&(!readArmrests(retained)||!readLift(retained,false)||!readSlide(retained,false)||!readTouch(retained,false))){retainItem(root);return;}publish();}
     @Override protected void collectImplicitComponents(net.minecraft.core.component.DataComponentMap.Builder builder){super.collectImplicitComponents(builder);builder.set(DataComponents.CUSTOM_DATA,CustomData.of(itemData()));}
-    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries){var tag=configuration();writeArmrests(tag);writeLift(tag,false);writeTouch(tag,false);tag.putInt("SeatRenderPart",part);tag.putInt("PilotArms",arms);tag.putBoolean("NativeChairInert",inert);
-        if(kind()==NativeSeatKind.COCKPIT&&!NativeSeatBlock.proxy(getBlockState()))
+    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries){var tag=configuration();writeArmrests(tag);writeLift(tag,false);writeSlide(tag,false);writeTouch(tag,false);tag.putInt("SeatRenderPart",part);tag.putInt("PilotArms",arms);tag.putBoolean("NativeChairInert",inert);
+        if(kind()==NativeSeatKind.COCKPIT&&!NativeSeatBlock.proxy(getBlockState())){
+            tag.putDouble(SLIDE_ELAPSED,level==null?NativeCockpitLift.DURATION:Math.clamp(level.getGameTime()-slide.started(),0,NativeCockpitLift.DURATION));
             tag.putDouble("NativeScreenLiftElapsed",level==null?NativeCockpitLift.DURATION:
                 Math.max(0,Math.min(NativeCockpitLift.DURATION,level.getGameTime()-lift.started())));
+        }
         return tag;}
-    @Override public void handleUpdateTag(CompoundTag tag,HolderLookup.Provider registries){inert=!readSettings(tag)||!readArmrests(tag)||!readLift(tag,true)||!readTouch(tag,true)||tag.getBoolean("NativeChairInert");publish();if(level!=null){level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),3);var upper=worldPosition.above();if(level.hasChunkAt(upper))level.sendBlockUpdated(upper,level.getBlockState(upper),level.getBlockState(upper),3);}}
+    @Override public void handleUpdateTag(CompoundTag tag,HolderLookup.Provider registries){inert=!readSettings(tag)||!readArmrests(tag)||!readLift(tag,true)||!readSlide(tag,true)||!readTouch(tag,true)||tag.getBoolean("NativeChairInert");publish();if(level!=null){level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),3);var upper=worldPosition.above();if(level.hasChunkAt(upper))level.sendBlockUpdated(upper,level.getBlockState(upper),level.getBlockState(upper),3);}}
     @Override public void onDataPacket(net.minecraft.network.Connection connection,ClientboundBlockEntityDataPacket packet,HolderLookup.Provider registries){if(packet.getTag()!=null)handleUpdateTag(packet.getTag(),registries);}
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
     @Override public ModelData getModelData(){return ModelData.builder().with(VIEW,view).build();}

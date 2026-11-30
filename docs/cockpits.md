@@ -41,7 +41,7 @@ The yellow console button retracts or raises the whole monitor bank. An
 occupied travel path prevents the move. The four touch surfaces remain available
 while it is retracted. Click a physical throttle to move it through its four
 positions. Aim the Configurizer at the throttle to edit its channel bank and
-limits or switch between one centered throttle and two independent throttles.
+limits or switch between one centered throttle and two independent throttles. The [seat-slide button](#moving-screens-and-exit-clearance) is directly behind the throttle slots.
 
 The **Advanced Pilot Chair** offers height, numeric armrest sliders and an
 independent right touch panel. The **Yoke and Screen** can operate Redstone
@@ -109,7 +109,7 @@ Press the small button between the right keyboard and right armrest to retract t
 
 ![Retracting cockpit screens](images/gallery/version-2.3/cockpit-screens.gif)
 
-The button behind the throttle controls slides the seat and both armrests one block backwards, leaving the console fixed. It checks the full rear sweep before moving and reserves the occupied rear cells until the seat has returned. The seated player and camera follow the same animation timeline as the cushion. A blocked path leaves the mechanism in its current state. Vehicle snapshots preserve the mechanism settings and rear reservations.
+On Forge and NeoForge, the button behind the throttle controls slides an installed Cockpit’s seat and both armrests one block backwards, leaving the console fixed. It checks the full rear sweep before moving and reserves the occupied rear cells until the seat has returned. The seated player and camera follow the same animation timeline as the cushion. A blocked path leaves the mechanism in its current state. Forge vehicle snapshots preserve the mechanism settings and rear reservations.
 
 ![Cockpit seat clearance](images/gallery/version-2.3/cockpit-seat.gif)
 

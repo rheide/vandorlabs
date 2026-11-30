@@ -244,8 +244,15 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
         }
     }
 
-    public NativeYokeGeometry.Face surface(Direction facing,int slot,double lift){
-        if(surfaces==COCKPIT)return face(facing,slot,lift);
+    public NativeYokeGeometry.Face surface(Direction facing,int slot,double lift){return surface(facing,slot,lift,0);}
+    public NativeYokeGeometry.Face surface(Direction facing,int slot,double lift,double slide){
+        if(surfaces==COCKPIT){
+            var face=face(facing,slot,lift);
+            if(slot!=TOUCH||slide==0)return face;
+            var travel=Vec3.atLowerCornerOf(facing.getOpposite().getNormal())
+                    .scale(slide*com.vandorlabs.animation.CockpitTimeline.SEAT_TRAVEL);
+            return new NativeYokeGeometry.Face(face.topLeft().add(travel),face.right(),face.down(),face.normal(),face.height());
+        }
         return CHAIR_FACES.get(facing).get(owner.pilotHeight());
     }
 
@@ -286,7 +293,7 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
         double lift=surfaces==COCKPIT?owner.liftPosition():0;
         Pick nearest=null;
         for(int slot=0;slot<surfaces.length;slot++){
-            var hit=pick(root,clicked,start,end,surface(facing,slot,lift),slot,data[slot].rows().size(),monitor(slot));
+            var hit=pick(root,clicked,start,end,surface(facing,slot,lift,owner.seatPosition()),slot,data[slot].rows().size(),monitor(slot));
             if(hit!=null&&(nearest==null||hit.hit().getLocation().distanceToSqr(start)<nearest.hit().getLocation().distanceToSqr(start)))
                 nearest=hit;
         }

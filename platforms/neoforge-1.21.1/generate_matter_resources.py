@@ -96,6 +96,7 @@ def main():
     lang['block.vandorlabs.cockpit.displays']='Cockpit Displays'
     lang['block.vandorlabs.programmable_display_arm']='Programmable Display Arm'
     lang['item.vandorlabs.alignifier']='Alignifier'
+    lang['block.vandorlabs.cockpit.seat_slide_blocked']='The Cockpit seat needs clear space behind it.'
     lang['block.vandorlabs.cockpit.screen_lift_blocked']='The Cockpit screen bank is obstructed.'
     write('assets/vandorlabs/lang/en_us.json', lang)
     for name in ['industrial_alloy_ingot']:
