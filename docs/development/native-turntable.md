@@ -28,8 +28,8 @@ Use Restore after riders clear the placement volume.
 
 An upward-facing disc can also carry an assembled Taxi vehicle. Drive onto the
 disc, stop, then dismount before using Turn. The vehicle follows the disc's
-heading and must keep wheel or hull support and stay in its current entity
-chunk. Remount the vehicle and drive clear before using Restore.
+heading and must keep wheel or hull support. If the vehicle crosses a chunk
+boundary, the destination must be ticking entities. Remount the vehicle and drive clear before using Restore.
 
 The scan finds a complete loaded square from the controller's horizontal
 front and extends the prism out of the Surface's textured face. Both
