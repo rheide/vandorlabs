@@ -2,13 +2,14 @@ package com.vandorlabs.ui;
 
 import static com.vandorlabs.ui.DialogControl.Kind;
 
-/** The row list and its inline editing controls, shared by both cockpit dialogs. */
+/** The row list and its inline editing controls for programmable Screens and cockpit displays. */
 public final class RedstoneRowsLayout {
     public static final int BASE = 600;
     public static final int ADD = BASE, DELETE = BASE + 1, UP = BASE + 2, DOWN = BASE + 3;
     public static final int TYPE = BASE + 4, LOW = BASE + 5, HIGH = BASE + 6;
     public static final int LABEL = BASE + 8, CHANNELS = BASE + 9;
-    public static final int ROW_HEIGHT = 20, LABEL_WIDTH = 86;
+    public static final int ARTWORK = 580, HEADER = 584;
+    public static final int ROW_HEIGHT = 20, LABEL_WIDTH = 86, HEADER_OFFSET = 40;
     public static final int LIST_SELECTED = 0xff365c70, LIST_IDLE = 0xff22313e;
     private static final String[] KINDS = {"Toggle", "Slider", "Pulse", "Channel status"};
 
@@ -16,8 +17,25 @@ public final class RedstoneRowsLayout {
 
     public RedstoneRowsLayout(int x,int y,int width,int height) {
         this.x=x;this.y=y;this.width=width;this.height=height;
-        this.right=x+Math.max(80,width-184);
+        this.right=x+listWidth(width);
     }
+
+    public static int listWidth(int width) { return Math.max(80,width-184); }
+    public static int listOffset(boolean header) { return header ? HEADER_OFFSET : 0; }
+    public static RedstoneRowsLayout standalone(int left,int top,int width,int height) {
+        return new RedstoneRowsLayout(left+12,top+54,width-24,height-104);
+    }
+    public DialogControl header(String value) {
+        return new DialogControl(HEADER,Kind.FIELD,x,y+12,right-x-2,18,value,true);
+    }
+    public DialogControl artwork(int bottom,boolean apply) {
+        return new DialogControl(ARTWORK,Kind.BUTTON,x,bottom-26,right-x,20,apply?"Apply":"Artwork",true);
+    }
+    public int listTop(int offset) { return y+offset; }
+    public int rowTop(int index,int offset) { return listTop(offset)+index*ROW_HEIGHT; }
+    public int listRight() { return right-8; }
+    public int listTextWidth() { return right-x-16; }
+    public static String newLabel(int count) { return "Item "+(count+1); }
 
     public DialogPage controls(int count,int selected,int maxRows,int kind,int low,int high) {
         DialogPage.Builder result=new DialogPage.Builder();

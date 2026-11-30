@@ -1,5 +1,6 @@
 package com.vandorlabs.neoforge.screen;
 
+import com.vandorlabs.ui.RedstoneRowsLayout;
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
 import com.vandorlabs.neoforge.client.NativeScreenScreen;
 import com.vandorlabs.neoforge.redstone.NativeRedstoneChannels;
@@ -162,6 +163,7 @@ public final class NativeStationarySplitPlayerChecks {
     public static final class Client{
         private static int stage,ticks,frames;
         private static boolean capture, captured;
+        private static String menuShot;
 
         @SubscribeEvent public static void tick(ClientTickEvent.Post event){
             if(!enabled())return;
@@ -182,6 +184,8 @@ public final class NativeStationarySplitPlayerChecks {
                             ||p.position().distanceToSqr(ACTOR)>.01||p.getInventory().selected!=0
                             ||!p.getMainHandItem().is(VandorLabsBootstrap.CONFIGURIZER.get()))return;
                     if(cold()&&!configured(screen))return;
+                    game.options.guiScale().set(3);
+                    game.resizeDisplay();
                     aim(game);
                     next(1);
                 }
@@ -195,7 +199,11 @@ public final class NativeStationarySplitPlayerChecks {
                     need(editor.getMenu().hostPos().equals(ROOT),"Configurizer opens the real placed Screen");
                     if(cold())readPicks(editor);
                     else if(rows())configureRows(editor);
-                    else configure(editor);
+                    else {
+                        click(editor,93);
+                        menuShot="split-frame-editor.png";
+                        next(14);return;
+                    }
                     editor.onClose();
                     next(3);
                 }
@@ -252,12 +260,29 @@ public final class NativeStationarySplitPlayerChecks {
                             ||screen.controls(NativeScreenSplitRows.BOTTOM).rows().getFirst().level()!=10)return;
                     game.options.hideGui=true;aim(game);capture=true;captured=false;next(4);
                 }
+                case 14 -> {
+                    if(menuShot!=null||!(game.screen instanceof NativeScreenScreen editor))return;
+                    configure(editor);
+                    menuShot="split-display-bottom-editor.png";
+                    next(15);
+                }
+                case 15 -> {
+                    if(menuShot!=null||!(game.screen instanceof NativeScreenScreen editor))return;
+                    splitSide(editor,ScreenEditorDialog.SPLIT_TOP);
+                    menuShot="split-display-top-editor.png";
+                    next(16);
+                }
+                case 16 -> {
+                    if(menuShot!=null||!(game.screen instanceof NativeScreenScreen editor))return;
+                    editor.onClose();
+                    next(3);
+                }
                 default -> {}
             }
         }
 
         private static void configure(NativeScreenScreen editor){
-            click(editor,93);
+            if(editor.page()!=3)click(editor,93);
             need(editor.button(ScreenEditorDialog.FRAME_TEXTURE)!=null&&editor.button(ScreenEditorDialog.FRAME_FRONT)!=null
                     &&editor.button(ScreenEditorDialog.SPLIT_DISPLAY)==null,"Frame shows only its own texture and framing options");
             click(editor,90);
@@ -271,26 +296,26 @@ public final class NativeStationarySplitPlayerChecks {
             displays(editor);
             click(editor,ScreenEditorDialog.SPLIT_DISPLAY);
             pickRows(editor,ScreenEditorDialog.SPLIT_TOP);
-            click(editor,590);
-            editor.rowLabel(0).setValue("Upper toggle");
-            editor.rowChannels(0).setValue(Integer.toString(TOP_CHANNEL));
+            click(editor,RedstoneRowsLayout.ADD);
+            editor.rowLabel().setValue("Upper toggle");
+            editor.rowChannels().setValue(Integer.toString(TOP_CHANNEL));
             click(editor,580);
             pickRows(editor,ScreenEditorDialog.SPLIT_BOTTOM);
-            click(editor,590);
-            editor.rowLabel(0).setValue("Lower");
-            editor.rowChannels(0).setValue(Integer.toString(BOTTOM_CHANNEL));
-            click(editor,700);
+            click(editor,RedstoneRowsLayout.ADD);
+            editor.rowLabel().setValue("Lower");
+            editor.rowChannels().setValue(Integer.toString(BOTTOM_CHANNEL));
+            click(editor,RedstoneRowsLayout.TYPE);
             click(editor,580);
         }
 
         private static void readRows(NativeScreenScreen editor){
             displays(editor);
             pickRows(editor,ScreenEditorDialog.SPLIT_TOP);
-            need(editor.rowLabel(0).getValue().equals("Upper toggle")&&editor.rowChannels(0).getValue().equals(Integer.toString(TOP_CHANNEL)),
+            need(editor.rowLabel().getValue().equals("Upper toggle")&&editor.rowChannels().getValue().equals(Integer.toString(TOP_CHANNEL)),
                     "Top reopens its own row and channel");
             click(editor,580);
             pickRows(editor,ScreenEditorDialog.SPLIT_BOTTOM);
-            need(editor.rowLabel(0).getValue().equals("Lower")&&editor.rowChannels(0).getValue().equals(Integer.toString(BOTTOM_CHANNEL)),
+            need(editor.rowLabel().getValue().equals("Lower")&&editor.rowChannels().getValue().equals(Integer.toString(BOTTOM_CHANNEL)),
                     "Bottom reopens its own row and channel");
             click(editor,580);
         }
@@ -358,6 +383,15 @@ public final class NativeStationarySplitPlayerChecks {
         private static void next(int value){stage=value;frames=0;}
 
         @SubscribeEvent public static void frame(RenderFrameEvent.Post event) throws IOException{
+            if(enabled()&&menuShot!=null&&frames>=4){
+                var game=Minecraft.getInstance();
+                if(game.screen instanceof NativeScreenScreen&&game.getOverlay()==null){
+                    try(var image=Screenshot.takeScreenshot(game.getMainRenderTarget())){
+                        image.writeToFile(game.gameDirectory.toPath().resolve(menuShot));
+                    }
+                    menuShot=null;
+                }
+            }
             if(!enabled()||!capture||frames<12)return;
             var game=Minecraft.getInstance();
             if(game.screen!=null||game.getOverlay()!=null)return;

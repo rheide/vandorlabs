@@ -1,5 +1,6 @@
 package com.vandorlabs.neoforge.screen;
 
+import com.vandorlabs.ui.RedstoneRowsLayout;
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
 import com.vandorlabs.neoforge.client.NativeScreenScreen;
 import java.nio.file.Files;
@@ -61,18 +62,16 @@ public final class NativeYokeClientCheck {
             case 3 -> {
                 if(!(game.screen instanceof NativeScreenScreen screen))return;
                 check(screen.getTitle().getString().equals("Yoke and Screen"),"localized registered name");
-                for(int i=0;i<6;i++)screen.action(590,1);
-                check(!screen.button(590).active,"six-row server/client capacity");
-                for(int i=0;i<5;i++)screen.mouseScrolled(0,0,0,-1);
-                int capacity=Math.max(1,(screen.panel().height-138)/24);
-                screen.rowLabel(Math.min(5,capacity-1)).setValue("Last");
-                screen.rowChannels(Math.min(5,capacity-1)).setValue(Integer.toString(MAIN));
+                for(int i=0;i<6;i++)screen.action(RedstoneRowsLayout.ADD,1);
+                check(!screen.button(RedstoneRowsLayout.ADD).active,"six-row server/client capacity");
+                screen.rowLabel().setValue("Last");
+                screen.rowChannels().setValue(Integer.toString(MAIN));
                 screen.action(593,1);
-                for(int i=0;i<3;i++)screen.action(590,1);
-                check(!screen.button(590).active,"three-row touch capacity");
-                screen.rowLabel(2).setValue("Trim");
-                screen.rowChannels(2).setValue(Integer.toString(TOUCH));
-                screen.action(702,1);
+                for(int i=0;i<3;i++)screen.action(RedstoneRowsLayout.ADD,1);
+                check(!screen.button(RedstoneRowsLayout.ADD).active,"three-row touch capacity");
+                screen.rowLabel().setValue("Trim");
+                screen.rowChannels().setValue(Integer.toString(TOUCH));
+                screen.action(RedstoneRowsLayout.TYPE,1);
                 screenshot="yoke-screen-editor.png";
                 stage++;
             }

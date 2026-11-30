@@ -23,7 +23,7 @@ The table tracks which definitions the two Minecraft clients consume. A shared s
 | `NativeDoorScreen` | `GuiSpaceDoor` | Shared `SpaceDoorDialog` controls with the Source opaque teal shell, 24-pixel header, logo and notebook/button skin. |
 | `NativeGlassScreen` | `GuiProgrammableGlass` | Shared glass options with the Source dark shell, 24-pixel header, logo and notebook/button presentation. |
 | `NativeLightScreen` | `GuiProgrammableLight` | Both use `LightDialog` for Light, Frame, Slab and Redstone controls and the manual brightness track. |
-| `NativeScreenScreen` | `GuiAnimatedScreenSelector` and related screen dialogs | `ScreenEditorDialog` defines playback, speed, fit, split, split selection and Done. `DisplayArmDialog` defines the pose controls. Frame and activation subpages still include platform-local layout. |
+| `NativeScreenScreen` | `GuiAnimatedScreenSelector` and related screen dialogs | `ScreenEditorDialog` defines playback, speed, frame, fit, split, activation and Done. `DisplayArmDialog` defines the pose controls. `RedstoneRowsLayout` defines the selected-row list, title and footer, Add/Delete/Up/Down and the row controls for normal and split displays. |
 | `NativePropulsionScreen` | Propulsion branch of `GuiRedstoneChannel` | Both use `PropulsionDialog` for thruster particle, shape, join, activation and channel controls. |
 | `NativeTrapdoorScreen` | `GuiProgrammableTrapdoor` | Both use `TrapdoorDialog` for the housing and redstone pages. |
 | `NativeSegmentedScreen` | `GuiSegmentedDoor` | Both use `SegmentedDoorDialog` for the door, glazing, tread and redstone controls. |

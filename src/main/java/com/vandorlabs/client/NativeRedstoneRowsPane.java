@@ -3,6 +3,7 @@ package com.vandorlabs.client;
 import com.vandorlabs.tiles.*;
 import com.vandorlabs.redstone.*;
 import com.vandorlabs.network.*;
+import com.vandorlabs.ui.RedstoneRowsLayout;
 import net.minecraft.client.gui.*;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.nbt.*;
@@ -12,10 +13,18 @@ import java.util.*;
 final class NativeRedstoneRowsPane {
     private final GuiContainer host;private final TileEntityAnimatedScreenSelector tile;private final int slot;private final RedstoneScreenContents contents;private final RedstoneRowsPane rows;private final boolean header;private GuiTextField title;
     NativeRedstoneRowsPane(GuiContainer host,TileEntityAnimatedScreenSelector tile,int slot){this.host=host;this.tile=tile;this.slot=slot;contents=tile.redstoneScreen(slot);header=!com.vandorlabs.blocks.RedstoneScreenInteractions.half(tile.getBlockType(),slot);NBTTagList values=contents.rowConfiguration();for(int i=0;i<values.tagCount();i++){NBTTagCompound row=values.getCompoundTagAt(i);row.setInteger("Kind",row.getBoolean("Status")?3:row.getBoolean("Pulse")?2:row.getBoolean("Slider")?1:0);}rows=new RedstoneRowsPane(net.minecraft.client.Minecraft.getMinecraft().fontRenderer,contents.maxRows(),values,this::apply);}
-    void init(List<GuiButton> buttons){int x=host.getGuiLeft()+12,y=host.getGuiTop()+54,w=host.getXSize()-24,h=host.getYSize()-104;String draft=title==null?contents.title():title.getText();rows.setListOffset(header?40:0);rows.layout(x,y,w,h,buttons);title=new GuiTextField(584,net.minecraft.client.Minecraft.getMinecraft().fontRenderer,x,y+12,Math.max(48,RedstoneRowsPane.listWidth(w)-2),18);title.setMaxStringLength(RedstoneScreenContents.MAX_TITLE);title.setText(draft);title.setVisible(header);buttons.add(new GuiButton(580,x,host.getGuiTop()+host.getYSize()-26,Math.max(48,RedstoneRowsPane.listWidth(w)),20,"Artwork"));}
+    void init(List<GuiButton> buttons){
+        RedstoneRowsLayout layout=RedstoneRowsLayout.standalone(host.getGuiLeft(),host.getGuiTop(),host.getXSize(),host.getYSize());
+        String draft=title==null?contents.title():title.getText();
+        rows.setListOffset(RedstoneRowsLayout.listOffset(header));
+        rows.layout(layout.x,layout.y,layout.width,layout.height,buttons);
+        title=ForgeDialogWidgets.field(layout.header(draft),net.minecraft.client.Minecraft.getMinecraft().fontRenderer,RedstoneScreenContents.MAX_TITLE);
+        title.setVisible(header);
+        buttons.add(ForgeDialogWidgets.button(layout.artwork(host.getGuiTop()+host.getYSize(),false)));
+    }
     int selector(){return 0;}
     boolean action(GuiButton button){return rows.action(button);}
-    boolean click(int x,int y,int button)throws java.io.IOException{if(GuiOptionCycle.rightClick(net.minecraft.client.Minecraft.getMinecraft(),rows.buttons(),x,y,button,this::action,604,605,606))return true;title.mouseClicked(x,y,button);rows.mouseClicked(x,y,button);return false;}
+    boolean click(int x,int y,int button)throws java.io.IOException{if(GuiOptionCycle.rightClick(net.minecraft.client.Minecraft.getMinecraft(),rows.buttons(),x,y,button,this::action,RedstoneRowsLayout.TYPE,RedstoneRowsLayout.LOW,RedstoneRowsLayout.HIGH))return true;title.mouseClicked(x,y,button);rows.mouseClicked(x,y,button);return false;}
     boolean key(char c,int key){if(title.getVisible()&&title.textboxKeyTyped(c,key)){rows.save();return true;}return rows.keyTyped(c,key);}
     void wheel(int delta){rows.wheel(delta);}
     void update(){title.updateCursorCounter();rows.update();}

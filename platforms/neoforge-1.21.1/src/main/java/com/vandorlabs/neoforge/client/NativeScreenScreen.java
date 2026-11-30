@@ -31,7 +31,10 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
  private NativeDisplayArmData arm;
  private Direction armFacing;
  private final Consumer<ScreenSettingsPayload> send;private final ScreenFamily family;private final NativeScreenCatalog catalog=NativeScreenCatalog.INSTANCE;private final Map<Integer,Button> buttons=new LinkedHashMap<>();
- private final Map<Integer,NativeMaterialPicker> pickers=new HashMap<>();private ProgrammableDialogLayout panel;private NativeMaterialPicker picker;private NativeInlineTransmissionWidget transmission;private EditBox channels,titleField;private final List<EditBox> labels=new ArrayList<>(),rowChannels=new ArrayList<>();
+ private final Map<Integer,NativeMaterialPicker> pickers=new HashMap<>();private ProgrammableDialogLayout panel;private NativeMaterialPicker picker;private NativeInlineTransmissionWidget transmission;private EditBox channels,titleField,rowLabel,rowChannels;
+ private RedstoneRowsLayout rowLayout;
+ private int rowSelectionSlot=-1,rowListOffset;
+ private boolean rowHeader;
  private int page,slot,selectedRow,rowOffset;private String screen,input,secondary,channelDraft;private boolean enabled,inverted,framed,small;private int playback,speed,housing,layout,activationMode,activationState,activationTexture,activationPlayback,activationSpeed;private FrameSettings frames;private final int[] surfaces=new int[2];private final boolean[] rowsEnabled;private final List<List<NativeScreenRowEdit.Row>> rows;private final String[] titles;private NativeCockpitSurfaceEdit[] cockpitSettings;
  private static boolean clientThread(){return net.minecraft.client.Minecraft.getInstance().isSameThread();}
  public NativeScreenScreen(NativeScreenMenu menu,Inventory inventory,Component title){this(menu,inventory,title,payload->PacketDistributor.sendToServer(payload));}
@@ -52,17 +55,40 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
    rows.add(list);
   }
  }
- public ProgrammableDialogLayout panel(){return panel;}public Button button(int id){return buttons.get(id);}public EditBox channelField(){return channels;}public NativeMaterialPicker activePicker(){return picker;}public NativeInlineTransmissionWidget transmission(){return transmission;}public int page(){return page;}public List<EditBox> rowLabels(){return List.copyOf(labels);}public List<EditBox> rowChannelFields(){return List.copyOf(rowChannels);}
- public EditBox rowLabel(int visible){return labels.get(visible);}
- public EditBox rowChannels(int visible){return rowChannels.get(visible);}
+ public ProgrammableDialogLayout panel(){return panel;}public Button button(int id){return buttons.get(id);}public EditBox channelField(){return channels;}public NativeMaterialPicker activePicker(){return picker;}public NativeInlineTransmissionWidget transmission(){return transmission;}public int page(){return page;}
+ public EditBox rowLabel(){return rowLabel;}
+ public EditBox rowChannels(){return rowChannels;}
  private void emit(int op,Object edit){send.accept(new ScreenSettingsPayload(menu.hostPos(),menu.containerId,op,op==ScreenSettingsPayload.ROWS||op==ScreenSettingsPayload.COCKPIT?slot:Math.min(slot,1),edit));}
  private ChannelList parsedChannels(){var parsed=ChannelList.parse(channelDraft);if(channels!=null)channels.setTextColor(parsed==null?0xFF7777:0xE0E0E0);return parsed;}
  public boolean applyDisplay(){var parsed=parsedChannels();if(parsed==null)return false;emit(ScreenSettingsPayload.DISPLAY,new NativeScreenDisplayEdit(screen,enabled,inverted,playback,framed,speed,input,family==ScreenFamily.HALF_CONSOLE?secondary:input,small,housing,parsed));return true;}
  private void option(int id,int x,int y,int width,String text,boolean active){Button button=(id>=90&&id<=ARM_TAB)?new com.vandorlabs.neoforge.client.NativeDialogTabButton(x,y,width,20,Component.literal(text),ignored->action(id,1)):com.vandorlabs.neoforge.client.NativeDialogButton.builder(Component.literal(text),ignored->action(id,1)).bounds(x,y,width,20).build();button.active=active;buttons.put(id,button);addRenderableWidget(button);}
  private EditBox field(int x,int y,int width,String text,int max){var value=new EditBox(font,x,y,width,18,Component.empty());value.setMaxLength(max);value.setValue(text);addRenderableWidget(value);return value;}
  @Override protected void init(){saveDrafts();super.init();panel=new ProgrammableDialogLayout(width,height);imageWidth=panel.width;imageHeight=panel.height;leftPos=panel.left;topPos=panel.top;rebuild(true);}
- private void saveDrafts(){if(channels!=null)channelDraft=channels.getValue();if(titleField!=null){titles[slot]=titleField.getValue();var old=rows.get(slot);for(int i=0;i<labels.size();i++){var parsed=ChannelList.parse(rowChannels.get(i).getValue());var row=old.get(i+rowOffset);if(parsed!=null&&NativeScreenControls.validLabel(labels.get(i).getValue()))old.set(i+rowOffset,new NativeScreenRowEdit.Row(labels.get(i).getValue(),parsed,row.slider(),row.pulse(),row.min(),row.max(),row.status()));}}}
- private void rebuild(boolean center){armPage=null;invalidArmFields.clear();playbackPage=null;if(picker!=null)picker.closeInventory();if(transmission!=null)transmission.hide();clearWidgets();buttons.clear();labels.clear();rowChannels.clear();picker=null;channels=null;titleField=null;transmission=null;
+ private void saveDrafts(){
+  if(channels!=null)channelDraft=channels.getValue();
+  if(rowLayout!=null)storeRowDraft();
+ }
+ private boolean storeRowDraft(){
+  if(titleField!=null){
+   String title=titleField.getValue();
+   boolean valid=NativeScreenControls.validTitle(title)&&font.width(title)<=112;
+   titleField.setTextColor(valid?0xE0E0E0:0xFF7777);
+   if(!valid)return false;
+   titles[slot]=title;
+  }
+  if(rowLabel==null)return true;
+  var old=rows.get(slot).get(selectedRow);
+  String label=rowLabel.getValue();
+  int labelWidth=old.slider()?com.vandorlabs.screen.ScreenControlLayout.SLIDER_LABEL_WIDTH:RedstoneRowsLayout.LABEL_WIDTH;
+  boolean validLabel=NativeScreenControls.validLabel(label)&&(label.equals(old.label())||font.width(label)<=labelWidth);
+  var bank=ChannelList.parse(rowChannels.getValue());
+  rowLabel.setTextColor(validLabel?0xE0E0E0:0xFF7777);
+  rowChannels.setTextColor(bank!=null?0xE0E0E0:0xFF7777);
+  if(!validLabel||bank==null)return false;
+  rows.get(slot).set(selectedRow,new NativeScreenRowEdit.Row(label,bank,old.slider(),old.pulse(),old.min(),old.max(),old.status()));
+  return true;
+ }
+ private void rebuild(boolean center){armPage=null;invalidArmFields.clear();playbackPage=null;if(picker!=null)picker.closeInventory();if(transmission!=null)transmission.hide();clearWidgets();buttons.clear();picker=null;channels=titleField=rowLabel=rowChannels=null;rowLayout=null;transmission=null;
   if(menu.cockpit()){buildCockpit(center);return;}
   if(menu.rowsOnly()){
    page=5;
@@ -351,9 +377,120 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
    addRenderableWidget(transmission.rangeControl());addRenderableWidget(transmission.localControl());
   }
  }
- private void buildRows(){int x=panel.left+12,y=panel.top+(menu.cockpit()?78:56),w=panel.width-24;titleField=field(x,y,w-106,titles[slot],NativeScreenControls.MAX_TITLE);if(menu.rowsOnly()||NativeScreenSplitRows.half(slot))titleField.visible=false;option(580,x+w-102,y,102,menu.rowsOnly()?"Apply":"Back",true);var list=rows.get(slot);int capacity=Math.max(1,(panel.height-(menu.cockpit()?160:138))/24);rowOffset=Math.max(0,Math.min(rowOffset,Math.max(0,list.size()-capacity)));int visible=Math.min(list.size()-rowOffset,capacity);for(int i=0;i<visible;i++){int index=i+rowOffset,at=y+24+i*24;var row=list.get(index);labels.add(field(x,at,Math.max(56,w/4),row.label(),row.slider()?NativeScreenControls.SLIDER_LABEL:NativeScreenControls.MAX_LABEL));rowChannels.add(field(x+w/4+4,at,w/3,row.channels().isEmpty()?"":row.channels().toString(),ChannelList.MAX_TEXT_LENGTH));option(700+index,x+w*7/12+8,at,w*5/12-80,row.status()?"Channel status":row.slider()?"Slider":row.pulse()?"Pulse":"Toggle",true);option(800+index,x+w-68,at,32,Integer.toString(row.min()),row.slider());option(820+index,x+w-34,at,34,Integer.toString(row.max()),row.slider());}int at=y+26+visible*24;option(590,x,at,w/2-2,"Add row",list.size()<menu.rowCapacity(slot));option(591,x+w/2+2,at,w/2-2,"Remove last row",visible>0);}
- private boolean applyRows(){saveDrafts();if(font.width(titles[slot])>112)return false;for(int i=0;i<labels.size();i++)if(ChannelList.parse(rowChannels.get(i).getValue())==null||!NativeScreenControls.validLabel(labels.get(i).getValue())){rowChannels.get(i).setTextColor(0xFF7777);return false;}try{emit(ScreenSettingsPayload.ROWS,new NativeScreenRowEdit(titles[slot],rows.get(slot)));return true;}catch(IllegalArgumentException invalid){return false;}}
- public void action(int id,int direction){saveDrafts();if(menu.cockpit()&&cockpitAction(id,direction))return;
+ private void buildRows(){
+  var values=rows.get(slot);
+  if(rowSelectionSlot!=slot){
+   rowSelectionSlot=slot;
+   selectedRow=0;
+   rowOffset=0;
+  }
+  selectedRow=values.isEmpty()?-1:Math.clamp(selectedRow,0,values.size()-1);
+  var row=selectedRow<0?null:values.get(selectedRow);
+  rowHeader=!menu.rowsOnly()&&!NativeScreenSplitRows.half(slot)&&!family.half(slot);
+  rowListOffset=RedstoneRowsLayout.listOffset(rowHeader);
+  rowLayout=menu.cockpit()?new RedstoneRowsLayout(panel.left+12,panel.top+78,panel.width-24,panel.height-128)
+                          :RedstoneRowsLayout.standalone(panel.left,panel.top,panel.width,panel.height);
+  rowOffset=Math.clamp(rowOffset,0,Math.max(0,values.size()-rowLayout.visibleRows(rowListOffset)));
+  if(rowHeader){
+   var header=rowLayout.header(titles[slot]);
+   titleField=addRenderableWidget(NativeDialogWidgets.field(header,font,NativeScreenControls.MAX_TITLE));
+  }
+  bind(rowLayout.artwork(panel.top+panel.height,menu.rowsOnly()));
+  for(var option:rowLayout.controls(values.size(),selectedRow,menu.rowCapacity(slot),rowKind(row),
+       row==null?0:row.min(),row==null?0:row.max()).controls()){
+   if(option.kind==DialogControl.Kind.BUTTON){
+    if(row!=null||option.id<RedstoneRowsLayout.TYPE)bind(option);
+   }else if(row!=null){
+    boolean label=option.id==RedstoneRowsLayout.LABEL;
+    String value=label?row.label():row.channels().isEmpty()?"":row.channels().toString();
+    var control=new DialogControl(option.id,option.kind,option.x,option.y,option.width,option.height,value,option.enabled);
+    EditBox editor=addRenderableWidget(NativeDialogWidgets.field(control,font,
+         label?(row.slider()?NativeScreenControls.SLIDER_LABEL:NativeScreenControls.MAX_LABEL):ChannelList.MAX_TEXT_LENGTH));
+    if(label)rowLabel=editor;
+    else rowChannels=editor;
+   }
+  }
+ }
+
+ private static int rowKind(NativeScreenRowEdit.Row row){
+  return row==null?0:row.status()?3:row.slider()?1:row.pulse()?2:0;
+ }
+
+ private boolean applyRows(){return storeRowDraft()&&publishRows();}
+
+ private boolean publishRows(){
+  try{
+   emit(ScreenSettingsPayload.ROWS,new NativeScreenRowEdit(titles[slot],rows.get(slot)));
+   return true;
+  }catch(IllegalArgumentException invalid){return false;}
+ }
+
+ private boolean rowAction(int id,int direction){
+  if(id<RedstoneRowsLayout.ADD||id>RedstoneRowsLayout.HIGH)return false;
+  var button=buttons.get(id);
+  if(button==null||!button.active||direction<0&&id<RedstoneRowsLayout.TYPE||!storeRowDraft())return true;
+  var values=rows.get(slot);
+  switch(id){
+   case RedstoneRowsLayout.ADD->{
+    values.add(new NativeScreenRowEdit.Row(RedstoneRowsLayout.newLabel(values.size()),ChannelList.EMPTY,false,false,5,15));
+    selectedRow=values.size()-1;
+   }
+   case RedstoneRowsLayout.DELETE->{
+    values.remove(selectedRow);
+    selectedRow=Math.min(selectedRow,values.size()-1);
+   }
+   case RedstoneRowsLayout.UP,RedstoneRowsLayout.DOWN->{
+    int next=selectedRow+(id==RedstoneRowsLayout.UP?-1:1);
+    Collections.swap(values,selectedRow,next);
+    selectedRow=next;
+   }
+   case RedstoneRowsLayout.TYPE,RedstoneRowsLayout.LOW,RedstoneRowsLayout.HIGH->{
+    var row=values.get(selectedRow);
+    int kind=rowKind(row),min=row.min(),max=row.max();
+    String label=row.label();
+    if(id==RedstoneRowsLayout.TYPE){
+     kind=DialogInput.cycle(kind,4,direction);
+     if(kind==1)while(label.length()>NativeScreenControls.SLIDER_LABEL||font.width(label)>com.vandorlabs.screen.ScreenControlLayout.SLIDER_LABEL_WIDTH)
+      label=label.substring(0,label.length()-1);
+    }else if(id==RedstoneRowsLayout.LOW)min=1+DialogInput.cycle(min-1,max-2,direction);
+    else max=min+2+DialogInput.cycle(max-min-2,14-min,direction);
+    values.set(selectedRow,new NativeScreenRowEdit.Row(label,row.channels(),kind==1,kind==2,min,max,kind==3));
+   }
+  }
+  if(selectedRow>=0)
+   rowOffset=Math.clamp(rowOffset,Math.max(0,selectedRow-rowLayout.visibleRows(rowListOffset)+1),selectedRow);
+  publishRows();
+  rebuild(false);
+  return true;
+ }
+
+ private boolean rowClicked(double x,double y,int mouse){
+  if(rowLayout==null||mouse!=0||x<rowLayout.x||x>=rowLayout.listRight()||y<rowLayout.listTop(rowListOffset)
+        ||y>=rowLayout.rowTop(rowLayout.visibleRows(rowListOffset),rowListOffset))return false;
+  int selected=rowOffset+((int)y-rowLayout.listTop(rowListOffset))/RedstoneRowsLayout.ROW_HEIGHT;
+  if(selected<rows.get(slot).size()&&selected!=selectedRow&&storeRowDraft()){
+   selectedRow=selected;
+   rebuild(false);
+  }
+  return true;
+ }
+
+ private void renderRows(GuiGraphics graphics){
+  var values=rows.get(slot);
+  if(titleField!=null)graphics.drawString(font,"Header",titleField.getX(),titleField.getY()-12,0xDAE8F0,false);
+  for(int index=rowOffset;index<Math.min(values.size(),rowOffset+rowLayout.visibleRows(rowListOffset));index++){
+   int y=rowLayout.rowTop(index-rowOffset,rowListOffset);
+   graphics.fill(rowLayout.x,y,rowLayout.listRight(),y+18,index==selectedRow?RedstoneRowsLayout.LIST_SELECTED:RedstoneRowsLayout.LIST_IDLE);
+   graphics.drawString(font,font.plainSubstrByWidth(values.get(index).label(),rowLayout.listTextWidth()),rowLayout.x+4,y+5,0xE0ECF5,false);
+  }
+  if(rowLabel!=null){
+   graphics.drawString(font,"Label",rowLayout.right,rowLabel.getY()+5,0xDAE8F0,false);
+   graphics.drawString(font,values.get(selectedRow).status()?"Listen":"Targets",rowLayout.right,rowChannels.getY()+5,0xDAE8F0,false);
+  }
+ }
+ public void action(int id,int direction){
+  if(rowLayout!=null&&rowAction(id,direction))return;
+  saveDrafts();if(menu.cockpit()&&cockpitAction(id,direction))return;
   if(id>=ScreenNotebook.STATE&&id<ScreenNotebook.STATE+4){selectActivationState(id-ScreenNotebook.STATE);return;}
   if(id>=660&&id<=666&&page==family.activationSlot()&&activationMode>0){
    if(id<=662)activationPlayback=id-660;else if(id<=665)activationSpeed=id-663;else activationTexture=-1;
@@ -363,14 +500,15 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
    if(!applyRows())return;
    slot=0;
   }
-  if(arm!=null&&armAction(id,direction))return;if(frameAction(id))return;if(id>3600&&id<3640){page=slot;chooseStaticSurface(3600-id);return;}if(id>=90&&id<=94){page=id-90;rebuild(true);return;}if(id==20){if(page==5?!applyRows():!applyDisplay())return;if(transmission!=null&&!transmission.flush())return;onClose();return;}if(id>=800&&id<828){saveDrafts();int index=id>=820?id-820:id-800;if(index>=rows.get(slot).size())return;var row=rows.get(slot).get(index);int max=id>=820?row.min()+2+DialogInput.cycle(row.max()-row.min()-2,14-row.min(),direction):row.max(),min=id>=820?row.min():1+DialogInput.cycle(row.min()-1,max-2,direction);rows.get(slot).set(index,new NativeScreenRowEdit.Row(row.label(),row.channels(),true,false,min,max));applyRows();rebuild(false);return;}if(id>=700&&id<708){saveDrafts();selectedRow=id-700;var row=rows.get(slot).get(selectedRow);int type=DialogInput.cycle(row.status()?3:row.slider()?1:row.pulse()?2:0,4,direction);String label=row.label();if(type==1)while(label.length()>NativeScreenControls.SLIDER_LABEL||font.width(label)>com.vandorlabs.screen.ScreenControlLayout.SLIDER_LABEL_WIDTH)label=label.substring(0,label.length()-1);labels.get(selectedRow-rowOffset).setValue(label);rows.get(slot).set(selectedRow,new NativeScreenRowEdit.Row(label,row.channels(),type==1,type==2,row.min(),row.max(),type==3));applyRows();rebuild(false);return;}switch(id){case 1,2,3 -> playback=id-1; case 10,11,12 -> speed=id-10;case 101->{var option=screenOption();framed=!framed;if(option!=null)screen=framed?option.framed():option.bare();}case 102->playback=DialogInput.cycle(playback,3,direction);case 103->speed=DialogInput.cycle(speed,3,direction);case 104->small=!small;case 32->{layout=DialogInput.cycle(layout,3,direction);emit(ScreenSettingsPayload.LAYOUT,new NativeScreenLayoutEdit(layout));rebuild(false);return;}case 110->{surfaces[slot]=-1;rowsEnabled[slot]=false;emit(ScreenSettingsPayload.SURFACE,new NativeScreenSurfaceEdit(slot,-1));rebuild(false);return;}case 111->{rowsEnabled[slot]=true;emit(ScreenSettingsPayload.SURFACE,new NativeScreenSurfaceEdit(slot,-2));rebuild(false);return;}case 118->{page=10;rebuild(false);return;}case 115->{if(!NativeScreenChipInteractions.available(menu.tile,slot))return;surfaces[slot]=-5;rowsEnabled[slot]=false;emit(ScreenSettingsPayload.SURFACE,new NativeScreenSurfaceEdit(slot,-5));rebuild(false);return;}case 114->{if(!NativeScreenChipInteractions.available(menu.tile,slot))return;surfaces[slot]=-4;rowsEnabled[slot]=false;emit(ScreenSettingsPayload.SURFACE,new NativeScreenSurfaceEdit(slot,-4));rebuild(false);return;}case 112->{rowOffset=0;page=5;rebuild(false);return;}case 113->{page=7;rebuild(false);return;}case 581->{page=page==6?4:slot==1?1:0;rebuild(false);return;}case 654->{page=6;rebuild(false);return;}case 592,593->{if(!applyRows())return;slot=id-592;rowOffset=0;rebuild(false);return;}case 580->{if(!applyRows()||menu.rowsOnly())return;if(NativeScreenSplitRows.half(slot)){page=0;slot=0;}else page=slot==1?1:0;rebuild(false);return;}case 590->{saveDrafts();if(rows.get(slot).size()<menu.rowCapacity(slot))rows.get(slot).add(new NativeScreenRowEdit.Row("Control",ChannelList.EMPTY,false,false,5,15));rebuild(false);return;}case 591->{saveDrafts();if(!rows.get(slot).isEmpty())rows.get(slot).remove(rows.get(slot).size()-1);rebuild(false);return;}case 0->activationMode=DialogInput.cycle(activationMode,3,direction);case 650->{activationState=activationMode==1?(activationState==0?3:0):DialogInput.cycle(activationState,4,direction);var data=menu.tile.screenSettings().activation().data();activationTexture=data.texture(activationState);activationPlayback=data.playback(activationState);activationSpeed=data.speed(activationState);}case 651->activationPlayback=DialogInput.cycle(activationPlayback+1,4,direction)-1;case 652->activationSpeed=DialogInput.cycle(activationSpeed+1,4,direction)-1;case 653->inverted=!inverted;default->{return;}}if(page==4){enabled=activationMode>0;emit(ScreenSettingsPayload.ACTIVATION,new NativeScreenActivationEdit(activationMode,activationState,activationTexture,activationPlayback,activationSpeed,inverted));}else applyDisplay();rebuild(false);}
- @Override public boolean mouseClicked(double x,double y,int button){if(transmission!=null&&transmission.mouseClicked(x,y,button))return true;if(button==1)for(var entry:buttons.entrySet())if(entry.getValue().active&&entry.getValue().isMouseOver(x,y)){action(entry.getKey(),-1);return true;}return picker!=null&&picker.click(x,y,button)||super.mouseClicked(x,y,button);}
+  if(arm!=null&&armAction(id,direction))return;if(frameAction(id))return;if(id>3600&&id<3640){page=slot;chooseStaticSurface(3600-id);return;}if(id>=90&&id<=94){page=id-90;rebuild(true);return;}if(id==20){if(page==5?!applyRows():!applyDisplay())return;if(transmission!=null&&!transmission.flush())return;onClose();return;}switch(id){case 1,2,3 -> playback=id-1; case 10,11,12 -> speed=id-10;case 101->{var option=screenOption();framed=!framed;if(option!=null)screen=framed?option.framed():option.bare();}case 102->playback=DialogInput.cycle(playback,3,direction);case 103->speed=DialogInput.cycle(speed,3,direction);case 104->small=!small;case 32->{layout=DialogInput.cycle(layout,3,direction);emit(ScreenSettingsPayload.LAYOUT,new NativeScreenLayoutEdit(layout));rebuild(false);return;}case 110->{surfaces[slot]=-1;rowsEnabled[slot]=false;emit(ScreenSettingsPayload.SURFACE,new NativeScreenSurfaceEdit(slot,-1));rebuild(false);return;}case 111->{rowsEnabled[slot]=true;emit(ScreenSettingsPayload.SURFACE,new NativeScreenSurfaceEdit(slot,-2));rebuild(false);return;}case 118->{page=10;rebuild(false);return;}case 115->{if(!NativeScreenChipInteractions.available(menu.tile,slot))return;surfaces[slot]=-5;rowsEnabled[slot]=false;emit(ScreenSettingsPayload.SURFACE,new NativeScreenSurfaceEdit(slot,-5));rebuild(false);return;}case 114->{if(!NativeScreenChipInteractions.available(menu.tile,slot))return;surfaces[slot]=-4;rowsEnabled[slot]=false;emit(ScreenSettingsPayload.SURFACE,new NativeScreenSurfaceEdit(slot,-4));rebuild(false);return;}case 112->{rowOffset=0;page=5;rebuild(false);return;}case 113->{page=7;rebuild(false);return;}case 581->{page=page==6?4:slot==1?1:0;rebuild(false);return;}case 654->{page=6;rebuild(false);return;}case 592,593->{if(!applyRows())return;slot=id-592;rowOffset=0;rebuild(false);return;}case 580->{if(!applyRows()||menu.rowsOnly())return;if(NativeScreenSplitRows.half(slot)){page=0;slot=0;}else page=slot==1?1:0;rebuild(false);return;}case 0->activationMode=DialogInput.cycle(activationMode,3,direction);case 650->{activationState=activationMode==1?(activationState==0?3:0):DialogInput.cycle(activationState,4,direction);var data=menu.tile.screenSettings().activation().data();activationTexture=data.texture(activationState);activationPlayback=data.playback(activationState);activationSpeed=data.speed(activationState);}case 651->activationPlayback=DialogInput.cycle(activationPlayback+1,4,direction)-1;case 652->activationSpeed=DialogInput.cycle(activationSpeed+1,4,direction)-1;case 653->inverted=!inverted;default->{return;}}if(page==4){enabled=activationMode>0;emit(ScreenSettingsPayload.ACTIVATION,new NativeScreenActivationEdit(activationMode,activationState,activationTexture,activationPlayback,activationSpeed,inverted));}else applyDisplay();rebuild(false);}
+ @Override public boolean mouseClicked(double x,double y,int button){if(transmission!=null&&transmission.mouseClicked(x,y,button))return true;if(rowClicked(x,y,button))return true;if(button==1)for(var entry:buttons.entrySet())if(entry.getValue().active&&entry.getValue().isMouseOver(x,y)){action(entry.getKey(),-1);return true;}return picker!=null&&picker.click(x,y,button)||super.mouseClicked(x,y,button);}
  @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){return NativeIntegerSlider.dragFocused(getFocused(),x,y,button,dx,dy)||picker!=null&&picker.drag(x,y)||super.mouseDragged(x,y,button,dx,dy);}
  @Override public boolean mouseReleased(double x,double y,int button){NativeIntegerSlider.releaseFocused(getFocused(),x,y,button);if(picker!=null)picker.release();return super.mouseReleased(x,y,button);}
- @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){if(page==5){saveDrafts();rowOffset=Math.max(0,rowOffset+(vertical<0?1:-1));rebuild(false);return true;}return picker!=null&&picker.wheel(x,y,vertical)||super.mouseScrolled(x,y,horizontal,vertical);}
+ @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){if(rowLayout!=null&&vertical!=0){if(storeRowDraft()){rowOffset=Math.max(0,rowOffset+(vertical<0?1:-1));rebuild(false);}return true;}return picker!=null&&picker.wheel(x,y,vertical)||super.mouseScrolled(x,y,horizontal,vertical);}
  @Override public boolean keyPressed(int key,int scan,int modifiers){if(transmission!=null&&transmission.specialKey(key))return true;if(picker!=null&&picker.keyPressed(key,scan,modifiers))return true;if(key==257||key==335){action(20,1);return true;}return super.keyPressed(key,scan,modifiers);}
  @Override public void renderBackground(GuiGraphics g,int x,int y,float partial){g.fillGradient(0,0,width,height,0xC0101010,0xD0101010);renderBg(g,partial,x,y);}
  @Override protected void renderBg(GuiGraphics g,float partial,int x,int y){com.vandorlabs.neoforge.client.NativeDialogVisuals.panel(g,font,title,panel.left,panel.top,panel.width,panel.height,com.vandorlabs.ui.DialogStyle.PROGRAMMABLE);if(picker!=null)picker.render(g,x,y);
+  if(rowLayout!=null)renderRows(g);
   if(armPage!=null)for(var control:armPage.controls()){
    if(control.kind!=DialogControl.Kind.LABEL)continue;
    boolean invalid=control.id==DisplayArmDialog.MOUNT&&!invalidArmFields.isEmpty();
