@@ -1,10 +1,11 @@
 package com.vandorlabs.neoforge.waypoint;
 
-import com.vandorlabs.neoforge.client.NativeDialogButton;
 import com.vandorlabs.neoforge.client.NativeDialogVisuals;
+import com.vandorlabs.neoforge.client.NativeDialogWidgets;
 import com.vandorlabs.neoforge.client.NativeIntegerSlider;
 import com.vandorlabs.redstone.ChannelList;
-import com.vandorlabs.ui.DialogStyle;
+import com.vandorlabs.ui.DialogPage;
+import com.vandorlabs.ui.WaypointDialog;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -14,162 +15,184 @@ import net.minecraft.world.entity.player.Inventory;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class NativeWaypointScreen extends AbstractContainerScreen<NativeWaypointMenu> {
-    private static final int TEXT = 0xdae8f0, INVALID = 0xff7777;
+    private static final int TEXT=0xdddddd, INVALID=0xff7777;
     private NativeWaypointSettings lastSaved;
-    private boolean automatic, direct;
+    private boolean redstone, automatic, direct;
     private int stopMode, departureMode, hoverHeight;
-    private Button automaticButton, directButton, stopButton, departureButton;
+    private String delayDraft, channelDraft;
+    private DialogPage page;
+    private Button redstoneTab, automaticButton, directButton, stopButton, departureButton;
     private NativeIntegerSlider heightSlider;
     private EditBox delay, channels;
 
-    public NativeWaypointScreen(NativeWaypointMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title);
-        lastSaved = menu.initial;
-        automatic = lastSaved.automatic();
-        direct = lastSaved.direct();
-        stopMode = lastSaved.stop();
-        departureMode = lastSaved.depart();
-        hoverHeight = lastSaved.height();
-        imageWidth = 242;
-        imageHeight = 239;
+    public NativeWaypointScreen(NativeWaypointMenu menu,Inventory inventory,Component title){
+        super(menu,inventory,title);
+        lastSaved=menu.initial;
+        automatic=lastSaved.automatic();
+        direct=lastSaved.direct();
+        stopMode=lastSaved.stop();
+        departureMode=lastSaved.depart();
+        hoverHeight=lastSaved.height();
+        delayDraft=Integer.toString(lastSaved.delay());
+        channelDraft=lastSaved.channels().toString();
+        imageWidth=WaypointDialog.WIDTH;
     }
 
-    @Override protected void init() {
+    @Override protected void init(){
+        imageHeight=Math.min(WaypointDialog.HEIGHT,height-12);
         super.init();
-        automaticButton = button(32, automaticLabel(), this::toggleAutomatic);
-        directButton = button(56, directLabel(), this::toggleDirect);
-        String delayText = delay == null ? Integer.toString(lastSaved.delay()) : delay.getValue();
-        String channelText = channels == null ? lastSaved.channels().toString() : channels.getValue();
-        delay = field(93, "Departure delay in ticks", 5, delayText);
-        channels = field(130, "Transmit channels", ChannelList.MAX_TEXT_LENGTH, channelText);
-        delay.setFilter(text -> text.chars().allMatch(c -> c >= '0' && c <= '9'));
-        delay.setResponder(ignored -> save());
-        channels.setResponder(ignored -> save());
-        int half = (imageWidth - 28) / 2;
-        stopButton = button(12, 155, half, stopLabel(), () -> changeStop(1));
-        departureButton = button(16 + half, 155, half, departureLabel(), () -> changeDeparture(1));
-        heightSlider = addRenderableWidget(new NativeIntegerSlider(leftPos + 12, topPos + 181,
-                imageWidth - 24, 20, 0, NativeWaypointSettings.MAX_HEIGHT, hoverHeight,
-                height -> Component.literal("Hover height " + height), height -> { hoverHeight = height; save(); }));
-        updateHeight();
-        button(207, "Done", this::onClose);
+        bind();
     }
 
-    private Button button(int y, String label, Runnable action) {
-        return button(12, y, imageWidth - 24, label, action);
+    private void bind(){
+        clearWidgets();
+        setFocused(null);
+        delay=channels=null;
+        automaticButton=directButton=stopButton=departureButton=null;
+        heightSlider=null;
+        page=WaypointDialog.page(leftPos,topPos,imageHeight,redstone,false,automatic,direct,stopMode,departureMode,
+                hoverHeight,canChooseHeight(),delayDraft,channelDraft);
+        for(var control:page.controls()){
+            if(control.kind==com.vandorlabs.ui.DialogControl.Kind.LABEL)continue;
+            switch(control.id){
+                case WaypointDialog.DELAY -> {
+                    delay=NativeDialogWidgets.field(control,font,5);
+                    delay.setFilter(text->text.chars().allMatch(c->c>='0'&&c<='9'));
+                    delay.setResponder(value->{delayDraft=value;save();});
+                    addRenderableWidget(delay);
+                }
+                case WaypointDialog.OUTPUT -> {
+                    channels=NativeDialogWidgets.field(control,font,ChannelList.MAX_TEXT_LENGTH);
+                    channels.setResponder(value->{channelDraft=value;save();});
+                    addRenderableWidget(channels);
+                }
+                case WaypointDialog.HOVER -> {
+                    heightSlider=new NativeIntegerSlider(control.x,control.y,control.width,control.height,0,
+                            NativeWaypointSettings.MAX_HEIGHT,hoverHeight,
+                            value->Component.literal(WaypointDialog.hoverLabel(value)),value->{hoverHeight=value;save();}).sourceForge();
+                    heightSlider.active=control.enabled;
+                    addRenderableWidget(heightSlider);
+                }
+                default -> {
+                    var button=addRenderableWidget(NativeDialogWidgets.button(control,ignored->action(control.id,1)));
+                    switch(control.id){
+                        case WaypointDialog.REDSTONE -> redstoneTab=button;
+                        case WaypointDialog.AUTO -> automaticButton=button;
+                        case WaypointDialog.DIRECT -> directButton=button;
+                        case WaypointDialog.STOP -> stopButton=button;
+                        case WaypointDialog.DEPART -> departureButton=button;
+                        default -> { }
+                    }
+                }
+            }
+        }
+        colorDrafts();
     }
 
-    private Button button(int x, int y, int width, String label, Runnable action) {
-        return addRenderableWidget(NativeDialogButton.builder(Component.literal(label), ignored -> action.run())
-                .bounds(leftPos + x, topPos + y, width, 20).build());
-    }
-
-    private EditBox field(int y, String label, int limit, String value) {
-        var input = new EditBox(font, leftPos + 12, topPos + y, imageWidth - 24, 18, Component.literal(label));
-        input.setMaxLength(limit);
-        input.setValue(value);
-        return addRenderableWidget(input);
-    }
-
-    private String automaticLabel() { return automatic ? "Automatic departure enabled" : "Automatic departure disabled"; }
-    private String directLabel() { return direct ? "Departure uses timer" : "Departure requires redstone"; }
-
-    private void toggleAutomatic() {
-        automatic = !automatic;
-        automaticButton.setMessage(Component.literal(automaticLabel()));
+    private void action(int id,int direction){
+        switch(id){
+            case WaypointDialog.GENERAL,WaypointDialog.REDSTONE -> {
+                redstone=id==WaypointDialog.REDSTONE;
+                bind();
+                return;
+            }
+            case WaypointDialog.DONE -> {onClose();return;}
+            case WaypointDialog.AUTO -> {
+                automatic=!automatic;
+                automaticButton.setMessage(Component.literal(WaypointDialog.automaticLabel(automatic)));
+            }
+            case WaypointDialog.DIRECT -> {
+                direct=!direct;
+                directButton.setMessage(Component.literal(WaypointDialog.directLabel(direct)));
+            }
+            case WaypointDialog.STOP -> {
+                stopMode=Math.floorMod(stopMode+direction,3);
+                stopButton.setMessage(Component.literal(WaypointDialog.stopLabel(stopMode)));
+                heightSlider.active=canChooseHeight();
+            }
+            case WaypointDialog.DEPART -> {
+                departureMode=1+Math.floorMod(departureMode-1+direction,2);
+                departureButton.setMessage(Component.literal(WaypointDialog.departLabel(departureMode)));
+                heightSlider.active=canChooseHeight();
+            }
+            default -> {return;}
+        }
         save();
     }
 
-    private void toggleDirect() {
-        direct = !direct;
-        directButton.setMessage(Component.literal(directLabel()));
-        save();
+    private boolean canChooseHeight(){
+        return stopMode==NativeWaypointSettings.HOVER||departureMode==NativeWaypointSettings.HOVER;
     }
 
-    private String stopLabel() { return "Stop in " + modeLabel(stopMode); }
-    private String departureLabel() { return "Depart in " + modeLabel(departureMode); }
-    private static String modeLabel(int mode) { return switch (mode) {
-        case NativeWaypointSettings.BLOCK -> "Block";
-        case NativeWaypointSettings.HOVER -> "Hover";
-        default -> "Taxi";
-    }; }
+    private int duration(){return delayDraft.isEmpty()?-1:Integer.parseInt(delayDraft);}
+    private boolean validDelay(int duration){return duration>=0&&duration<=NativeWaypointSettings.MAX_DELAY;}
 
-    private void changeStop(int direction) {
-        stopMode = Math.floorMod(stopMode + direction, 3);
-        stopButton.setMessage(Component.literal(stopLabel()));
-        updateHeight();
-        save();
+    private void colorDrafts(){
+        if(delay!=null)delay.setTextColor(validDelay(duration())?TEXT:INVALID);
+        if(channels!=null)channels.setTextColor(ChannelList.parse(channelDraft)==null?INVALID:TEXT);
     }
 
-    private void changeDeparture(int direction) {
-        departureMode = 1 + Math.floorMod(departureMode - 1 + direction, 2);
-        departureButton.setMessage(Component.literal(departureLabel()));
-        updateHeight();
-        save();
-    }
-
-    private void updateHeight() {
-        heightSlider.active = stopMode == NativeWaypointSettings.HOVER || departureMode == NativeWaypointSettings.HOVER;
-    }
-
-    private void save() {
-        String ticks = delay.getValue();
-        int duration = ticks.isEmpty() ? -1 : Integer.parseInt(ticks);
-        var output = ChannelList.parse(channels.getValue());
-        boolean validDelay = duration >= 0 && duration <= NativeWaypointSettings.MAX_DELAY;
-        delay.setTextColor(validDelay ? TEXT : INVALID);
-        channels.setTextColor(output == null ? INVALID : TEXT);
-        if (!validDelay || output == null) return;
-        var edited = new NativeWaypointSettings(automatic, direct, duration, output, stopMode, departureMode, hoverHeight);
-        if (!edited.equals(lastSaved)) {
-            PacketDistributor.sendToServer(new NativeWaypointBindings.Edit(menu.containerId, edited));
-            lastSaved = edited;
+    private void save(){
+        int duration=duration();
+        var output=ChannelList.parse(channelDraft);
+        if(delay!=null)delay.setTextColor(validDelay(duration)?TEXT:INVALID);
+        if(channels!=null)channels.setTextColor(output==null?INVALID:TEXT);
+        if(!validDelay(duration)||output==null)return;
+        var edited=new NativeWaypointSettings(automatic,direct,duration,output,stopMode,departureMode,hoverHeight);
+        if(!edited.equals(lastSaved)){
+            PacketDistributor.sendToServer(new NativeWaypointBindings.Edit(menu.containerId,edited));
+            lastSaved=edited;
         }
     }
 
-    @Override public boolean mouseClicked(double x, double y, int button) {
-        if (button == 1 && automaticButton.isMouseOver(x, y)) {
-            toggleAutomatic();
+    @Override public boolean mouseClicked(double x,double y,int button){
+        if(button==1){
+            if(reversed(automaticButton,WaypointDialog.AUTO,x,y))return true;
+            if(reversed(directButton,WaypointDialog.DIRECT,x,y))return true;
+            if(reversed(stopButton,WaypointDialog.STOP,x,y))return true;
+            if(reversed(departureButton,WaypointDialog.DEPART,x,y))return true;
+        }
+        return super.mouseClicked(x,y,button);
+    }
+
+    private boolean reversed(Button button,int control,double x,double y){
+        if(button==null||!button.isMouseOver(x,y))return false;
+        action(control,-1);
+        return true;
+    }
+
+    @Override public boolean keyPressed(int key,int scan,int modifiers){
+        if(getFocused() instanceof EditBox field&&field.canConsumeInput()&&key!=org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE){
+            field.keyPressed(key,scan,modifiers);
             return true;
         }
-        if (button == 1 && directButton.isMouseOver(x, y)) {
-            toggleDirect();
-            return true;
-        }
-        if (button == 1 && stopButton.isMouseOver(x, y)) {
-            changeStop(-1);
-            return true;
-        }
-        if (button == 1 && departureButton.isMouseOver(x, y)) {
-            changeDeparture(-1);
-            return true;
-        }
-        return super.mouseClicked(x, y, button);
+        return super.keyPressed(key,scan,modifiers);
     }
 
-    @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
-        return NativeIntegerSlider.dragFocused(getFocused(), x, y, button, dx, dy) || super.mouseDragged(x, y, button, dx, dy);
+    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){
+        return NativeIntegerSlider.dragFocused(getFocused(),x,y,button,dx,dy)||super.mouseDragged(x,y,button,dx,dy);
     }
 
-    @Override public boolean mouseReleased(double x, double y, int button) {
-        NativeIntegerSlider.releaseFocused(getFocused(), x, y, button);
-        return super.mouseReleased(x, y, button);
+    @Override public boolean mouseReleased(double x,double y,int button){
+        NativeIntegerSlider.releaseFocused(getFocused(),x,y,button);
+        return super.mouseReleased(x,y,button);
     }
 
-    @Override protected void renderBg(GuiGraphics graphics, float partial, int x, int y) {
-        NativeDialogVisuals.panel(graphics, font, title, leftPos, topPos, imageWidth, imageHeight, DialogStyle.RACK);
-        graphics.drawString(font, "Departure delay (20 ticks = 1 second)", leftPos + 12, topPos + 82, TEXT, false);
-        graphics.drawString(font, "Transmit channels", leftPos + 12, topPos + 119, TEXT, false);
+    @Override protected void renderBg(GuiGraphics graphics,float partial,int x,int y){
+        NativeDialogVisuals.panel(graphics,font,title,leftPos,topPos,imageWidth,imageHeight,WaypointDialog.STYLE);
+        for(var control:page.controls())if(control.kind==com.vandorlabs.ui.DialogControl.Kind.LABEL)
+            graphics.drawString(font,control.label,control.x,control.y,TEXT,false);
     }
 
-    @Override protected void renderLabels(GuiGraphics graphics, int x, int y) {}
-    @Override public boolean isPauseScreen() { return false; }
+    @Override protected void renderLabels(GuiGraphics graphics,int x,int y){}
+    @Override public boolean isPauseScreen(){return false;}
 
-    public Button stopModeControl() { return stopButton; }
-    public Button departureModeControl() { return departureButton; }
-    public NativeIntegerSlider heightControl() { return heightSlider; }
-    public Button automaticControl() { return automaticButton; }
-    public Button departureControl() { return directButton; }
-    public EditBox delayField() { return delay; }
-    public EditBox channelsField() { return channels; }
+    public Button redstoneTabControl(){return redstoneTab;}
+    public Button stopModeControl(){return stopButton;}
+    public Button departureModeControl(){return departureButton;}
+    public NativeIntegerSlider heightControl(){return heightSlider;}
+    public Button automaticControl(){return automaticButton;}
+    public Button departureControl(){return directButton;}
+    public EditBox delayField(){return delay;}
+    public EditBox channelsField(){return channels;}
 }
