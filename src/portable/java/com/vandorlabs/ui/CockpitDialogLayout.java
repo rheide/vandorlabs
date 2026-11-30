@@ -11,6 +11,7 @@ public final class CockpitDialogLayout {
     public static final int SURFACE_TAB_Y = 74, CONTENT_Y = 100, DONE_WIDTH = 84, DONE_Y = 26;
     public static final int DISPLAYS = 0, TOUCH = 1, THROTTLE = 2, PILOT = 3, CASING = 4, REDSTONE = 5;
     public static final int ARTWORK = 0, RECEIVE = 1, ROWS = 2, CONTROLS = 3;
+    public static final String CONTROL_ARTWORK_CATEGORY = "Controls/Classic";
     private static final int[] SURFACE_ORDER = {ARTWORK, CONTROLS, ROWS, RECEIVE};
     private static final String[] SURFACE_LABEL = {"Displays", "Redstone", "Rows", "Controls"};
 
