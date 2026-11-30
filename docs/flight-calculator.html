@@ -116,6 +116,7 @@ pre.java{background:#0f171e;border:1px solid var(--line);border-radius:5px;paddi
 <body>
 <header>
   <h1>Flight calculator</h1>
+<label class="page-versions">Version <select data-version-page="flight-calculator.html"><option value="master">Latest (master)</option></select></label>
   <p>Plan a Vandor Labs vehicle before you build it. Enter the hull weight, lift blocks, thrusters and Maxwell Drives to see Taxi, Hover and Flight readiness, takeoff limits, altitude ceiling, speeds, climb profile, endurance and range. Numbers follow the Vandor Labs 3.1 rules on Forge 1.12.2, where one Maxwell thrust unit lifts 1,024 effective weight units at takeoff. NeoForge 1.21.1 shares that takeoff limit and the altitude envelope but still uses the 3.0 drive, runway and speed rules.</p>
   <nav><a href="https://github.com/rheide/vandorlabs/blob/master/docs/multiblocks/maxwell-drive/README.md">Maxwell Drive guide</a> · <a href="https://github.com/rheide/vandorlabs/blob/master/docs/versions/version-3.0.md#taking-off">Flight controls</a> · <a href="https://github.com/rheide/vandorlabs/blob/master/docs/pilot-seat-taxi.md">Taxi and Hover</a> · <a href="https://github.com/rheide/vandorlabs/blob/master/docs/pilot-seat-taxi.md#estimated-vehicle-weight">Vehicle weight rules</a> · <a href="https://github.com/rheide/vandorlabs/blob/master/docs/vanilla-vehicle-weights.md">Block weights</a></nav>
 </header>
@@ -1240,5 +1241,6 @@ setupForm();
 })();
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(update, 150); });
 </script>
+<script src="page-versions.js"></script>
 </body>
 </html>
