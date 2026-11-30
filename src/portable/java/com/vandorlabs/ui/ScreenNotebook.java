@@ -66,5 +66,15 @@ public final class ScreenNotebook {
         page.add(666,BUTTON,p.controlsX,p.top+resetY,154,20,"Use Shared Artwork",hasArtwork);
         return page.build();
     }
+    public static DialogPage receiver(ProgrammableDialogLayout p,String channels,int mode,boolean inverted){
+        int width=Math.min(400,p.width-24),x=p.left+(p.width-width)/2;
+        return new DialogPage.Builder()
+            .add(100,LABEL,x,p.top+58,width,9,"Receive channels (blank = local)",true)
+            .add(40,FIELD,x,p.top+70,width,18,channels,true)
+            .add(32,BUTTON,x,p.top+100,width,20,"",true)
+            .add(640,BUTTON,x,p.top+100,width-84,20,"Activation: "+new String[]{"Disabled","Digital","Analog"}[mode],true)
+            .add(641,BUTTON,x+width-80,p.top+100,80,20,inverted?"Signal: Low":"Signal: High",true)
+            .add(198,BUTTON,x,p.top+130,width,20,"Transmitter...",true).build();
+    }
     private ScreenNotebook(){}
 }

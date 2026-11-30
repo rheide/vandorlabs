@@ -333,7 +333,24 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
   }
  }
  private void buildSurfacePicker(boolean center){int value=page==6?activationTexture:surfaces[slot];picker=pickers.computeIfAbsent(page,key->new NativeMaterialPicker(value,ModernFinishCatalog::validChoice,id->{if(page==6){activationTexture=id;emit(ScreenSettingsPayload.ACTIVATION,new NativeScreenActivationEdit(activationMode,activationState,id,activationPlayback,activationSpeed,inverted));}else{surfaces[slot]=id;rowsEnabled[slot]=false;emit(ScreenSettingsPayload.SURFACE,new NativeScreenSurfaceEdit(slot,id));}}).originalArtwork("block/door_inner"));picker.select(value,false);picker.layout(panel.listX,panel.top+54,panel.listWidth,panel.rows(true),center);addRenderableWidget(picker.searchField());option(581,panel.controlsX,panel.top+54,154,"Back",true);}
- private void buildRedstone(){int x=panel.left+12,y=panel.top+56,w=panel.width-24;channels=field(x+104,y,w-104,channelDraft,ChannelList.MAX_TEXT_LENGTH);channels.setResponder(value->{channelDraft=value;parsedChannels();});option(0,x,y+24,w/2-2,"Activation: "+new String[]{"Disabled","Digital","Analog"}[activationMode],true);option(650,x+w/2+2,y+24,w/2-2,"State: "+(activationMode==1?(activationState==0?"Off":"On"):new String[]{"0","1-5","6-10","11-15"}[activationState]),true);option(651,x,y+46,w/2-2,"Playback: "+new String[]{"Original","Off","Static","Animated"}[activationPlayback+1],true);option(652,x+w/2+2,y+46,w/2-2,"Speed: "+new String[]{"Original","Slow","Normal","Fast"}[activationSpeed+1],true);option(653,x,y+68,w/2-2,inverted?"Signal: Low":"Signal: High",true);option(654,x+w/2+2,y+68,w/2-2,"State artwork",true);transmission=new NativeInlineTransmissionWidget(font,x,y+94,w,menu.tile.transmission().channels(),menu.tile.transmission().range(),menu.tile.transmission().local(),(list,range,local)->emit(ScreenSettingsPayload.TRANSMISSION,new NativeScreenTransmissionEdit(list,range,local)));for(var control:transmission.controls())addRenderableWidget(control);}
+ private DialogControl receiveLabel;
+ private void buildRedstone(){
+  var receive=ScreenNotebook.receiver(panel,channelDraft,activationMode,inverted);
+  receiveLabel=receive.control(100);
+  channels=addRenderableWidget(NativeDialogWidgets.field(receive.control(40),font,ChannelList.MAX_TEXT_LENGTH));
+  channels.setResponder(value->{channelDraft=value;parsedChannels();});
+  for(int id:new int[]{640,641}){
+   int actionId=id==640?0:653;
+   var button=NativeDialogWidgets.button(receive.control(id),ignored->action(actionId,1));
+   buttons.put(actionId,button);addRenderableWidget(button);
+  }
+  if(rowsEnabled[0]||rowsEnabled.length>1&&rowsEnabled[1]){
+   var anchor=receive.control(198);var settings=menu.tile.transmission();
+   transmission=new NativeInlineTransmissionWidget(font,anchor.x,anchor.y,anchor.width,settings.channels(),settings.range(),settings.local(),
+    (list,range,local)->emit(ScreenSettingsPayload.TRANSMISSION,new NativeScreenTransmissionEdit(list,range,local)));
+   addRenderableWidget(transmission.rangeControl());addRenderableWidget(transmission.localControl());
+  }
+ }
  private void buildRows(){int x=panel.left+12,y=panel.top+(menu.cockpit()?78:56),w=panel.width-24;titleField=field(x,y,w-106,titles[slot],NativeScreenControls.MAX_TITLE);if(menu.rowsOnly()||NativeScreenSplitRows.half(slot))titleField.visible=false;option(580,x+w-102,y,102,menu.rowsOnly()?"Apply":"Back",true);var list=rows.get(slot);int capacity=Math.max(1,(panel.height-(menu.cockpit()?160:138))/24);rowOffset=Math.max(0,Math.min(rowOffset,Math.max(0,list.size()-capacity)));int visible=Math.min(list.size()-rowOffset,capacity);for(int i=0;i<visible;i++){int index=i+rowOffset,at=y+24+i*24;var row=list.get(index);labels.add(field(x,at,Math.max(56,w/4),row.label(),row.slider()?NativeScreenControls.SLIDER_LABEL:NativeScreenControls.MAX_LABEL));rowChannels.add(field(x+w/4+4,at,w/3,row.channels().isEmpty()?"":row.channels().toString(),ChannelList.MAX_TEXT_LENGTH));option(700+index,x+w*7/12+8,at,w*5/12-80,row.status()?"Channel status":row.slider()?"Slider":row.pulse()?"Pulse":"Toggle",true);option(800+index,x+w-68,at,32,Integer.toString(row.min()),row.slider());option(820+index,x+w-34,at,34,Integer.toString(row.max()),row.slider());}int at=y+26+visible*24;option(590,x,at,w/2-2,"Add row",list.size()<menu.rowCapacity(slot));option(591,x+w/2+2,at,w/2-2,"Remove last row",visible>0);}
  private boolean applyRows(){saveDrafts();if(font.width(titles[slot])>112)return false;for(int i=0;i<labels.size();i++)if(ChannelList.parse(rowChannels.get(i).getValue())==null||!NativeScreenControls.validLabel(labels.get(i).getValue())){rowChannels.get(i).setTextColor(0xFF7777);return false;}try{emit(ScreenSettingsPayload.ROWS,new NativeScreenRowEdit(titles[slot],rows.get(slot)));return true;}catch(IllegalArgumentException invalid){return false;}}
  public void action(int id,int direction){saveDrafts();if(menu.cockpit()&&cockpitAction(id,direction))return;
@@ -359,6 +376,6 @@ public final class NativeScreenScreen extends AbstractContainerScreen<NativeScre
    boolean invalid=control.id==DisplayArmDialog.MOUNT&&!invalidArmFields.isEmpty();
    g.drawString(font,invalid?DisplayArmDialog.ranges():control.label,control.x,control.y,
     invalid?0xFF7777:control.id>=DisplayArmDialog.HINT?0xAFC1CD:0xDAE8F0,false);
-  }if(playbackPage!=null)for(var c:playbackPage.controls())if(c.kind==DialogControl.Kind.LABEL)g.drawString(font,c.label,c.x,c.y,0xDAE8F0,false);if(page==9)g.drawString(font,"Receive channels",panel.left+12,panel.top+82,0xDAE8F0,false);if(page==4){g.drawString(font,"Receive channels",panel.left+12,panel.top+61,0xDAE8F0,false);transmission.renderLabels(g,font);}}
+  }if(playbackPage!=null)for(var c:playbackPage.controls())if(c.kind==DialogControl.Kind.LABEL)g.drawString(font,c.label,c.x,c.y,0xDAE8F0,false);if(page==9)g.drawString(font,"Receive channels",panel.left+12,panel.top+82,0xDAE8F0,false);if(page==4&&receiveLabel!=null)g.drawString(font,receiveLabel.label,receiveLabel.x,receiveLabel.y,0xDAE8F0,false);}
  @Override protected void renderLabels(GuiGraphics g,int x,int y){}@Override public boolean isPauseScreen(){return false;}
 }

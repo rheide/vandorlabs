@@ -190,9 +190,10 @@ public class GuiAnimatedScreenSelector extends GuiContainer {
     @Override public void initGui() {
         String receiverDraft=channelField==null?ChannelFields.text(te.getRedstoneChannels()):channelField.getText();
         layout=new ProgrammableDialogLayout(width,height);xSize=layout.width;ySize=layout.height;
-        int redstoneWidth=Math.min(400,xSize-24),redstoneX=layout.left+(xSize-redstoneWidth)/2;
-        receiver=new ReceiverPane(40,0,mc.fontRenderer,redstoneX,layout.top+58,redstoneWidth,te.getRedstoneChannels(),RedstoneActivationButton.mode(redstoneEnabled,redstoneInverted));
-        super.initGui();buttonList.clear();buttonList.add(new GuiButton(198,redstoneX,layout.top+130,redstoneWidth,20,"Transmitter..."));Keyboard.enableRepeatEvents(true);
+        com.vandorlabs.ui.DialogPage receivePage=com.vandorlabs.ui.ScreenNotebook.receiver(layout.shared(),receiverDraft,
+                te.activationMode(),redstoneInverted);
+        receiver=new ReceiverPane(0,mc.fontRenderer,receivePage,te.getRedstoneChannels(),RedstoneActivationButton.mode(redstoneEnabled,redstoneInverted));
+        super.initGui();buttonList.clear();buttonList.add(ForgeDialogWidgets.button(receivePage.control(198)));Keyboard.enableRepeatEvents(true);
         int rows=layout.rows(true);
         listLeft=layout.listX;listTop=guiTop+54;listRight=listLeft+layout.listWidth;listBottom=listTop+rows*HousingTextureList.ROW_HEIGHT;
         String[] ids=new String[entries.size()],labels=new String[entries.size()];

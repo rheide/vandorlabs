@@ -20,11 +20,14 @@ public final class ReceiverPane {
         button=new RedstoneActivationButton(buttonId,x,y+42,width,mode);
     }
     public ReceiverPane(FontRenderer font,DialogPage page,ChannelList channels,int mode){
+        this(32,font,page,channels,mode);
+    }
+    public ReceiverPane(int buttonId,FontRenderer font,DialogPage page,ChannelList channels,int mode){
         DialogControl caption=page.control(100),entry=page.control(40),activation=page.control(32);
         this.font=font;this.x=caption.x;this.y=caption.y;this.label=caption.label;
         field=new GuiTextField(entry.id,font,entry.x,entry.y,entry.width,entry.height);
         ChannelFields.configure(field);field.setText(ChannelFields.text(channels));
-        button=new RedstoneActivationButton(activation.id,activation.x,activation.y,activation.width,mode);
+        button=new RedstoneActivationButton(buttonId,activation.x,activation.y,activation.width,mode);
     }
     public GuiTextField field(){return field;}
     public RedstoneActivationButton button(){return button;}

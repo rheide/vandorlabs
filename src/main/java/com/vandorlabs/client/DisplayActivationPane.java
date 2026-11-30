@@ -30,7 +30,12 @@ final class DisplayActivationPane {
                     c.id==ScreenNotebook.REDSTONE?90+redstonePage:c.id;
             buttons.add(ForgeDialogWidgets.button(new DialogControl(id,c.kind,c.x,c.y,c.width,c.height,c.label,c.enabled)));
         }
-        if(page==redstonePage){for(GuiButton b:buttons)if(b.id==0){b.visible=false;GuiButton activation=new net.minecraftforge.fml.client.config.GuiButtonExt(640,b.x,b.y,b.width-84,20,"Activation: "+new String[]{"Disabled","Digital","Analog"}[mode]);buttons.add(activation);buttons.add(new GuiButton(641,b.x+b.width-80,b.y,80,20,tile.isRedstoneInverted()?"Signal: Low":"Signal: High"));break;}}
+        if(page==redstonePage){
+            for(GuiButton b:buttons)if(b.id==0)b.visible=false;
+            com.vandorlabs.ui.DialogPage receive=ScreenNotebook.receiver(layout.shared(),"",mode,tile.isRedstoneInverted());
+            buttons.add(ForgeDialogWidgets.button(receive.control(640)));
+            buttons.add(ForgeDialogWidgets.button(receive.control(641)));
+        }
         if(!active)return;
         for(GuiButton b:buttons)if(!(b.id>=90&&b.id<=93||b.id==197||b.id==199||b.id>=650&&b.id<=653||b.id==20||b.id==30||b.id==3004))b.visible=false;
         picker=new HousingTextureList(layout.listX,layout.top+54,layout.listWidth,tile.activationTexture(selected),8,null,
