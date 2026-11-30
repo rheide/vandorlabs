@@ -2,6 +2,8 @@
 
 ## 3.1.0 (in development)
 
+- Teach the Forge Synthesis Tower selected Thermal, Mekanism and Galacticraft block items, preserving their material, colour, frame or factory tier on reproduction.
+
 - Add full- and half-height Fuel and Battery vehicle screens for Maxwell tanks and rack-mounted Battery Modules.
 - Extend Forge vehicle rotation and Synthesis Tower digitization to reviewed optional-mod decorations. The [compatibility chart](docs/mod-compatibility.md) lists individual families and exceptions.
 

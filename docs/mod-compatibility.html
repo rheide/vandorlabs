@@ -28,7 +28,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <dt>Doors / hatches</dt><dd>The vehicle can carry at least one door, trapdoor or hatch family. Include both halves of two-block doors. Fence gates are listed separately among the materials.</dd>
 <dt>Copy handling</dt><dd>Dedicated copying support. Ordinary tile-free blocks may also work with the Copy Controller.</dd>
 <dt>Chip</dt><dd>The Synthesis Tower can learn a supported block item and reproduce its variant. Configured inventories, external capabilities and foreign block-entity data are excluded.</dd>
-<dt>Full cubes only</dt><dd>A restriction on chip samples. A tick limits that mod’s chip support to reviewed full-cube models. See the Chip column for whether scanning is available at all.</dd>
+<dt>Full cubes only</dt><dd>A restriction on chip samples. A tick means the adapter explicitly requires a full-cube model as well as a matching block family. See the Chip column for whether scanning is available at all.</dd>
 <dt>Transfer</dt><dd>RF, fluid or item routing works aboard the craft or through a settled Arm endpoint.</dd>
 <dt>Runs aboard</dt><dd>At least one supported machine or network operates while carried. Other supported machines travel idle and resume when parked.</dd>
 </dl></details>
@@ -101,7 +101,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
@@ -173,7 +173,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
@@ -182,7 +182,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
@@ -299,7 +299,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
@@ -308,7 +308,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
@@ -317,7 +317,7 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
-<td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
+<td class="yes"><span aria-hidden="true">✓</span><span class="sr">Supported</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
 <td class="no"><span aria-hidden="true">×</span><span class="sr">No dedicated support</span></td>
@@ -326,17 +326,17 @@ dl{display:grid;grid-template-columns:minmax(7rem,max-content) 1fr;gap:.35rem 1r
 <li id="note-13"><strong>Carpenter’s Blocks Port.</strong> Covers, dyes, overlays and chisel patterns travel with the block. The Tower accepts pristine Carpenter’s Block and Hatch items. <a href="#mod-13" aria-label="Return to Carpenter’s Blocks Port row">↩</a></li>
 <li id="note-31"><strong>Fantom’s Mad Science.</strong> Chips accept pristine reinforced, light-strip and ventilation walls, observation glass and laboratory, grated and hazard floors. <a href="#mod-31" aria-label="Return to Fantom’s Mad Science row">↩</a></li>
 <li id="note-32"><strong>Futurepack Mod.</strong> Chips accept the single-cell building materials. <a href="#mod-32" aria-label="Return to Futurepack Mod row">↩</a></li>
-<li id="note-6"><strong>Galacticraft Core and Planets.</strong> Include the complete joined screen. Wires and pipes transfer RF and fluids aboard. <a href="#mod-6" aria-label="Return to Galacticraft Core and Planets row">↩</a></li>
+<li id="note-6"><strong>Galacticraft Core and Planets.</strong> Include the complete joined screen. Wires and pipes transfer RF and fluids aboard. Chips accept metal and planetary building materials, stairs, slabs, walls, dry grating, plain walkways and plain or tin-framed Space Glass. <a href="#mod-6" aria-label="Return to Galacticraft Core and Planets row">↩</a></li>
 <li id="note-20"><strong>HBM’s Nuclear Tech Mod.</strong> Community Edition also supports trapdoors. <a href="#mod-20" aria-label="Return to HBM’s Nuclear Tech Mod row">↩</a></li>
 <li id="note-8"><strong>Immersive Engineering.</strong> Posts and watermills retain native links. Toolboxes have a Survival copy adapter. Wire networks stay in the world. <a href="#mod-8" aria-label="Return to Immersive Engineering row">↩</a></li>
 <li id="note-11"><strong>Industrial Renewal.</strong> Catwalks recognize Programmable Doors as doorways. <a href="#mod-11" aria-label="Return to Industrial Renewal row">↩</a></li>
 <li id="note-17"><strong>Jurassic Reborn.</strong> Chips accept single-cell building materials. Electric fences stay in the world. <a href="#mod-17" aria-label="Return to Jurassic Reborn row">↩</a></li>
 <li id="note-18"><strong>Just Stargate Mod.</strong> Chips accept the listed ores and solid materials. Pots and lamps travel with their tile data. <a href="#mod-18" aria-label="Return to Just Stargate Mod row">↩</a></li>
-<li id="note-4"><strong>Mekanism.</strong> Clear travelling transporter items before departure. Item delivery works through settled Arm endpoints. Tank and Energy Cube copies respect security. <a href="#mod-4" aria-label="Return to Mekanism row">↩</a></li>
-<li id="note-5"><strong>Mekanism Generators.</strong> Glass attached to a formed reactor stays with the reactor. <a href="#mod-5" aria-label="Return to Mekanism Generators row">↩</a></li>
+<li id="note-4"><strong>Mekanism.</strong> Clear travelling transporter items before departure. Item delivery works through settled Arm endpoints. Tank and Energy Cube copies respect security. Chips accept storage materials, steel casing, salt, ores, coloured plastics and plastic fences. <a href="#mod-4" aria-label="Return to Mekanism row">↩</a></li>
+<li id="note-5"><strong>Mekanism Generators.</strong> Glass attached to a formed reactor stays with the reactor. Chips accept pristine Reactor Glass. The Laser Focus Matrix shares the item ID and is excluded. <a href="#mod-5" aria-label="Return to Mekanism Generators row">↩</a></li>
 <li id="note-9"><strong>MrCrayfish’s Furniture Mod.</strong> Include every part of paired furniture. Copy Controllers accept ordinary tile-free furniture. <a href="#mod-9" aria-label="Return to MrCrayfish’s Furniture Mod row">↩</a></li>
 <li id="note-7"><strong>RFTools.</strong> Power Cells leave and rejoin their network when parked. Teleporters, monitors and remote inventories bound to fixed coordinates stay in the world. <a href="#mod-7" aria-label="Return to RFTools row">↩</a></li>
-<li id="note-1"><strong>Thermal Dynamics.</strong> Empty in-transit items and disconnect long-range crossovers before departure. Survival copies consume the duct and each attachment, including Servos, Retrievers and Covers. <a href="#mod-1" aria-label="Return to Thermal Dynamics row">↩</a></li>
-<li id="note-2"><strong>Thermal Expansion.</strong> Facing and side settings rotate. Energy Cells and Fluid Tanks can supply or receive resources. <a href="#mod-2" aria-label="Return to Thermal Expansion row">↩</a></li>
-<li id="note-3"><strong>Thermal Foundation.</strong> Maxwell Drives can burn Refined Fuel. <a href="#mod-3" aria-label="Return to Thermal Foundation row">↩</a></li>
+<li id="note-1"><strong>Thermal Dynamics.</strong> Empty in-transit items and disconnect long-range crossovers before departure. Survival copies consume the duct and each attachment, including Servos, Retrievers and Covers. Chips reproduce stock ducts, including dense and vacuum itemducts. Remove attachments before scanning. <a href="#mod-1" aria-label="Return to Thermal Dynamics row">↩</a></li>
+<li id="note-2"><strong>Thermal Expansion.</strong> Facing and side settings rotate. Energy Cells and Fluid Tanks can supply or receive resources. Chips accept empty factory variants of machines, devices, dynamos, lights, apparatus, strongboxes, caches, cells and tanks. Custom settings, contents, stored RF and augments prevent scanning. <a href="#mod-2" aria-label="Return to Thermal Expansion row">↩</a></li>
+<li id="note-3"><strong>Thermal Foundation.</strong> Maxwell Drives can burn Refined Fuel. Chips accept the stock glass, ore, rockwool and storage-block variants. <a href="#mod-3" aria-label="Return to Thermal Foundation row">↩</a></li>
 </ol><h2>Tools, maps and rendering</h2><p>For WorldEdit, Better Builder’s Wands, JEI, Waila, JourneyMap, Dynmap, OptiFine and the integration guides, see the <a href="https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.md">compatibility index</a>.</p></main></body></html>

@@ -25,6 +25,8 @@ The [moving machines guide](moving-optional-machines.md) lists supported machine
 - Textures from other mods cannot be selected for Programmable Blocks, Doors or other
   programmable surfaces; use the built-in catalog or [filesystem textures](filesystem-textures.md).
 
+Thermal Foundation building materials, stock Thermal ducts and empty Thermal Expansion blocks, Mekanism building materials and pristine Reactor Glass, and Galacticraft Core and Planets construction items can be learned on Forge 1.12.2. The chart lists the eligible families and variants.
+
 The Synthesis Tower learns selected vanilla, Vandor and optional-mod building items, including the pristine, single-cell decorative items identified in the chart. The scanner rejects foreign block-entity data and capability payloads.
 
 <!-- Keep this page current: update it in the same change as any optional-mod adapter, copy, transfer or rendering integration (see agent-notes/feature-regressions.md, Optional mod adapters). -->

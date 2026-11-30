@@ -32,17 +32,11 @@ public final class BlockRecipeData {
             IBlockState state=state(stack);Material material=state.getMaterial();if(material==Material.PLANTS||material==Material.LEAVES||material==Material.VINE||material==Material.CACTUS||material==Material.GOURD)return false;
             if(state.getRenderType()!=EnumBlockRenderType.MODEL)return false;
             if(!(block instanceof BlockSlab||block instanceof BlockTrapDoor)){AxisAlignedBB box;try{box=state.getBoundingBox(null,BlockPos.ORIGIN);}catch(RuntimeException unsafe){return false;}if(box==null||box.minX!=0||box.minY!=0||box.minZ!=0||box.maxX!=1||box.maxY!=1||box.maxZ!=1)return false;}
-        }else {
-            IBlockState state=state(stack);
-            if(block.hasTileEntity(state)&&(stack.getMetadata()!=0||stack.hasTagCompound())
-                    ||stack.getItem()!=Item.getItemFromBlock(block)
-                    ||block.getMetaFromState(state)!=stack.getMetadata()&&com.vandorlabs.vehicle.ScienceFictionBuildingCompat.defaultChipState(stack)==null
-                    ||stack.hasTagCompound()&&stack.getTagCompound().hasKey("BlockEntityTag"))return false;
-            if(!(com.vandorlabs.vehicle.StructuralDecorCompat.chipSafe(state)
-                    ||com.vandorlabs.vehicle.IndustrialDecorCompat.chipSafe(state)
-                    ||com.vandorlabs.vehicle.ScienceFictionBuildingCompat.chip(state)))return false;
-        }
-        if(stack.hasTagCompound()){
+        }else if(isThermal(namespace)){
+            if(!ThermalChipMaterials.supports(stack,state(stack)))return false;
+        }else if(!foreignMaterial(stack,block,namespace))return false;
+        // Thermal checks the entire native factory tag, including its default control and tier fields.
+        if(stack.hasTagCompound()&&!isThermal(namespace)){
             NBTTagCompound data=stack.getTagCompound();for(String key:data.getKeySet())if(!key.equals("BlockEntityTag")&&!key.equals("display"))return false;
             if(data.hasKey("BlockEntityTag")&&!data.hasKey("BlockEntityTag",10))return false;
             NBTTagCompound tile=data.getCompoundTag("BlockEntityTag");for(String key:tile.getKeySet())if(!APPEARANCE.contains(key))return false;
@@ -51,8 +45,27 @@ public final class BlockRecipeData {
         }
         try{java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();net.minecraft.nbt.CompressedStreamTools.write(stack.writeToNBT(new NBTTagCompound()),new java.io.DataOutputStream(bytes));return bytes.size()<=MAX_BYTES&&!stack.serializeNBT().hasKey("ForgeCaps");}catch(java.io.IOException invalid){return false;}
     }
+    private static boolean isThermal(String namespace){
+        return "thermalfoundation".equals(namespace)||"thermaldynamics".equals(namespace)||"thermalexpansion".equals(namespace);
+    }
+    private static boolean foreignMaterial(ItemStack stack,Block block,String namespace){
+        IBlockState state=state(stack);
+        if(stack.getItem()!=Item.getItemFromBlock(block)
+                ||stack.hasTagCompound()&&stack.getTagCompound().hasKey("BlockEntityTag"))return false;
+        if("galacticraftcore".equals(namespace)||"galacticraftplanets".equals(namespace))
+            return GalacticraftChipMaterials.supports(stack,state);
+        if("mekanism".equals(namespace)||"mekanismgenerators".equals(namespace))
+            return MekanismChipMaterials.supports(stack,state);
+        if(block.hasTileEntity(state)&&(stack.getMetadata()!=0||stack.hasTagCompound())
+                ||block.getMetaFromState(state)!=stack.getMetadata()&&com.vandorlabs.vehicle.ScienceFictionBuildingCompat.defaultChipState(stack)==null)return false;
+        return com.vandorlabs.vehicle.StructuralDecorCompat.chipSafe(state)
+                ||com.vandorlabs.vehicle.IndustrialDecorCompat.chipSafe(state)
+                ||com.vandorlabs.vehicle.ScienceFictionBuildingCompat.chip(state);
+    }
     private static boolean whole(IBlockState state){if(state.getRenderType()!=EnumBlockRenderType.MODEL)return false;try{AxisAlignedBB box=state.getBoundingBox(null,BlockPos.ORIGIN);return box!=null&&box.minX==0&&box.minY==0&&box.minZ==0&&box.maxX==1&&box.maxY==1&&box.maxZ==1;}catch(RuntimeException invalid){return false;}}
     public static IBlockState state(ItemStack stack){
+        IBlockState framed=GalacticraftChipMaterials.framedGlassState(stack);
+        if(framed!=null)return framed;
         IBlockState placed=com.vandorlabs.vehicle.ScienceFictionBuildingCompat.defaultChipState(stack);
         return placed!=null?placed:Block.getBlockFromItem(stack.getItem()).getStateFromMeta(stack.getMetadata());
     }

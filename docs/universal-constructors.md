@@ -86,7 +86,7 @@ these and unregistered drive-core families remain unavailable in the native port
 levers, switches, canopies and arms cannot be scanned. Scanning preserves
 supported appearance settings, never an inventory or external capability data.
 
-On Forge, the Tower also learns selected decorative items from optional mods. The chip reproduces the exact registered item and metadata variant. [Supported families](mod-compatibility.md)
+On Forge, the Tower also learns selected optional-mod materials, ducts and empty factory machines. The chip preserves the item variant, including Mekanism plastic colours, Galacticraft glass frames and supported Thermal factory tiers. [Supported families](mod-compatibility.md)
 
 The source block and chip remain physical inventory items until completion.
 Removing either cancels the current scan; dismantling returns retained items.

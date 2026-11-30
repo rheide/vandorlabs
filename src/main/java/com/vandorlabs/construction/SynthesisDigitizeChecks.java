@@ -23,6 +23,9 @@ public final class SynthesisDigitizeChecks {
         for(Block block:new Block[]{Blocks.STONE,Blocks.DIRT,Blocks.PLANKS,Blocks.GLASS,Blocks.STONE_SLAB,Blocks.WOODEN_SLAB,Blocks.TRAPDOOR,Blocks.IRON_TRAPDOOR,Blocks.FURNACE,Blocks.CRAFTING_TABLE,Blocks.BRICK_BLOCK,Blocks.REDSTONE_BLOCK})need(BlockRecipeData.eligible(new ItemStack(block)),"vanilla sample "+block);
         for(Block block:new Block[]{Blocks.LOG,Blocks.LOG2,Blocks.LEAVES,Blocks.LEAVES2,Blocks.SAPLING,Blocks.WHEAT,Blocks.CACTUS,Blocks.PUMPKIN,Blocks.BED,Blocks.OAK_DOOR,Blocks.CHEST,Blocks.ENDER_CHEST,Blocks.TORCH})need(!BlockRecipeData.eligible(new ItemStack(block)),"excluded organic/multipart/nonregular "+block);
         for(Block block:ModBlocks.BLOCKS)if(Item.getItemFromBlock(block)!=net.minecraft.init.Items.AIR&&(block instanceof BlockConstructorCore||block instanceof BlockPropulsionLight||block instanceof BlockRampController||block instanceof BlockVehicleController))need(BlockRecipeData.eligible(new ItemStack(block)),"supported machine/controller "+block);
+        ThermalChipChecks.verify();
+        MekanismChipChecks.verify();
+        GalacticraftChipChecks.verify();
         ItemStack learnedCore=new ItemStack(ModItems.DATA_CHIP);
         BlockRecipeData.write(learnedCore,new ItemStack(Block.getBlockFromName("vandorlabs:assembly_press_core")));
         tile.setInventorySlotContents(0,learnedCore);
@@ -39,6 +42,8 @@ public final class SynthesisDigitizeChecks {
             ItemStack configured=sample.copy();configured.setTagInfo("BlockEntityTag",new NBTTagCompound());
             need(!BlockRecipeData.eligible(configured),"foreign block-entity data refused");
         }
+        if(net.minecraftforge.fml.common.Loader.isModLoaded("mekanism"))
+            sample=new ItemStack(Block.getBlockFromName("mekanism:plasticblock"),1,11);
         ItemStack chip=new ItemStack(ModItems.DATA_CHIP,1,4);ItemStack master=CatalogChipData.masterStack();
         tile.setInventorySlotContents(0,master);
         need(tile.synthesisInventory().insertItem(0,sample,false).isEmpty(),"single physical sample input");
