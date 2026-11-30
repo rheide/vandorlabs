@@ -19,7 +19,8 @@ import net.neoforged.neoforge.client.model.data.*;
 
 /** Shared wall save/editor host. Discovery publishes immutable geometry on the owning thread. */
 public class NativeWallEntity extends ProgrammableShapeEntity {
-    public record WallAppearance(Appearance base,WallSettings walls,FrameSettings frames,PanelGlassSettings glass,NativeWallGeometry geometry,NativePortholeLayout aperture,PanelPlayback playback,boolean chunkBody,NativePanelKind kind,NativeDiagonalGlassLayout diagonalGlass){
+    public record WallAppearance(Appearance base,WallSettings walls,FrameSettings frames,PanelGlassSettings glass,NativeWallGeometry geometry,NativePortholeLayout aperture,PanelPlayback playback,boolean chunkBody,NativePanelKind kind,NativeDiagonalGlassLayout diagonalGlass,BlockPos glassSectionOffset){
+        public WallAppearance(Appearance base,WallSettings walls,FrameSettings frames,PanelGlassSettings glass,NativeWallGeometry geometry,NativePortholeLayout aperture,PanelPlayback playback,boolean chunkBody,NativePanelKind kind,NativeDiagonalGlassLayout diagonalGlass){this(base,walls,frames,glass,geometry,aperture,playback,chunkBody,kind,diagonalGlass,null);}
         public WallAppearance(Appearance base,WallSettings walls,FrameSettings frames,PanelGlassSettings glass,NativeWallGeometry geometry,NativePortholeLayout aperture,PanelPlayback playback,boolean chunkBody,NativePanelKind kind){this(base,walls,frames,glass,geometry,aperture,playback,chunkBody,kind,NativeDiagonalGlassLayout.unit(geometry instanceof NativeDiagonalWallGeometry.Geometry g?g.pose().mode():0));}
         public WallAppearance(Appearance base,WallSettings walls,FrameSettings frames,PanelGlassSettings glass,NativeWallGeometry geometry,NativePortholeLayout aperture,PanelPlayback playback,boolean chunkBody){this(base,walls,frames,glass,geometry,aperture,playback,chunkBody,NativePanelKind.WALL);}
         public WallAppearance(Appearance base,WallSettings walls,FrameSettings frames,PanelGlassSettings glass,NativeWallGeometry geometry,NativePortholeLayout aperture,PanelPlayback playback){this(base,walls,frames,glass,geometry,aperture,playback,true);}
@@ -39,6 +40,7 @@ public class NativeWallEntity extends ProgrammableShapeEntity {
     private PanelGlassSettings glass=PanelGlassSettings.fresh();
     private PanelPlayback playback=PanelPlayback.DEFAULT;
     private int vehicleDisplay;
+    private boolean glassTerrainReady;
     private NativeWallGeometry geometry;
     private NativeFluidVolume.Side partition;
     private long geometryGeneration,topologyRevision,modelRevision;
@@ -88,7 +90,18 @@ public class NativeWallEntity extends ProgrammableShapeEntity {
     public final long topologyRevision(){return topologyRevision;}
     public final AABB renderBounds(){return renderBounds;}
     private boolean chunkBody(){if(isGlass())return false;var state=getBlockState();return !(state.getBlock() instanceof NativeDiagonalWallBlock)||settings().layout==0&&com.vandorlabs.render.DiagonalChunkPolicy.contained(worldPosition.getX(),worldPosition.getY(),worldPosition.getZ(),state.getValue(NativeDiagonalWallBlock.FACING).get3DDataValue(),state.getValue(NativeDiagonalWallBlock.INVERTED),walls.halfHeight,walls.fullWidth);}
-    private void publishWallAppearance(){modelRevision++;wallAppearance=new WallAppearance(appearance(),walls,frames,glass,geometry,aperture,playback,chunkBody(),kind,diagonalGlass);}
+    private BlockPos glassSectionOffset(){
+        if(!glassTerrainReady||vehicleDisplay!=0||containedFluids().occupied(0)||containedFluids().occupied(1)
+                ||intrinsicContainedLight()!=0||!(geometry instanceof NativeDiagonalWallGeometry.Geometry diagonal))return null;
+        var pose=diagonal.pose();
+        if(!com.vandorlabs.render.DiagonalChunkPolicy.contained(worldPosition.getX(),worldPosition.getY(),worldPosition.getZ(),
+                pose.facing().get3DDataValue(),pose.inverted(),pose.mode()==2,pose.mode()==1))return null;
+        return new BlockPos(worldPosition.getX()&15,worldPosition.getY()&15,worldPosition.getZ()&15);
+    }
+    private void publishWallAppearance(){
+        modelRevision++;
+        wallAppearance=new WallAppearance(appearance(),walls,frames,glass,geometry,aperture,playback,chunkBody(),kind,diagonalGlass,glassSectionOffset());
+    }
     @Override protected void appearancePublished(){publishWallAppearance();}
     public static boolean validFrame(int choice){if(choice==-1)return true;if(!ModernFinishCatalog.validChoice(choice))return false;String category=ModernFinishCatalog.option(choice).category();return category.equals("Frame")||category.startsWith("Frame/");}
     public static boolean validSurface(int choice){return validFrame(choice)||ModernFinishCatalog.validChoice(choice)&&ModernFinishCatalog.option(choice).general();}
@@ -171,7 +184,14 @@ public class NativeWallEntity extends ProgrammableShapeEntity {
         boolean physical=!geometry.sameFluidGeometry(next),boundsChanged=!geometry.selectionBounds().equals(next.selectionBounds())||!geometry.bounds().equals(next.bounds());
         geometry=next;partition=next::side;if(boundsChanged)renderBounds=next.renderBounds().move(worldPosition);topologyRevision=revision;if(physical)geometryGeneration++;publishWallAppearance();NativeFluidWorld.queue(this);return true;
     }
-    @Override public void refreshFluidGeometry(){NativeWallTopology.refresh(this);super.refreshFluidGeometry();}
+    @Override public void refreshFluidGeometry(){
+        NativeWallTopology.refresh(this);
+        super.refreshFluidGeometry();
+        // Detached transfer render palettes never enter the terrain path.
+        if(!isGlass()||level==null||!level.isClientSide||!NativeFluidWorld.installed(this))return;
+        glassTerrainReady=true;
+        if(!Objects.equals(wallAppearance.glassSectionOffset(),glassSectionOffset()))publishWallAppearance();
+    }
     @Override protected long fluidGeometryKey(){return geometryGeneration;}
     @Override protected List<AABB> fluidSolidBoxes(BlockState state,long key){return geometry.fluidBoxes();}
     @Override protected NativeFluidVolume.Side fluidSidePartition(){return partition;}

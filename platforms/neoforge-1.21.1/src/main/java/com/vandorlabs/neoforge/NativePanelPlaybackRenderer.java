@@ -53,7 +53,7 @@ public final class NativePanelPlaybackRenderer implements BlockEntityRenderer<ne
     @Override public net.minecraft.world.phys.AABB getRenderBoundingBox(net.minecraft.world.level.block.entity.BlockEntity tile){return tile instanceof NativeWallEntity wall?wall.renderBounds():new net.minecraft.world.phys.AABB(tile.getBlockPos());}
     @Override public boolean shouldRender(net.minecraft.world.level.block.entity.BlockEntity tile,Vec3 camera){
         if(!(tile instanceof NativeWallEntity wall))return false;var snapshot=wall.wallAppearance();boolean body=snapshot.geometry().diagonal()&&!snapshot.chunkBody();if(!body&&!wall.isPorthole()&&!wall.isGlass())return false;
-        var current=active;if(current==null)return false;var pos=tile.getBlockPos();double x=camera.x-(pos.getX()+.5D),y=camera.y-(pos.getY()+.5D),z=camera.z-(pos.getZ()+.5D),range=getViewDistance();return x*x+y*y+z*z<range*range;
+        var current=active;if(current==null||wall.isGlass()&&NativeDiagonalGlassTerrain.baked(wall))return false;var pos=tile.getBlockPos();double x=camera.x-(pos.getX()+.5D),y=camera.y-(pos.getY()+.5D),z=camera.z-(pos.getZ()+.5D),range=getViewDistance();return x*x+y*y+z*z<range*range;
     }
     @Override public void render(net.minecraft.world.level.block.entity.BlockEntity tile,float partialTick,PoseStack poses,MultiBufferSource buffers,int light,int overlay){
         if(tile instanceof NativeWallEntity wall)renderWall(wall,null,poses,buffers,light,overlay);
@@ -61,6 +61,7 @@ public final class NativePanelPlaybackRenderer implements BlockEntityRenderer<ne
     public static void renderWall(NativeWallEntity wall,com.vandorlabs.neoforge.vehicle.NativeGroundVehicle craft,PoseStack poses,MultiBufferSource buffers,int light,int overlay){
         var current=active;if(current==null)return;
         var appearance=wall.wallAppearance();
+        if(craft==null&&wall.isGlass()&&NativeDiagonalGlassTerrain.baked(wall))return;
         if(appearance.geometry().diagonal()&&!appearance.chunkBody())emit(current.bake.bodyProjection(appearance),current.bake.surfaces.get(0),null,PanelPlayback.DEFAULT,0,poses.last(),buffers.getBuffer(BodyLayer.VALUE),light,overlay);
         if(!wall.isPorthole()&&!wall.isGlass())return;
         var pane=current.bake.paneProjection(appearance);if(pane==null||pane.quads().isEmpty())return;

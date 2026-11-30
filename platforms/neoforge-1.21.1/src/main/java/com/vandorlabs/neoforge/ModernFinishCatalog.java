@@ -11,7 +11,8 @@ public final class ModernFinishCatalog {
     public record Frame(String rail,double aspect,boolean border,int light,boolean authoredRail){
         public Frame(String rail,double aspect,boolean border,int light){this(rail,aspect,border,light,rail!=null&&rail.contains("/frames/"));}
     }
-    public record Playback(String staticTexture,String offTexture,String animationTexture,int frameCount,double aspect){
+    public record Playback(String staticTexture,String offTexture,String animationTexture,int frameCount,double aspect,boolean atlasStatic){
+        public Playback(String stationary,String off,String animation,int count,double aspect){this(stationary,off,animation,count,aspect,false);}
         public Playback(String stationary,String off,String animation,int count){this(stationary,off,animation,count,1);}
     }
     public record DoorArtwork(int design,int detail){}

@@ -24,6 +24,18 @@ final class NativeFlatWallModel extends BakedModelWrapper<BakedModel> {
         static final ChunkRenderTypeSet VALUE=ChunkRenderTypeSet.of(RenderType.cutout());
         static final List<RenderType> ITEM=List.of(net.minecraft.client.renderer.Sheets.translucentItemSheet());
     }
+    record TerrainGlass(List<BakedQuad> rails, List<BakedQuad> pane, RenderType paneLayer) {
+        static final TerrainGlass FALLBACK = new TerrainGlass(List.of(), List.of(), null);
+        boolean baked() { return paneLayer != null; }
+        List<BakedQuad> quads(RenderType layer) {
+            if (layer == RenderType.cutout()) return rails;
+            if (layer == paneLayer) return pane;
+            if (layer != null || rails.isEmpty()) return layer == null ? pane : List.of();
+            var combined = new ArrayList<>(rails);
+            combined.addAll(pane);
+            return List.copyOf(combined);
+        }
+    }
     private record Key(Object geometry,int main,int interior,int exterior,int mode){}
     private record ApertureKey(Object geometry,com.vandorlabs.neoforge.shape.NativePortholeLayout aperture,int main,int interior,int exterior,int mode){}
     private record PaneKey(Object geometry,com.vandorlabs.neoforge.shape.NativePortholeLayout aperture,int material,int shade,int tint,int layout,boolean standalone){}
@@ -57,6 +69,48 @@ final class NativeFlatWallModel extends BakedModelWrapper<BakedModel> {
             @Override public boolean equals(Object other){if(!(other instanceof ProjectionKey key))return false;return main==key.main&&side==key.side&&layout==key.layout&&front==key.front&&interior==key.interior&&exterior==key.exterior&&material==key.material&&shade==key.shade&&tint==key.tint&&glassLayout==key.glassLayout&&framed==key.framed&&kind==key.kind&&Objects.equals(geometry,key.geometry)&&Objects.equals(aperture,key.aperture)&&Objects.equals(diagonal,key.diagonal);}
         }
         private final ProjectionKey lookup=new ProjectionKey();
+        private final com.google.common.cache.LoadingCache<NativeWallEntity.WallAppearance,TerrainGlass> terrainGlass =
+                com.google.common.cache.CacheBuilder.newBuilder().weakKeys().maximumSize(8192)
+                        .build(com.google.common.cache.CacheLoader.from(this::prepareTerrainGlass));
+
+        TerrainGlass terrainGlass(NativeWallEntity.WallAppearance appearance) {
+            if (appearance == null || appearance.glassSectionOffset() == null
+                    || Boolean.getBoolean("vandorlabs.diagonalGlassTerrainOff")) return TerrainGlass.FALLBACK;
+            return terrainGlass.getUnchecked(appearance);
+        }
+
+        private TerrainGlass prepareTerrainGlass(NativeWallEntity.WallAppearance appearance) {
+            var glass = appearance.glass();
+            var paneMaterial = glassMaterial(appearance, false).surface().sprite().contents();
+            if (paneMaterial.getUniqueFrames().count() > 1) return TerrainGlass.FALLBACK;
+            if (playback(glass.material) != null && (appearance.playback().mode() != 1
+                    || !ModernFinishCatalog.entry(glass.material).playback().atlasStatic())) return TerrainGlass.FALLBACK;
+            var rails = glassFrame(appearance);
+            var pane = glassPane(appearance, false);
+            var offset = appearance.glassSectionOffset();
+            if (!contained(rails, offset) || !contained(pane, offset)) return TerrainGlass.FALLBACK;
+            boolean opaque = com.vandorlabs.render.GlassRenderPolicy.opaque(glass.tint);
+            if (opaque && glass.material >= 0) {
+                // A replacement sprite may have clear pixels. The cutout layer preserves those holes.
+                var opaqueGeometry = new ArrayList<>(rails);
+                opaqueGeometry.addAll(pane);
+                return new TerrainGlass(List.copyOf(opaqueGeometry), List.of(), RenderType.cutout());
+            }
+            return new TerrainGlass(rails, pane, opaque ? RenderType.solid() : RenderType.translucent());
+        }
+
+        private static boolean contained(List<BakedQuad> quads, net.minecraft.core.BlockPos offset) {
+            for (var quad : quads) {
+                int[] data = quad.getVertices();
+                for (int at = 0; at < data.length; at += data.length / 4) {
+                    float x = offset.getX() + Float.intBitsToFloat(data[at]);
+                    float y = offset.getY() + Float.intBitsToFloat(data[at + 1]);
+                    float z = offset.getZ() + Float.intBitsToFloat(data[at + 2]);
+                    if (!(x >= 0 && y >= 0 && z >= 0 && x <= 16 && y <= 16 && z <= 16)) return false;
+                }
+            }
+            return true;
+        }
         private record SnapshotEntry(ProjectionKey key,int cost){}
         private final Map<ProjectionKey,PaneProjection> playbackPanes=new HashMap<>();
         private final java.util.ArrayDeque<SnapshotEntry> playbackOrder=new java.util.ArrayDeque<>();
@@ -160,7 +214,7 @@ final class NativeFlatWallModel extends BakedModelWrapper<BakedModel> {
         List<BakedQuad> glassPane(NativeWallEntity.WallAppearance appearance,boolean standalone){
             var pose=((NativeDiagonalWallGeometry.Geometry)appearance.geometry()).pose();var glass=appearance.glass();var descriptor=appearance.diagonalGlass();int visual=glass.material<0?-1:standalone?ModernFinishCatalog.storedChoice(glass.material):index(glass.material),mode=glass.material<0?0:glass.textureLayout();
             var key=new GlassKey(pose,descriptor,visual,glass.shade,glass.tint,mode,standalone);var found=quads.getIfPresent(key);if(found!=null)return found;var display=playback(glass.material);
-            found=NativePanelQuads.diagonalGlassBody(pose,glassMaterial(appearance,standalone),mode,glass.material<0?NativePanelLayout.UNIT:descriptor.group(),descriptor.hideMask(),com.vandorlabs.render.GlassRenderPolicy.opacity(glass.material,glass.tint),standalone&&display!=null?display.aspect():0);quads.put(key,found);return found;
+            found=NativePanelQuads.diagonalGlassBody(pose,glassMaterial(appearance,standalone),mode,glass.material<0?NativePanelLayout.UNIT:descriptor.group(),descriptor.hideMask(),com.vandorlabs.render.GlassRenderPolicy.opacity(glass.material,glass.tint),display==null?0:display.aspect());quads.put(key,found);return found;
         }
         List<BakedQuad> glassFrame(NativeWallEntity.WallAppearance appearance){
             if(!appearance.glass().framed)return List.of();var pose=((NativeDiagonalWallGeometry.Geometry)appearance.geometry()).pose();var frames=appearance.frames();int front=frames.front<0?-1:index(frames.front),inner=frames.interior<0?-1:index(frames.interior),outer=frames.exteriorChoice()<0?-1:index(frames.exteriorChoice());
@@ -227,7 +281,13 @@ final class NativeFlatWallModel extends BakedModelWrapper<BakedModel> {
     @Override public TextureAtlasSprite getParticleIcon(ModelData data){var appearance=data.get(NativeWallEntity.WALL_APPEARANCE);if(kind==NativePanelKind.GLASS){if(!item&&appearance!=null)return bake.glassMaterial(appearance,false).surface().sprite();if(!item||choice==null||!choice.custom)return originalModel.getParticleIcon(data);}int main=item?(choice==null?0:choice.main):appearance==null?0:appearance.base().housing().mainTexture;return bake.surfaces.get(bake.index(main)).sprite();}
     @Override public boolean useAmbientOcclusion(){return false;}
     @Override public net.neoforged.neoforge.common.util.TriState useAmbientOcclusion(BlockState state,ModelData data,RenderType layer){return net.neoforged.neoforge.common.util.TriState.FALSE;}
-    @Override public ChunkRenderTypeSet getRenderTypes(BlockState state,RandomSource random,ModelData data){return Layers.VALUE;}
+    @Override public ChunkRenderTypeSet getRenderTypes(BlockState state,RandomSource random,ModelData data){
+        if (item || kind != NativePanelKind.GLASS) return Layers.VALUE;
+        var terrain = bake.terrainGlass(data.get(NativeWallEntity.WALL_APPEARANCE));
+        if (!terrain.baked()) return ChunkRenderTypeSet.none();
+        return terrain.rails().isEmpty() ? ChunkRenderTypeSet.of(terrain.paneLayer())
+                : ChunkRenderTypeSet.of(RenderType.cutout(), terrain.paneLayer());
+    }
     @Override public List<RenderType> getRenderTypes(net.minecraft.world.item.ItemStack stack,boolean fabulous){return item&&kind!=NativePanelKind.WALL?Layers.ITEM:super.getRenderTypes(stack,fabulous);}
     @Override public List<BakedQuad> getQuads(BlockState state,Direction side,RandomSource random){return getQuads(state,side,random,ModelData.EMPTY,null);}
     @Override public List<BakedQuad> getQuads(BlockState state,Direction side,RandomSource random,ModelData data,RenderType layer){
@@ -238,7 +298,7 @@ final class NativeFlatWallModel extends BakedModelWrapper<BakedModel> {
             return bake.corner(geometry,appearance==null?0:appearance.base().housing().mainTexture,appearance==null?-1:appearance.frames().interior,appearance==null?0:appearance.base().housing().layout);
         }
         if(state.getBlock() instanceof NativeDiagonalWallBlock block){
-            if(block.isGlass())return List.of();
+            if(block.isGlass())return bake.terrainGlass(appearance).quads(layer);
             NativeWallGeometry geometry=appearance!=null&&appearance.geometry() instanceof NativeDiagonalWallGeometry.Geometry?appearance.geometry():NativeDiagonalWallGeometry.build(NativeDiagonalWallTopology.initial(state,0));
             if(appearance!=null&&!appearance.chunkBody())return List.of();
             if(kind==NativePanelKind.PORTHOLE){var snapshot=appearance==null?Defaults.diagonal(geometry):appearance;return bake.aperture(snapshot,geometry);}

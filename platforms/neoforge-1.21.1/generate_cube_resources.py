@@ -40,7 +40,7 @@ def main():
     language={line.split('=',1)[0]:line.split('=',1)[1] for line in (ROOT/'generated-resources/assets/vandorlabs/lang/en_us.lang').read_text().splitlines() if '=' in line and not line.startswith('#')}
     from material_playback_resources import PlaybackResources
     playback=PlaybackResources(ROOT,ASSETS)
-    catalog=[];atlas=[];copied={}
+    catalog=[];atlas=[];copied={};static_atlas={}
     for index,original in enumerate(entries):
         canonical=redirects.get(index,index);entry=entries[canonical]
         if entry.get('hidden',False):entry=entries[0]
@@ -79,7 +79,19 @@ def main():
         if 'design' in original:
             catalog[-1]['door']=dict(design=original['design'],detail=original.get('detail',0))
         timeline=playback.entry(original,entries[canonical])
-        if timeline is not None:catalog[-1]['playback']=timeline
+        if timeline is not None:
+            # Terrain can reuse the existing atlas sprite when it has the full static artwork.
+            # Redirected, cropped, downsampled and globally animated sprites stay on the tile path.
+            key=(texture,timeline['staticTexture'])
+            if key not in static_atlas:
+                housing=ASSETS/('textures/'+texture+'.png')
+                standalone=ASSETS/timeline['staticTexture'].split(':',1)[1]
+                with Image.open(housing) as sprite, Image.open(standalone) as full:
+                    w,h=round(sprite.width*u),round(sprite.height*v)
+                    static_atlas[key]=(not housing.with_suffix('.png.mcmeta').is_file()
+                                       and (w,h)==full.size
+                                       and sprite.crop((0,0,w,h)).convert('RGBA').tobytes()==full.convert('RGBA').tobytes())
+            catalog[-1]['playback']=dict(timeline,atlasStatic=static_atlas[key])
         # Preserve authored frame semantics independently of the main selectable artwork.
         if original.get('category')=='Frame' or any(key in original for key in ['frameRail','frameAspect','frameBorder','frameLight']):
             rail=original.get('frameRail');rail_id=None
