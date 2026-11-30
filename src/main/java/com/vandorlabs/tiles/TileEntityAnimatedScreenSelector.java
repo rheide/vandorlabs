@@ -416,8 +416,7 @@ public class TileEntityAnimatedScreenSelector extends TileEntity implements Reds
     public void setGlassVehicleDisplay(int choice){
         choice=com.vandorlabs.screen.GlassVehicleDisplay.clamp(choice);
         if(choice==glassVehicleDisplay)return;
-        glassVehicleDisplay=choice;markDirty();
-        if(world!=null)world.notifyBlockUpdate(pos,world.getBlockState(pos),world.getBlockState(pos),3);
+        glassVehicleDisplay=choice;layoutChanged();
     }
     public int getGlassShade() { return glassShade; }
     public void setGlassShade(int shade) {

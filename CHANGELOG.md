@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show Vehicle Status and flight instruments on both sides of Wide / Half Height Diagonal Glass on Forge, including tinted panes aboard a Taxi.
+
 - Keep occupied native seats through assembly and parking, walk inside a vehicle in Flight, and split a moving Taxi consist through a carried Coupler signal.
 
 - Use captured Barrels and Signs on NeoForge Turntables. A stopped Taxi can turn with its pilot and passengers aboard.

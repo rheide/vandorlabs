@@ -27,6 +27,15 @@ public final class GlassVehicleDisplayTest {
         need(hit != null, "underside of the slope is a panel too");
         double[][] inverted = GlassVehicleDisplay.diagonalFaces(true, 16, false);
         need(GlassVehicleDisplay.hit(inverted[0], new double[]{8, -10, 4}, new double[]{8, 30, 4}) != null, "inverted slope front faces down");
+        for(boolean flipped:new boolean[]{false,true}){
+            double[][] wide=GlassVehicleDisplay.wideHalfFaces(flipped,true);
+            for(int side=0;side<2;side++){
+                double y=flipped?12:4, mid=y+(side==(flipped?1:0)?1:-1)*(2+GlassVehicleDisplay.LIFT);
+                double direction=mid>y?1:-1;
+                hit=GlassVehicleDisplay.hit(wide[side],new double[]{8,mid+direction*16,8},new double[]{8,mid-direction*16,8});
+                need(hit!=null && near(hit[0],64) && near(hit[1],64),"wide slope button center, both faces and mounting directions");
+            }
+        }
         System.out.println("GlassVehicleDisplayTest PASS");
     }
     private static boolean near(double a, double b) { return Math.abs(a - b) < 1e-6; }

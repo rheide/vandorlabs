@@ -15,10 +15,16 @@ import net.minecraft.world.World;
 public final class GlassVehicleDisplayHit {
     private GlassVehicleDisplayHit(){}
 
-    /** True when the slope has a single flat plane a panel can cover: full height, unfilled, not a corner. */
+    /** True when the slope has a single flat plane a panel can cover: unfilled, without a corner. */
     public static boolean diagonalSupported(TileEntityAnimatedScreenSelector tile,IBlockState state){
-        if(tile.isDiagonalHalfHeight()||tile.getDiagonalFill()!=0||!(state.getBlock() instanceof BlockProgrammableWall))return false;
+        if(tile.getDiagonalFill()!=0||!(state.getBlock() instanceof BlockProgrammableWall))return false;
         return ((BlockProgrammableWall)state.getBlock()).corner(state,tile.getWorld(),tile.getPos())==null;
+    }
+
+    public static double[][] diagonalFaces(TileEntityAnimatedScreenSelector tile,IBlockState state){
+        boolean inverted=state.getValue(BlockProgrammableWall.INVERTED);
+        if(tile.isDiagonalHalfHeight())return GlassVehicleDisplay.wideHalfFaces(inverted,tile.isGlassFramed());
+        return GlassVehicleDisplay.diagonalFaces(inverted,BlockProgrammableWall.diagonalSpan(tile.getWorld(),tile.getPos()),tile.isGlassFramed());
     }
 
     public static boolean use(World world,BlockPos pos,IBlockState state,EntityPlayer player,EnumHand hand){
@@ -36,7 +42,7 @@ public final class GlassVehicleDisplayHit {
             TileEntityAnimatedScreenSelector tile=(TileEntityAnimatedScreenSelector)raw;
             if(!tile.showsGlassVehicleDisplay()||!diagonalSupported(tile,state))return false;
             choice=tile.getGlassVehicleDisplay();
-            faces=GlassVehicleDisplay.diagonalFaces(state.getValue(BlockProgrammableWall.INVERTED),BlockProgrammableWall.diagonalSpan(world,pos),tile.isGlassFramed());
+            faces=diagonalFaces(tile,state);
             float angle=state.getValue(BlockProgrammableWall.FACING).getHorizontalAngle();
             eye=turn(ray[0],angle);end=turn(ray[1],angle);
         }else return false;

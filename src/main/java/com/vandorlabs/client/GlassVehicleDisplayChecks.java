@@ -32,7 +32,7 @@ final class GlassVehicleDisplayChecks {
     private static final double EYE=1.62;
     private static LiveGallery before,after,carried;
     private static Future<?> pending;
-    private static int stage,tintIndex;
+    private static int stage,tintIndex,wideIndex;
     private static LiveGallery tintGallery;
 
     private GlassVehicleDisplayChecks(){}
@@ -93,12 +93,40 @@ final class GlassVehicleDisplayChecks {
                     require(difference(before,after)>.2,"tint changes rendered "+shape+" at "+i);
                 }
             }
+            stage=21;return false;
+        }
+        if(stage==21){
+            VehicleInstrument[] instruments={null,VehicleInstrument.COMPASS,VehicleInstrument.ALTIMETER,VehicleInstrument.AIRSPEED};
+            if(wideIndex<instruments.length){
+                VehicleInstrument instrument=instruments[wideIndex];
+                if(tintGallery==null){
+                    pending=mc.getIntegratedServer().addScheduledTask(()->{
+                        TileEntityAnimatedScreenSelector pane=(TileEntityAnimatedScreenSelector)player(mc).getServerWorld().getTileEntity(DIAGONAL);
+                        pane.setDiagonalGeometry(2,0);
+                        pane.setGlassAppearance(2,true);
+                        pane.setGlassVehicleDisplay(instrument==null?0:instrument.choice);
+                    });
+                    tintGallery=gallery("glass_status_wide").shot(instrument==null?"blank":instrument.name(),1.5,1.9-EYE,-1.1,0,40);
+                    return false;
+                }
+                if(!tintGallery.tick(mc,output))return false;
+                tintGallery=null;wideIndex++;return false;
+            }
+            for(int i=1;i<instruments.length;i++){
+                double delta=difference(ImageIO.read(new File(output,"glass_status_wide-blank.png")),
+                        ImageIO.read(new File(output,"glass_status_wide-"+instruments[i].name()+".png")));
+                System.out.println("[vandorlabs] Wide / Half Height "+instruments[i]+" difference="+delta);
+                require(delta>4,"Wide / Half Height "+instruments[i]+" visible, difference="+delta);
+            }
+            BufferedImage altimeter=ImageIO.read(new File(output,"glass_status_wide-ALTIMETER.png"));
+            BufferedImage airspeed=ImageIO.read(new File(output,"glass_status_wide-AIRSPEED.png"));
+            require(gaugeDetailChanges(altimeter,airspeed)>.005,"switching instruments changes dial markings on the wide pane");
             pending=mc.getIntegratedServer().addScheduledTask(()->{
                 WorldServer world=player(mc).getServerWorld();
                 TileEntityProgrammableGlass flat=(TileEntityProgrammableGlass)world.getTileEntity(FLAT);
                 TileEntityAnimatedScreenSelector slope=(TileEntityAnimatedScreenSelector)world.getTileEntity(DIAGONAL);
-                flat.setAppearance(3,flat.isFramed());slope.setGlassAppearance(3,slope.isGlassFramed());
-                show(mc);clicks(mc);assemble(mc);
+                flat.setAppearance(3,flat.isFramed());slope.setGlassAppearance(2,slope.isGlassFramed());
+                show(mc);clicks(mc);slope.setGlassVehicleDisplay(VehicleInstrument.COMPASS.choice);assemble(mc);
             });
             carried=gallery("glass_status_carried").shot("flat-front",.5,1.5-EYE,-1.6,0,0).shot("diagonal-front",1.5,1.9-EYE,-1.1,0,40);
             stage=3;return false;
@@ -108,8 +136,26 @@ final class GlassVehicleDisplayChecks {
             double changed=difference(ImageIO.read(new File(output,"glass_status_none-flat-front.png")),ImageIO.read(new File(output,"glass_status_carried-flat-front.png")));
             System.out.println(String.format(Locale.ROOT,"[vandorlabs] glass-status measured carried flat-front difference=%.2f",changed));
             require(changed>8,"the Status panel stays on carried glass: mean difference "+changed);
-            stage=4;
+            boolean found=false;
+            for(net.minecraft.entity.Entity entity:mc.world.loadedEntityList){
+                if(!(entity instanceof com.vandorlabs.vehicle.EntityGroundVehicle))continue;
+                com.vandorlabs.vehicle.EntityGroundVehicle craft=(com.vandorlabs.vehicle.EntityGroundVehicle)entity;
+                for(net.minecraft.tileentity.TileEntity tile:craft.view.tiles.values()){
+                    if(tile instanceof TileEntityAnimatedScreenSelector && ((TileEntityAnimatedScreenSelector)tile).getGlassVehicleDisplay()==VehicleInstrument.COMPASS.choice){
+                        ((TileEntityAnimatedScreenSelector)tile).setGlassVehicleDisplay(0);
+                        found=true;
+                    }
+                }
+            }
+            require(found,"carried Wide / Half Height pane retained Compass");
+            carried=gallery("glass_status_carried_blank").shot("diagonal-front",1.5,1.9-EYE,-1.1,0,40);
+            stage=4;return false;
         }
+        if(!carried.tick(mc,output))return false;
+        BufferedImage blank=ImageIO.read(new File(output,"glass_status_carried_blank-diagonal-front.png"));
+        double delta=difference(blank,ImageIO.read(new File(output,"glass_status_carried-diagonal-front.png")));
+        System.out.println("[vandorlabs] Wide / Half Height carried Compass difference="+delta);
+        require(delta>4,"Wide / Half Height carried Compass visible, difference="+delta);
         System.out.println("[vandorlabs] glass-status PASS Status panel on both faces of Programmable Glass and Diagonal Glass, parked and carried, saved choice round trip, mode button clicks");
         return true;
     }
@@ -160,7 +206,7 @@ final class GlassVehicleDisplayChecks {
         require(!click(player,world,FLAT,.5,1.5,-1.6,x,(face[4]-2/128D*16)/16,z),"front title area is not a button");
         // Back face: the same panel point turned half a turn about the block centre.
         require(click(player,world,FLAT,.5,1.5,2.6,1-x,y,(16-face[3]+depth)/16,"back"),"back Park button reaches the Vehicle Status action");
-        double[] slope=GlassVehicleDisplay.diagonalFaces(false,16,false)[0];
+        double[] slope={0,16,2,0,10,16}; // Upper face of Wide / Half Height glass.
         double v=py/128D,sy=(slope[4]-v*(slope[4]-slope[2]))/16,sz=(slope[5]-v*(slope[5]-slope[3]))/16,sx=(slope[1]-px/128D*(slope[1]-slope[0]))/16;
         require(click(player,world,DIAGONAL,.5,1.9,-1.1,sx,sy,sz),"slope Park button reaches the Vehicle Status action");
     }
@@ -187,6 +233,20 @@ final class GlassVehicleDisplayChecks {
         System.out.println("[vandorlabs] glass-status click "+side+" "+pos+" used="+used);
         return used;
     }
+    /** Compare two enabled dials inside the pane so changing the terrain-glass pass cannot satisfy this check. */
+    private static double gaugeDetailChanges(BufferedImage a,BufferedImage b){
+        int changed=0,count=0;
+        for(int y=a.getHeight()*44/100;y<a.getHeight()*66/100;y+=2){
+            for(int x=a.getWidth()*43/100;x<a.getWidth()*56/100;x+=2){
+                int p=a.getRGB(x,y),q=b.getRGB(x,y);
+                if(Math.abs((p>>16&255)-(q>>16&255))>30 || Math.abs((p>>8&255)-(q>>8&255))>30
+                        || Math.abs((p&255)-(q&255))>30)changed++;
+                count++;
+            }
+        }
+        return (double)changed/count;
+    }
+
     private static double difference(BufferedImage a,BufferedImage b){
         long total=0;int count=0;
         // The flat pane fills the middle of the frame straight ahead; the diagonal pane is off to the left.

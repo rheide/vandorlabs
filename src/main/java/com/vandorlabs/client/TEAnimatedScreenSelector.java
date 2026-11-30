@@ -1072,7 +1072,7 @@ public class TEAnimatedScreenSelector
             GlStateManager.alphaFunc(GL11.GL_GREATER,.003F);
             GlStateManager.disableCull();
             BufferBuilder buffer=Tessellator.getInstance().getBuffer();
-            int pass=net.minecraftforge.client.MinecraftForgeClient.getRenderPass();
+            int pass=VehicleRenderPass.glazing(te.getWorld());
             float opacity=com.vandorlabs.tiles.GlassMaterials.opacity(te.getGlassMaterial(),te.getGlassTint());
             boolean opaque=com.vandorlabs.tiles.GlassMaterials.opaque(te.getGlassMaterial(),te.getGlassTint());
             // Opaque rails belong before the world's translucent water, just like ordinary solids.

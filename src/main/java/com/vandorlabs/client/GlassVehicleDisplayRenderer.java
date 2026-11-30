@@ -10,10 +10,9 @@ import com.vandorlabs.tiles.TileEntityProgrammableGlass;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.util.EnumFacing;
-import net.minecraftforge.client.MinecraftForgeClient;
 
 /**
- * Vehicle Status panels on Programmable Glass and straight, full-height Programmable Diagonal Glass. The panel
+ * Vehicle Status panels on Programmable Glass and straight Programmable Diagonal Glass. The panel
  * is drawn just in front of the pane in the pass selected by its tint, so the glass itself still renders around
  * and behind it. Each face reads correctly from its own side.
  */
@@ -22,13 +21,13 @@ final class GlassVehicleDisplayRenderer {
 
     private GlassVehicleDisplayRenderer(){}
 
-    private static boolean pass(int tint){
-        int pass=MinecraftForgeClient.getRenderPass();
+    private static boolean pass(net.minecraft.world.World world,int tint){
+        int pass=VehicleRenderPass.glazing(world);
         return (pass<0||pass==(com.vandorlabs.render.GlassRenderPolicy.opaque(tint)?0:1))&&!VehicleRenderPass.shadow();
     }
 
     static void flat(TileEntityProgrammableGlass tile,IBlockState state,double x,double y,double z){
-        if(!tile.showsVehicleDisplay()||!pass(tile.getTint())||!(state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableGlass)
+        if(!tile.showsVehicleDisplay()||!pass(tile.getWorld(),tile.getTint())||!(state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableGlass)
                 ||state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableCornerGlass)return;
         VehicleInstrument instrument=VehicleInstrument.forChoice(tile.getVehicleDisplay());
         double[][] faces=GlassVehicleDisplay.flatFaces(tile.isFramed());
@@ -45,11 +44,9 @@ final class GlassVehicleDisplayRenderer {
 
 
     static void diagonal(TileEntityAnimatedScreenSelector tile,IBlockState state,double x,double y,double z){
-        if(!tile.showsGlassVehicleDisplay()||!pass(tile.getGlassTint())||!com.vandorlabs.blocks.GlassVehicleDisplayHit.diagonalSupported(tile,state))return;
+        if(!tile.showsGlassVehicleDisplay()||!pass(tile.getWorld(),tile.getGlassTint())||!com.vandorlabs.blocks.GlassVehicleDisplayHit.diagonalSupported(tile,state))return;
         VehicleInstrument instrument=VehicleInstrument.forChoice(tile.getGlassVehicleDisplay());
-        boolean inverted=state.getValue(BlockProgrammableWall.INVERTED);
-        double span=BlockProgrammableWall.diagonalSpan(tile.getWorld(),tile.getPos());
-        double[][] faces=GlassVehicleDisplay.diagonalFaces(inverted,span,tile.isGlassFramed());
+        double[][] faces=com.vandorlabs.blocks.GlassVehicleDisplayHit.diagonalFaces(tile,state);
         ScreenSurface.Quad front=quad(faces[0]),back=quad(faces[1]);
         EnumFacing facing=state.getValue(BlockProgrammableWall.FACING);
         GlStateManager.pushMatrix();

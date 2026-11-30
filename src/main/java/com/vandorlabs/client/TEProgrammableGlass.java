@@ -75,10 +75,11 @@ public class TEProgrammableGlass extends TileEntitySpecialRenderer<TileEntityPro
                 instanceof com.vandorlabs.blocks.BlockProgrammableGlass)) return;
         if(tile.fluids.any()&&net.minecraftforge.client.MinecraftForgeClient.getRenderPass()==1)WaterloggedRenderer.render(tile,x,y,z);
         int size = tile.getSize();
+        int pass=VehicleRenderPass.glazing(tile.getWorld());
         com.vandorlabs.blocks.BlockProgrammableWall.FlatCorner corner=GlassSurfaceGroups.flatCorner(tile,state);
-        if(net.minecraftforge.client.MinecraftForgeClient.getRenderPass()==0
+        if(pass==0
                 &&ProgrammableGlassPasses.emptyOpaquePass(tile,corner))return;
-        if(tile.isFramed() && (tile.frameAppearance.front>=0||tile.frameAppearance.interior>=0||tile.frameAppearance.exteriorChoice()>=0||tile.frameAppearance.tile) && corner==null && net.minecraftforge.client.MinecraftForgeClient.getRenderPass()!=1 && !GlassFrameChunks.rendered(tile)){
+        if(tile.isFramed() && (tile.frameAppearance.front>=0||tile.frameAppearance.interior>=0||tile.frameAppearance.exteriorChoice()>=0||tile.frameAppearance.tile) && corner==null && pass!=1 && !GlassFrameChunks.rendered(tile)){
             if(!GlassFrameRetained.draw(tile,x,y,z))renderSelectedFrame(tile,state,x,y,z);
         }
         if(terrain)return;
@@ -86,7 +87,6 @@ public class TEProgrammableGlass extends TileEntitySpecialRenderer<TileEntityPro
         if(corner!=null) { renderCorner(tile,state,corner,x,y,z);return; }
         boolean opaque=com.vandorlabs.tiles.GlassMaterials.opaque(tile.getMaterial(),tile.getTint());
         if(GlassPanePolicy.omitPane(opaque,VehicleRenderPass.shadow()))return;
-        int pass=net.minecraftforge.client.MinecraftForgeClient.getRenderPass();
         if(pass>=0&&pass!=(opaque?0:1))return;
         net.minecraft.client.renderer.texture.TextureAtlasSprite material=tile.getMaterial()<0?null:net.minecraft.client.Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite(
                 com.vandorlabs.tiles.GlassMaterials.texture(tile.getMaterial(),tile.getShade(),size,tile.getTint()));

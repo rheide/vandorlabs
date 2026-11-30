@@ -16,5 +16,9 @@ public final class VehicleRenderPass {
         try{return SHADOW.getBoolean(null);}
         catch(ReflectiveOperationException|LinkageError unavailable){if(!warned){warned=true;com.vandorlabs.VandorLabs.logger.warn("Cannot read optional shader pass state",unavailable);}return false;}
     }
+    /** The craft submits its tile renderers once during the entity pass. Both pane layers belong to that draw. */
+    static int glazing(net.minecraft.world.World world){
+        return world instanceof com.vandorlabs.vehicle.VehicleWorld ? -1 : net.minecraftforge.client.MinecraftForgeClient.getRenderPass();
+    }
     private VehicleRenderPass(){}
 }

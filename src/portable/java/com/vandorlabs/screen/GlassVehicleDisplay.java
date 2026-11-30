@@ -30,6 +30,17 @@ public final class GlassVehicleDisplay {
         double low=inverted?span:0,high=inverted?0:span,inset=framed?1:0;
         return new double[][]{{inset,16-inset,0,low-2-LIFT,16,high-2-LIFT},{inset,16-inset,0,14-low-LIFT,16,14-high-LIFT}};
     }
+    /** Wide / Half Height glass swaps the original slope's depth and height. Its thickness is vertical. */
+    public static double[][] wideHalfFaces(boolean inverted, boolean framed){
+        double inset=framed?1:0, lift=2+LIFT;
+        double low=inverted?8:0, high=low+8;
+        double nearOffset=inverted?-lift:lift;
+        double bottomZ=inverted?16:0, topZ=16-bottomZ;
+        return new double[][]{
+            {inset,16-inset,low+nearOffset,bottomZ,high+nearOffset,topZ},
+            {inset,16-inset,low-nearOffset,16-bottomZ,high-nearOffset,16-topZ}
+        };
+    }
     /**
      * Panel pixel {x,y} (0 to 128) where a ray in the face's frame meets it, or null. {@code from} and {@code to}
      * are ray endpoints in 1/16 block.
