@@ -17,6 +17,17 @@ public final class NativeOptionalBuildingMaterials {
             "block_osmium", "block_bronze", "block_refined_obsidian", "block_charcoal", "block_refined_glowstone",
             "block_steel", "steel_casing", "block_tin", "block_salt", "osmium_ore", "tin_ore",
             "deepslate_osmium_ore", "deepslate_tin_ore");
+    private static final Pattern ENGINEERING = Pattern.compile(
+            "(?:(?:slab_|stairs_|wall_)?(?:concrete(?:_(?:brick|brick_cracked|chiseled|leaded|pillar|reinforced|reinforced_tile|tile))?"
+            + "|hempcrete(?:_brick)?|treated_wood_(?:horizontal|vertical|packaged)"
+            + "|(?:steel|alu)_scaffolding_(?:standard|grate_top|wooden_top)"
+            + "|sheetmetal_(?:aluminum|constantan|copper|electrum|gold|iron|lead|nickel|silver|steel|uranium|colored_[a-z_]+))"
+            + "|(?:steel|alu)_fence(?:_gate)?|(?:steel|treated)_trapdoor|treated_trapdoor_framed|coke_brick|insulating_glass)");
+    // Chisel Reborn registers its finishes as style/material. Only static material blocks qualify.
+    private static final Pattern CHISEL = Pattern.compile(
+            "[a-z0-9_]+/(?:andesite|blackstone|bricks|coal_block|cobblestone|deepslate|diamond_block|diorite|dirt"
+            + "|emerald_block|end_stone|glass|glowstone|gold_block|granite|ice|iron_block|lapis_block|nether_brick"
+            + "|prismarine|purpur|quartz|red_sandstone|redstone_block|sandstone|stone|[a-z_]+_(?:concrete|wool|planks))");
     private static final Set<String> COLORS = Set.of(
             "aqua", "black", "blue", "brown", "cyan", "dark_red", "gray", "green", "light_blue", "light_gray",
             "lime", "magenta", "orange", "pink", "purple", "red", "white", "yellow");
@@ -38,7 +49,9 @@ public final class NativeOptionalBuildingMaterials {
         var id = BuiltInRegistries.BLOCK.getKey(block);
         // The native glass has a separate item from the Laser Focus Matrix. Only its pristine item is admitted.
         if (id.getNamespace().equals("mekanismgenerators")) return id.getPath().equals("reactor_glass");
-        return canCarry(state, id);
+        if (id.getNamespace().equals("carpentersblocks"))
+            return id.getPath().equals("carpenters_block") || id.getPath().equals("carpenters_hatch");
+        return NativeIndustrialRenewal.carries(state, id) || canCarry(state, id);
     }
 
     public static boolean canCarry(BlockState state, ResourceLocation id) {
@@ -46,6 +59,8 @@ public final class NativeOptionalBuildingMaterials {
         var block = state.getBlock();
         String path = id.getPath();
         return switch (id.getNamespace()) {
+            case "immersiveengineering" -> ENGINEERING.matcher(path).matches();
+            case "chisel" -> state.getProperties().isEmpty() && CHISEL.matcher(path).matches();
             case "mekanism" -> MEKANISM_MATERIALS.contains(path);
             case "mekanismadditions" -> PLASTICS.contains(path);
             case "securitycraft" -> CRYSTAL_QUARTZ.contains(path);

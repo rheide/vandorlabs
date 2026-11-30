@@ -8,6 +8,16 @@
 
 **Turntables.** A floor-mounted Turntable uses the same rotation adapters as vehicle parking for supported building blocks, including Industrial Renewal catwalks, gates and hatches. The scan must include the whole assembly. Captured machinery pauses, and transfer networks that require a complete vehicle cannot be scanned. Wall-mounted Turntables also require a valid sideways orientation when restoring. [Turntable guide](turntables.md)
 
+### More NeoForge building materials
+
+| Mod for 1.21.1 | Vehicle, floor Turntable and Synthesis Tower |
+| --- | --- |
+| Immersive Engineering | Treated wood, concrete, hempcrete, sheet metal, steel and aluminium scaffolding, fences, and single-block steel and treated trapdoors. Dry, tile-free variants retain their orientation through a turn. |
+| Chisel Reborn | Static decorative blocks made from stone, concrete, planks, wool, metals, glass and other stock materials. The selected finish travels with the block. |
+| Industrial Renewal Neoforged | The Tower also learns the stock items for supported single-block structural parts, including catwalk hatches. |
+
+On NeoForge the Tower learns pristine Carpenter’s Blocks Revived block and hatch items. Configured blocks remain in the world.
+
 The [moving machines guide](moving-optional-machines.md) lists supported machines and constraints. See [resource ports](resource-ports.md) for routing on a moving craft. On NeoForge, native vehicles also support unlinked RFTools Dimensional Cells.
 
 ## Tools, maps and rendering

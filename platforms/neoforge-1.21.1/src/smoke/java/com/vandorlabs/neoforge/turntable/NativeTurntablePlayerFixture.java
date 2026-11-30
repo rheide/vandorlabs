@@ -101,7 +101,7 @@ public final class NativeTurntablePlayerFixture {
                 new ProgrammableBlockDialog.State(9, 1, false, new int[]{-1,-1,-1,-1,-1,-1}, -1));
         ((SignBlockEntity) world.getBlockEntity(SOURCE)).updateText(
                 line -> line.setMessage(0, Component.literal("Turntable player sign")), true);
-        if (optional()) world.setBlock(TARGET, NativeOptionalTransferSamples.hatch().original(), Block.UPDATE_KNOWN_SHAPE);
+        if (optional()) world.setBlock(TARGET, NativeOptionalTransferSamples.playerHatch().original(), Block.UPDATE_KNOWN_SHAPE);
         if (vanillaGlass()) glassCells().forEach((pos, material) -> world.setBlockAndUpdate(pos, material.defaultBlockState()));
     }
 

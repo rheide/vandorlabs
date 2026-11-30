@@ -10,6 +10,13 @@ from navigation_test_artifact import snapshot
 from native_test_artifacts import artifact_directory,retain_artifacts
 
 OPTIONAL_MOD_FIXTURES = {
+    'ferritecore': ('ferritecore-7.0.2-neoforge.jar', '235e2081dfe050d7642b0d432a786668f079168505ba5d6bf0ec70c962a36539'),
+    'industrialrenewal': ('industrialrenewal-1.21.1-0.23.0B02.jar', '7f35c67c0d2fdf3f48d28d675954cf7ff9425dd91ccacab34d05c50dc29fb3c1'),
+    'chisel': ('chisel-neoforge-2.0.1+mc1.21.1.jar', '66ae1f65374a7409af069d5ccde63a338d1754494555b3b5a00f1e862e50e2a6'),
+    'cryonicconfig': ('cryonicconfig-neoforge-1.0.0+mc1.21.11.jar', 'a33856fd37d787b3bd4103d5c045e669c2f4274efb8d10f1ee0a759911a21e2c'),
+    'architectury': ('architectury-13.0.12-neoforge.jar', 'aa558d884c9d35399bf5471e042d6be30c32e4a1cf0a5d06a4480ad49dba3ac0'),
+    'immersiveengineering': ('ImmersiveEngineering-1.21.1-12.4.1-193.jar', 'b2f33ecd8a2e802a40a419a146f5ace579b1972150c9f16c9b1a500405b32f32'),
+    'carpentersblocks': ('carpenterblocksrevived-neoforge-0.1.4.jar', 'b84b3edc7bcc7a5f46e7325a2e7f96e363d0f994ad438b0d088eb49aed094d8b'),
     'mekanism': ('Mekanism-1.21.1-10.7.19.85.jar', '004dbc9f3106f4d192aeaa1ee1190dd16ec9ca8059ed3d093b80034f4c574f43'),
     'mekanismadditions': ('MekanismAdditions-1.21.1-10.7.19.85.jar', '3d8a6ed67f5ccf3797ad9d5236ec4e22b74481aa9cd45636feb16f89e1d56311'),
     'mekanismgenerators': ('MekanismGenerators-1.21.1-10.7.19.85.jar', '0e5783b111e756f27b48c62b2f0e02fff750c77f7985ff809bfadc5f444ba4ac'),

@@ -4,6 +4,10 @@ Vandor Labs 3.1 rebalances Flight on Forge 1.12.2 and NeoForge 1.21.1 so that a 
 
 Plan a build with the [flight calculator](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/flight-calculator.html), or open `docs/flight-calculator.html` from a checkout to use it offline. It shows every number below for your own craft, including a takeoff and climb profile, range by throttle and how long a trip takes. **Copy link** saves the build in a short link you can share.
 
+## After 3.1.0
+
+NeoForge vehicles and floor Turntables also carry Immersive Engineering structural parts and Chisel Reborn finishes. See the [compatibility guide](../mod-compatibility.md#more-neoforge-building-materials) for the supported shapes and Synthesis Tower rules.
+
 ## Vehicle resources and optional blocks
 
 On a full-height NeoForge screen, each half can display its own instrument or up to four programmable Redstone rows. Configure the rows on the placed screen and operate them from the craft.

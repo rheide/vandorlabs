@@ -151,6 +151,14 @@ final class NativeTower31Checks {
                 "black_metal_panel_stairs", "bio_hazard_sign", "airlock_sign", "big_scp_logo", "big_scp_logo_2",
                 "biological_containment_sign", "auxiliary_containment_sign", "alpha_warhead_control_sign",
                 "alert_supervisor_poster", "ask_yourself_poster")) check("scpfr:" + path, true);
+        check("immersiveengineering:treated_wood_horizontal", true);
+        check("immersiveengineering:steel_trapdoor", true);
+        check("chisel:array/andesite", true);
+        check("industrialrenewal:catwalk_hatch", true);
+        check("immersiveengineering:fluid_pipe", false);
+        check("carpentersblocks:carpenters_block", true);
+        check("carpentersblocks:carpenters_hatch", true);
+        check("carpentersblocks:carpenters_safe", false);
         check("scpfr:closing_hcz_button", false);
     }
 

@@ -45,7 +45,15 @@ public final class NativeBlockMaterials {
         Map<Integer,Material> result=new HashMap<>();
         Function<BlockState,BakedModel> lookup=state->models.get(BlockModelShaper.stateToModelLocation(state));
         NativeMaterialRegistry.snapshot().states().forEach((choice,state)->{
-            var lower=selectedSprite(lookup,state,false,fallback);var upper=selectedSprite(lookup,state,true,fallback);
+            TextureAtlasSprite lower, upper;
+            try {
+                lower = selectedSprite(lookup, state, false, fallback);
+                upper = state.getBlock() instanceof DoorBlock ? selectedSprite(lookup, state, true, fallback) : lower;
+            } catch (IllegalStateException error) {
+                // Some external models query the live atlas before Minecraft has installed it.
+                if (!"Tried to lookup sprite, but atlas is not initialized".equals(error.getMessage())) throw error;
+                lower = upper = fallback;
+            }
             var entry=new ModernFinishCatalog.Entry("sample_"+Integer.toHexString(choice),state.getBlock().getName().getString(),"Custom",true,false,choice,lower.contents().name().toString(),1,1);
             result.put(choice,new Material(entry,lower,upper,state.getBlock() instanceof DoorBlock));
         });

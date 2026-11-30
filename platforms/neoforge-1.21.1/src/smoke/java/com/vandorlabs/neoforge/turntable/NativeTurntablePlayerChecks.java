@@ -138,7 +138,7 @@ public final class NativeTurntablePlayerChecks {
                         || !sign.getFrontText().getMessage(0, false).getString().equals("Turntable player sign")) return;
                 if (NativeTurntablePlayerFixture.optional()) {
                     if (mc.level.getBlockState(NativeTurntablePlayerFixture.CUBE)
-                            != NativeOptionalTransferSamples.hatch().clockwise()) return;
+                            != NativeOptionalTransferSamples.playerHatch().clockwise()) return;
                     System.out.println("[vandorlabs][turntable-player] optional hatch PASS native rotated open state");
                 }
                 click(screen, "Done", .5);
@@ -188,12 +188,13 @@ public final class NativeTurntablePlayerChecks {
         int[] vertices = {0};
         boolean[] cube = {false};
         boolean[] foreign = {false};
+        String hatchNamespace = Boolean.getBoolean("vandorlabs.engineeringHatch") ? "immersiveengineering" : "industrialrenewal";
         VertexConsumer sink = (VertexConsumer) Proxy.newProxyInstance(VertexConsumer.class.getClassLoader(),
                 new Class<?>[]{VertexConsumer.class}, (proxy, method, args) -> {
                     if (method.getName().equals("putBulkData") && args != null && args.length > 1 && args[1] instanceof BakedQuad quad) {
                         var sprite = quad.getSprite().contents().name();
                         if (sprite.toString().equals("vandorlabs:housing/industrial_block")) cube[0] = true;
-                        if (sprite.getNamespace().equals("industrialrenewal")) foreign[0] = true;
+                        if (NativeTurntablePlayerFixture.optional() && sprite.getNamespace().equals(hatchNamespace)) foreign[0] = true;
                     }
                     if (method.isDefault()) return InvocationHandler.invokeDefault(proxy, method, args);
                     if (method.getName().equals("addVertex")) vertices[0]++;
@@ -204,7 +205,7 @@ public final class NativeTurntablePlayerChecks {
             throw new AssertionError("Expected captured Sign geometry and configured block artwork: " + vertices[0] + "/" + cube[0]);
         }
         if (NativeTurntablePlayerFixture.optional() && !foreign[0]) {
-            throw new AssertionError("Expected emitted Industrial Renewal Hatch artwork");
+            throw new AssertionError("Expected captured hatch artwork from " + hatchNamespace + "");
         }
         if (NativeTurntablePlayerFixture.vanillaGlass()) {
             com.vandorlabs.neoforge.transfer.client.NativeVanillaGlassMaterialProof.verify(buffers ->

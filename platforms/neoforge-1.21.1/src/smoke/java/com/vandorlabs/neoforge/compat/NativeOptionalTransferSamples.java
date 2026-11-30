@@ -32,6 +32,9 @@ public final class NativeOptionalTransferSamples {
                         Map.of("north", "false", "east", "true", "south", "false", "west", "false")),
                 sample("industrialrenewal:catwalk_gate", Map.of("facing", "west", "active", "true"),
                         Map.of("facing", "north", "active", "true")),
+                sample("immersiveengineering:steel_trapdoor", Map.of("facing", "west", "open", "true"),
+                        Map.of("facing", "north", "open", "true")),
+                sample("chisel:array/andesite", Map.of(), Map.of()),
                 hatch(),
                 sample("industrialrenewal:brace", Map.of("facing", "down_west"), Map.of("facing", "down_north")),
                 sample("scpfr:airlock_sign", Map.of("facing", "west"), Map.of("facing", "north")),
@@ -40,7 +43,14 @@ public final class NativeOptionalTransferSamples {
                         Map.of("north", "false", "east", "true", "south", "false", "west", "false")));
     }
 
-    public static Sample hatch() {
+    public static Sample playerHatch() {
+        if (Boolean.getBoolean("vandorlabs.engineeringHatch"))
+            return sample("immersiveengineering:steel_trapdoor", Map.of("facing", "west", "open", "true"),
+                    Map.of("facing", "north", "open", "true"));
+        return hatch();
+    }
+
+    static Sample hatch() {
         return sample("industrialrenewal:catwalk_hatch", Map.of("facing", "east", "active", "true"),
                 Map.of("facing", "south", "active", "true"));
     }

@@ -76,6 +76,7 @@ public final class NativeOptionalTurntableChecks {
             if (ticks < 10) return;
             if (stage == 0 && request == null) {
                 var at = SEED.offset(2, 1, 2);
+                var previous = world.getBlockState(at);
                 for (String id : new String[]{"securitycraft:reinforced_crystal_quartz_block",
                         "industrialrenewal:energy_cable_lv", "carpentersblocks:carpenters_door"}) {
                     var state = NativeOptionalTransferSamples.state(id);
@@ -88,7 +89,7 @@ public final class NativeOptionalTurntableChecks {
                     }
                     need(refused && owner().capture() == null && world.getBlockState(at) == state,
                             "unsupported block and data retained " + id);
-                    world.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_KNOWN_SHAPE);
+                    world.setBlock(at, previous, Block.UPDATE_KNOWN_SHAPE);
                 }
                 request = NativeTurntableTransfers.prepare(owner(), player, false, 0);
             }

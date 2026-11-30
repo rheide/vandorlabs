@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Carry and rotate Immersive Engineering structural blocks and Chisel Reborn finishes on NeoForge. The Synthesis Tower also learns their eligible blocks, Industrial Renewal structural parts, and pristine Carpenter blocks and hatches.
+
 ## 3.1.0
 
 - Drive NeoForge vehicles with articulated Couplers. Each section follows the turn with its own collision geometry, seats and controls, and its pose survives a world reload.
