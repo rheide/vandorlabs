@@ -55,6 +55,15 @@ public final class NativeCarriedSeat {
         return state.getBlock() instanceof NativeCockpitBlock && !NativeSeatBlock.proxy(state);
     }
 
+    /** A written Cockpit may be constructed in a world with an earlier game clock. */
+    public static void settleCopiedPose(CompoundTag saved) {
+        for (String key : List.of(NativeCockpitLift.KEY, NativeCockpitLift.SEAT_KEY)) {
+            if (!saved.contains(key)) continue;
+            var motion = NativeCockpitLift.read(saved, key);
+            new NativeCockpitLift(motion.retracted(), motion.retracted() ? 1 : 0, 0, motion.revision()).write(saved, key);
+        }
+    }
+
     public static double monitorPosition(CompoundTag owner) {
         return owner != null && NativeCockpitLift.read(owner).retracted() ? 1 : 0;
     }

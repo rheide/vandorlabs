@@ -40,6 +40,7 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
         new Surface("touch_right_forward","Right touch panel",false,"console_controls_sensor_controls")
     };
     private static final Surface CHAIR = new Surface("touch_right_single","Right touch panel",false,"console_controls_communications_keyboard");
+    private static final Surface[] CHAIR_SURFACES = {CHAIR};
     public static final int MAX_SURFACES = COCKPIT.length;
     private static final double APRON=10.5/16;
     private static final List<Map<Direction,NativeYokeGeometry.Face>> FACES=faces("cockpit",COCKPIT);
@@ -54,7 +55,7 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
 
     NativeCockpitTouch(NativeChairEntity owner){
         this.owner=owner;
-        surfaces=owner.kind()==NativeSeatKind.COCKPIT?COCKPIT:new Surface[]{CHAIR};
+        surfaces=owner.kind()==NativeSeatKind.COCKPIT?COCKPIT:CHAIR_SURFACES;
         data=new NativeScreenControls[surfaces.length];
         receivers=new Receiver[surfaces.length];
         settings=new NativeCockpitSurfaceEdit[surfaces.length];
@@ -93,7 +94,7 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
     @Override public BlockEntity channelBlockEntity(){return owner;}
     @Override public ChannelList getRedstoneChannels(){return ChannelList.EMPTY;}
     @Override public void setChannelLevel(int ignored){}
-    @Override public boolean isChannelMemberActive(){return NativeScreenControlService.Host.super.isChannelMemberActive()&&!owner.inert()&&!owner.heldForVehicleTransfer();}
+    @Override public boolean isChannelMemberActive(){return NativeScreenControlService.Host.super.isChannelMemberActive()&&!owner.inert()&&!owner.heldForTransfer();}
 
     @Override public void installControlData(int slot,NativeScreenControls next,boolean notify){
         data[slot]=next;
@@ -138,8 +139,23 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
         return raw.getCompound("NativeSeatSurface_"+COCKPIT[slot].id);
     }
 
+    /** Only the seat's actual receiver banks and authored rows are eligible for Copy increments. */
+    public static void shiftCopiedChannels(CompoundTag raw, boolean cockpit, int delta) {
+        var faces = cockpit ? COCKPIT : CHAIR_SURFACES;
+        for (int slot = 0; slot < faces.length; slot++) {
+            String configKey = "NativeSeatSurface_" + faces[slot].id;
+            if (raw.contains(configKey, Tag.TAG_COMPOUND))
+                com.vandorlabs.copier.core.CopyChannelFields.shiftBank(
+                        new com.vandorlabs.neoforge.ModernHousingTags(raw.getCompound(configKey)), "Channels", delta);
+            String rowKey = cockpit ? cockpitRowKey(slot) : "NativeSeatRows_" + faces[slot].id;
+            for (var row : raw.getCompound(rowKey).getList("Rows", Tag.TAG_COMPOUND))
+                com.vandorlabs.copier.core.CopyChannelFields.shift(
+                        new com.vandorlabs.neoforge.ModernHousingTags((CompoundTag)row), delta);
+        }
+    }
+
     static void project(NativeSeatKind kind,CompoundTag raw,CompoundTag output){
-        var faces=kind==NativeSeatKind.COCKPIT?COCKPIT:new Surface[]{CHAIR};
+        var faces=kind==NativeSeatKind.COCKPIT?COCKPIT:CHAIR_SURFACES;
         for(int slot=0;slot<faces.length;slot++){
             String key="NativeSeatSurface_"+faces[slot].id;
             if(raw.contains(key,Tag.TAG_COMPOUND)){

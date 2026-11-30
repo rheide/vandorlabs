@@ -15,16 +15,18 @@ def main():
     parser.add_argument('--navigation-table', action='store_true')
     parser.add_argument('--joined-navigation-table', action='store_true')
     parser.add_argument('--journal-console', action='store_true')
-    parser.add_argument('--vehicle-blueprint', action='store_true', help='Write and construct a supported Vehicle Chip hull with Screens')
+    parser.add_argument('--vehicle-blueprint', nargs='?', const='pilot', choices=('pilot', 'advanced', 'cockpit', 'withdrawn'),
+                        help='Write, construct and reload a Vehicle Chip with the selected pilot station')
     parser.add_argument('--with-jei', action='store_true', help='Check the installed JEI catalog and search')
     options = parser.parse_args()
     if options.xvfb and os.name == 'nt':
         parser.error('--xvfb requires Linux')
 
     if options.vehicle_blueprint:
-        out = run_connected_player('vehicle-blueprint', options.xvfb, ['vandorlabs.vehicleBlueprintChecks=true'])
+        station = 'vandorlabs.vehicleBlueprintStation=' + options.vehicle_blueprint
+        out = run_connected_player('vehicle-blueprint', options.xvfb, ['vandorlabs.vehicleBlueprintChecks=true', station])
         env = dict(os.environ, JAVA_HOME=str(jdk_home(21)))
-        env['JAVA_TOOL_OPTIONS'] = env.get('JAVA_TOOL_OPTIONS', '') + ' -Dvandorlabs.vehicleBlueprintReload=true'
+        env['JAVA_TOOL_OPTIONS'] = env.get('JAVA_TOOL_OPTIONS', '') + ' -Dvandorlabs.vehicleBlueprintReload=true -D' + station
         run(command('runServer', '-PmodernServerRunDirectory=' + str(out / 'server')),
             out / 'reload.log', '[vandorlabs][vehicle-blueprint-player] cold PASS', env)
         print('Native written Vehicle Chip construction and restart PASS: ' + str(out), flush=True)

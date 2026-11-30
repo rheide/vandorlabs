@@ -34,7 +34,7 @@ final class NativeChairArmrest implements NativeChannelLatch {
     @Override public ChannelList transmittedChannels() { return channels; }
     @Override public int transmissionRange() { return TransmissionSettings.DEFAULT_RANGE; }
     @Override public boolean isChannelMemberActive() {
-        return NativeChannelLatch.super.isChannelMemberActive() && !owner.inert() && !owner.heldForVehicleTransfer()
+        return NativeChannelLatch.super.isChannelMemberActive() && !owner.inert() && !owner.heldForTransfer()
             && owner.armrestEnabled(this) && ((NativeSeatBlock) owner.getBlockState().getBlock()).complete(owner.getLevel(), owner.getBlockPos());
     }
     @Override public boolean isChannelLatch() { return true; }

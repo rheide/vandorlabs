@@ -28,9 +28,13 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 public final class NativeVehicleBlueprintPlayerChecks {
     private static int stage, frames, ticks;
     private static String message = "";
+    private static boolean stationReady;
 
     @SubscribeEvent public static void chat(ClientChatReceivedEvent.System event) {
-        if (enabled()) message = event.getMessage().getString();
+        if (enabled()) {
+            message = event.getMessage().getString();
+            if (message.equals("Pilot station ready")) stationReady = true;
+        }
     }
 
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
@@ -44,6 +48,8 @@ public final class NativeVehicleBlueprintPlayerChecks {
                 + " held=" + player.getMainHandItem() + " slot=" + player.getInventory().selected + " pos=" + player.position()
                 + " screen=" + mc.screen + " message=" + message + " ready=" + (world.getBlockEntity(COPY) instanceof NativeCopyControllerEntity copy
                 ? copy.status() + "/" + copy.error() : "no copy controller"));
+        mc.getToasts().clear();
+        mc.gui.getChat().clearMessages(false);
         frames++;
         switch (stage) {
             case 0 -> {
@@ -58,7 +64,8 @@ public final class NativeVehicleBlueprintPlayerChecks {
                 next();
             }
             case 2 -> {
-                if (!(mc.screen instanceof NativeVehicleControllerScreen screen) || !screen.getMenu().mayChangeSecurity()) return;
+                if (!(mc.screen instanceof NativeVehicleControllerScreen screen) || !screen.getMenu().mayChangeSecurity()
+                        || authoredStation() && !stationReady) return;
                 click(screen, screen.scanButton());
                 next();
             }

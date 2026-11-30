@@ -6,6 +6,11 @@ import com.vandorlabs.neoforge.credentials.NativeReaderRegistrations;
 import com.vandorlabs.neoforge.screen.NativeChipJournal;
 import com.vandorlabs.neoforge.screen.NativeScreenEntity;
 import com.vandorlabs.neoforge.screen.NativeScreenRegistrations;
+import com.vandorlabs.neoforge.seating.NativeCarriedSeat;
+import com.vandorlabs.neoforge.seating.NativeChairEntity;
+import com.vandorlabs.neoforge.seating.NativeCockpitSlideChecks;
+import com.vandorlabs.neoforge.seating.NativeCockpitSurfaceEdit;
+import com.vandorlabs.neoforge.seating.NativeCockpitTouch;
 import com.vandorlabs.neoforge.seating.NativeSeatBindings;
 import com.vandorlabs.neoforge.seating.NativeSeatBlock;
 import com.vandorlabs.neoforge.seating.NativeSeatKind;
@@ -41,15 +46,33 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 @EventBusSubscriber(modid = "vandorlabs")
 public final class NativeVehicleBlueprintFixture {
     static final BlockPos COPY = new BlockPos(8, 96, 8);
-    static final BlockPos SOURCE = COPY.north(3).above();
+    private static final String STATION = System.getProperty("vandorlabs.vehicleBlueprintStation", "pilot");
+    private static final NativeSeatKind SEAT_KIND = switch (STATION) {
+        case "advanced" -> NativeSeatKind.ADVANCED;
+        case "cockpit", "withdrawn" -> NativeSeatKind.COCKPIT;
+        default -> NativeSeatKind.PILOT;
+    };
+    private static final boolean AUTHORED = SEAT_KIND != NativeSeatKind.PILOT, WITHDRAWN = STATION.equals("withdrawn");
+    private static final int WIDTH = AUTHORED ? 4 : 3, DEPTH = AUTHORED ? 4 : 2;
+    private static final int SEAT_CELLS = switch (SEAT_KIND) {
+        case ADVANCED -> 4;
+        case COCKPIT -> WITHDRAWN ? 12 : 8;
+        default -> 2;
+    };
+    private static final int ARM = 8860, VIEW = 8861, TOUCH = 8862, SHIFT = 7;
+    static final BlockPos SOURCE = COPY.north(AUTHORED ? 5 : 3).above();
     static final BlockPos SOURCE_MOUNT = SOURCE.west(), COPY_MOUNT = COPY.above();
-    static final BlockPos OUTPUT = COPY.west(3).above(2), SUPPLY = COPY.south();
+    static final BlockPos OUTPUT = COPY.west(WIDTH).above(2), SUPPLY = COPY.south();
     static final String NAME = "Survey Taxi";
-    static final BlockPos CONSOLE = new BlockPos(1, 0, 1), SCREEN = new BlockPos(2, 1, 0);
-    static final int CELLS = 12;
+    static final BlockPos CONSOLE = new BlockPos(1, 0, DEPTH - 1), SCREEN = new BlockPos(WIDTH - 1, 1, 0);
+    static final BlockPos SEAT = new BlockPos(1, 0, AUTHORED ? 1 : 0);
+    static final int CELLS = WIDTH * DEPTH + SEAT_CELLS + 4;
     private static ServerPlayer actor;
     private static ItemStack journal, wrongJournal, written;
+    private static boolean stationAnnounced;
     private static boolean provisioned, complete, reloadChecked;
+
+    static boolean authoredStation() { return AUTHORED; }
 
     static boolean enabled() { return Boolean.getBoolean("vandorlabs.vehicleBlueprintChecks"); }
 
@@ -61,18 +84,20 @@ public final class NativeVehicleBlueprintFixture {
             world.setBlockAndUpdate(pos, pos.getY() == COPY.getY() - 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
         player.setGameMode(GameType.SURVIVAL);
         player.getInventory().clearContent();
-        player.teleportTo(COPY.getX() + .5, COPY.getY(), COPY.getZ() - 1.4);
+        player.teleportTo(COPY.getX() + .5, COPY.getY(), COPY.getZ() - .8);
         player.setYRot(0);
         world.setBlockAndUpdate(COPY, NativeCopyBindings.BLOCK.defaultBlockState());
-        for (int x = 1; x <= 3; x++) for (int z = 0; z < 2; z++)
+        for (int x = 1; x <= WIDTH; x++) for (int z = 0; z < DEPTH; z++)
             world.setBlockAndUpdate(COPY.west(x).south(z), NativeSurfaceBindings.BLOCK.defaultBlockState());
         world.setBlockAndUpdate(SUPPLY, Blocks.CHEST.defaultBlockState());
 
         var top = Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
-        for (int x = 0; x < 3; x++) for (int z = 0; z < 2; z++)
+        for (int x = 0; x < WIDTH; x++) for (int z = 0; z < DEPTH; z++)
             world.setBlockAndUpdate(SOURCE.offset(x, -1, z), top);
         place(player, SOURCE.below(), Direction.UP, new ItemStack(NativeVehicleBindings.CONTROLLER));
-        place(player, SOURCE.east().below(), Direction.UP, new ItemStack(NativeSeatBindings.ITEMS.get(NativeSeatKind.PILOT)));
+        if (WITHDRAWN) player.setYRot(180);
+        place(player, SOURCE.offset(SEAT).below(), Direction.UP, new ItemStack(NativeSeatBindings.ITEMS.get(SEAT_KIND)));
+        if (AUTHORED) configureStation(player, (NativeChairEntity)world.getBlockEntity(SOURCE.offset(SEAT)));
         place(player, SOURCE, Direction.WEST, new ItemStack(NativeReaderRegistrations.DATA_CHIP_SLOT_ITEM.get()));
         place(player, COPY, Direction.UP, new ItemStack(NativeReaderRegistrations.DATA_CHIP_SLOT_ITEM.get()));
         world.setBlockAndUpdate(SOURCE.offset(SCREEN).below(), Blocks.STONE.defaultBlockState());
@@ -91,9 +116,9 @@ public final class NativeVehicleBlueprintFixture {
         sourceConsole.loadWithComponents(saved, world.registryAccess());
         sourceConsole.setChanged();
         var supply = (ChestBlockEntity)world.getBlockEntity(SUPPLY);
-        supply.setItem(0, new ItemStack(Blocks.STONE_SLAB, 7));
+        supply.setItem(0, new ItemStack(Blocks.STONE_SLAB, WIDTH * DEPTH + 1));
         supply.setItem(1, new ItemStack(NativeVehicleBindings.CONTROLLER, 2));
-        supply.setItem(2, new ItemStack(NativeSeatBindings.ITEMS.get(NativeSeatKind.PILOT), 1));
+        supply.setItem(2, new ItemStack(NativeSeatBindings.ITEMS.get(SEAT_KIND), 1));
         supply.setItem(3, new ItemStack(console, 2));
         supply.setItem(4, new ItemStack(screen, 1));
         supply.setItem(5, new ItemStack(Blocks.STONE, 2));
@@ -108,6 +133,11 @@ public final class NativeVehicleBlueprintFixture {
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
         if (!enabled() || actor == null || complete) return;
         var world = actor.serverLevel();
+        if (AUTHORED && !stationAnnounced && world.getBlockEntity(SOURCE.offset(SEAT)) instanceof NativeChairEntity seat
+                && NativeCarriedSeat.carries(seat)) {
+            stationAnnounced = true;
+            actor.sendSystemMessage(Component.literal("Pilot station ready"));
+        }
         var copy = (NativeCopyControllerEntity)world.getBlockEntity(COPY);
         var supply = (ChestBlockEntity)world.getBlockEntity(SUPPLY);
         var installed = mount(world, COPY_MOUNT).getItem(0);
@@ -119,7 +149,7 @@ public final class NativeVehicleBlueprintFixture {
         }
         if (!provisioned && copy.error().startsWith("Missing material:")) {
             require(written != null && copy.settings().chip && world.isEmptyBlock(OUTPUT)
-                    && supply.getItem(0).getCount() == 7 && supply.getItem(2).getCount() == 1
+                    && supply.getItem(0).getCount() == WIDTH * DEPTH + 1 && supply.getItem(2).getCount() == 1
                     && ItemStack.matches(supply.getItem(6), wrongJournal), "a wrong journal refuses the complete copy without spending materials");
             supply.setItem(7, journal.copy());
             supply.setChanged();
@@ -129,7 +159,8 @@ public final class NativeVehicleBlueprintFixture {
         if (!provisioned || !copy.status().equals("Copy complete") || copy.busy()) return;
         verifyConstruction(world, actor.getUUID(), written);
         complete = true;
-        System.out.println("[vandorlabs][vehicle-blueprint-player] server PASS written hull, authenticated Controller, one Pilot Seat, exact Console journal and supplies");
+        System.out.println("[vandorlabs][vehicle-blueprint-player] server PASS " + STATION
+                + " written hull, authenticated Controller, one station item, exact controls, Console journal and supplies");
     }
 
     private static void verifyConstruction(ServerLevel world, UUID actor, ItemStack authored) {
@@ -137,9 +168,15 @@ public final class NativeVehicleBlueprintFixture {
         require(world.getBlockEntity(OUTPUT) instanceof NativeVehicleControllerEntity owner && owner.ownerId().equals(actor)
                 && owner.saveWithFullMetadata(world.registryAccess()).getString("VehicleName").equals(NAME),
                 "new Controller is owned by the constructing actor and retains the written name");
-        require(world.getBlockState(OUTPUT.east()).is(NativeSeatBindings.BLOCKS.get(NativeSeatKind.PILOT))
-                && world.getBlockState(OUTPUT.east().above()).getValue(NativeSeatBlock.UPPER),
-                "both authored Pilot Seat cells were published from one seat item");
+        var seatPos = OUTPUT.offset(SEAT);
+        var seat = NativeSeatBlock.owner(world, seatPos);
+        require(seat != null && seat.kind() == SEAT_KIND, "copied pilot station has its real owner");
+        var savedSeat = seat.saveWithFullMetadata(world.registryAccess());
+        var members = NativeCarriedSeat.cells(seatPos, seat.getBlockState(), savedSeat);
+        require(members.size() == SEAT_CELLS, "copied pilot station has its full authored footprint");
+        for (var part : members) require(part.equals(seatPos) || NativeCarriedSeat.sameAssembly(seatPos,
+                seat.getBlockState(), part, world.getBlockState(part)), "copy preserved the exact reservation at " + part);
+        if (AUTHORED) verifyStation(seat, savedSeat);
         var original = (NativeScreenEntity)world.getBlockEntity(SOURCE.offset(CONSOLE));
         var reproduced = (NativeScreenEntity)world.getBlockEntity(OUTPUT.offset(CONSOLE));
         require(ItemStack.matches(original.storedChip(), journal) && ItemStack.matches(reproduced.storedChip(), journal)
@@ -171,6 +208,51 @@ public final class NativeVehicleBlueprintFixture {
         require(!NativeTransferHolds.active(world), "retired construction journal stays absent after restart");
         System.out.println("[vandorlabs][vehicle-blueprint-player] cold PASS Controller authority, physical Console journal, rows and exact costs");
         event.getServer().halt(false);
+    }
+
+    private static void configureStation(ServerPlayer player, NativeChairEntity seat) {
+        if (SEAT_KIND == NativeSeatKind.ADVANCED)
+            require(seat.configureCopied(seat.settings(), 3, null), "configure the authored Advanced Pilot Chair height");
+        else {
+            NativeCockpitSlideChecks.configureVehicleThrottle(seat, ARM, !WITHDRAWN);
+            require(seat.cockpitTouch().configure(2, new NativeCockpitSurfaceEdit(
+                    NativeCockpitSurfaceEdit.BLACK, 1, 1, 0, ChannelList.of(VIEW))), "configure the actual Cockpit monitor");
+        }
+        var touch = new com.vandorlabs.neoforge.screen.NativeScreenRowEdit.Row("BUS", ChannelList.of(TOUCH), false, false, 5, 15);
+        require(seat.cockpitTouch().configure(0, new com.vandorlabs.neoforge.screen.NativeScreenRowEdit("COPY", java.util.List.of(touch))),
+                "configure the pilot station's real touch row");
+        var world = player.serverLevel();
+        var saved = seat.saveWithFullMetadata(world.registryAccess());
+        var controls = saved.getList("CockpitControls", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (var part : controls) {
+            var raw = (CompoundTag)part;
+            if (!raw.getString("Id").endsWith("_left")) continue;
+            raw.putIntArray("RedstoneChannels", new int[]{ARM});
+            raw.putIntArray("LevelChannels", new int[]{ARM});
+            raw.putIntArray("Levels", new int[]{10});
+            raw.putInt("Level", 10);
+        }
+        seat.loadWithComponents(saved, world.registryAccess());
+        seat.setChanged();
+        if (WITHDRAWN) NativeCockpitSlideChecks.withdrawForVehicle(seat, player);
+    }
+
+    private static void verifyStation(NativeChairEntity seat, CompoundTag raw) {
+        require(seat.armrestChannels(3).equals(ChannelList.of(ARM + SHIFT)) && seat.armrestLevel(3) == 10,
+                "physical grip retains its value and rebases its channel directory");
+        require(seat.cockpitTouch().controls(0).rows().getFirst().channels().equals(ChannelList.of(TOUCH + SHIFT)),
+                "the pilot station touch row preserves the signed channel increment");
+        if (SEAT_KIND == NativeSeatKind.ADVANCED) {
+            require(seat.pilotHeight() == 3, "Advanced Pilot Chair height survived the written blueprint");
+            return;
+        }
+        require(java.util.Arrays.equals(NativeCockpitTouch.cockpitSurfaceData(raw, 2).getIntArray("Channels"),
+                new int[]{VIEW + SHIFT}), "the Cockpit monitor's receiver moves to the written channel");
+        require(NativeCarriedSeat.withdrawn(raw) == WITHDRAWN && seat.throttleCount() == (WITHDRAWN ? 2 : 1),
+                "the Cockpit kept its settled seat position and throttle count");
+        if (WITHDRAWN) require(raw.getCompound("CockpitSeatSlide").getLong("Started") == 0
+                && raw.getCompound("CockpitSeatSlide").getDouble("From") == 1,
+                "the copied withdrawal is settled independently of the original clock");
     }
 
     private static void prepareJournals() {

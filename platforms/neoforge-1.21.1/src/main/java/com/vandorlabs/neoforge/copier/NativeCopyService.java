@@ -104,6 +104,10 @@ public final class NativeCopyService {
                 var state=world.getBlockState(cell.pos);
                 if(world.getBlockEntity(cell.pos) instanceof com.vandorlabs.neoforge.builders.NativeBuilderEntity builder)
                     com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.queueRegistration(builder);
+                if (world.getBlockEntity(cell.pos) instanceof com.vandorlabs.neoforge.seating.NativeChairEntity seat) {
+                    com.vandorlabs.neoforge.seating.NativeSeatUpdates.queue(seat);
+                    seat.resumeVehicleChannels();
+                }
                 world.sendBlockUpdated(cell.pos,state,state,Block.UPDATE_CLIENTS);
             }
             for(var pos:recipe.targetVolume.cells()){

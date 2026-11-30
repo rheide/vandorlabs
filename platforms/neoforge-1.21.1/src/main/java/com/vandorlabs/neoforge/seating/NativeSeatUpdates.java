@@ -41,7 +41,7 @@ public final class NativeSeatUpdates {
         if(queue!=null){
             for(int budget=0;budget<32&&!queue.isEmpty();budget++){
                 var owner=queue.iterator().next();queue.remove(owner);
-                if(!installed(world,owner)||owner.heldForVehicleTransfer())continue;
+                if(!installed(world,owner)||owner.heldForTransfer())continue;
                 if(owner.getBlockState().getBlock() instanceof NativeAdvancedChairBlock assembly)assembly.repair(world,owner);
                 else owner.repairUpper();
                 if(owner.kind()==NativeSeatKind.COCKPIT&&!owner.inert()&&!NativeSeatBlock.proxy(owner.getBlockState())&&owner.seatReturning())trackSlide(owner);
