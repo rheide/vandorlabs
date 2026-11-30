@@ -21,13 +21,14 @@ import net.minecraft.world.phys.Vec3;
 
 final class NativeBuilderPartsClientFixture {
     static final String[] MACHINES = {"assembly_press", "enclosed_gantry"};
-    private static final int[] RECIPES = {1, 5};
+    private static final int[] RECIPES = {1, 16};
     private static UUID actor;
     private static int step;
 
     static BlockPos root(int machine) { return NativeBuilderClientFixture.ROOT.east(machine * 8); }
     static BlockPos ack(int operation) { return new BlockPos(-2, 95, operation - 2); }
-    static ItemStack product(int machine) { return NativeBuilderProducts.partResult(MACHINES[machine], RECIPES[machine]); }
+    static int recipe(int machine) { return RECIPES[machine]; }
+    static ItemStack product(int machine) { return NativeBuilderProducts.partResult(MACHINES[machine], recipe(machine)); }
 
     static Vec3 aim(int machine, int action) {
         var root = root(machine);
@@ -74,7 +75,7 @@ final class NativeBuilderPartsClientFixture {
         need(tile != null && tile.formed() && tile.available() && tile.synthesisReady(), "ordinary click durably formed machine");
         switch (operation % 4) {
             case 0 -> {
-                tile.selectDesign(RECIPES[machine]);
+                if (machine == 0) tile.selectDesign(recipe(machine));
                 var battery = new ItemStack(NativeRackBindings.BATTERY);
                 NativeBatteryModule.transfer(battery, 10000, false, true);
                 held(player, battery, aim(machine, 1));
@@ -83,12 +84,13 @@ final class NativeBuilderPartsClientFixture {
                 need(tile.batteryEnergy(0) == 10000 && player.getMainHandItem().isEmpty(), "rack hit at authored position");
                 var input = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
                         "vandorlabs", com.vandorlabs.machines.BuilderRecipeCatalog.input(MACHINES[machine])));
-                tile.setItem(0, new ItemStack(input));
+                if (machine == 0) tile.setItem(0, new ItemStack(input));
+                else player.getInventory().setItem(9, new ItemStack(input));
                 held(player, ItemStack.EMPTY, aim(machine, 2));
             }
             case 2 -> {
-                need(player.containerMenu == player.inventoryMenu && ItemStack.matches(tile.getItem(1), product(machine)),
-                        "former Tower-only hit leaves product on bed");
+                need(player.containerMenu == player.inventoryMenu && tile.selectedDesign() == recipe(machine)
+                        && ItemStack.matches(tile.getItem(1), product(machine)), "ordinary Production interaction leaves product on bed");
                 held(player, ItemStack.EMPTY, aim(machine, 3));
             }
             case 3 -> {

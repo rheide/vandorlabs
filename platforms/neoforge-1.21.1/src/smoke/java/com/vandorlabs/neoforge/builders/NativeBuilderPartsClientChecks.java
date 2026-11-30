@@ -4,6 +4,7 @@ import com.vandorlabs.neoforge.builders.client.NativeBuilderScreen;
 import com.vandorlabs.neoforge.rack.NativeBatteryModule;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
@@ -18,7 +19,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 @EventBusSubscriber(modid = "vandorlabs", value = Dist.CLIENT)
 public final class NativeBuilderPartsClientChecks {
     private static int operation, ticks;
-    private static boolean sent, disconnected;
+    private static boolean sent, disconnected, selectedPropulsion, insertedMatter;
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
@@ -50,7 +51,7 @@ public final class NativeBuilderPartsClientChecks {
             if (!(raw instanceof NativeBuilderEntity tile)) return;
             if (!sent) {
                 if (!ready(mc, NativeBuilderPartsClientFixture.aim(machine, action), action == 1)) return;
-                if (action == 2 && tile.getItem(1).isEmpty()) return;
+                if (machine == 0 && action == 2 && tile.getItem(1).isEmpty()) return;
                 var hit = mc.player.pick(mc.player.blockInteractionRange(), 1, false);
                 if (!(hit instanceof BlockHitResult block) || hit.getType() != HitResult.Type.BLOCK
                         || NativeBuilderBindings.ownerAt(mc.level, block.getBlockPos()) != tile) {
@@ -63,7 +64,9 @@ public final class NativeBuilderPartsClientChecks {
             if (action == 0 && (!tile.formed() || tile.transactionBlocked())) return;
             if (action == 1 && (tile.batteryEnergy(0) != 10000 || !mc.player.getMainHandItem().isEmpty())) return;
             if (action == 2) {
-                if (!(mc.screen instanceof NativeBuilderScreen screen) || screen.getMenu().contents().getItem(1).isEmpty()) return;
+                if (!(mc.screen instanceof NativeBuilderScreen screen)) return;
+                if (machine == 1 && !runGantryProduction(mc, screen)) return;
+                if (screen.getMenu().contents().getItem(1).isEmpty()) return;
                 screen.onClose();
             }
             if (action == 3 && (!tile.getItem(1).isEmpty() || mc.player.getInventory().items.stream().noneMatch(
@@ -76,6 +79,31 @@ public final class NativeBuilderPartsClientChecks {
             System.out.println("[vandorlabs][builder-client] FAIL " + failure);
             mc.stop();
         }
+    }
+
+    private static boolean runGantryProduction(Minecraft mc, NativeBuilderScreen screen) {
+        int recipe = NativeBuilderPartsClientFixture.recipe(1);
+        var menu = screen.getMenu();
+        if (!selectedPropulsion) {
+            var button = screen.control(recipe);
+            if (button == null) {
+                int[] preview = screen.previewBounds();
+                screen.mouseScrolled(preview[0] - 20, preview[1] + 8, 0, -1);
+                return false;
+            }
+            if (!button.getMessage().getString().equals(NativeBuilderPartsClientFixture.product(1).getHoverName().getString()))
+                throw new AssertionError("Expected an available Vertical Hover Thruster design");
+            selectedPropulsion = screen.mouseClicked(button.getX() + 4, button.getY() + 4, 0);
+            return false;
+        }
+        if (menu.value(0) != recipe || menu.selectedRfCost() != 8000) return false;
+        if (!insertedMatter) {
+            if (!menu.slots.get(7).hasItem()) return false;
+            mc.gameMode.handleInventoryMouseClick(menu.containerId, 7, 0, ClickType.QUICK_MOVE, mc.player);
+            insertedMatter = true;
+            System.out.println("[vandorlabs][builder-client] gantry-selection PASS scroll/select/8000RF/SurvivalIngredient");
+        }
+        return true;
     }
 
     private static boolean ready(Minecraft mc, Vec3 target, boolean battery) {

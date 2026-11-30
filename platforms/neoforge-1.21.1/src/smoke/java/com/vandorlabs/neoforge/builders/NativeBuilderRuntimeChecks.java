@@ -565,7 +565,7 @@ public final class NativeBuilderRuntimeChecks {
    need(drops.stream().filter(drop->drop.getItem().is(matter)).mapToInt(drop->drop.getItem().getCount()).sum()==1
          &&drops.stream().filter(drop->drop.getItem().is(core)).mapToInt(drop->drop.getItem().getCount()).sum()==1,
          "active Gantry mining refunds its one escrowed Matter Block with its Core");
-   System.out.println("[vandorlabs][builder-runtime] PASS Gantry tenProducts/8000RF/40RFPerTick/realPorts/partialReload/asyncMining checks="+checks);
+   System.out.println("[vandorlabs][builder-runtime] PASS Gantry "+NativeBuilderProducts.GANTRY.size()+" products/8000RF/40RFPerTick/realPorts/partialReload/asyncMining checks="+checks);
    var server=world.getServer();world=null;server.halt(false);return;
   }
   if(owner==null||!owner.available()||!owner.formed()||!owner.synthesisReady())return;
@@ -583,8 +583,13 @@ public final class NativeBuilderRuntimeChecks {
    }
    world.getServer().tickRateManager().setTickRate(100);
    need(!owner.setMode(1),"Digitize remains Tower-only");
-   need(NativeBuilderProducts.GANTRY.equals(com.vandorlabs.machines.BuilderRecipeCatalog.known("enclosed_gantry")),
-         "Gantry production matches all ten default blueprints");
+   var propulsion=List.of("rocket_thruster","ion_drive","plasma_vent","impulse_engine",
+         "antigravity_plate","repulsor_array","vertical_hover_thruster");
+   need(NativeBuilderProducts.GANTRY.subList(10,NativeBuilderProducts.GANTRY.size()).equals(propulsion),
+         "Gantry appends the seven propulsion blueprints after the original ten");
+   for(String product:propulsion)need(world.getRecipeManager().byKey(
+         net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("vandorlabs",product)).isEmpty(),
+         "no crafting-table recipe for Gantry product "+product);
    var edit=new NativeBuilderEdit(3,ROOT,0,NativeBuilderProducts.GANTRY.size()-1,ChannelList.EMPTY);
    var bytes=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),world.registryAccess());
    try{
@@ -619,7 +624,7 @@ public final class NativeBuilderRuntimeChecks {
   var loaded=new NativeBuilderEntity(ROOT,owner.getBlockState());
   var saved=owner.saveWithoutMetadata(world.registryAccess());
   loaded.loadWithComponents(saved,world.registryAccess());
-  need(!loaded.inert()&&ItemStack.matches(loaded.getItem(1),expected),"exact output survives reload, including recipe index 5");
+  need(!loaded.inert()&&ItemStack.matches(loaded.getItem(1),expected),"exact Gantry output survives reload "+recipe);
   var viewer=new NativeBuilderEntity(ROOT,owner.getBlockState());
   viewer.handleUpdateTag(owner.getUpdateTag(world.registryAccess()),world.registryAccess());
   need(!viewer.inert()&&ItemStack.matches(viewer.getItem(1),expected),"fixed Gantry public preview "+recipe);

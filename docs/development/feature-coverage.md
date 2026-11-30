@@ -128,8 +128,9 @@ Native standalone arms now provide regular and Large Extenders, Rotating Arms an
 Synthesis Tower, Assembly Press and Enclosed Gantry now have native Core items
 and the same frame layouts as Forge. The Synthesis Tower includes RF production,
 its Battery Module and chip mounts, inventory dialog, physical item/RF ports,
-and receiving-channel activation. All ten Enclosed Gantry products are available,
-including both Couplers. See the [native builder guide](../builders-1.21.md).
+and receiving-channel activation. All seventeen Enclosed Gantry products are
+available, including both Couplers and the seven propulsion blocks. See the
+[native builder guide](../builders-1.21.md).
 
 Focused checks cover all 48 design/facing/Core-corner layouts, durable Survival
 mining, three production recipes, malformed-data retention, and abrupt formation,

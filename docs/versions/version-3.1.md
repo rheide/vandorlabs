@@ -14,6 +14,10 @@ The [Forge mod compatibility chart](../mod-compatibility.md) lists which decorat
 
 The Production tab shows the RF cost of the selected design on Forge and NeoForge. Each Core currently costs 16,000 RF, including a Core learned from a chip. A scan costs 8,000 RF. NeoForge supports stock items from Mekanism, Mekanism Additions, Mekanism Generators, SCP Foundation Requisites and SecurityCraft. [Tower operation](../universal-constructors.md#digitize-a-block)
 
+## Enclosed Gantry
+
+Build Rocket Thrusters, Ion Drives, Plasma Vents, Impulse Engines, Antigravity Plates, Repulsor Arrays and Vertical Hover Thrusters in the Enclosed Gantry on Forge and NeoForge. Each costs one Programmable Block and 8,000 RF. [Gantry operation](../builders-1.21.md#enclosed-gantry-operation)
+
 ## Forge rendering
 
 Stationary Programmable Walls, Diagonal Glass and resting Programmable Doors can render with the surrounding terrain. Doors switch back to their tile renderer to animate. Glass with a Vehicle Status panel keeps its interactive display.
