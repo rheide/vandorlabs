@@ -105,7 +105,7 @@ public class TileEntityCockpit extends TileEntityVehicleController {
         for(Display d:displays)for(int row=3;row<d.maxRows();row++)controls.add(new Control(d.id+"/"+row));
     }
     private int defaultTexture(CockpitData.Surface surface){
-        if("touch".equals(surface.role))return ScreenHousingTextures.screenIndex("console_inputs/"+(surface.id.equals("touch_left_forward")?"console_controls_navigation_controls_static":surface.id.equals("touch_right_forward")?"console_controls_sensor_controls_static":surface.id.equals("touch_center_keyboard")?"extra_bare_personal_terminal_static":"console_controls_communications_keyboard_static"));
+        if("touch".equals(surface.role))return ScreenHousingTextures.screenIndex("console_inputs/"+com.vandorlabs.screen.CockpitArtworkDefaults.keyboard(surface.id)+"_static");
         return design.equals("yoke_screen")||surface.id.equals("screen_center")?TileEntityAnimatedScreenSelector.VEHICLE_SURFACE:ScreenHousingTextures.screenIndex(surface.id.equals("screen_left")?"bridge_bare_pilot_static":"bridge_bare_engineering_static");
     }
     public boolean configureRows(int index,NBTTagList rows){
