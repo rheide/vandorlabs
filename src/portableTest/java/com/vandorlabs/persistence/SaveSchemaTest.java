@@ -33,7 +33,7 @@ public final class SaveSchemaTest {
         expect(SaveSchema.Screen.class,
                 "selectedScreen", "redstoneEnabled", "displayMode", "framed",
                 "animationSpeedIndex", "inputPanel", "secondaryInputPanel",
-                "wallPosition", "smallInput", "housingTexture");
+                "wallPosition", "smallInput", "housingTexture", "ShallowDiagonalScreen");
         expect(SaveSchema.Ramp.class,
                 "ControllerVersion", "Controller", "ControllerX", "ControllerY",
                 "ControllerZ", "Source", "SourceState", "SourceY", "Row",
