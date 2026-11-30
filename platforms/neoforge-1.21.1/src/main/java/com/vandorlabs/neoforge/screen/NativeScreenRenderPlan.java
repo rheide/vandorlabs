@@ -18,7 +18,10 @@ public final class NativeScreenRenderPlan {
  private static Binding display(int material,int mode){if(mode==0)return Binding.OFF;var entry=ModernFinishCatalog.entry(material);return mode==2&&(NativeScreenMediaCatalog.flags(material)&NativeScreenMediaCatalog.SCREENS)!=0&&entry!=null&&entry.playback()!=null&&entry.playback().animationTexture()!=null?Binding.DISPLAY:Binding.ATLAS;}
  private static Light mainLight(ScreenAppearance appearance){return appearance.effectiveMode==0?Light.OWNER:Light.FULL;}
  public static NativeScreenRenderPlan of(NativeScreenEntity.Visual visual,ScreenFamily.State state){
-  Objects.requireNonNull(visual);Objects.requireNonNull(state);var family=visual.family();var settings=visual.settings();var scalar=settings.scalar();var appearance=visual.appearance();var catalog=NativeScreenCatalog.INSTANCE;var geometry=ScreenRenderGeometry.of(family,state,scalar.smallInput,scalar.wallPosition,settings.ceilingMounted(),settings.ceilingPosition(),selectedChip(visual));List<Surface> surfaces=new ArrayList<>(2);
+  return of(visual,state,null);
+ }
+ public static NativeScreenRenderPlan of(NativeScreenEntity.Visual visual,ScreenFamily.State state,com.vandorlabs.display.DisplayArmGeometry arm){
+  Objects.requireNonNull(visual);Objects.requireNonNull(state);var family=visual.family();var settings=visual.settings();var scalar=settings.scalar();var appearance=visual.appearance();var catalog=NativeScreenCatalog.INSTANCE;var geometry=arm==null?ScreenRenderGeometry.of(family,state,scalar.smallInput,scalar.wallPosition,settings.ceilingMounted(),settings.ceilingPosition(),selectedChip(visual)):ScreenRenderGeometry.arm(arm);List<Surface> surfaces=new ArrayList<>(2);
   for(var surface:geometry.surfaces){int slot=surface.slot,raw=appearance.surface(slot),mode=appearance.playback(slot),speed=appearance.speed(slot);boolean main=standardMain(family,slot),early=main||family==ScreenFamily.HALF_DIAGONAL,rows=visual.controls().get(slot).enabled();List<Fragment> fragments=new ArrayList<>(2);boolean before=family==ScreenFamily.HALF_DIAGONAL&&(rows||raw==-4||raw==-5);
    if(early&&rows&&raw!=-2){fragments.add(new Fragment(Binding.NONE,-1,0,0,0,0,Light.KEEP,null));}
    else if(raw==-2){fragments.add(new Fragment(Binding.ROWS,-2,mode,speed,0,0,Light.FULL,null));}

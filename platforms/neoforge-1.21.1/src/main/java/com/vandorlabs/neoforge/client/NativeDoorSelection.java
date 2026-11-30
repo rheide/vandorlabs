@@ -29,6 +29,14 @@ public final class NativeDoorSelection {
             event.setCanceled(true);PacketDistributor.sendToServer(new com.vandorlabs.neoforge.segmented.SegmentedUsePayload(part.getBlockPos(),target.hit().getLocation(),publication.motion().identity(),root.sequence(),com.vandorlabs.neoforge.segmented.NativeSegmentedTargets.pose(root)));return;}
         if(com.vandorlabs.neoforge.trapdoor.NativeTrapdoorEntity.at(mc.level,target.hit().getBlockPos())!=null){event.setCanceled(true);PacketDistributor.sendToServer(new com.vandorlabs.neoforge.trapdoor.TrapdoorUsePayload(target.root(),event.getHand()));return;}
         if(com.vandorlabs.neoforge.canopy.NativeCanopyLifecycle.at(mc.level,target.hit().getBlockPos())!=null){event.setCanceled(true);PacketDistributor.sendToServer(new com.vandorlabs.neoforge.canopy.CanopyUsePayload(target.root(),event.getHand()));return;}
+        if(mc.level.getBlockState(target.root()).getBlock() instanceof com.vandorlabs.neoforge.screen.NativeDisplayArmBlock){
+            if(event.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND)return;
+            event.setCanceled(true);
+            if(mc.player.getMainHandItem().getItem() instanceof com.vandorlabs.neoforge.screen.NativeAlignifierItem)
+                mc.gameMode.useItem(mc.player,event.getHand());
+            else PacketDistributor.sendToServer(new com.vandorlabs.neoforge.screen.NativeDisplayArmUse(target.root()));
+            return;
+        }
         event.setCanceled(true);PacketDistributor.sendToServer(new DoorUsePayload(target.root(),event.getHand()));
     }
 }

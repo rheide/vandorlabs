@@ -24,7 +24,7 @@ def main():
     if OUT.exists():
         shutil.rmtree(OUT)
     materials = {}
-    for name in NAMES:
+    for name in NAMES + ('programmable_display_arm',):
         source = json.loads((ROOT / 'src/main/resources/assets/vandorlabs/models/item' / (name + '.json')).read_text())
         parent = source.get('parent', '')
         if ':' not in parent:
@@ -55,6 +55,22 @@ def main():
     target = OUT / 'assets/vandorlabs/textures/housing/native_screen_door_side.png'
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / 'texture-packs/default/assets/vandorlabs/textures/blocks/programmable_glass/door_side.png', target)
+    source = ROOT / 'src/main/resources/assets/vandorlabs'
+    textures = ROOT / 'texture-packs/additional/assets/vandorlabs/textures'
+    for name in ('alignifier', 'alignifier_aim', 'alignifier_depth_roll'):
+        model = json.loads((source / 'models/item' / (name + '.json')).read_text())
+        model['parent'] = 'minecraft:item/generated'
+        model['textures']['layer0'] = 'vandorlabs:item/' + name
+        write('assets/vandorlabs/models/item/' + name + '.json', model)
+        target = OUT / 'assets/vandorlabs/textures/item' / (name + '.png')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(textures / 'items' / (name + '.png'), target)
+    target = OUT / 'assets/vandorlabs/textures/block/display_arm_white.png'
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(textures / 'blocks/screen_white.png', target)
+    recipe = json.loads((source / 'recipes/alignifier.json').read_text())
+    recipe['result']['id'] = recipe['result'].pop('item')
+    write('data/vandorlabs/recipe/alignifier.json', recipe)
     print('Native Screen item resources: seven authored templates/conditional recipes, source-sized housing sprite; registration separate')
 
 

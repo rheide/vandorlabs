@@ -19,6 +19,7 @@ public final class NativeIntegerSlider extends AbstractSliderButton {
     }
     private static double normalized(int minimum,int maximum,int initial){if(maximum<minimum)throw new IllegalArgumentException("Invalid slider bounds");int selected=Math.max(minimum,Math.min(maximum,initial));return maximum==minimum?0:(selected-minimum)/(double)(maximum-minimum);}
     public int getIntValue(){return Math.max(minimum,Math.min(maximum,minimum+(int)Math.round(value*(maximum-minimum))));}
+    public void displayValue(int selected){value=normalized(minimum,maximum,selected);updateMessage();}
     @Override protected void updateMessage(){if(label!=null)setMessage(label.apply(getIntValue()));}
     @Override protected void applyValue(){int selected=getIntValue();value=maximum==minimum?0:(selected-minimum)/(double)(maximum-minimum);updateMessage();changed.accept(selected);}
     @Override public boolean mouseClicked(double x,double y,int button){boolean handled=super.mouseClicked(x,y,button);if(button==0)draggingValue=handled;return handled;}

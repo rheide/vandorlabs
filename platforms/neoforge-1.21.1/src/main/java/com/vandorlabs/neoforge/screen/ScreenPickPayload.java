@@ -26,7 +26,7 @@ public record ScreenPickPayload(BlockPos pos,int selected,int inventoryState) im
   var expectedState=owner.getBlockState();long geometryRevision=owner.visual().geometryRevision();
   double blocks=player.blockInteractionRange(),entities=player.entityInteractionRange(),reach=Math.max(blocks,entities);if(!Double.isFinite(blocks)||!Double.isFinite(entities)||blocks<=0||entities<=0||reach>64)return false;
   var position=player.position();float yaw=player.getYRot(),pitch=player.getXRot();var start=player.getEyePosition();var direction=Vec3.directionFromRotation(pitch,yaw);var end=start.add(direction.scale(reach));
-  var target=owner.getBlockState().getShape(level,pos,net.minecraft.world.phys.shapes.CollisionContext.of(player)).clip(start,end,pos);if(target==null||!target.getLocation().closerThan(start,blocks))return false;
+  var target=owner.displayArm()?owner.armShape().trace(pos,start,end):owner.getBlockState().getShape(level,pos,net.minecraft.world.phys.shapes.CollisionContext.of(player)).clip(start,end,pos);if(target==null||!target.getLocation().closerThan(start,blocks))return false;
   var visibleEnd=target.getLocation();boolean unavailable=BlockGetter.traverseBlocks(start,visibleEnd,level,(world,at)->world.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4)==null?Boolean.TRUE:null,world->Boolean.FALSE);if(unavailable)return false;
   var barrier=level.clip(new ClipContext(start,visibleEnd,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,player));if(barrier.getType()==HitResult.Type.BLOCK&&!barrier.getBlockPos().equals(pos))return false;var hit=target;
   double distance=start.distanceToSqr(hit.getLocation());var targetEnd=hit.getLocation();

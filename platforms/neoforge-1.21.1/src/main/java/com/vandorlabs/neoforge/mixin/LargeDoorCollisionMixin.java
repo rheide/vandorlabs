@@ -16,6 +16,8 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 public interface LargeDoorCollisionMixin {
     @ModifyReturnValue(method="getBlockCollisions",at=@At("RETURN"),require=1)
     private Iterable<VoxelShape> vandorlabs$largePanels(Iterable<VoxelShape> vanilla,Entity entity,AABB query){
-        return (Object)this instanceof Level level?com.vandorlabs.neoforge.gear.NativeGearTargets.blockCollisions(level,entity,query,com.vandorlabs.neoforge.ramp.NativeRampRiders.recentCollisions(level,entity,com.vandorlabs.neoforge.canopy.NativeCanopyTargets.blockCollisions(level,query,NativeTrapdoorTargets.blockCollisions(level,query,NativeLargeDoorTargets.blockCollisions(level,query,com.vandorlabs.neoforge.segmented.NativeSegmentedCollisions.blockCollisions(level,query,vanilla)))))):vanilla;
+        if (!((Object)this instanceof Level level)) return vanilla;
+        var moved = com.vandorlabs.neoforge.gear.NativeGearTargets.blockCollisions(level,entity,query,com.vandorlabs.neoforge.ramp.NativeRampRiders.recentCollisions(level,entity,com.vandorlabs.neoforge.canopy.NativeCanopyTargets.blockCollisions(level,query,NativeTrapdoorTargets.blockCollisions(level,query,NativeLargeDoorTargets.blockCollisions(level,query,com.vandorlabs.neoforge.segmented.NativeSegmentedCollisions.blockCollisions(level,query,vanilla))))));
+        return com.vandorlabs.neoforge.screen.NativeDisplayArmTargets.blockCollisions(level,query,moved);
     }
 }

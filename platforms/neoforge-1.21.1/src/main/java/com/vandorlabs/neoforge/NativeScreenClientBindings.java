@@ -19,6 +19,9 @@ public final class NativeScreenClientBindings {
  static ScreenFamily family(ResourceLocation id){if(!id.getNamespace().equals("vandorlabs"))return null;for(var family:ScreenFamily.values())if(family.id.equals(id.getPath()))return family;return null;}
  @SubscribeEvent public static void screens(RegisterMenuScreensEvent event){if(installed())event.<NativeScreenMenu,NativeScreenScreen>register(NativeScreenRegistrations.MENU.get(),NativeScreenScreen::new);}
  @SubscribeEvent public static void shaders(RegisterShadersEvent event)throws java.io.IOException{if(installed())NativeScreenLayers.registerShaders(event);}
+ @SubscribeEvent public static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event){event.enqueueWork(()->
+  net.minecraft.client.renderer.item.ItemProperties.register(NativeScreenRegistrations.ALIGNIFIER.get(),ResourceLocation.parse("vandorlabs:alignment_mode"),
+   (stack,level,user,seed)->com.vandorlabs.neoforge.screen.NativeAlignifierItem.mode(stack)));}
  @EventBusSubscriber(modid="vandorlabs",value=Dist.CLIENT) public static final class Lifetime {
   @SubscribeEvent public static void unload(net.neoforged.neoforge.event.level.LevelEvent.Unload event){if(event.getLevel() instanceof net.minecraft.world.level.Level level&&level.isClientSide){com.vandorlabs.neoforge.screen.NativeScreenRenderGroups.clear(level);com.vandorlabs.neoforge.screen.NativeScreenRenderQueries.clear();}}
  }

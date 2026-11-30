@@ -1,5 +1,7 @@
 package com.vandorlabs.screen;
 
+import com.vandorlabs.display.DisplayArmGeometry;
+import com.vandorlabs.display.DisplayArmGeometry.Vec;
 import com.vandorlabs.render.InputSurfaceLayout;
 import com.vandorlabs.render.ScreenSurface;
 
@@ -25,13 +27,22 @@ public final class ScreenControlLayout {
             double ax=(lx+.5)*16,ay=(ly+.5)*16,az=(lz+.5)*16;
             x=ex-.5;y=ey-.5;z=ez-.5;lx=x;ly=y;lz=z;
             switch(facing){case 5:lx=z;lz=-x;break;case 3:lx=-x;lz=-z;break;case 4:lx=-z;lz=x;break;case 1:lx=-x;ly=-z;lz=-y;break;case 0:ly=-z;lz=y;break;default:break;}
-            double dx=(lx+.5)*16-ax,dy=(ly+.5)*16-ay,dz=(lz+.5)*16-az,denom=surface.ny*dy+surface.nz*dz;if(denom>=-1e-8)return MISS;
-            double t=(surface.ny*(surface.topRight.y-ay)+surface.nz*(surface.topRight.z-az))/denom;if(t<0||t>1)return MISS;
-            double hx=ax+dx*t,hy=ay+dy*t,hz=az+dz*t;
-            double column=(surface.topRight.x-hx)/(surface.topRight.x-surface.topLeft.x)*WIDTH,sySpan=surface.bottomRight.y-surface.topRight.y,szSpan=surface.bottomRight.z-surface.topRight.z;
-            double line=((hy-surface.topRight.y)*sySpan+(hz-surface.topRight.z)*szSpan)/(sySpan*sySpan+szSpan*szSpan)*height;
-            return new Sample(column,line,rowTop);
+            return samplePixels(surface,height,rowTop,ax,ay,az,(lx+.5)*16,(ly+.5)*16,(lz+.5)*16);
         }
+    }
+    public static Sample posed(DisplayArmGeometry arm,int slot,Vec start,Vec end){
+        if(!arm.hasSurface(slot))return MISS;
+        Vec a=arm.display.inverse(start),b=arm.display.inverse(end);
+        return samplePixels(arm.surface(slot),slot==0?FULL_HEIGHT:HALF_HEIGHT,slot==0?FULL_ROW_TOP:HALF_ROW_TOP,
+                a.x,a.y,a.z,b.x,b.y,b.z);
+    }
+    private static Sample samplePixels(ScreenSurface.Quad surface,int height,int top,double ax,double ay,double az,double bx,double by,double bz){
+        double dx=bx-ax,dy=by-ay,dz=bz-az,denom=surface.ny*dy+surface.nz*dz;if(denom>=-1e-8)return MISS;
+        double t=(surface.ny*(surface.topRight.y-ay)+surface.nz*(surface.topRight.z-az))/denom;if(t<0||t>1)return MISS;
+        double hx=ax+dx*t,hy=ay+dy*t,hz=az+dz*t;
+        double column=(surface.topRight.x-hx)/(surface.topRight.x-surface.topLeft.x)*WIDTH,sySpan=surface.bottomRight.y-surface.topRight.y,szSpan=surface.bottomRight.z-surface.topRight.z;
+        double line=((hy-surface.topRight.y)*sySpan+(hz-surface.topRight.z)*szSpan)/(sySpan*sySpan+szSpan*szSpan)*height;
+        return new Sample(column,line,top);
     }
     public static Projection of(ScreenFamily family,ScreenFamily.State state,int slot,boolean small,int wall,boolean ceiling,int ceilingPosition,boolean chipDeck){
         ScreenRenderPose.requireState(family,state);if(!family.supportsSlot(slot)||wall< -1||wall>2||ceilingPosition< -1||ceilingPosition>2)throw new IllegalArgumentException("Invalid control surface pose");ScreenSurface.Quad quad;

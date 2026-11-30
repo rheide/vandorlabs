@@ -20,6 +20,13 @@ public final class NativeScreenRegistrations {
          .sound(SoundType.METAL).requiresCorrectToolForDrops()));
  public static final DeferredHolder<Item, NativeScreenItem> YOKE_ITEM=VandorLabsBootstrap.ITEMS.register("yoke_screen",
      ()->new NativeScreenItem(YOKE.get(),new Item.Properties()));
+ public static final DeferredHolder<Block, NativeDisplayArmBlock> DISPLAY_ARM=VandorLabsBootstrap.BLOCKS.register("programmable_display_arm",
+     ()->new NativeDisplayArmBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(5,6)
+         .sound(SoundType.METAL).requiresCorrectToolForDrops().isRedstoneConductor((state,level,pos)->false)));
+ public static final DeferredHolder<Item, NativeScreenItem> DISPLAY_ARM_ITEM=VandorLabsBootstrap.ITEMS.register("programmable_display_arm",
+     ()->new NativeScreenItem(DISPLAY_ARM.get(),new Item.Properties()));
+ public static final DeferredHolder<Item, NativeAlignifierItem> ALIGNIFIER=VandorLabsBootstrap.ITEMS.register("alignifier",
+     ()->new NativeAlignifierItem(new Item.Properties()));
  static {
   var blocks=new EnumMap<ScreenFamily,DeferredHolder<Block,NativeScreenBlock>>(ScreenFamily.class);
   var items=new EnumMap<ScreenFamily,DeferredHolder<Item,NativeScreenItem>>(ScreenFamily.class);
@@ -29,7 +36,7 @@ public final class NativeScreenRegistrations {
   }
   BLOCKS=Collections.unmodifiableMap(blocks);ITEMS=Collections.unmodifiableMap(items);
  }
- public static Block[] blocks(){return java.util.stream.Stream.concat(BLOCKS.values().stream().map(DeferredHolder::get),java.util.stream.Stream.of(YOKE.get())).toArray(Block[]::new);}
- public static void register(net.neoforged.bus.api.IEventBus bus){bus.addListener(ScreenSettingsPayload::register);bus.addListener(ScreenPickPayload::register);}
+ public static Block[] blocks(){return java.util.stream.Stream.concat(BLOCKS.values().stream().map(DeferredHolder::get),java.util.stream.Stream.of(YOKE.get(),DISPLAY_ARM.get())).toArray(Block[]::new);}
+ public static void register(net.neoforged.bus.api.IEventBus bus){bus.addListener(ScreenSettingsPayload::register);bus.addListener(ScreenPickPayload::register);bus.addListener(NativeDisplayArmUse::register);bus.addListener(NativeDisplayArmEdit::register);}
  private NativeScreenRegistrations(){}
 }

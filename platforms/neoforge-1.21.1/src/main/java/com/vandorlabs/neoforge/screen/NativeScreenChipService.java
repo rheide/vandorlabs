@@ -32,6 +32,7 @@ final class NativeScreenChipService {
  };
  NativeScreenChipService(NativeScreenEntity owner){this.owner=owner;}
  Prepared prepare(CompoundTag tag,HolderLookup.Provider registries){
+  if(owner.displayArm()&&(tag.contains("ScreenChipReader")||tag.contains(VIEW)))throw new IllegalArgumentException("Display Arm has no chip reader");
   NativeEmbeddedChipReader next=null;if(tag.contains("ScreenChipReader",Tag.TAG_COMPOUND)){next=new NativeEmbeddedChipReader(host);next.read(tag.getCompound("ScreenChipReader"),registries);}
   NativeScreenChipView projected=null;if(owner.getLevel()!=null&&owner.getLevel().isClientSide&&tag.contains(VIEW)){if(!tag.contains(VIEW,Tag.TAG_COMPOUND))throw new IllegalArgumentException("Screen chip projection envelope");projected=NativeScreenChipView.read(tag.getCompound(VIEW));}
   // Released saved pages clamp to 256 before the journal is lazily materialized.

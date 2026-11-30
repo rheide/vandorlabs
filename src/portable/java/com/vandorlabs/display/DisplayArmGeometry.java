@@ -129,6 +129,49 @@ public final class DisplayArmGeometry {
         return Double.isInfinite(nearest) ? Double.NaN : nearest;
     }
 
+    /** Pick the nearest actual component and retain its outward normal. */
+    public Hit trace(Vec start, Vec end) {
+        double nearest = Double.POSITIVE_INFINITY;
+        Box selected = null;
+        for (Box box : boxes) {
+            double time = box.ray(start, end);
+            if (!Double.isNaN(time) && time < nearest) { nearest = time; selected = box; }
+        }
+        if (selected == null) return null;
+        Vec point = start.add(end.subtract(start).scale(nearest));
+        Vec local = selected.inverse(point);
+        double x = Math.abs(Math.abs(local.x) - selected.halfX);
+        double y = Math.abs(Math.abs(local.y) - selected.halfY);
+        double z = Math.abs(Math.abs(local.z) - selected.halfZ);
+        Vec normal = x <= y && x <= z ? selected.xAxis.scale(Math.signum(local.x))
+                : y <= z ? selected.yAxis.scale(Math.signum(local.y))
+                : selected.zAxis.scale(Math.signum(local.z));
+        return new Hit(point, normal);
+    }
+
+    public static final class Hit {
+        public final Vec point, normal;
+        Hit(Vec point, Vec normal) { this.point = point; this.normal = normal; }
+    }
+
+    /** Small axis-aligned slices approximate rotated solids without filling their empty bounding volume. */
+    public List<Bounds> collisionSlices() {
+        List<Bounds> slices = new ArrayList<>();
+        for (Box part : boxes) {
+            if (part.kind == DETAIL) continue;
+            int nx = slices(part.halfX), ny = slices(part.halfY), nz = slices(part.halfZ);
+            double hx = part.halfX / nx, hy = part.halfY / ny, hz = part.halfZ / nz;
+            for (int x = 0; x < nx; x++) for (int y = 0; y < ny; y++) for (int z = 0; z < nz; z++) {
+                Vec center = part.point(-part.halfX + (2 * x + 1) * hx, -part.halfY + (2 * y + 1) * hy,
+                        -part.halfZ + (2 * z + 1) * hz);
+                slices.add(new Box(part.kind, center, part.xAxis, part.yAxis, part.zAxis, hx, hy, hz).bounds());
+            }
+        }
+        return Collections.unmodifiableList(slices);
+    }
+
+    private static int slices(double halfSize) { return Math.max(1, (int) Math.ceil(halfSize / 2)); }
+
     /** Build an oriented plain square shaft. Coincident endpoints remain a finite joint. */
     public static Box beam(Vec start, Vec end, double radius, int kind) {
         if (!(radius > 0) || !Double.isFinite(radius))

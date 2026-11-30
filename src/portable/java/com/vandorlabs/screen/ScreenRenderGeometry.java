@@ -19,6 +19,12 @@ public final class ScreenRenderGeometry {
     public static ScreenSurface.Quad chipDeck(){return ScreenSurface.inset(ScreenSurface.input(InputSurfaceLayout.halfConsoleFront()),.40,0,0,0);}
     public final List<Body> bodies;public final List<Surface> surfaces;
     private ScreenRenderGeometry(List<Body> bodies,List<Surface> surfaces){this.bodies=Collections.unmodifiableList(bodies);this.surfaces=Collections.unmodifiableList(surfaces);}
+    public static ScreenRenderGeometry arm(com.vandorlabs.display.DisplayArmGeometry geometry) {
+        List<Surface> surfaces=new ArrayList<>(2);
+        if(geometry.hasSurface(1))surfaces.add(new Surface(geometry.surface(1),1,true,true,false,true,false,false));
+        surfaces.add(new Surface(geometry.surface(0),0,false,false,true,false,false,true));
+        return new ScreenRenderGeometry(Collections.<Body>emptyList(),surfaces);
+    }
     public static ScreenRenderGeometry of(ScreenFamily family,ScreenFamily.State state,boolean small,int wall,boolean ceiling,int ceilingPosition){
         return of(family,state,small,wall,ceiling,ceilingPosition,false);
     }

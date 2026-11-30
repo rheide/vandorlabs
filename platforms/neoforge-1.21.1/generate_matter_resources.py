@@ -94,6 +94,8 @@ def main():
     lang['item.vandorlabs.programmable_armor.applied'] = 'Duplifier applied armor texture'
     lang['item.vandorlabs.programmable_armor.no_copy'] = 'No copied armor texture applies here'
     lang['block.vandorlabs.cockpit.displays']='Cockpit Displays'
+    lang['block.vandorlabs.programmable_display_arm']='Programmable Display Arm'
+    lang['item.vandorlabs.alignifier']='Alignifier'
     lang['block.vandorlabs.cockpit.screen_lift_blocked']='The Cockpit screen bank is obstructed.'
     write('assets/vandorlabs/lang/en_us.json', lang)
     for name in ['industrial_alloy_ingot']:
@@ -110,6 +112,7 @@ def main():
         optional_trapdoors += [{'id':'vandorlabs:industrial_table','required':False}]
         optional_trapdoors += [{'id': 'vandorlabs:' + name, 'required': False} for name in ('gear_extender', 'gear_swing_arm', 'large_gear_extender', 'large_gear_swing_arm', 'gear_mount', 'large_gear_mount', 'landing_plate', 'landing_ski', 'landing_wheel', 'large_landing_wheel')] if tag == 'mineable/pickaxe' else []
         optional_trapdoors += [{'id':'vandorlabs:module_rack','required':False}]
+        optional_trapdoors += [{'id':'vandorlabs:programmable_display_arm','required':False}]
         optional_trapdoors += [{'id':'vandorlabs:'+name,'required':False} for name in ('navigation_table_flat','navigation_table_angled','standalone_dish_core','standalone_antenna_core','observer_part','printer','scanner')]
         optional_trapdoors += [{'id':'vandorlabs:programmable_matter_infuser','required':False}]
         optional_trapdoors += [{'id':'vandorlabs:'+name+'_core','required':False} for name in ('synthesis_tower','assembly_press','enclosed_gantry','longburn_drive','meridian_drive','oculus_drive','vector_fold_array','paladyne_navigation','seyr_navigation')]

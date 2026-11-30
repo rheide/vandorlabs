@@ -48,6 +48,7 @@ public final class ProgrammableModel extends BakedModelWrapper<BakedModel> {
         var screenSprites=new java.util.HashMap<String,TextureAtlasSprite>();for(String name:NativeScreenItemModel.textures())screenSprites.put(name,event.getTextureGetter().apply(new Material(TextureAtlas.LOCATION_BLOCKS,ResourceLocation.parse(name))));
         var screenItemAtlas=java.util.Map.copyOf(screenSprites);
         TextureAtlasSprite itemFallback=sprites.get(0).sprite();
+        var armWhite=event.getTextureGetter().apply(new Material(TextureAtlas.LOCATION_BLOCKS,NativeDisplayArmMesh.WHITE));
         TextureAtlasSprite margin=event.getTextureGetter().apply(new Material(TextureAtlas.LOCATION_BLOCKS,ResourceLocation.withDefaultNamespace("block/black_concrete")));
         var shapeBake=new ProgrammableShapeModel.Bake(sprites);
         var wallBake=new NativeFlatWallModel.Bake(sprites,event.getTextureGetter());
@@ -69,6 +70,8 @@ public final class ProgrammableModel extends BakedModelWrapper<BakedModel> {
             if(glassBake!=null&&NativeGlassClientBindings.glass(id.id()))return id.getVariant().equals("inventory")?new NativeGlassItemModel(model,name->event.getModels().get(ModelResourceLocation.standalone(ResourceLocation.parse(name))),net.minecraft.client.Minecraft.getInstance().getResourceManager()):com.vandorlabs.neoforge.fluid.client.NativeFluidModel.wrap(new NativeFlatGlassModel(model,glassBake),event.getTextureGetter());
             if(propulsionBake!=null&&NativePropulsionClientBindings.engine(id.id()))return id.getVariant().equals("inventory")?new NativePropulsionItemModel(model,id.id().getPath(),propulsionBake):NativePropulsionModel.wrap(model,propulsionBake);
             var screenFamily=NativeScreenClientBindings.family(id.id());
+            if(id.getVariant().equals("inventory")&&id.id().equals(ResourceLocation.parse("vandorlabs:programmable_display_arm")))
+                return new NativeDisplayArmItemModel(model,sprites,armWhite);
             if(screenFamily!=null&&id.getVariant().equals("inventory"))return new NativeScreenItemModel(model,screenFamily,screenItemAtlas::get);
             var lightKind=NativeLightClientBindings.kind(id.id());
             if(lightKind!=null&&id.getVariant().equals("inventory"))return new NativeLightItemModel(model,lightKind,lightItemSources::get,name->trapdoorItemAtlas.getOrDefault(name,itemFallback));
