@@ -112,6 +112,10 @@ public final class NativeDialogParityChecks {
                     tabs.add(new NativeDialogGallery.Tab(label.label,rect.left,rect.top,rect.color!=DialogStyle.TAB_SELECTED));break;
                 }
             }
+            for(var child:screen.children())if(child instanceof com.vandorlabs.neoforge.client.NativeDialogTabButton tab && tab.visible){
+                tabs.removeIf(candidate->candidate.x()==tab.getX()&&candidate.y()==tab.getY());
+                tabs.add(new NativeDialogGallery.Tab(tab.getMessage().getString(),tab.getX(),tab.getY(),tab.active));
+            }
             return tabs;
         }
         @Override public void fill(int x0,int y0,int x1,int y1,int color){fills.add(new Rect(x0,y0,x1,y1,color));super.fill(x0,y0,x1,y1,color);}
@@ -181,13 +185,14 @@ public final class NativeDialogParityChecks {
     private static void create(Minecraft mc)throws Exception {
         if (!widgetPlacementChecked) { checkWidgets(mc); widgetPlacementChecked=true; }
         Class<?> type=Class.forName(inventory.get(index).type),menuType=null;for(var constructor:type.getDeclaredConstructors())if(constructor.getParameterCount()>=3&&AbstractContainerMenu.class.isAssignableFrom(constructor.getParameterTypes()[0])){menuType=constructor.getParameterTypes()[0];break;}need(menuType!=null,"actual menu type");
-        BlockEntity owner=owner(mc,ownerType(menuType),type.getSimpleName());if(owner==null){String wanted=type.getSimpleName().contains("Copifier")?"copifier":type.getSimpleName().contains("Armor")?"programmable_helmet":"transmitter";for(var item:BuiltInRegistries.ITEM)if(BuiltInRegistries.ITEM.getKey(item).getPath().contains(wanted)){mc.player.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(item));break;}}
+        BlockEntity owner=owner(mc,ownerType(menuType),type.getSimpleName());if(owner==null){String wanted=type.getSimpleName().contains("Copifier")?"duplifier":type.getSimpleName().contains("Armor")?"programmable_helmet":"transmitter";for(var item:BuiltInRegistries.ITEM)if(BuiltInRegistries.ITEM.getKey(item).getPath().contains(wanted)){mc.player.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(item));break;}}
         AbstractContainerMenu menu=null;
         if(owner instanceof com.vandorlabs.neoforge.ramp.NativeRampEntity ramp)
             menu=new com.vandorlabs.neoforge.ramp.NativeRampMenu(null,37,ramp,ramp.scanFacing(),ramp.horizontalFacing(),null,
                     ()->new com.vandorlabs.neoforge.ramp.NativeRampMenu.Status("Ready",false,false,false,0));
         List<String> errors=new ArrayList<>();var constructors=new ArrayList<>(Arrays.asList(menuType.getDeclaredConstructors()));constructors.sort(Comparator.comparingInt(constructor->Arrays.asList(constructor.getParameterTypes()).contains(BlockPos.class)?1:0));
         for(var constructor:constructors){if(menu!=null)break;var args=arguments(constructor.getParameterTypes(),mc,owner,null);if(args==null)continue;try{constructor.setAccessible(true);menu=(AbstractContainerMenu)constructor.newInstance(args);break;}catch(ReflectiveOperationException failure){errors.add(failure.toString()+" cause="+failure.getCause());}}need(menu!=null,"menu construction "+menuType+" "+errors);
+        if(menu instanceof NativeHeldToolMenu tool)tool.setItem(0,1,mc.player.getMainHandItem().copy());
         var candidates=new ArrayList<>(Arrays.asList(type.getDeclaredConstructors()));candidates.sort(Comparator.comparingInt(Constructor::getParameterCount));screen=null;for(var constructor:candidates){var args=arguments(constructor.getParameterTypes(),mc,owner,menu);if(args==null)continue;constructor.setAccessible(true);screen=(AbstractContainerScreen<?>)constructor.newInstance(args);break;}need(screen!=null,"actual screen constructor");mc.setScreen(screen);settle=0;hoverX=hoverY=buttonX=buttonY=-1;
     }
     private static void press(AbstractContainerScreen<?> target,int id,int mouse)throws Exception {var button=(net.minecraft.client.gui.components.Button)target.getClass().getMethod("control",int.class).invoke(target,id);need(button!=null&&button.active,"actual active control "+id);need(target.mouseClicked(button.getX()+button.getWidth()/2D,button.getY()+button.getHeight()/2D,mouse),"actual mouse button="+mouse+" control="+id);}
