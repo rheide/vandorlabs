@@ -623,6 +623,10 @@ tasks.register('generateApplianceResources', Exec) {
     inputs.file('../../src/portable/java/com/vandorlabs/appliance/ApplianceCatalog.java')
     inputs.dir('../../src/main/resources/assets/vandorlabs/models/block/appliances')
     inputs.dir('../../src/main/resources/assets/vandorlabs/models/item/appliances')
+    inputs.files(fileTree('../../src/main/resources/assets/vandorlabs/models/block') { include 'apu*.json' })
+    inputs.files('../../src/main/resources/assets/vandorlabs/blockstates/apu.json',
+                 '../../src/main/resources/assets/vandorlabs/recipes/apu.json')
+    inputs.dir('../../texture-packs/additional/assets/vandorlabs/textures/blocks/apu')
     inputs.dir('../../texture-packs/additional/assets/vandorlabs/textures/blocks/appliances')
     outputs.dir('build/generated/appliance-resources')
 }

@@ -1,6 +1,10 @@
 package com.vandorlabs.neoforge.vehicle;
 
 import com.vandorlabs.drives.MaxwellEngine;
+import com.vandorlabs.neoforge.apu.NativeApuBindings;
+import com.vandorlabs.neoforge.apu.NativeApuBlock;
+import com.vandorlabs.neoforge.apu.NativeApuMenu;
+import com.vandorlabs.neoforge.apu.NativeApuState;
 import java.util.HashSet;
 import com.vandorlabs.neoforge.builders.NativeDriveBindings;
 import com.vandorlabs.neoforge.builders.NativeDriveSettings;
@@ -90,6 +94,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     public int meterSurface(BlockPos pos,int slot){return meters==null?0:meters.surface(pos,slot);}
     private NativeVehicleVisual visual;
     private List<NativeVehicleStatus.Panel> status = List.of();
+    private Set<BlockPos> clientApuCells = Set.of();
+    private final Map<Integer, Integer> clientApuFlags = new HashMap<>();
+    private int clientBatteryCharge = -1;
     private Set<BlockPos> clientEngineCells = Set.of();
     private Map<BlockPos, Integer> clientEngineCapacities = Map.of();
     private CompoundTag visualTag;
@@ -123,6 +130,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     @Override public void onRemovedFromLevel() {
+        if (resources != null) resources.closeOutputs();
         flightTerrain.close();
         NativeVehicleObservers.removeCruise(this);
         super.onRemovedFromLevel();
@@ -198,6 +206,33 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         return value >= 0 && value < (1 << 18) ? value : -1;
     }
 
+    public int batteryCharge() {
+        if (!level().isClientSide && resources != null) return resources.batteryCharge();
+        return clientBatteryCharge >= 0 ? clientBatteryCharge : visual == null ? 0 : visual.batteryCharge;
+    }
+
+    public int apuFlags(BlockPos local) {
+        return clientApuFlags.getOrDefault(NativeVehiclePropulsion.gaugePosition(local), -1);
+    }
+
+    public boolean canUseApu(Player actor, BlockPos target) {
+        if (!admitted() || !isAlive() || !actor.isAlive() || actor.isSpectator() || actor.level() != level()
+                || toWorld(target).distanceToSqr(actor.getEyePosition()) > 64) return false;
+        if (level().isClientSide) return clientApuCells.contains(target);
+        return resources.apu(target) != null && actor.getUUID().equals(owner) && !NativeVehicleTransfer.escrowed(this)
+                && level().mayInteract(actor, BlockPos.containing(toWorld(target)));
+    }
+
+    public NativeApuMenu.Reading apuReading(BlockPos target) {
+        var apu = resources == null ? null : resources.apu(target);
+        return apu == null ? NativeApuMenu.Reading.EMPTY
+                : new NativeApuMenu.Reading(apu.state.fuel(), apu.state.energy(), apu.state.running(), apu.inlet());
+    }
+
+    public boolean configureApu(Player actor, BlockPos local, NativeApuState.Settings settings) {
+        return !level().isClientSide && canUseApu(actor, local) && resources.configureApu(local, settings, level().registryAccess());
+    }
+
     public int maxwellGauge(BlockPos core) {
         return clientGauges.getOrDefault(NativeVehiclePropulsion.gaugePosition(core), -1);
     }
@@ -230,6 +265,14 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         clientReadout = new NativeVehiclePropulsion.Readout(data.getDouble("Mass"), data.getDouble("EffectiveMass"),
                 data.getInt("Drives"), data.getInt("Fuel"), data.getInt("Capacity"), data.getDouble("Thrust"),
                 data.getDouble("TakeoffMass"), data.getDouble("RatedTakeoffMass"), data.getDouble("Ceiling"), data.getBoolean("CanHover"));
+        clientBatteryCharge = data.contains("BatteryCharge", Tag.TAG_INT) ? data.getInt("BatteryCharge") : -1;
+        clientApuFlags.clear();
+        int[] apus = data.getIntArray("ApuFlags");
+        if (apus.length % 2 == 0 && apus.length <= 2 * NativeVehicleStructure.LIMITS.cells()) {
+            for (int i = 0; i < apus.length; i += 2) {
+                if (apus[i + 1] >= 0 && apus[i + 1] <= 3) clientApuFlags.put(apus[i], apus[i + 1]);
+            }
+        }
         clientGauges.clear();
         int[] gauges = data.getIntArray("Gauges");
         if (!NativeVehiclePropulsion.gaugeArrayValid(gauges)) return;
@@ -250,6 +293,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         data.putDouble("Ceiling", readout.ceiling());
         data.putBoolean("CanHover", readout.canHover());
         data.putIntArray("Gauges", propulsion.gauges());
+        data.putInt("BatteryCharge", resources.batteryCharge());
+        data.putIntArray("ApuFlags", resources.apuFlags());
         entityData.set(FLIGHT_READOUT, data);
     }
 
@@ -396,6 +441,10 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             if (actor instanceof ServerPlayer rider) NativeVehicleTransfer.park(rider, this);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
+        if (canUseApu(actor, target)) {
+            if (actor instanceof ServerPlayer server) NativeApuBindings.openCarried(server, this, target, resources.apu(target).state.settings());
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         if (isEngineCell(target)) {
             if (actor instanceof ServerPlayer server) {
                 var core = resources.engineOwner(target);
@@ -470,7 +519,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var ray = localRay(actor);
         if (ray == null) return false;
         BlockPos target = hit(ray, actor);
-        return target != null && (isEngineCell(target) || controllerHit(actor, target) || statusAction(actor, ray, target) >= 0
+        return target != null && (isEngineCell(target) || canUseApu(actor, target) || controllerHit(actor, target) || statusAction(actor, ray, target) >= 0
                 || meterHit(actor, ray, target) != null);
     }
 
@@ -549,8 +598,11 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             tickInterpolation();
             return;
         }
-        if (NativeVehicleTransfer.escrowed(this)
-                || highFlight() && pilot() == null && savedPilot != null && level().getGameTime() < awaitingPilotUntil) return;
+        if (NativeVehicleTransfer.escrowed(this)) {
+            resources.closeOutputs();
+            return;
+        }
+        if (highFlight() && pilot() == null && savedPilot != null && level().getGameTime() < awaitingPilotUntil) return;
         meters.expire(level().getGameTime());
         resources.tick(this);
         if (armRevision != resources.armRevision()) {
@@ -961,10 +1013,12 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             var appearance = NativeVehicleVisual.read(tag, buffer.registryAccess());
             var states = new LinkedHashMap<BlockPos, BlockState>();
             var engines = new HashSet<BlockPos>();
+            var apus = new HashSet<BlockPos>();
             var capacities = new HashMap<BlockPos, Integer>();
             for (var cell : appearance.cells()) {
                 states.put(cell.pos(), cell.state());
                 var block = cell.state().getBlock();
+                if (block instanceof NativeApuBlock) apus.add(cell.pos());
                 if (block instanceof com.vandorlabs.neoforge.builders.NativeBuilderPartBlock) engines.add(cell.pos());
                 else if (block instanceof NativeBuilderCoreBlock core && core.design.drive() == NativeDriveDesign.LONGBURN) {
                     engines.add(cell.pos());
@@ -972,6 +1026,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
                     capacities.put(cell.pos(), MaxwellEngine.tankCapacity(width));
                 }
             }
+            clientApuCells = Set.copyOf(apus);
             clientEngineCells = Set.copyOf(engines);
             clientEngineCapacities = Map.copyOf(capacities);
             hull = new NativeVehicleHull(states, null);
@@ -1032,6 +1087,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     @Override protected void readAdditionalSaveData(CompoundTag tag) {
         NativeVehicleObservers.removeCruise(this);
+        if (resources != null) resources.closeOutputs();
         retained = new CompoundTag();
         for (String key : tag.getAllKeys()) {
             if (!ENTITY_FIELDS.contains(key)) retained.put(key, tag.get(key).copy());

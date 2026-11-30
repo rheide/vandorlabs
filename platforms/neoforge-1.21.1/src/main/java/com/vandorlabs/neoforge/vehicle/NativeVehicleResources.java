@@ -1,6 +1,11 @@
 package com.vandorlabs.neoforge.vehicle;
 
+import com.vandorlabs.appliance.ApuRules;
 import com.vandorlabs.drives.MaxwellEngine;
+import com.vandorlabs.navigation.ObserverPower;
+import com.vandorlabs.neoforge.apu.NativeApuBlock;
+import com.vandorlabs.neoforge.apu.NativeApuState;
+import com.vandorlabs.neoforge.rack.NativeRackBlock;
 import com.vandorlabs.gear.core.ArmResource;
 import com.vandorlabs.neoforge.gear.NativeGearResourceTransfer;
 import com.vandorlabs.neoforge.builders.*;
@@ -37,6 +42,9 @@ final class NativeVehicleResources {
     private static final int ROUTES_PER_TICK = 192;
     // A pilot may enter a full channel bank and the drive may acquire fuel while carried.
     static final int MAXWELL_DYNAMIC_BYTES = 1024;
+    private static final int APU_DYNAMIC_BYTES = 2048;
+    private final Map<BlockPos, NativeVehicleApu> generators = new LinkedHashMap<>();
+    private final Map<BlockPos, NativeVehicleBatteries> batteries = new LinkedHashMap<>();
     private final Map<BlockPos, NativeRawCell> updates = new HashMap<>();
     private final Map<BlockPos, Integer> growth = new HashMap<>();
     private final Map<BlockPos, NativeRawCell> states = new HashMap<>();
@@ -65,6 +73,24 @@ final class NativeVehicleResources {
         for (var cell : snapshot.cells()) {
             states.put(cell.pos, cell);
             if (!cell.hasTile()) continue;
+            if (cell.state.getBlock() instanceof NativeApuBlock) {
+                int originalBytes = cell.tile().sizeInBytes();
+                if (originalBytes > NativeVehicleStructure.LIMITS.tileBytes() - APU_DYNAMIC_BYTES)
+                    throw new IllegalArgumentException("APU has no space for carried fuel and channel settings");
+                availableBytes -= APU_DYNAMIC_BYTES;
+                var apu = new NativeVehicleApu(cell, registries);
+                generators.put(cell.pos, apu);
+                add(mounted, cell.pos, new Endpoint(apu, NativeApuBlock.inlet(cell.state)));
+            }
+            if (cell.state.getBlock() instanceof NativeRackBlock) {
+                var pack = new NativeVehicleBatteries(cell, registries);
+                if (!pack.empty()) {
+                    if (cell.tile().sizeInBytes() + pack.growth > NativeVehicleStructure.LIMITS.tileBytes())
+                        throw new IllegalArgumentException("Module Rack has no space for carried charge data");
+                    availableBytes -= pack.growth;
+                    batteries.put(cell.pos, pack);
+                }
+            }
             var endpoint = Endpoint.owned(cell, world);
             if (endpoint != null) {
                 add(mounted, cell.pos, endpoint);
@@ -102,6 +128,12 @@ final class NativeVehicleResources {
             if (base != null) armLinks.add(new ArmLink(arm, List.copyOf(base)));
         }
         this.mounted = Map.copyOf(mounted);
+        for (var apu : generators.values()) {
+            var face = NativeApuBlock.inlet(apu.original.state);
+            var adjacent = mounted.get(apu.original.pos.relative(face));
+            apu.setInlet(adjacent != null && adjacent.stream().anyMatch(source ->
+                    source.kind == NativePortKind.FLUID && source.emits(face.getOpposite())));
+        }
         for (var entry : mounted.entrySet()) {
             for (var source : entry.getValue()) for (var side : Direction.values()) {
                 if (!source.emits(side)) continue;
@@ -131,13 +163,57 @@ final class NativeVehicleResources {
         return propulsion.tank(owner) == null ? null : owner;
     }
 
-    double fluidMass() { return fluidMassMb / 1000D; }
+    double fluidMass() {
+        long total = fluidMassMb;
+        for (var apu : generators.values()) total += apu.state.fuel();
+        return total / 1000D;
+    }
+
+    int batteryCharge() {
+        int level = 0;
+        for (var rack : batteries.values()) level += rack.charge();
+        return level;
+    }
+
+    NativeVehicleApu apu(BlockPos pos) { return generators.get(pos); }
+
+    int[] apuFlags() {
+        int[] flags = new int[generators.size() * 2];
+        int index = 0;
+        for (var apu : generators.values()) {
+            flags[index++] = NativeVehiclePropulsion.gaugePosition(apu.original.pos);
+            flags[index++] = apu.appearance();
+        }
+        return flags;
+    }
+
+    boolean configureApu(BlockPos local, NativeApuState.Settings settings, HolderLookup.Provider registries) {
+        var apu = generators.get(local);
+        if (apu == null) return false;
+        var prior = apu.state.settings();
+        apu.state.configure(settings);
+        var candidate = apu.original.tile();
+        apu.state.write(candidate, registries);
+        if (candidate.sizeInBytes() > apu.original.tile().sizeInBytes() + APU_DYNAMIC_BYTES) {
+            apu.state.configure(prior);
+            return false;
+        }
+        apu.changed();
+        changed = true;
+        return true;
+    }
+
+    void closeOutputs() {
+        for (var apu : generators.values()) apu.close();
+    }
 
     static double fluidMass(NativeTransferSnapshot snapshot, HolderLookup.Provider registries) {
         long amount = 0;
         for (var cell : snapshot.cells()) {
             var block = cell.state.getBlock();
-            if (block instanceof NativeBufferBlock buffer && !buffer.battery) {
+            if (block instanceof NativeApuBlock) {
+                amount += NativeApuState.read(cell.tile(), registries).fuel();
+            } else if (block instanceof NativeBufferBlock buffer && !buffer.battery) {
                 amount += fluidContents(cell.tile(), "NativeTankFluid", NativeHexTankEntity.CAPACITY, registries).getAmount();
             } else if (NativeVehicleMekanismTank.supports(cell.state)) {
                 amount += NativeVehicleMekanismTank.contents(cell.tile(), registries).getAmount();
@@ -151,6 +227,11 @@ final class NativeVehicleResources {
     void tick(NativeGroundVehicle craft) {
         if (!(craft.level() instanceof ServerLevel level) || tick == level.getGameTime()) return;
         tick = level.getGameTime();
+        for (var apu : generators.values()) {
+            var signal = apu.state.settings().activation();
+            int levelAt = signal.isEmpty() ? localLevel(apu.original.pos) : channelLevel(craft, apu.original.pos, signal);
+            changed |= apu.generate(tick, levelAt > 0);
+        }
         for (var observer : observers) observer.sample(craft, this);
         arms.tick(craft, this);
         int armCount = armLinks.size(), armWork = Math.min(ROUTES_PER_TICK, armCount);
@@ -158,13 +239,52 @@ final class NativeVehicleResources {
             relay(craft, armLinks.get((nextArm + i) % armCount), level.registryAccess());
         }
         if (armCount != 0) nextArm = (nextArm + (armWork == armCount ? 1 : armWork)) % armCount;
-        if (routes.isEmpty()) return;
         int size = routes.size(), work = Math.min(ROUTES_PER_TICK, size);
         for (int i = 0; i < work; i++) {
             var route = routes.get((next + i) % size);
             transfer(craft, route.source, route.target, level.registryAccess());
         }
-        next = (next + (work == size ? 1 : work)) % size;
+        if (size != 0) next = (next + (work == size ? 1 : work)) % size;
+
+        supplyObservers();
+        rechargeBatteries();
+        for (var apu : generators.values()) apu.publish(craft);
+    }
+
+    private void supplyObservers() {
+        if (generators.isEmpty() && batteries.isEmpty()) return;
+        for (var observer : observers) {
+            if (!observer.requested) continue;
+            int wanted = observer.power.receive(tick, ObserverPower.RF_PER_TICK, true);
+            for (var apu : generators.values()) {
+                if (wanted == 0) break;
+                int used = apu.supply(tick, wanted, false);
+                observer.power.receive(tick, used, false);
+                wanted -= used;
+                changed |= used > 0;
+            }
+            for (var rack : batteries.values()) {
+                if (wanted == 0) break;
+                int used = rack.transfer(wanted, false);
+                observer.power.receive(tick, used, false);
+                wanted -= used;
+                changed |= used > 0;
+            }
+        }
+    }
+
+    private void rechargeBatteries() {
+        if (batteries.isEmpty()) return;
+        for (var apu : generators.values()) {
+            if (!apu.state.running()) continue;
+            for (var rack : batteries.values()) {
+                int available = apu.supply(tick, ApuRules.OUTPUT_RF_PER_TICK, true);
+                if (available == 0) break;
+                int transferred = rack.transfer(available, true);
+                apu.supply(tick, transferred, false);
+                changed |= transferred > 0;
+            }
+        }
     }
 
     boolean armsReadyToPark() { return arms.readyToPark(); }
@@ -205,7 +325,8 @@ final class NativeVehicleResources {
     }
 
     private static boolean mayRoute(Endpoint source, Endpoint target) {
-        return source.config != null || source.rftools || source.cube != null && source.cube.ejecting() || pulls(target);
+        return source.config != null || source.rftools || source.cube != null && source.cube.ejecting() || pulls(target)
+                || target.apu != null;
     }
 
     private void transfer(NativeGroundVehicle craft, Endpoint source, Endpoint target, HolderLookup.Provider registries) {
@@ -273,10 +394,16 @@ final class NativeVehicleResources {
     }
 
     NativeTransferSnapshot snapshot(NativeTransferSnapshot withPropulsion, HolderLookup.Provider registries) {
-        if (updates.isEmpty() && arms.revision() == 0) return withPropulsion;
+        if (updates.isEmpty() && arms.revision() == 0 && generators.isEmpty() && batteries.isEmpty()) return withPropulsion;
         if (!changed && savedInput == withPropulsion && savedArmRevision == arms.revision()) return saved;
         var cells = new ArrayList<NativeRawCell>(withPropulsion.cells().size());
-        for (var cell : withPropulsion.cells()) cells.add(arms.updated(updates.getOrDefault(cell.pos, cell), registries));
+        for (var cell : withPropulsion.cells()) {
+            var apu = generators.get(cell.pos);
+            var rack = batteries.get(cell.pos);
+            if (apu != null) cells.add(apu.saved(registries));
+            else if (rack != null) cells.add(rack.saved(registries));
+            else cells.add(arms.updated(updates.getOrDefault(cell.pos, cell), registries));
+        }
         savedArmRevision = arms.revision();
         saved = new NativeTransferSnapshot(cells, NativeVehicleStructure.LIMITS);
         savedInput = withPropulsion;
@@ -341,7 +468,9 @@ final class NativeVehicleResources {
         if (current.isEmpty()) return 0;
         int offered = Math.min(from.remaining, current.getAmount());
         int amount;
-        if (to.fuel != null) {
+        if (to.apu != null) {
+            amount = to.apu.state.fill(current.copyWithAmount(offered), true);
+        } else if (to.fuel != null) {
             amount = to.inlet.fill(current.copyWithAmount(offered), IFluidHandler.FluidAction.SIMULATE);
         } else {
             if (!to.fluid.isEmpty() && !FluidStack.isSameFluidSameComponents(current, to.fluid)) return 0;
@@ -349,12 +478,21 @@ final class NativeVehicleResources {
         }
         if (amount <= 0) return 0;
         var left = current.copyWithAmount(current.getAmount() - amount);
-        var oldTarget = to.fuel == null ? to.fluid : to.fuel.contents();
-        var filled = current.copyWithAmount(oldTarget.getAmount() + amount);
+        var oldTarget = to.apu != null ? to.apu.state.fuel() : to.fuel == null ? to.fluid.getAmount() : to.fuel.amount();
+        var filled = current.copyWithAmount(oldTarget + amount);
         var first = fluidTag(from.cell, from.key, left, registries);
-        var second = fluidTag(to.cell, to.key, filled, registries);
-        if (!checkBytes(from, first, to, second)) return 0;
-        if (to.fuel != null) {
+        var second = fluidTag(to.apu == null ? to.cell : to.apu.saved(registries), to.key, filled, registries);
+        if (to.apu != null) {
+            if (second.sizeInBytes() > to.originalBytes + APU_DYNAMIC_BYTES
+                    || first.sizeInBytes() > NativeVehicleStructure.LIMITS.tileBytes()
+                    || extraBytes + growthDelta(from, first) > availableBytes) return 0;
+            if (to.apu.state.fill(current.copyWithAmount(amount), false) != amount)
+                throw new IllegalStateException("Carried APU inlet changed during local transfer");
+            to.apu.changed();
+            fluidMassMb -= amount;
+        } else if (!checkBytes(from, first, to, second)) {
+            return 0;
+        } else if (to.fuel != null) {
             if (to.inlet.fill(current.copyWithAmount(amount), IFluidHandler.FluidAction.EXECUTE) != amount) {
                 throw new IllegalStateException("Carried Maxwell inlet changed during local transfer");
             }
@@ -500,6 +638,7 @@ final class NativeVehicleResources {
         Direction.Axis axis;
         Direction inletSide;
         NativeMaxwellTank fuel;
+        NativeVehicleApu apu;
         NativeVehicleObservers.Receiver observer;
         IFluidHandler inlet;
         int remaining, inputRemaining, itemCursor;
@@ -534,6 +673,12 @@ final class NativeVehicleResources {
             this.inletSide = inletSide;
             fuel = tank;
             inlet = tank.inlet(() -> true, () -> {});
+        }
+
+        Endpoint(NativeVehicleApu apu, Direction inletSide) {
+            this(apu.original, NativePortKind.FLUID, null, NativeApuState.FUEL, ApuRules.TANK_MB);
+            this.inletSide = inletSide;
+            this.apu = apu;
         }
 
         Endpoint(NativeRawCell cell, NativeVehicleObservers.Receiver observer) {

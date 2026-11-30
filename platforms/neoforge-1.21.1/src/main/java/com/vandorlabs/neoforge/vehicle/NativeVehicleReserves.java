@@ -65,7 +65,7 @@ public final class NativeVehicleReserves {
         var flight=craft.flightReadout();
         value.drives=flight.drives();value.fuel=flight.fuel();value.tankCapacity=flight.capacity();
         var view=craft.visual();
-        if(view!=null){value.racks=view.rackCount;value.charge=view.batteryCharge;value.batteryCapacity=view.batteryCapacity;}
+        if(view!=null){value.racks=view.rackCount;value.charge=craft.batteryCharge();value.batteryCapacity=view.batteryCapacity;}
         return value;
     }
 }

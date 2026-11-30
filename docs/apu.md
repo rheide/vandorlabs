@@ -1,6 +1,6 @@
 # APU (Auxiliary Power Unit)
 
-The APU is a Forge 1.12.2 block that burns fuel to make RF for a vehicle. One APU runs a Survey Dish or
+The APU burns fuel to make RF for a vehicle on Forge 1.12.2 and NeoForge 1.21.1. One APU runs a Survey Dish or
 Sentinel Array with spare power to recharge the craft's Battery Modules.
 
 ![APU and its Generator tab](images/gallery/version-3.1/apu.png)
@@ -10,8 +10,8 @@ Sentinel Array with spare power to recharge the craft's Battery Modules.
 The fan faces you when you place it. The exhaust is at the back, the **Fluid Port In** is on the left side seen
 from the fan, and the bottom delivers RF.
 
-Feed the Fluid Port In with any Maxwell Drive fuel: Thermal Refined Fuel, Ethanol, MrCrayfish's Fuelium, or
-Rocket Fuel from Advanced Rocketry or Galacticraft. Use a pipe, a Fluid Port or a Thermal Dynamics fluiduct. The
+Feed the Fluid Port In with any Maxwell Drive fuel registered by your installed mods. Examples include Thermal
+Refined Fuel, Ethanol, MrCrayfish's Fuelium and Rocket Fuel. Use a Fluid Port or a compatible fluid pipe. The
 port shows its blue On artwork while a pipe, port or tank faces it. The APU holds **4,000 mB** of one fuel.
 
 ## Power

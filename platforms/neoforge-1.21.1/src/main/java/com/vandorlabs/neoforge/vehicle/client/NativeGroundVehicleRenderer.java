@@ -3,6 +3,7 @@ package com.vandorlabs.neoforge.vehicle.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.vandorlabs.drives.MaxwellEngine;
+import com.vandorlabs.neoforge.apu.NativeApuBlock;
 import com.vandorlabs.neoforge.NativeVehicleStatusRenderer;
 import com.vandorlabs.neoforge.builders.NativeBuilderBindings;
 import com.vandorlabs.neoforge.builders.NativeBuilderEntity;
@@ -176,6 +177,16 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
                             poses.translate(centre.x, 0, centre.z);
                             poses.mulPose(Axis.YP.rotationDegrees(steering));
                             poses.translate(-centre.x, 0, -centre.z);
+                        }
+                    }
+                    if (palette.state().getBlock() instanceof NativeApuBlock) {
+                        int flags = craft.apuFlags(cell.pos);
+                        var state = flags < 0 ? palette.state() : palette.state().setValue(NativeApuBlock.RUNNING, (flags & 1) != 0)
+                                .setValue(NativeApuBlock.INLET, (flags & 2) != 0);
+                        if (state != palette.state()) {
+                            client.getBlockRenderer().renderSingleBlock(state, poses, buffers, cellLight,
+                                    OverlayTexture.NO_OVERLAY, palette.data(), null);
+                            continue;
                         }
                     }
                     if (palette.fallback()) {

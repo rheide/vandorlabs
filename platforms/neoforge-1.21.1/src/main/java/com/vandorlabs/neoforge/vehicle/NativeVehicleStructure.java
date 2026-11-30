@@ -191,6 +191,7 @@ public final class NativeVehicleStructure {
             || block instanceof NativeSeatBlock seat && seat.kind == NativeSeatKind.PILOT
             || block instanceof com.vandorlabs.neoforge.ports.NativePortBlock
             || block instanceof com.vandorlabs.neoforge.propulsion.NativePropulsionBlock
+            || block instanceof com.vandorlabs.neoforge.apu.NativeApuBlock
             || NativeVehicleRftoolsCell.supports(state) || NativeVehicleArms.block(state) || NativeVehicleStatus.supports(state)
             || identity.getNamespace().equals("vandorlabs") && Set.of("battery_block", "hexagonal_fuel_tank", "module_rack", "programmable_storage").contains(identity.getPath())
             || programmable(state);
@@ -218,6 +219,7 @@ public final class NativeVehicleStructure {
     }
 
     static boolean supportsTile(BlockEntity tile) {
+        if (tile instanceof com.vandorlabs.neoforge.apu.NativeApuEntity apu) return !apu.inert();
         if (tile instanceof NativeVehicleControllerEntity || NativeVehicleMekanismTank.supports(tile) || NativeVehicleMekanismCube.supports(tile)) return true;
         if (NativeVehicleRftoolsCell.supports(tile)) return true;
         if (tile instanceof NativeGearEntity gear) {
