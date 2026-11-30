@@ -116,7 +116,7 @@ public final class NativeVehicleTransfer {
             int turn = quarter(craft.getYRot());
             var placed = NativeVehicleArms.parking(
                 NativeVehicleStructure.translate(craft.snapshot(), pos, rotation(turn), world.registryAccess()), world.registryAccess());
-            NativeVehicleArms.requireClearParking(world, placed);
+            NativeVehicleArms.requireClearParking(world, placed, craft);
             NativeVehicleCanopies.requireClearParking(world, placed);
             submit(world, player, pos, craft.owner(), emptyDestination(world, placed), placed,
                 recipe(true, turn, craft.pilotSeat(), craft.facing(), craft));
@@ -645,13 +645,16 @@ public final class NativeVehicleTransfer {
                 }
                 return;
             }
+            if (com.vandorlabs.neoforge.gear.NativeGearJournal.intersectsTransfer(world, receipt.held)) {
+                throw new IllegalArgumentException("Wait for the stationary Arm ownership transfer to finish");
+            }
             if (!receipt.placesTerrain) {
                 var section = new HashSet<>(receipt.occupied.cells().stream().map(cell -> cell.pos).toList());
                 NativeVehicleScan.requireBoundary(world, receipt.occupied, section);
             }
             if (receipt.placesTerrain) {
                 NativeVehicleCanopies.requireClearParking(world, receipt.occupied);
-                NativeVehicleArms.requireClearParking(world, receipt.occupied);
+                NativeVehicleArms.requireClearParking(world, receipt.occupied, craft);
             }
             var volume = NativeVehicleScan.bounds(receipt.occupied).inflate(.125, 0, .125);
             if (!world.getEntities(craft, volume).isEmpty()) {
@@ -954,6 +957,12 @@ public final class NativeVehicleTransfer {
         var probe = PROBE.get();
         return probe != null && probe.event == event && event.getLevel() instanceof ServerLevel world
             && NativeCellTransactions.reservedBy(world, probe.header, event.getPos());
+    }
+
+    /** Allow only the vehicle's read-only break probe for an Arm already staged in its receipt. */
+    public static boolean isGearBreakProbe(BlockEvent.BreakEvent event) {
+        var probe = PROBE.get();
+        return probe != null && probe.event == event && NativeVehicleArms.block(event.getState());
     }
 
     /** Suppress only native dismantling during this exact read-only Maxwell probe. */

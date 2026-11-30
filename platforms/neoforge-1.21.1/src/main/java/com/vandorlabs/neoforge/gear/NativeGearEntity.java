@@ -187,7 +187,7 @@ public class NativeGearEntity extends BlockEntity implements NativeChannelMember
     }
     public NativeGearSettings settings(){return settings;}public Direction mount(){return mount;}public BlockPos owner(){return owner;}
     public GearTopology.Assembly assembly(){return assembly;}public List<BlockPos> members(){return members;}public List<BlockPos> columns(){return columns;}
-    public double progress(){return progress;}public boolean target(){return target;}public boolean blocked(){return blocked;}public boolean inert(){return inert;}
+    public double progress(){return progress;} public double lastNativeEndpoint(){return lastEndpoint;}public boolean target(){return target;}public boolean blocked(){return blocked;}public boolean inert(){return inert;}
     public boolean controller(){return assembly!=null&&worldPosition.equals(owner);}
     public String error(){return error;}public Visual visual(){return visual;}
     public NativeGearEntity controllerEntity(){if(controller())return this;return owner==null?null:NativeGearFormation.at(level,owner);}

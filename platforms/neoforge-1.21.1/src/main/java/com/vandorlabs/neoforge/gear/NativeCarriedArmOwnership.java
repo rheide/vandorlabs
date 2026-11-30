@@ -41,6 +41,12 @@ public final class NativeCarriedArmOwnership {
         return gear.sections() == null ? List.of() : gear.sections().cells().stream().map(cell -> raw(cell, tileBytes)).toList();
     }
 
+    public static List<NativeRawCell> captured(NativeGearEntity gear, int tileBytes) {
+        var payload = gear.payload();
+        if (payload == null || payload.materialized()) return List.of();
+        return payload.cells().stream().map(cell -> raw(cell, tileBytes)).toList();
+    }
+
     public static List<BlockPos> endpointSupportCells(NativeGearEntity gear) {
         if (gear.mode() == com.vandorlabs.gear.core.GearMotion.Mode.STATIC
             || gear.progress() != 0 && gear.progress() != 1) return List.of();

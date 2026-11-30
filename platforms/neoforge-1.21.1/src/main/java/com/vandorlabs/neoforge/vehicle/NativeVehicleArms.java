@@ -16,7 +16,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.IntArrayTag;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -86,6 +86,7 @@ final class NativeVehicleArms {
         var roots = new ArrayList<NativeRawCell>();
         var owners = new HashSet<UUID>();
         var payloadOwners = new HashSet<UUID>();
+        var hiddenOwners = new HashSet<BlockPos>();
         int owned = hull.size();
         for (var cell : hull.values()) {
             if (!block(cell.state)) continue;
@@ -115,7 +116,7 @@ final class NativeVehicleArms {
             var arm = NativeCarriedArmOwnership.detached(root, registries);
             var hidden = new HashMap<BlockPos, NativeRawCell>();
             for (var row : NativeCarriedArmOwnership.hidden(arm, NativeVehicleStructure.LIMITS.tileBytes())) {
-                if (hull.containsKey(row.pos) || !row.tile().hasUUID("NativeGearIdentity")
+                if (hull.containsKey(row.pos) || !hiddenOwners.add(row.pos) || !row.tile().hasUUID("NativeGearIdentity")
                     || !owners.add(row.tile().getUUID("NativeGearIdentity"))) {
                     throw new IllegalArgumentException("A hidden Arm section has two owners");
                 }
@@ -284,8 +285,9 @@ final class NativeVehicleArms {
         return cells;
     }
 
-    static void requireClearParking(net.minecraft.server.level.ServerLevel world, NativeTransferSnapshot snapshot) {
+    static void requireClearParking(ServerLevel world, NativeTransferSnapshot snapshot, NativeGroundVehicle craft) {
         var hull = index(snapshot);
+        var attachments = new HashMap<BlockPos, List<ParkingBox>>();
         for (var root : snapshot.cells()) {
             if (!block(root.state) || !root.tile().getBoolean("GearController")) continue;
             var gear = NativeCarriedArmOwnership.detached(root, world.registryAccess());
@@ -295,7 +297,7 @@ final class NativeVehicleArms {
                 var box = shape.deflate(.0001);
                 if (!NativeVehicleHull.loadedColumns(world, box) || !world.getWorldBorder().isWithinBounds(box)
                     || world.getBlockCollisions(null, box).iterator().hasNext()
-                    || !world.getEntities((Entity) null, box, entity -> !entity.isSpectator() && !(entity instanceof NativeGroundVehicle)).isEmpty()) {
+                    || !world.getEntities(craft, box, entity -> !entity.isSpectator()).isEmpty()) {
                     throw new IllegalArgumentException("Parking is obstructed at the captured Arm attachment");
                 }
                 for (var at : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ),
@@ -304,10 +306,19 @@ final class NativeVehicleArms {
                     var row = hull.get(at);
                     if (row != null && !gear.members().contains(at) && box.intersects(new AABB(at)))
                         throw new IllegalArgumentException("The parked captured Arm attachment overlaps the hull");
+                    var cell = at.immutable();
+                    var occupants = attachments.computeIfAbsent(cell, unused -> new ArrayList<>());
+                    for (var previous : occupants) {
+                        if (!previous.owner.equals(root.pos) && previous.box.intersects(box))
+                            throw new IllegalArgumentException("Two parked Arm attachments overlap");
+                    }
+                    occupants.add(new ParkingBox(root.pos, box));
                 }
             }
         }
     }
+
+    private record ParkingBox(BlockPos owner, AABB box) {}
 
     static void rotate(CompoundTag raw, Rotation rotation) {
         var mount = Direction.valueOf(raw.getString("ArmMountDirection"));
@@ -367,7 +378,7 @@ final class NativeVehicleArms {
             var result = new ArrayList<AABB>();
             var owned = new LinkedHashMap<BlockPos, List<AABB>>();
             for (var arm : arms) {
-                var boxes = arm.gear.interactionBoxes(arm.gear.progress()).stream().map(box -> box.move(-.5, 0, -.5)).toList();
+                var boxes = arm.gear.collisionBoxes().stream().map(box -> box.move(-.5, 0, -.5)).toList();
                 result.addAll(boxes);
                 owned.put(arm.cell.pos, boxes);
             }
@@ -422,7 +433,14 @@ final class NativeVehicleArms {
                 gear.carriedPose(phase, target, retracting, power, false);
                 double next = GearMotion.advance(phase, target, 1, NativeGearEntity.DURATION);
                 if (clear(craft, arm, phase, next)) phase = next;
-                else blocked = true;
+                else {
+                    blocked = true;
+                    var endpoint = gear.lastNativeEndpoint();
+                    if (phase != endpoint && clearPath(craft, arm, phase, endpoint)) {
+                        phase = endpoint;
+                        target = endpoint == 1;
+                    }
+                }
             }
             if (arm.phase != phase || arm.target != target || arm.power != power || !arm.known || arm.blocked != blocked) {
                 gear.carriedPose(phase, target, retracting && !(phase == 1 && target), power, blocked);
@@ -435,6 +453,15 @@ final class NativeVehicleArms {
                 revision++;
             }
         }
+    }
+
+    private boolean clearPath(NativeGroundVehicle craft, Arm owner, double from, double to) {
+        for (int i = 0; i < NativeGearEntity.DURATION && from != to; i++) {
+            var next = GearMotion.advance(from, to == 1, 1, NativeGearEntity.DURATION);
+            if (!clear(craft, owner, from, next)) return false;
+            from = next;
+        }
+        return from == to;
     }
 
     private boolean clear(NativeGroundVehicle craft, Arm owner, double before, double after) {
@@ -459,7 +486,7 @@ final class NativeVehicleArms {
             }
             for (var other : arms) {
                 if (other == owner || craft.bodyAt(other.cell.pos) != craft.bodyAt(owner.cell.pos)) continue;
-                for (var box : other.gear.interactionBoxes(other.gear.progress())) if (box.intersects(sweep)) return false;
+                for (var box : other.gear.collisionBoxes()) if (box.intersects(sweep)) return false;
             }
             if (!craft.armSweepClear(owner.cell.pos, sweep.move(-.5, 0, -.5))) return false;
         }

@@ -1,5 +1,6 @@
 package com.vandorlabs.neoforge.vehicle;
 
+import com.vandorlabs.neoforge.gear.NativeCarriedArmOwnership;
 import com.vandorlabs.drives.MaxwellEngine;
 import com.vandorlabs.neoforge.builders.NativeBuilderCoreBlock;
 import com.vandorlabs.neoforge.builders.NativeBuilderFormation;
@@ -95,6 +96,19 @@ public final class NativeVehiclePropulsion {
             dryMass += blockMass(cell.state);
             var tile = cell.tile();
             if (tile != null) dryMass += cargoMass(tile, registries);
+            if (NativeVehicleArms.block(cell.state) && tile.getBoolean("GearController")
+                && (tile.contains(NativeCarriedArmOwnership.PAYLOAD)
+                    || tile.contains(NativeCarriedArmOwnership.SECTIONS))) {
+                var owner = NativeCarriedArmOwnership.detached(cell, registries);
+                int tileBytes = NativeVehicleStructure.LIMITS.tileBytes();
+                for (var section : NativeCarriedArmOwnership.hidden(owner, tileBytes)) {
+                    dryMass += blockMass(section.state);
+                }
+                for (var payload : NativeCarriedArmOwnership.captured(owner, tileBytes)) {
+                    dryMass += blockMass(payload.state);
+                    if (payload.hasTile()) dryMass += cargoMass(payload.tile(), registries);
+                }
+            }
             if (cell.state.getBlock() instanceof NativePropulsionBlock nozzle) {
                 double efficiency = efficiency(cell, cells, nozzle);
                 switch (nozzle.definition().id) {
