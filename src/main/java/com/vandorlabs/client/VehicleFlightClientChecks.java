@@ -54,6 +54,8 @@ final class VehicleFlightClientChecks {
     private static float cabinYaw;
     private static double hoverEntrySpeed;
     private static java.util.concurrent.Future<?> runwayStep;
+    private static java.util.concurrent.Future<VehicleNetworkLab.FlightTap> flightTapSetup;
+    private static VehicleNetworkLab.FlightTap flightTap;
     private static PoweredLanding poweredLanding;
     private static long landingDeadline;
     private static int speedStep,speedBefore;
@@ -242,11 +244,36 @@ final class VehicleFlightClientChecks {
                 return actual.cruise.lookingAhead(x,z)?"":"chunk "+x+","+z+" three ahead of "+cx+","+cz+" not requested at speed "+speed;
             }).get();
             need(ahead.isEmpty(),"low Flight requests terrain ahead along its heading: "+ahead);
+            if (flightTap == null) {
+                flightTapSetup = mc.getIntegratedServer().callFromMainThread(() -> VehicleNetworkLab.delayFlightTap(server(mc)));
+                stage = 25;
+                frame = 0;
+                return false;
+            }
             if(!checkSpeedPanel(mc,craft,output))return false;
             mc.getIntegratedServer().addScheduledTask(()->stagePose(server(mc),runwayY+25,12,0)).get();
             turnYaw=0;turnX=ORIGIN.getX();turnZ=ORIGIN.getZ()-5;
             KeyBinding.setKeyBindState(mc.gameSettings.keyBindRight.getKeyCode(),true);
             next();return false;
+        }
+        if (stage == 25) {
+            if (flightTap == null) {
+                if (!flightTapSetup.isDone()) return false;
+                flightTap = flightTapSetup.get();
+                KeyBinding.setKeyBindState(mc.gameSettings.keyBindRight.getKeyCode(), true);
+                return false;
+            }
+            KeyBinding.setKeyBindState(mc.gameSettings.keyBindRight.getKeyCode(), false);
+            Float bank = flightTap.bank();
+            if (bank == null) {
+                need(frame < 80, "timed out waiting for the delayed release over the real pilot packet path");
+                return false;
+            }
+            need(Math.abs(bank - 1.35F) < .02F, "one D sample with eight ticks of delayed release banks 1.35 degrees, got " + bank);
+            System.out.printf(java.util.Locale.ROOT, "[vandorlabs][reprolab] flight-keyboard-live PASS one D sample, eight server ticks before neutral, %.2f deg%n", bank);
+            stage = 4;
+            frame = 23;
+            return false;
         }
         if(stage==5&&frame>=9){
             if((craft.rotationYaw<=turnYaw+4||craft.flightBank()<=10)&&frame<50)return false;

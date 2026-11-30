@@ -21,13 +21,47 @@ public final class VehicleNetworkLab {
     private static EntityGroundVehicle craft;
     private static int ticks,inputs,states;
     private static boolean prepared;
+    private static FlightTap flightTap;
     private static final List<BlockPos> passengerSeats=new ArrayList<>();
     private static final Set<BlockPos> testedSeats=new HashSet<>();
     private static final class Delivery {final long at;final Runnable action;Delivery(long at,Runnable action){this.at=at;this.action=action;}}
     public static int phase(){return craft==null?0:Math.min(4,ticks/240);}
     public static int elapsed(){return ticks%240;}
     private static void delay(Runnable action){int ms=DELAYS[Math.min(3,phase())];deliveries.add(new Delivery(System.nanoTime()+Math.max(0,ms+(ms==0?0:random.nextInt(41)-20))*1000000L,action));}
+    /** The live Flight fixture delivers one real key sample and delays subsequent packets by eight ticks. */
+    public static final class FlightTap {
+        private final EntityGroundVehicle vehicle;
+        private long pressed = -1;
+        private float initialBank;
+        private volatile Float bank;
+
+        private FlightTap(EntityGroundVehicle vehicle) { this.vehicle = vehicle; }
+        public Float bank() { return bank; }
+
+        private boolean intercept(VehicleNetwork.Packet packet) {
+            long now = vehicle.world.getTotalWorldTime();
+            if (pressed < 0) {
+                if (packet.strafe == 0) return false;
+                pressed = now;
+                initialBank = vehicle.flightBank();
+                return false;
+            }
+            if (now - pressed < 8 || packet.strafe != 0) return true;
+            bank = net.minecraft.util.math.MathHelper.wrapDegrees(vehicle.flightBank() - initialBank);
+            flightTap = null;
+            return false;
+        }
+    }
+
+    public static FlightTap delayFlightTap(EntityGroundVehicle vehicle) {
+        if (!vehicle.flying()) throw new IllegalStateException("The keyboard fixture is not in Flight");
+        flightTap = new FlightTap(vehicle);
+        return flightTap;
+    }
+
     public static boolean input(EntityPlayerMP player,VehicleNetwork.Packet packet,EntityGroundVehicle vehicle) {
+        if (flightTap != null && vehicle == flightTap.vehicle && player == vehicle.getControllingPassenger()
+                && flightTap.intercept(packet)) return true;
         if(!ENABLED)return false;
         if(++inputs%19!=0)delay(()->vehicle.input(player,packet.sequence,packet.forward,packet.strafe,packet.flag));
         return true;
