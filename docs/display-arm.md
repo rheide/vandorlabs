@@ -91,28 +91,3 @@ offsets that give the arm and display the clearance required by the surrounding 
 - Separate display arms keep separate images and frames; they do not auto-join into
   a large flat screen. This thin housing has no integrated Screen Chip reader or
   Navigation module slot.
-
-## Developer checks
-
-Use Java 8 for the root Forge build:
-
-```sh
-./gradlew testDisplayArm testDisplayArmItems testDisplayArmRotation testDedicatedServerLinkage
-./gradlew assemble
-```
-
-`testDisplayArmGeometry` covers all six mount faces, four screen directions, both
-sizes, both input states, pose inversion, component rays and render bounds.
-`testDisplayArm` exercises the actual Forge tile/item adapters, NBT, packet ranges,
-container permissions and posed control hit mapping. `testDisplayArmItems` checks
-the emitted geometry, artwork direction, finite normals and inventory padding.
-`testDisplayArmRotation` checks all mounting faces, display directions and variants
-through cardinal structure rotations, including exact saved-data round trips.
-
-The focused Forge client check is `tools/focus.sh display-arm --shots` on Linux and the
-`display-arm` focus in `testclient/run_windows.py` on Windows. Rendering acceptance
-also requires the project's OptiFine and Complementary configurations. On NeoForge,
-run `python3 test_display_arm_player.py` from `platforms/neoforge-1.21.1`.
-It covers normal placement and both editing paths, the two widths, the three Alignifier
-drag modes, configured item placement and support removal. Both platforms use the same
-geometry, collision slices and drag math.

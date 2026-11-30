@@ -14,7 +14,7 @@ Bring your controls aboard too: Redstone Screen buttons and level sliders operat
 
 The Pilot Seat offers four cushion heights, channel activation with Redstone ON/OFF polarity, and settings in the Configurizer preview. Armrests disappear independently beside solid cabin walls. Safe exits check supporting surfaces and standing room.
 
-See [Pilot Seat and Taxi Mode](../pilot-seat-taxi.md) and the [ground vehicle guide](../ground-vehicles-analysis.md) for building limits, supported components and parking behavior. Ground-craft turning and presentation remain areas for continued refinement; captured machines do not simulate while driving.
+See [Pilot Seat and Taxi Mode](../pilot-seat-taxi.md) and the [ground vehicle guide](../../engineering/ground-vehicles-analysis.md) for building limits, supported components and parking behavior. Ground-craft turning and presentation remain areas for continued refinement; captured machines do not simulate while driving.
 
 ## A cockpit that opens your way
 

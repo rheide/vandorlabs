@@ -19,7 +19,7 @@ The [moving machines guide](moving-optional-machines.md) lists supported machine
 | JEI | Recipe categories for the Matter Infuser, Synthesis Tower and builder machines; hidden blocks stay out of the browser |
 | JourneyMap | Cruise coordinates and waypoints while flying high; waypoint beacons and labels follow the cockpit camera; teleporting releases the rider |
 | OptiFine HD U G5, with or without shader packs | Supported and tested with Complementary Unbound 5.6.1. [Shader materials](shader-materials.md) |
-| Waila / Hwyla / Wawla | A `Texture:` line names the selected finish; doors report their movement. [Appearance compatibility](appearance-compatibility.md#looking-at-tooltips) |
+| Waila / Hwyla / Wawla | A `Texture:` line names the selected finish; doors report their movement. [Appearance compatibility](../engineering/appearance-compatibility.md#looking-at-tooltips) |
 | WorldEdit 6.1.10 | Rotating a selection rotates Vandor doors, propulsion blocks and other oriented blocks. [World-copy compatibility](copy-compatibility.md) |
 
 ## Not supported

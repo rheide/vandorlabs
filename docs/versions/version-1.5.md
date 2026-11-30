@@ -35,7 +35,7 @@ The table is the measured **1.4 baseline**, not a measured 1.5 speedup or an FPS
 promise. Final 1.5 graphics timings and Complementary Unbound appearance have
 not been verified. Geometry, UVs, lightmaps, persistence and gameplay contracts
 are covered by non-rendering checks. See the
-[rendering implementation notes](../performance/1.4-to-1.5.md).
+[rendering implementation notes](../../engineering/performance/1.4-to-1.5.md).
 
 ## Large Programmable Door
 
@@ -146,5 +146,5 @@ Provider compatibility was checked against Malisis Doors 7.3.0/Core 6.5.1;
 actual in-game appearance remains unverified.
 
 The standard JAR also shares repeated generated model geometry through parent
-templates. See [asset sizes and model compaction](../performance/1.5-assets.md)
+templates. See [asset sizes and model compaction](../../engineering/performance/1.5-assets.md)
 for the measured savings and validation scope.

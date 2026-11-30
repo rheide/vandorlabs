@@ -72,7 +72,7 @@ sources and selected receive channels contribute to the same coverage area.
 Ordinary redstone transmitters cannot supply navigation.
 
 Enlarged observers render the same mesh once per controller; their reserved
-cells do not add renderers. See [observer rendering measurements](performance/navigation-observers.md).
+cells do not add renderers. See [observer rendering measurements](../engineering/performance/navigation-observers.md).
 The Array has an animated scanning texture; the Dish has a moving rotor.
 
 Larger proportional frames increase only the altitude bonus above Y=64. A

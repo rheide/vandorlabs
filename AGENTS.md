@@ -73,7 +73,7 @@ Also read before changing these areas:
 - In live client fixtures, synchronize the integrated server and the client before sending a
   real interaction packet: game mode, selected hotbar slot, held stack and position. Include
   the fixture, stage, mode and inventory values in timeout failures.
-- Generated test runtimes use the shared artifact-retention helper (`docs/test-artifact-retention.md`).
+- Generated test runtimes use the shared artifact-retention helper (`engineering/test-artifact-retention.md`).
   Set `VANDOR_LABS_TEST_KEEP_ARTIFACTS=1` only when a full runtime must remain for debugging.
 - Commit coherent steps as you go. Remove inactive task worktrees after their changes are
   integrated, keeping their branch or commit and compact verification evidence.

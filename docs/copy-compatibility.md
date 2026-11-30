@@ -52,16 +52,3 @@ BBW's normal undo for each state group, preserving its removal/refund behavior.
 Only newly recorded operations have this information; old undo records cannot
 be reconstructed safely. Unloaded/protected targets are skipped, and the journal
 is restricted to the dimension where placement happened.
-
-## Regression tests
-
-- `tools/test_copy_compat.py` disassembles the installed jars and pins the
-  external metadata/NBT and destination-journal contracts used above.
-- `CopyCompatibilityRuntimeChecks` validates every Vandor Labs metadata codec, then
-  runs representative programmable-block and two-cell door copies through the
-  WorldEdit adapter and BBW compatibility boundary in the live client. It also
-  runs WorldEdit's actual 90-degree clipboard block transform for every door and
-  propulsion ID, including floor/ceiling triangle corners, and pastes
-  representative rotated blocks through the WorldEdit adapter.
-- `testclient/test_viewscreen.sh` installs both test jars into its isolated
-  client and requires the `copy-compat-runtime PASS` marker.

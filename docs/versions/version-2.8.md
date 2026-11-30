@@ -26,7 +26,7 @@ Taxi now works without propulsion at 0.23 blocks per tick; powered Taxi retains 
 
 The configurable articulation limit defaults to seven hinge points, allowing eight independent segments in new assemblies. Lowering it does not prevent saved longer vehicles from loading or parking. Failed vehicle loads preserve both original block data and joint poses for recovery; repeated collision safety queries reuse their array storage.
 
-See the [compatibility and performance review](../release-compatibility-2.8.md) for upgrade boundaries and validation scope.
+See the [compatibility and performance review](../../engineering/release-compatibility-2.8.md) for upgrade boundaries and validation scope.
 
 ## Vehicle designs and security
 
@@ -64,7 +64,7 @@ Settled closed panels use chunk geometry. Moving and raised panels share a batch
 
 ![Nine by five segmented door](../images/segmented-legacy-build-3-closed.png)
 
-See the [rendering measurements and validation scope](../render-performance.md).
+See the [rendering measurements and validation scope](../../engineering/render-performance.md).
 
 ## Segmented Door controls and windows
 
@@ -105,9 +105,9 @@ Canopy and moved-door collision queries search nearby loaded-owner buckets inste
 
 Fixed glass already stops native rain columns. Complementary's wind effect can treat transparent roofs as outdoors because skylight remains high. Sheltered precipitation now scopes the wind uniform to the weather pass and restores it afterwards, preserving ordinary lighting. Hardware verification with Complementary Unbound remains part of manual testing.
 
-Large vehicles reuse opaque wall sections with shader-sized vertex records, including per-block material IDs. Fixed Canopy Glass misses no longer rebuild neighbour geometry during collision searches, and loaded trapdoors use owner indices. Large flat hulls query shallower, wider collision regions. Geometry caches respond to carried artwork updates and neighbouring edits. Contained-fluid cells are compacted, and rendering skips unused voxel volumes. See the [performance notes](../render-performance.md) for measured comparisons and test conditions, and the [performance summary](../performance/2.8-summary.md) for the next priorities.
+Large vehicles reuse opaque wall sections with shader-sized vertex records, including per-block material IDs. Fixed Canopy Glass misses no longer rebuild neighbour geometry during collision searches, and loaded trapdoors use owner indices. Large flat hulls query shallower, wider collision regions. Geometry caches respond to carried artwork updates and neighbouring edits. Contained-fluid cells are compacted, and rendering skips unused voxel volumes. See the [performance notes](../../engineering/render-performance.md) for measured comparisons and test conditions, and the [performance summary](../../engineering/performance/2.8-summary.md) for the next priorities.
 
-The main 2.8 performance candidate passed the Java 8 release gate, including shader startup, rendering, glass and fluid contacts, shared surfaces, arm motion and saved Vehicle/Taxi regressions. Later screen readers, mount adjustments and Copy Controller refinements use focused live checks and dedicated-server linkage; the full release gate was not rerun for these changes. Hardware shader acceptance remains a separate manual check. The [vehicle follow-up measurements](../performance/2.8-followup.md) distinguish scan latency, terrain allocation and remaining shader/publication costs.
+The main 2.8 performance candidate passed the Java 8 release gate, including shader startup, rendering, glass and fluid contacts, shared surfaces, arm motion and saved Vehicle/Taxi regressions. Later screen readers, mount adjustments and Copy Controller refinements use focused live checks and dedicated-server linkage; the full release gate was not rerun for these changes. Hardware shader acceptance remains a separate manual check. The [vehicle follow-up measurements](../../engineering/performance/2.8-followup.md) distinguish scan latency, terrain allocation and remaining shader/publication costs.
 
 ## Larger joined areas and Segmented Door artwork
 

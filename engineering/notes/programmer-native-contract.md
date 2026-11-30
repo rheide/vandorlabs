@@ -1,6 +1,6 @@
 # Native Card / Chip Programmer contract
 
-The canonical native candidate registers `vandorlabs:data_chip_programmer` for its block, item, block entity and menu. It supports the standalone non-Vehicle workflows through the production renderer, item model, dedicated dialog and authenticated command transport. [Construction steps](../card-chip-programmer-neoforge.md) include actual native player captures. Vehicle operations, previews and mutation remain unavailable; imported Vehicle ownership is retained intact or refused.
+The canonical native candidate registers `vandorlabs:data_chip_programmer` for its block, item, block entity and menu. It supports the standalone non-Vehicle workflows through the production renderer, item model, dedicated dialog and authenticated command transport. [Construction steps](../../docs/card-chip-programmer-neoforge.md) include actual native player captures. Vehicle operations, previews and mutation remain unavailable; imported Vehicle ownership is retained intact or refused.
 
 ## Identity, placement and interaction
 

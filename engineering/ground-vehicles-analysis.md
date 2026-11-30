@@ -40,7 +40,7 @@ A blocked automatic return retains the complete stopped vehicle and a saved retr
 
 ## Storage and transfer
 
-Pilot Seat settings are also available from the assembly and parking previews, including while seated in a vehicle. Channels, Disabled/Redstone ON/Redstone OFF trigger and Base/+2/+4/+6 px height appear directly on the first preview screen. Save is separate from confirming conversion; Cancel closes without saving edits. See [Pilot Seat and Taxi Mode](pilot-seat-taxi.md). Saving refreshes the preview; edits to an assembled seat update its authoritative saved data and require transformed reach or the controlling rider. An already powered channel establishes a baseline instead of immediately converting the craft.
+Pilot Seat settings are also available from the assembly and parking previews, including while seated in a vehicle. Channels, Disabled/Redstone ON/Redstone OFF trigger and Base/+2/+4/+6 px height appear directly on the first preview screen. Save is separate from confirming conversion; Cancel closes without saving edits. See [Pilot Seat and Taxi Mode](../docs/pilot-seat-taxi.md). Saving refreshes the preview; edits to an assembled seat update its authoritative saved data and require transformed reach or the controlling rider. An already powered channel establishes a baseline instead of immediately converting the craft.
 
 `VehicleStructure` is an immutable sparse collection of local cells with a registry/property palette and complete tile NBT. `EntityGroundVehicle` owns that snapshot, UUID, transfer epoch, collision geometry and local view. Ordinary driving changes one entity position and yaw rather than world blocks.
 

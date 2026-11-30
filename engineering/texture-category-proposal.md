@@ -92,11 +92,11 @@ light/dark categories, which would scatter matching color variants.
 
 Hull before the moves:
 
-![Current Hull artwork](images/materials/hull-current.png)
+![Current Hull artwork](../docs/images/materials/hull-current.png)
 
 Panels before the moves:
 
-![Current Panels artwork](images/materials/panels-current.png)
+![Current Panels artwork](../docs/images/materials/panels-current.png)
 
 These are menu-metadata changes only. Numeric choices, identifiers, source image paths and Dark Hull labels are preserved; existing worlds retain their artwork. The visible picker now contains Hull (21), Panels (13), Industrial (14) and Tech (22, including its seventeen existing finishes).
 
@@ -106,4 +106,4 @@ Exactly 27 category fields changed. A comparison with the previous metadata conf
 
 The focused live dialog suite passed with sixteen fresh dialog captures.
 
-![Updated Panels picker with the moved gray and green panels](images/materials/panels-picker.png)
+![Updated Panels picker with the moved gray and green panels](../docs/images/materials/panels-picker.png)

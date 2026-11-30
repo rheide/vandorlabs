@@ -1,5 +1,13 @@
 # Turntables
 
+## Minecraft 1.21.1
+
+Craft a Turntable Controller with eight Programmable Matter Ingots around Redstone Dust. Place it beside a square of matching Programmable Surfaces. Open it with an empty hand or the Configurizer, set the scan height, then select **Scan**. Choose a speed in RPM and select **Turn** for a quarter turn. Select **Restore** to place the blocks at their new positions. Clear the placement area first.
+
+On the Redstone tab, set the Scan, Rotation, Direction and Restore signals. Empty Scan and Rotation banks use adjacent redstone. The player who configured signal-driven Scan or Restore must be online and within reach.
+
+## Minecraft 1.12.2
+
 New Programmable Surfaces use **Fit** mapping. Their Inactive and Active texture tabs match the Programmable Screen family; sneak-right-click or use the Configurizer on a Surface to configure its artwork, including after a controller claims it.
 
 Place **Programmable Surface** blocks as a filled square, from 1×1 to 32×32. The face
@@ -141,20 +149,6 @@ region storage, then retires its recovery journal. Slow storage delays completio
 without a server-thread disk wait. Conflicting recovery contents retain their
 journal rather than overwriting newer blocks, inventories or entities.
 
-
-### Rotation performance diagnostics
-
-Add the JVM option `-Dvandorlabs.profileTurntables=true` to log turntable CPU timings every ten seconds. Diagnostics are disabled by default. The isolated live-client launcher also accepts `--profile-turntables`; combine it with `--world-copy` and `--turntable-position x,y,z` to compare sustained rotation with a captured, paused platform in a disposable save. The profiling scenario runs rotation for 800 ticks and pauses for 240 ticks before restoring the contents.
-
-The log separates mesh construction, tile renderers and sorting, individual tile renderer classes, server obstacle queries, swept collision, and rider transport. Each section reports call count, mean, recent p95, and maximum duration in microseconds. Parent sections include their child timings; do not add them together. Recent p95 uses the last 512 calls, while mean and maximum cover the whole reporting interval. Initial mesh compilation and resource loading should be assessed separately from later intervals.
-
-These measurements time CPU work and any driver waits encountered by the calling thread. They are not GPU execution timings or whole-frame FPS. Compare the same view, graphics settings, structure, and loaded surroundings while paused and rotating; use a full CPU/GPU profiler if these sections do not explain the slowdown. Reducing visual interpolation does not reduce server collision work.
-
-The 2.3 native-client comparison used 64 opaque programmable walls, identical camera and lighting, 64 warm-up draws and 32 measured draws per path. Cached rendering produced identical pixels and reduced median rendering CPU time from 318 to 116 microseconds (64%); p95 fell from 595 to 190 microseconds. Rotation reused all 64 cached wall meshes. This isolates wall drawing and does not predict the same percentage improvement in whole-frame FPS.
-
-An isolated server fixture with 128 captured walls above 256 floor blocks measured 488 microseconds median, 539 microseconds p95 and 701 microseconds maximum per movement update. This is a current-build measurement, not a before/after comparison or a substitute for profiling a populated world.
-
-Rigid opaque wall artwork now compiles within the shared mesh budget; translucent and interactive surfaces continue to render live. The renderer sorts only surfaces needing the translucent pass, and platform bounds reuse a precomputed extent. Smooth interpolation remains enabled: lowering its visual rate would leave server obstacle queries and collision work unchanged. For a remaining slowdown, first compare the diagnostic sections in the affected save; consider spatial collision indexing or batching remaining live renderers when measurements identify either as the dominant cost.
 
 Automation authorization is stored separately at the controller’s world position. Configure or manually operate the controller to authorize it. Copying its complete configuration preserves the saved settings and operator fields, while the copied controller receives the actual copying player’s authorization. Pasting tile NBT or replacing the controller requires configuration again; portable operator UUIDs do not grant permissions.
 

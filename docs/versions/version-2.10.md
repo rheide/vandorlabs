@@ -32,7 +32,7 @@ Vandor Labs 2.10 also expands directional artwork joining and brings more
 building, furniture and mechanism families to Minecraft 1.21.1.
 
 Forge 1.12.2 is the release target. The [compatibility and performance
-review](../release-compatibility-2.10.md) records the release checks and their
+review](../../engineering/release-compatibility-2.10.md) records the release checks and their
 limits. NeoForge 1.21.1 remains experimental, and its converted standalone
 features do not include Vehicle Mode.
 
@@ -224,5 +224,5 @@ energy and side configuration are retained. Taxi assembly accepts unchanged
 Coupler-equipped craft while still refusing actual edits during preparation.
 
 For detailed changes, read the [2.10 changelog](../../CHANGELOG.md#2100).
-Use the [1.21.1 coverage inventory](../development/feature-coverage.md) for the
+Use the [1.21.1 coverage inventory](../../engineering/notes/feature-coverage.md) for the
 current conversion boundaries.

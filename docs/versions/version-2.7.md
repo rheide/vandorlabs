@@ -122,7 +122,7 @@ Every runtime texture has a LabPBR specular companion, with shared maps for equi
 
 Plain fixed **Canopy Glass** uses Minecraft's solid and translucent chunk meshes while preserving frames, joins, collision, opening-canopy roof contacts and cockpit sharing. Opening and carried canopies retain their existing geometry/render paths. Held Canopy Glass uses ordinary block sizing with a padded inventory icon.
 
-The measured 256-block Normal sheet uses **2 chunk-layer submissions**, compared with **316** on the carried tile-renderer path and **1** for vanilla glass in the same occupied chunk section. Canopy geometry remains more detailed than vanilla glass. These CPU/submission measurements do not establish hardware FPS; see the [full performance comparison](../performance/canopy-glass.md).
+The measured 256-block Normal sheet uses **2 chunk-layer submissions**, compared with **316** on the carried tile-renderer path and **1** for vanilla glass in the same occupied chunk section. Canopy geometry remains more detailed than vanilla glass. These CPU/submission measurements do not establish hardware FPS; see the [full performance comparison](../../engineering/performance/canopy-glass.md).
 
 Programmable Blocks, Slabs and Stairs share empty face-configuration and fluid data. Stairs build compact render-state snapshots instead of temporary property maps. Unchanged settings avoid unnecessary saves, block updates and cache invalidation. Texture resolution, face overrides, stair profiles, fluids and saved block IDs retain their behavior. Static opaque vehicle artwork also reuses geometry and draw order between frames.
 
