@@ -1,5 +1,8 @@
 package com.vandorlabs.client;
 
+import com.vandorlabs.ui.DialogControl;
+import com.vandorlabs.ui.DialogPage;
+import com.vandorlabs.ui.DriveDialog;
 import com.vandorlabs.container.ContainerTokenSlot;
 import com.vandorlabs.drives.DriveSettings;
 import com.vandorlabs.navigation.NavigationScreenSettings;
@@ -15,6 +18,7 @@ public class GuiNavigationTable extends GuiMaterialPicker {
     private final TileEntitySecuredDisplay tile;
     private int surface;private final int[] choices;
     private HousingTextureList textures;private ProgrammableDialogLayout panel;private GuiTextField channels;
+    private DialogPage maxwellPage;
     private boolean observerScanEnabled;
     private int texture,speed,allowed,behavior;private boolean animated,redstone,security;
     private final boolean observer;private final boolean drive,maxwell;private DriveSettings engine;
@@ -27,24 +31,48 @@ public class GuiNavigationTable extends GuiMaterialPicker {
     @Override public void initGui(){
         String text=channels==null?ChannelFields.text(tile.getRedstoneChannels()):channels.getText();panel=new ProgrammableDialogLayout(width,height);
         xSize=panel.width;ySize=panel.height;super.initGui();buttonList.clear();org.lwjgl.input.Keyboard.enableRepeatEvents(true);
+        if(maxwell && inventorySlots instanceof com.vandorlabs.container.ContainerMaxwellDrive){
+            bindMaxwell(text);return;
+        }
         textures=observer||choices.length==0||enginePane()||redstonePane()?null:HousingTextureList.forDisplay(panel.listX,panel.top+58,panel.listWidth,texture,(panel.height-72)/12,tile.nativeArtwork()).keepView(textures).custom(value->{choose(value);save();});
         if(textures!=null&&tile instanceof TileEntityNavigationTable)textures.navigation(()->{choose(com.vandorlabs.navigation.NavigationMap.SURFACE);save();});
         for(int i=0;i<=redstoneTab();i++){GuiButton tab=panel.fullTab(20+i,i,redstoneTab()+1,i==redstoneTab()?"Redstone":observer?"Observer":i==choices.length?"Engine":tile.surfaceLabel(i));tab.enabled=i!=surface;buttonList.add(tab);}
         int[] controls=observer&&!redstonePane()?new int[0]:redstonePane()?(maxwell?new int[]{1,9}:drive?new int[]{1,16,9}:new int[]{1}):enginePane()?(maxwell&&inventorySlots instanceof com.vandorlabs.container.ContainerMaxwellDrive?new int[]{94,95,99,96,97,98,93}:new int[0]):new int[]{3,4};
         for(int id:controls){GuiButton button=redstonePane()?new net.minecraftforge.fml.client.config.GuiButtonExt(id,guiLeft+12,guiTop+controlY(id),xSize-24,20,""):panel.control(id,controlY(id),"");
             if(id==95||id==99){int half=button.width/2;if(id==99)button.x+=half+1;button.width=half-1;}
-            if(id>=96&&id<=98)button=soundSlider(id,button);if(id==1||id==16)button=RedstoneActivationButton.from(button,id==16?"Engine":"Activation",id==16?(engine.inverted?2:1):activation());if(panel.height<280)button.height=18;buttonList.add(button);}
+            if(id>=96&&id<=98)button=soundSlider(id,button);if(id==1||id==16)button=RedstoneActivationButton.from(button,id==16?"Engine":"Activation",id==16?(engine.inverted?2:1):activation());button.height=com.vandorlabs.ui.DriveDialog.height(panel.height);buttonList.add(button);}
         if(redstonePane()&&observer)buttonList.add(new net.minecraftforge.fml.client.config.GuiButtonExt(90,guiLeft+12,guiTop+126,xSize-24,20,"Transmitter..."));
         if(observer&&!redstonePane())buttonList.add(new net.minecraftforge.fml.client.config.GuiButtonExt(92,guiLeft+12,guiTop+62,xSize-24,20,""));
         channels=new GuiTextField(6,fontRenderer,guiLeft+12,panel.top+channelY(),xSize-24,18);ChannelFields.configure(channels);channels.setText(text);channels.setVisible(redstonePane());channels.setFocused(false);buttonList.add(panel.done(7));labels();
     }
+    private void bindMaxwell(String draft){
+        TileEntityConstructor drive=(TileEntityConstructor)tile;
+        maxwellPage=DriveDialog.page(panel.shared(),redstonePane(),engine.model,engine.sound,engine.tone,engine.rumble,engine.volume,
+                previewing(),activation(),engine.levels,drive.maxwellFuel(),drive.maxwellCapacity(),drive.maxwellActiveLevel(),draft);
+        if(channels==null)channels=new GuiTextField(6,fontRenderer,0,0,0,0);
+        channels.setVisible(false);
+        for(DialogControl c:maxwellPage.controls()){
+            if(c.kind==DialogControl.Kind.LABEL)continue;
+            if(c.kind==DialogControl.Kind.FIELD){
+                channels=ForgeDialogWidgets.field(c,fontRenderer,ChannelList.MAX_TEXT_LENGTH);
+                ChannelFields.configure(channels);channels.setText(draft);continue;
+            }
+            GuiButton button=ForgeDialogWidgets.button(c);
+            if(c.kind==DialogControl.Kind.SLIDER)button=soundSlider(c.id,button);
+            if(c.id==DriveDialog.ACTIVATION)button=RedstoneActivationButton.from(button,activation());
+            buttonList.add(button);
+        }
+        channels.setText(draft);
+    }
     GuiButton control(int id){for(GuiButton b:buttonList)if(b.id==id)return b;return null;}
-    int controlY(int id){int index=redstonePane()?(id==1?0:id==16?1:id==9?(maxwell?1:2):3):enginePane()?(id==94?0:id==95||id==99?1:id==96?2:id==97?3:id==98?4:5):id==3?0:1;return (redstonePane()?96:62)+index*(panel.height<280?20:24);}
-    private int channelLabelY(){return 54;}
-    private int channelY(){return channelLabelY()+14;}
+    int controlY(int id){int index=redstonePane()?(id==1?0:id==16?1:id==9?(maxwell?1:2):3):enginePane()?(id==94?0:id==95||id==99?1:id==96?2:id==97?3:id==98?4:5):id==3?0:1;return com.vandorlabs.ui.DriveDialog.rowY(panel.height,redstonePane(),index);}
+    private int channelLabelY(){return com.vandorlabs.ui.DriveDialog.CHANNEL_LABEL;}
+    private int channelY(){return com.vandorlabs.ui.DriveDialog.CHANNEL_FIELD;}
     private int filterLabelY(){return panel.height<280?172:196;}
     int filterY(){return panel.height<280?184:210;}
-    private void labels(){for(GuiButton b:buttonList)switch(b.id){case 92:b.displayString=observerScanEnabled?"Mode: Scanning":"Mode: Idle";break;case 1:
+    private void labels(){
+        if(maxwellPage!=null){initGui();return;}
+        for(GuiButton b:buttonList)switch(b.id){case 92:b.displayString=observerScanEnabled?"Mode: Scanning":"Mode: Idle";break;case 1:
             RedstoneActivationButton activation=(RedstoneActivationButton)b;
             if(maxwell)activation.setMode(activation(),"Disabled");
             else activation.setMode(activation());
@@ -91,7 +119,15 @@ public class GuiNavigationTable extends GuiMaterialPicker {
             if(observer.observerPowered())fontRenderer.drawString("RF connected · "+(observer.activity()==2?"Scanning":"Idle"),guiLeft+12,statusY,0xabcfe8);
             else for(String line:new String[]{"Silent dish awaits","Bring power beneath its base","Maps wake with the dawn"}){fontRenderer.drawString(line,guiLeft+12,statusY,0xffbf83);statusY+=12;}
         }else if(!enginePane()&&!redstonePane())fontRenderer.drawString("No screen surfaces",panel.listX,panel.top+38,0xabcfe8);}
-    @Override protected void drawGuiContainerForegroundLayer(int x,int y){fontRenderer.drawString(tile.getBlockType().getLocalizedName(),12,10,0xffffff);if(redstonePane()){fontRenderer.drawString("Receive channels",12,channelLabelY(),0xffffff);}if(observer&&!redstonePane())fontRenderer.drawString("Scanning radius: "+com.vandorlabs.navigation.NavigationSources.radius((TileEntityConstructor)tile)+" blocks",12,150,0xabcfe8);if(enginePane()){if(maxwell){
+    @Override protected void drawGuiContainerForegroundLayer(int x,int y){fontRenderer.drawString(tile.getBlockType().getLocalizedName(),12,10,0xffffff);if(maxwellPage!=null){
+        TileEntityConstructor drive=(TileEntityConstructor)tile;
+        for(DialogControl c:maxwellPage.controls())if(c.kind==DialogControl.Kind.LABEL){
+            String text=c.id==DriveDialog.FUEL?"Fuel  "+drive.maxwellFuel()+" / "+drive.maxwellCapacity()+" mB":
+                    c.id==DriveDialog.ACTIVITY?DriveDialog.activity(drive.maxwellActiveLevel()):c.label;
+            fontRenderer.drawSplitString(text,c.x-guiLeft,c.y-guiTop,c.width,c.id==DriveDialog.RECEIVE_LABEL?0xffffff:0xabcfe8);
+        }
+        return;
+    }if(redstonePane()){fontRenderer.drawString("Receive channels",12,channelLabelY(),0xffffff);}if(observer&&!redstonePane())fontRenderer.drawString("Scanning radius: "+com.vandorlabs.navigation.NavigationSources.radius((TileEntityConstructor)tile)+" blocks",12,150,0xabcfe8);if(enginePane()){if(maxwell){
             TileEntityConstructor engine=(TileEntityConstructor)tile;
             fontRenderer.drawString("Fuel  "+engine.maxwellFuel()+" / "+engine.maxwellCapacity()+" mB",12,93,0xabcfe8);
             fontRenderer.drawString(engine.maxwellActiveLevel()==15?"Afterburner":engine.maxwellActiveLevel()>0?"Burning":"Idle",12,110,0xabcfe8);
