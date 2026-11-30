@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
@@ -61,8 +62,15 @@ final class NativeVehiclePassengerChecks {
         passenger = new Passenger(world, new GameProfile(new UUID(0, 725), "FlightPassenger"));
         passenger.setGameMode(GameType.SURVIVAL);
         require(!passenger.startRiding(craft, true), "a passenger cannot force an owner-restricted Pilot Seat");
-        passenger.moveTo(craft.getX() - 2.25, craft.getY() - 1, craft.getZ() + CHAIR.getZ(), -90, 20);
-        require(CHAIR.equals(craft.hit(passenger)) || CHAIR.above().equals(craft.hit(passenger)), "aim at the passenger chair");
+        var target = craft.toWorld(CHAIR);
+        var west = craft.rotateLocalDirection(new Vec3(-2.25, 0, 0), craft.getYRot(), craft.hullPitch());
+        var start = target.add(west).add(0, -1.5, 0);
+        passenger.setPos(start);
+        var ray = target.subtract(passenger.getEyePosition());
+        passenger.setYRot((float) Math.atan2(-ray.x, ray.z) * Mth.RAD_TO_DEG);
+        passenger.setXRot((float) -Math.atan2(ray.y, ray.horizontalDistance()) * Mth.RAD_TO_DEG);
+        var hit = craft.hit(passenger);
+        require(CHAIR.equals(hit) || CHAIR.above().equals(hit), "aim at the passenger chair, hit=" + hit);
         require(craft.interact(passenger, InteractionHand.MAIN_HAND).consumesAction() && passenger.getVehicle() == craft,
                 "a non-owner boards the carried Programmable Chair");
         require(!craft.isPilot(passenger), "the first rider in a Programmable Chair has no flight controls");
