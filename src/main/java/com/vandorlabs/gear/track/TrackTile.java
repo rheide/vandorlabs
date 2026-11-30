@@ -42,9 +42,8 @@ public final class TrackTile extends com.vandorlabs.gear.GearTileEntity {
         return error;
     }
     public String status(){
-        if(loadedController()!=null)return "Mounted on an arm";
-        if(appearance.sideMask!=0||appearance.mount==TrackAppearance.Mount.TOP||appearance.mount==TrackAppearance.Mount.TOP_HIGH)return "Mounted Track ready";
-        return "Track ready";
+        return com.vandorlabs.ui.TrackDialog.status(loadedController()!=null,
+                com.vandorlabs.gear.track.core.TrackVisualState.strict(appearance.key()));
     }
 
     @Override public void onLoad() { super.onLoad();pending=true;rebuildAfter=0; }

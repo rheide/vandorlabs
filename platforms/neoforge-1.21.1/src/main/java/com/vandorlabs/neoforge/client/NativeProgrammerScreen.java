@@ -5,6 +5,7 @@ import com.vandorlabs.neoforge.credentials.NativeCredentialItems;
 import com.vandorlabs.neoforge.programmer.*;
 import com.vandorlabs.neoforge.screen.NativeChipJournal;
 import com.vandorlabs.programmer.JournalText;
+import com.vandorlabs.ui.ProgrammerDialog;
 import com.vandorlabs.vehicle.VehiclePreviewShape;
 import java.util.*;
 import java.util.function.Consumer;
@@ -19,9 +20,10 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import static com.vandorlabs.ui.ProgrammerDialog.*;
+
 /** Dedicated Programmer inventory, Journal editor and Vehicle Chip preview. */
 public class NativeProgrammerScreen extends AbstractContainerScreen<NativeProgrammerMenu> {
-    private static final int PAPER_TOP=126,PAPER_WIDTH=202;
     private static volatile long resourceGeneration;
     private long observedResource=-1;
     private final Consumer<ProgrammerSettingsPayload> dispatch;
@@ -36,10 +38,10 @@ public class NativeProgrammerScreen extends AbstractContainerScreen<NativeProgra
     private int page,cursor,scroll,delay,dragOffset;
     private List<FormattedCharSequence> lines=List.of(),cursorLines=List.of();
     private String cachedText,cachedPrefix,footer="";
-    private boolean ready;
+    private boolean ready,footerHealthy;
     public NativeProgrammerScreen(NativeProgrammerMenu menu,Inventory inventory,Component title){this(menu,inventory,title,PacketDistributor::sendToServer);}
     public NativeProgrammerScreen(NativeProgrammerMenu menu,Inventory inventory,Component title,Consumer<ProgrammerSettingsPayload> dispatch){
-        super(menu,inventory,title);this.dispatch=Objects.requireNonNull(dispatch);imageWidth=252;imageHeight=228;draft=menu.tile.draft();observed=lastSent=draft;loadInput();
+        super(menu,inventory,title);this.dispatch=Objects.requireNonNull(dispatch);imageWidth=WIDTH;imageHeight=SHORT_HEIGHT;draft=menu.tile.draft();observed=lastSent=draft;loadInput();
     }
     public static void register(RegisterMenuScreensEvent event,MenuType<NativeProgrammerMenu> type){event.<NativeProgrammerMenu,NativeProgrammerScreen>register(type,NativeProgrammerScreen::new);}
     public static void registerReload(net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent event){event.registerReloadListener(new net.minecraft.server.packs.resources.SimplePreparableReloadListener<Void>(){
@@ -49,8 +51,8 @@ public class NativeProgrammerScreen extends AbstractContainerScreen<NativeProgra
     private void ensureResources(){if(observedResource!=resourceGeneration){observedResource=resourceGeneration;invalidateText();refresh();}}
     public Button button(int id){return buttons.get(id);}public EditBox titleField(){return titleField;}
     public NativeProgrammerDraft editingDraft(){return draft;}public boolean journalPage(){return journalPage;}public boolean editing(){return editing;}
-    public int page(){return page;}public int scroll(){return scroll;}public int visibleLines(){return (paperBottom()-PAPER_TOP-2)/9;}
-    public int paperBottom(){return 164+extra();}private int extra(){return imageHeight-228;}
+    public int page(){return page;}public int scroll(){return scroll;}public int visibleLines(){return ProgrammerDialog.visibleLines(imageHeight);}
+    public int paperBottom(){return ProgrammerDialog.paperBottom(imageHeight);}private int extra(){return ProgrammerDialog.extra(imageHeight);}
     public boolean vehiclePage(){return journalPage&&draft.vehicle();}
     private boolean journalEditor(){return journalPage&&!draft.vehicle();}
     private boolean chipInput(){return menu.contents().getItem(1).is(NativeCredentialItems.DATA_CHIP.get());}
@@ -64,57 +66,78 @@ public class NativeProgrammerScreen extends AbstractContainerScreen<NativeProgra
         if(!chipInput())draft=new NativeProgrammerDraft(false,false,draft.title(),draft.pages());
         cursor=draft.pages().get(page).length();if(titleField!=null)titleField.setValue(draft.title());invalidateText();
     }
-    private Button add(int id,int x,int y,int width,int height,String text,Runnable action){var button=com.vandorlabs.neoforge.client.NativeDialogButton.builder(Component.literal(text),ignored->action.run()).bounds(leftPos+x,topPos+y,width,height).build();buttons.put(id,button);return addRenderableWidget(button);}
     @Override protected void init(){
-        imageHeight=height>=264?264:228;super.init();buttons.clear();ready=false;
-        titleField=new EditBox(font,leftPos+49,topPos+104,188,18,Component.literal("Journal title"));titleField.setMaxLength(40);titleField.setValue(draft.title());titleField.setResponder(value->{if(ready&&journalEditor()){draft=new NativeProgrammerDraft(false,true,value,draft.pages());invalidateText();refresh();}});addRenderableWidget(titleField);
-        add(5,15,80,72,18,"Inventory",()->selectPage(false));add(6,90,80,72,18,"Journal",()->selectPage(true));
-        add(0,76,57,160,20,"",()->cycleType(1));add(1,15,166+extra(),24,18,"<",()->turn(-1));add(2,213,166+extra(),24,18,">",()->turn(1));
-        add(7,165,205+extra(),72,20,"Done",this::onClose);add(4,15,205+extra(),72,20,"Program",()->send(1));add(8,90,205+extra(),72,20,"Copy",()->dispatch.accept(ProgrammerSettingsPayload.copy(menu.containerId)));
+        imageHeight=ProgrammerDialog.height(height);super.init();buttons.clear();ready=false;
+        titleField=new EditBox(font,leftPos+TITLE_X,topPos+TITLE_Y,TITLE_WIDTH,TITLE_HEIGHT,Component.literal("Journal title"));
+        titleField.setMaxLength(JournalText.TITLE_LIMIT);titleField.setValue(draft.title());
+        titleField.setResponder(value->{if(ready&&journalEditor()){draft=new NativeProgrammerDraft(false,true,value,draft.pages());invalidateText();refresh();}});
+        addRenderableWidget(titleField);
+        for (var control:ProgrammerDialog.controls(leftPos,topPos,imageHeight,page,journalPage,chipInput(),
+                draft.vehicle(),draft.journal(),false,false)) {
+            buttons.put(control.id,addRenderableWidget(NativeDialogWidgets.button(control,ignored->activate(control.id))));
+        }
         ready=true;invalidateText();refresh();
+    }
+
+    private void activate(int id) {
+        switch(id) {
+            case INVENTORY -> selectPage(false);
+            case JOURNAL -> selectPage(true);
+            case TYPE -> cycleType(1);
+            case PREVIOUS -> turn(-1);
+            case NEXT -> turn(1);
+            case DONE -> onClose();
+            case PROGRAM -> send(1);
+            case COPY -> dispatch.accept(ProgrammerSettingsPayload.copy(menu.containerId));
+            default -> throw new IllegalArgumentException("Unknown Programmer control");
+        }
     }
     private void invalidateText(){cachedText=cachedPrefix=null;}
     private void refresh(){
         if(titleField==null)return;boolean chip=chipInput();
         boolean vehicle=chip&&draft.vehicle(),journal=chip&&draft.journal();
         if(!vehicle&&!journal)journalPage=false;
-        menu.journalPage(journalPage);button(6).visible=vehicle||journal;button(6).active=!journalPage;button(5).active=journalPage;
-        button(6).setMessage(Component.literal(vehicle?"Vehicle":"Journal"));
-        button(0).setMessage(Component.literal("Type: "+(draft.vehicle()?"Vehicle":draft.journal()?"Journal":"Master")));button(0).active=chip;
-        button(1).visible=button(2).visible=journalEditor();button(1).active=page>0;button(2).active=page<7;
+        menu.journalPage(journalPage);
+        var programProblem=NativeProgrammerRules.problem(menu.contents().getItem(0),menu.contents().getItem(1),menu.contents().getItem(2),draft);
+        var copyProblem=NativeProgrammerRules.copyProblem(menu.contents().getItem(1),menu.contents().getItem(2));
+        for (var control:ProgrammerDialog.controls(leftPos,topPos,imageHeight,page,journalPage,chip,
+                vehicle,journal,programProblem.isEmpty(),copyProblem.isEmpty())) {
+            var button=button(control.id);
+            button.visible=control.visible;button.active=control.enabled;
+            button.setMessage(Component.literal(control.label));
+        }
         titleField.setEditable(journal);titleField.setVisible(journalEditor());
-        button(4).active=NativeProgrammerRules.problem(menu.contents().getItem(0),menu.contents().getItem(1),menu.contents().getItem(2),draft).isEmpty();
-        button(8).active=NativeProgrammerRules.copyProblem(menu.contents().getItem(1),menu.contents().getItem(2)).isEmpty();
-        String problem=menu.contents().getItem(2).isEmpty()?NativeProgrammerRules.problem(menu.contents().getItem(0),menu.contents().getItem(1),menu.contents().getItem(2),draft):NativeProgrammerRules.copyProblem(menu.contents().getItem(1),menu.contents().getItem(2));
-        footer=font.plainSubstrByWidth(problem.isEmpty()?(button(8).active?"Ready to copy saved Input data":"Ready to program Input"):problem,222);
+        var problem=menu.contents().getItem(2).isEmpty()?programProblem:copyProblem;
+        footer=font.plainSubstrByWidth(ProgrammerDialog.footer(problem,copyProblem.isEmpty(),vehicle),FOOTER_WIDTH);
+        footerHealthy=problem.isEmpty();
         if(!journalEditor()){editing=false;dragging=false;titleField.setFocused(false);}scroll=Math.max(0,Math.min(scroll,maxScroll()));
     }
     public void cycleType(int direction){if(!chipInput())return;int type=Math.floorMod((draft.vehicle()?2:draft.journal()?1:0)+direction,3);draft=new NativeProgrammerDraft(type==2,type==1,draft.title(),draft.pages());invalidateText();refresh();}
     public void selectPage(boolean secondary){journalPage=secondary&&chipInput()&&(draft.journal()||draft.vehicle());editing=selectedAll=false;titleField.setFocused(false);refresh();}
-    private void turn(int direction){page=Math.max(0,Math.min(7,page+direction));cursor=draft.pages().get(page).length();scroll=0;selectedAll=false;invalidateText();refresh();}
-    private List<FormattedCharSequence> paperLines(){String text=chipInput()?(draft.journal()?draft.pages().get(page):"Master chips authorize company readers."):"Insert a Journal Chip in Input to view or edit its pages.";if(!Objects.equals(text,cachedText)){cachedText=text;lines=font.split(Component.literal(text),PAPER_WIDTH);}return lines;}
+    private void turn(int direction){page=Math.max(0,Math.min(JournalText.MAX_ENTRIES-1,page+direction));cursor=draft.pages().get(page).length();scroll=0;selectedAll=false;invalidateText();refresh();}
+    private List<FormattedCharSequence> paperLines(){String text=paperText(chipInput(),draft.journal(),draft.pages().get(page));if(!Objects.equals(text,cachedText)){cachedText=text;lines=font.split(Component.literal(text),PAPER_WIDTH);}return lines;}
     private List<FormattedCharSequence> cursorLines(){String prefix=draft.pages().get(page).substring(0,cursor)+"_";if(!Objects.equals(prefix,cachedPrefix)){cachedPrefix=prefix;cursorLines=font.split(Component.literal(prefix),PAPER_WIDTH);}return cursorLines;}
     public int maxScroll(){return Math.max(0,paperLines().size()-visibleLines());}
     private int thumbHeight(){return Math.max(10,(paperBottom()-PAPER_TOP)*visibleLines()/Math.max(visibleLines(),paperLines().size()));}
     public int thumbTop(){int travel=paperBottom()-PAPER_TOP-thumbHeight();return PAPER_TOP+(maxScroll()==0?0:travel*scroll/maxScroll());}
     private void drag(double y){int travel=paperBottom()-PAPER_TOP-thumbHeight();scroll=travel<=0?0:(int)Math.round(Math.max(0,Math.min(travel,y-topPos-PAPER_TOP-dragOffset))*maxScroll()/travel);}
-    private int cursorAt(double x,double y){String text=draft.pages().get(page);int wantedRow=scroll+Math.max(0,(int)(y-topPos-PAPER_TOP-2)/9),wantedX=Math.max(0,(int)x-leftPos-20),best=text.length(),distance=Integer.MAX_VALUE;for(int index=0;index<=text.length();index++){var prefix=font.split(Component.literal(text.substring(0,index)+"_"),PAPER_WIDTH);if(prefix.size()-1!=wantedRow)continue;int column=font.width(prefix.getLast())-font.width("_"),gap=Math.abs(column-wantedX);if(gap<distance){distance=gap;best=index;}}return best;}
+    private int cursorAt(double x,double y){String text=draft.pages().get(page);int wantedRow=scroll+Math.max(0,(int)(y-topPos-PAPER_TOP-2)/LINE_HEIGHT),wantedX=Math.max(0,(int)x-leftPos-PAPER_TEXT_X),best=text.length(),distance=Integer.MAX_VALUE;for(int index=0;index<=text.length();index++){var prefix=font.split(Component.literal(text.substring(0,index)+"_"),PAPER_WIDTH);if(prefix.size()-1!=wantedRow)continue;int column=font.width(prefix.getLast())-font.width("_"),gap=Math.abs(column-wantedX);if(gap<distance){distance=gap;best=index;}}return best;}
     private void replace(String text){var pages=new ArrayList<>(draft.pages());pages.set(page,text);draft=new NativeProgrammerDraft(false,draft.journal(),draft.title(),pages);invalidateText();}
-    public void insert(String value){if(!chipInput()||!draft.journal())return;if(selectedAll){replace("");cursor=0;selectedAll=false;}String text=draft.pages().get(page),add=JournalText.bounded(value,Math.max(0,512-text.length()));replace(text.substring(0,cursor)+add+text.substring(cursor));cursor+=add.length();}
+    public void insert(String value){if(!chipInput()||!draft.journal())return;if(selectedAll){replace("");cursor=0;selectedAll=false;}String text=draft.pages().get(page),add=JournalText.bounded(value,Math.max(0,JournalText.PAGE_LIMIT-text.length()));replace(text.substring(0,cursor)+add+text.substring(cursor));cursor+=add.length();}
     private void send(int operation){dispatch.accept(new ProgrammerSettingsPayload(menu.containerId,draft.vehicle() && operation<2 ? operation+3 : operation,draft));lastSent=observed=draft;delay=0;}
     private void flushDraft(){if(!draft.equals(lastSent))send(0);}
     /** Same first-observation plus eight-tick debounce used by the released editor. */
     public void advanceEditor(){
         if(!ItemStack.matches(menu.contents().getItem(1),input)){loadInput();refresh();}
         else if(!ItemStack.matches(menu.contents().getItem(2),output)||!ItemStack.matches(menu.contents().getItem(0),master)){output=menu.contents().getItem(2).copy();master=menu.contents().getItem(0).copy();refresh();}
-        if(!draft.equals(observed)){observed=draft;delay=8;}else if(!draft.equals(lastSent)&&delay>0&&--delay==0)send(0);
+        if(!draft.equals(observed)){observed=draft;delay=DEBOUNCE;}else if(!draft.equals(lastSent)&&delay>0&&--delay==0)send(0);
     }
     @Override protected void containerTick(){super.containerTick();advanceEditor();}
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button==1&&button(0).active&&button(0).isMouseOver(x,y)){cycleType(-1);return true;}
         if(journalPage)for(int slot=0;slot<3;slot++){var s=menu.slots.get(slot);if(isHovering(s.x,s.y,16,16,x,y)){selectPage(false);break;}}
-        if(journalEditor()&&button==0&&x>=leftPos+230&&x<leftPos+236&&y>=topPos+PAPER_TOP&&y<topPos+paperBottom()){int thumb=thumbTop();dragOffset=y>=topPos+thumb&&y<topPos+thumb+thumbHeight()?(int)y-topPos-thumb:thumbHeight()/2;dragging=true;editing=false;drag(y);return true;}
-        if(journalEditor()&&button==0&&x>=leftPos+15&&x<leftPos+230&&y>=topPos+PAPER_TOP&&y<topPos+paperBottom()){editing=true;selectedAll=false;titleField.setFocused(false);cursor=cursorAt(x,y);cachedPrefix=null;return true;}
+        if(journalEditor()&&button==0&&x>=leftPos+PAPER_SCROLL_LEFT&&x<leftPos+PAPER_SCROLL_RIGHT&&y>=topPos+PAPER_TOP&&y<topPos+paperBottom()){int thumb=thumbTop();dragOffset=y>=topPos+thumb&&y<topPos+thumb+thumbHeight()?(int)y-topPos-thumb:thumbHeight()/2;dragging=true;editing=false;drag(y);return true;}
+        if(journalEditor()&&button==0&&x>=leftPos+PAPER_LEFT&&x<leftPos+PAPER_SCROLL_LEFT&&y>=topPos+PAPER_TOP&&y<topPos+paperBottom()){editing=true;selectedAll=false;titleField.setFocused(false);cursor=cursorAt(x,y);cachedPrefix=null;return true;}
         editing=false;return super.mouseClicked(x,y,button);
     }
     @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){if(dragging&&button==0){drag(y);return true;}return super.mouseDragged(x,y,button,dx,dy);}
@@ -132,12 +155,13 @@ public class NativeProgrammerScreen extends AbstractContainerScreen<NativeProgra
     @Override public void renderBackground(GuiGraphics g,int x,int y,float partial){g.fillGradient(0,0,width,height,0xC0101010,0xD0101010);renderBg(g,partial,x,y);}
     @Override protected void renderBg(GuiGraphics g,float partial,int x,int y){
         ensureResources();NativeDialogVisuals.frame(g,leftPos,topPos,imageWidth,imageHeight,com.vandorlabs.ui.DialogStyle.PROGRAMMER);
-        g.fill(leftPos+13,topPos+99,leftPos+239,topPos+100,0xFF506878);g.fill(leftPos+13,topPos+100,leftPos+14,topPos+185+extra(),0xFF506878);g.fill(leftPos+238,topPos+100,leftPos+239,topPos+185+extra(),0xFF506878);g.fill(leftPos+13,topPos+184+extra(),leftPos+239,topPos+185+extra(),0xFF506878);
-        if(journalEditor()){g.fill(leftPos+14,topPos+PAPER_TOP-1,leftPos+238,topPos+paperBottom()+1,editing?0xFF506070:0xFF777777);g.fill(leftPos+15,topPos+PAPER_TOP,leftPos+237,topPos+paperBottom(),selectedAll?0xFF385570:0xFF101820);g.fill(leftPos+230,topPos+PAPER_TOP,leftPos+236,topPos+paperBottom(),0xFF303840);g.fill(leftPos+230,topPos+thumbTop(),leftPos+236,topPos+thumbTop()+thumbHeight(),maxScroll()>0?0xFF8BAEC0:0xFF536674);}
-        for(var slot:menu.slots)if(slot.isActive()){int sx=leftPos+slot.x,sy=topPos+slot.y;g.fill(sx-1,sy-1,sx+17,sy+17,0xFF555555);g.fill(sx,sy,sx+16,sy+16,0xFF8B8B8B);}
+        ProgrammerDialog.Fill fill=(sx,sy,right,bottom,color)->g.fill(leftPos+sx,topPos+sy,leftPos+right,topPos+bottom,color);
+        ProgrammerDialog.frame(fill,imageHeight);
+        if(journalEditor()) ProgrammerDialog.paper(fill,imageHeight,editing,selectedAll,thumbTop(),thumbHeight(),maxScroll()>0);
+        for(var slot:menu.slots)if(slot.isActive()) ProgrammerDialog.slot(fill,slot.x,slot.y);
     }
     @Override protected void renderLabels(GuiGraphics g,int x,int y){
-        g.drawString(font,"Card / Chip Programmer",15,8,-1,false);g.drawString(font,"Master",15,26,0xFFCDD7E4,false);g.drawString(font,"Input",105,26,0xFFCDD7E4,false);g.drawString(font,"Output",195,26,0xFFCDD7E4,false);g.drawString(font,"Chip:",15,63,0xFFCDD7E4,false);
+        g.drawString(font,TITLE,15,8,-1,false);for(int slot=0;slot<MACHINE_SLOTS;slot++)g.drawString(font,slotLabel(slot),slotLabelX(slot),26,0xffcdd7e4,false);g.drawString(font,"Chip:",15,63,0xFFCDD7E4,false);
         if(vehiclePage()){
             if(vehicleShape!=null){
                 g.flush();
@@ -147,7 +171,7 @@ public class NativeProgrammerScreen extends AbstractContainerScreen<NativeProgra
             }
             if(vehicleName!=null&&!vehicleName.isEmpty())
                 g.drawString(font,font.plainSubstrByWidth(vehicleName,216),18,108,0xFFCDD7E4,false);
-        }else if(journalEditor()){g.drawString(font,"Title:",15,109,0xFFCDD7E4,false);var text=paperLines();var caret=cursorLines();if(editing){if(caret.size()-1<scroll)scroll=Math.max(0,caret.size()-1);if(caret.size()>scroll+visibleLines())scroll=caret.size()-visibleLines();}scroll=Math.max(0,Math.min(scroll,maxScroll()));for(int line=scroll;line<text.size()&&line<scroll+visibleLines();line++)g.drawString(font,text.get(line),20,PAPER_TOP+2+(line-scroll)*9,-1,false);if(editing&&caret.size()>scroll&&caret.size()<=scroll+visibleLines()){int width=font.width(caret.getLast())-font.width("_");g.drawString(font,"_",20+width,PAPER_TOP+2+(caret.size()-1-scroll)*9,0xFFA0D8FF,false);}g.drawString(font,"Page "+(page+1)+" / 8",49,170+extra(),0xFFCDD7E4,false);}
-        g.drawString(font,footer,15,190+extra(),button(4).active||button(8).active?0xFFA8DBB0:0xFFFF9999,false);
+        }else if(journalEditor()){g.drawString(font,TITLE_LABEL,15,109,0xFFCDD7E4,false);var text=paperLines();var caret=cursorLines();if(editing){if(caret.size()-1<scroll)scroll=Math.max(0,caret.size()-1);if(caret.size()>scroll+visibleLines())scroll=caret.size()-visibleLines();}scroll=Math.max(0,Math.min(scroll,maxScroll()));for(int line=scroll;line<text.size()&&line<scroll+visibleLines();line++)g.drawString(font,text.get(line),PAPER_TEXT_X,PAPER_TOP+2+(line-scroll)*LINE_HEIGHT,-1,false);if(editing&&caret.size()>scroll&&caret.size()<=scroll+visibleLines()){int width=font.width(caret.getLast())-font.width("_");g.drawString(font,"_",PAPER_TEXT_X+width,PAPER_TOP+2+(caret.size()-1-scroll)*LINE_HEIGHT,0xFFA0D8FF,false);}g.drawString(font,pageLabel(page),49,170+extra(),0xFFCDD7E4,false);}
+        g.drawString(font,footer,FOOTER_X,FOOTER_Y+extra(),footerHealthy?0xffa8dbb0:0xffff9999,false);
     }
 }

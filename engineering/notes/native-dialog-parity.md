@@ -33,10 +33,10 @@ The inventory below covers the 30 main native screen classes. All consume the So
 | `NativeCredentialReaderScreen` | `GuiTokenSlot` | Both consume `CredentialReaderDialog` for the Security and Redstone pages, credential picker position, mount and behavior options, inline transmitter, and the fixed vehicle-access behavior. |
 | `NativeWirelessScreen` | `GuiWirelessRedstone` | Both consume `WirelessDialog` for the adaptive panel, Transmitter and Receiver branches, face order, signal control, receiver sliders and inline transmitter anchor. |
 | `TransmitterScreen` | `GuiTransmitterItem` | Both consume `WirelessDialog.Item` for the held-item panel, channels field and Done button. Editing becomes available after the held stack synchronizes. |
-| `NativeProgrammerScreen` | `programmer.client.GuiProgrammer` | Journal text policy and the Source 24-pixel header/button presentation are shared; retain Source's absence of a header logo. The 228/264-pixel viewport branches, physical inventory slots and journal controls remain locally duplicated. Vehicle-only content follows the stated feature exclusion. |
+| `NativeProgrammerScreen` | `programmer.client.GuiProgrammer` | Both consume `ProgrammerDialog` for the 228/264-pixel viewport branches, notebook tabs, inventory slots, Journal controls and paper, and state-dependent footer. The Source header has no logo. |
 | `NativeGearScreen` | `GuiModularGear` | Consumes `GearDialog` controls and panel size, Source header-free teal shell/title/logo, notebook tabs and ordinary buttons. Dedicated slider variants still require their Source-specific skin review. |
-| `NativeTrackScreen` | `GuiTrack` | Source header-free teal shell/title/logo and ordinary-button skin are bound. Track settings are shared; dedicated coordinates and labels remain local. |
-| `NativeLegacyLandingScreen` | `GuiLandingGear` | Source translucent shell/title/logo, notebook and button skin are bound. Dedicated geometry and permitted options still need comparison against the Source landing-gear editor. |
+| `NativeTrackScreen` | `GuiTrack` | Both consume `TrackDialog` for the header-free body, style selector, appearance and diagnostic text, reverse cycling, and Done control. |
+| `NativeLegacyLandingScreen` | `GuiLandingGear` | Both consume `LandingGearDialog` for the adaptive panel, Control and Status tabs, mode order, delay slider, per-footprint labels, detail lines and Done control. |
 | `NativeSeatScreen` | `GuiProgrammableChair`, `GuiConnectedSeat`, pilot-height dialog | Source Chair/connected-seat shell/title/logo and ordinary-button skin are bound. Dimensions, preview, button/slider placement, height labels and style lists still need a per-role shared contract. |
 | `NativePlateScreen` | `GuiPressurePlate` | Both consume `PlateDialog` for the adaptive programmable panel, tabs, picker, output and sensitivity choices, inline transmitter anchor, explanatory text and Done control. |
 | `NativePortScreen` | `GuiResourcePort` | Both consume `ResourcePortDialog`: Source 308×280 geometry, viewport scale restoration, three notebook pages, six faces, throughput/channels, option labels/order, reverse cycling and horizontal battery gauge. Native legacy widget IDs remain mapped without changing transport. |
@@ -63,8 +63,8 @@ Authored notebook tabs are not vanilla buttons. Their idle/hover/selected fills,
 |---|---|---|
 | Control IDs, bounds, labels and state-dependent control definitions | Programmable Block/shape variants, Trigger, Glass/porthole variants, ordinary Doors, mounted binary controls, Duplifier, Gear | Portable `DialogControl` families or equivalent typed controls are consumed by adapters. Their Source family shell, logo, notebook and ordinary-button presentation are now bound. |
 | Generic panel dimensions plus domain options or input policy | Light, Screen editor, Propulsion, Trapdoor, Segmented Door, Canopy | `ProgrammableDialogLayout`, option/domain policies and input cycling are shared in part. The dedicated adapters still construct their own widgets; this is not a shared family editor layout. |
-| Predominantly adapter-local widget geometry | Programmer, Track, legacy Landing Gear, Seat roles | Existing domain/runtime sharing does not make their visible coordinates, tabs, labels or option lists common. Extract those Source definitions independently. |
-| Shared dedicated inventory/editor geometry in both adapters | Infuser, Synthesis Tower, Ramp, Resource Port/Battery, Surface, Plate, Buffer, Rack, Copy Controller, Wireless/Transmitter, Credential Reader | The portable contracts define the Source/native layouts and corresponding options. Synthesis resize retains the same 43 slot identities. Port retains legacy native widget identifiers through its adapter map. |
+| Predominantly adapter-local widget geometry | Seat roles | Existing domain/runtime sharing does not make their visible coordinates, tabs, labels or option lists common. Extract those Source definitions independently. |
+| Shared dedicated inventory/editor geometry in both adapters | Infuser, Synthesis Tower, Ramp, Resource Port/Battery, Surface, Plate, Buffer, Rack, Copy Controller, Wireless/Transmitter, Credential Reader, Programmer, Track, legacy Landing Gear | The portable contracts define the Source/native layouts and corresponding options. Synthesis resize retains the same 43 slot identities. Port retains legacy native widget identifiers through its adapter map. |
 
 ## Remaining concrete scope
 
@@ -81,8 +81,8 @@ viewports, wheel/drag scrolling, reverse layout cycling and independent
 Active/Inactive selection.
 
 Continue extracting dedicated geometry and option definitions for the
-adapter-local families in the table. Compare role-specific Seat layouts,
-transmission subpages and Programmer inventory and journal branches.
+adapter-local families in the table. Compare role-specific Seat layouts and
+transmission subpages.
 `InlineTransmissionDialog` shares the anchored range, local-output and
 channel-field geometry. The Source Light track keeps its manual appearance.
 

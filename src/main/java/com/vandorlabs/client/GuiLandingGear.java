@@ -1,6 +1,7 @@
 package com.vandorlabs.client;
 
 import com.vandorlabs.redstone.ChannelList;
+import com.vandorlabs.ui.LandingGearDialog;
 
 import com.vandorlabs.tiles.TileEntityLandingGear;
 import com.vandorlabs.container.ContainerRedstoneChannel;
@@ -17,29 +18,39 @@ public final class GuiLandingGear extends GuiContainer {
     private GuiTextField channel;
     GuiSlider length;
     private int lastSentPixels,seenRevision;
-    public GuiLandingGear(TileEntityLandingGear tile){super(new ContainerRedstoneChannel(tile));this.tile=tile;mode=tile.getMode();size=tile.getSize();lastSentPixels=tile.getExtensionPixels();seenRevision=tile.getConfigurationRevision();xSize=280;ySize=246;}
+    public GuiLandingGear(TileEntityLandingGear tile){super(new ContainerRedstoneChannel(tile));this.tile=tile;mode=tile.getMode();size=tile.getSize();lastSentPixels=tile.getExtensionPixels();seenRevision=tile.getConfigurationRevision();xSize=LandingGearDialog.WIDTH;ySize=LandingGearDialog.MAX_HEIGHT;}
     public void initGui(){
-        String draft=channel==null?ChannelFields.text(tile.getRedstoneChannels()):channel.getText();ySize=Math.min(246,height-8);super.initGui();buttonList.clear();Keyboard.enableRepeatEvents(true);
-        buttonList.add(new RedstoneActivationButton(0,guiLeft+14,guiTop+96,252,mode));
-        buttonList.add(new GuiButton(4,guiLeft+14,guiTop+66,252,20,sizeLabel()));
-        channel=new GuiTextField(1,fontRenderer,guiLeft+14,guiTop+68,252,18);
+        String draft=channel==null?ChannelFields.text(tile.getRedstoneChannels()):channel.getText();
+        ySize=LandingGearDialog.height(height);super.initGui();buttonList.clear();Keyboard.enableRepeatEvents(true);
+        channel=new GuiTextField(1,fontRenderer,guiLeft+LandingGearDialog.X,guiTop+LandingGearDialog.CHANNEL_Y,
+                LandingGearDialog.FIELD_WIDTH,LandingGearDialog.CHANNEL_HEIGHT);
         ChannelFields.configure(channel);channel.setText(draft);channel.setVisible(page==1);channel.setFocused(false);
-        length=new GuiSlider(2,guiLeft+14,guiTop+98,252,20,"","",0,8,lastSentPixels/8D,false,true,slider->{
-            int pixels=slider.getValueInt()*8;
-            slider.setValue(pixels/8D);slider.displayString=lengthLabel(pixels);
-            if(pixels!=lastSentPixels){lastSentPixels=pixels;PacketHandler.INSTANCE.sendToServer(new MessageLandingGear(tile.getPos(),pixels));}
-        });
-        length.displayString=lengthLabel(lastSentPixels);
-        buttonList.add(length);for(GuiButton b:buttonList)b.visible=b.id==0?page==1:page==0;buttonList.add(new DialogTabButton(100,guiLeft+14,guiTop+32,122,20,"General"));buttonList.add(new DialogTabButton(101,guiLeft+144,guiTop+32,122,20,"Redstone"));for(GuiButton b:buttonList)if(b.id>=100)b.enabled=b.id!=100+page;buttonList.add(new GuiButton(3,guiLeft+14,guiTop+ySize-30,252,20,"Done"));
+        for (LandingGearDialog.Control control:LandingGearDialog.controls(guiLeft,guiTop,ySize,page,mode,size,lastSentPixels,nonWheeled())) {
+            GuiButton button;
+            if (control.tab) button=new DialogTabButton(control.id,control.x,control.y,control.width,control.height,control.label);
+            else if (control.id==LandingGearDialog.ACTIVATION) button=new RedstoneActivationButton(control.id,control.x,control.y,control.width,mode);
+            else if (control.id==LandingGearDialog.LENGTH) {
+                length=new GuiSlider(control.id,control.x,control.y,control.width,control.height,"","",0,LandingGearDialog.MAX_STEPS,
+                        lastSentPixels/(double)LandingGearDialog.STEP_PIXELS,false,true,slider->{
+                            int pixels=slider.getValueInt()*LandingGearDialog.STEP_PIXELS;
+                            slider.setValue(pixels/(double)LandingGearDialog.STEP_PIXELS);
+                            slider.displayString=LandingGearDialog.lengthLabel(pixels);
+                            if(pixels!=lastSentPixels){lastSentPixels=pixels;PacketHandler.INSTANCE.sendToServer(new MessageLandingGear(tile.getPos(),pixels));}
+                        });
+                length.displayString=control.label;
+                button=length;
+            } else button=new GuiButton(control.id,control.x,control.y,control.width,control.height,control.label);
+            button.enabled=control.enabled;button.visible=control.visible;buttonList.add(button);
+        }
     }
-    private String sizeLabel(){if(tile.getBlockType() instanceof com.vandorlabs.blocks.BlockNonWheeledLandingGear)return size==4?"Size: Large (2x2)":"Size: Small (1 block)";String name=(size==4?"extra large (2×2)":com.vandorlabs.blocks.BlockTelescopicLandingGear.SIZES[size]).replace('_',' ');return "Size: "+Character.toUpperCase(name.charAt(0))+name.substring(1);}
-    private static String lengthLabel(int pixels){return "Extended length: "+(pixels/16D)+" blocks";}
+    private boolean nonWheeled(){return tile.getBlockType() instanceof com.vandorlabs.blocks.BlockNonWheeledLandingGear;}
+    private String sizeLabel(){return LandingGearDialog.sizeLabel(size,nonWheeled());}
     private void submit(){
         ChannelList value=ChannelFields.parse(channel);if(value==null)return;
-        PacketHandler.INSTANCE.sendToServer(new MessageLandingGear(tile.getPos(),mode,value.first(),length.getValueInt()*8,size).withChannels(value));mc.player.closeScreen();
+        PacketHandler.INSTANCE.sendToServer(new MessageLandingGear(tile.getPos(),mode,value.first(),length.getValueInt()*LandingGearDialog.STEP_PIXELS,size).withChannels(value));mc.player.closeScreen();
     }
-    protected void actionPerformed(GuiButton b){if(b.id==100||b.id==101){page=b.id-100;initGui();return;}if(b.id==90){ChannelList channels=ChannelFields.parse(channel);if(channels!=null)PacketHandler.INSTANCE.sendToServer(new MessageLandingGear(tile.getPos(),mode,channels.first(),length.getValueInt()*8,size).withChannels(channels));return;}if(b.id==0){mode=GuiOptionCycle.next(mode,3);for(GuiButton button:buttonList)if(button.id==0)((RedstoneActivationButton)button).setMode(mode);}else if(b.id==4){size=tile.getBlockType() instanceof com.vandorlabs.blocks.BlockNonWheeledLandingGear?(size==0?4:0):GuiOptionCycle.next(size,com.vandorlabs.blocks.BlockTelescopicLandingGear.SIZES.length);for(GuiButton button:buttonList)if(button.id==4)button.displayString=sizeLabel();
-            PacketHandler.INSTANCE.sendToServer(new MessageLandingGear(tile.getPos(),-1,0,length.getValueInt()*8,size));
+    protected void actionPerformed(GuiButton b){if(b.id==100||b.id==101){page=b.id-100;initGui();return;}if(b.id==90){ChannelList channels=ChannelFields.parse(channel);if(channels!=null)PacketHandler.INSTANCE.sendToServer(new MessageLandingGear(tile.getPos(),mode,channels.first(),length.getValueInt()*LandingGearDialog.STEP_PIXELS,size).withChannels(channels));return;}if(b.id==0){mode=GuiOptionCycle.next(mode,3);for(GuiButton button:buttonList)if(button.id==0)((RedstoneActivationButton)button).setMode(mode);}else if(b.id==4){size=nonWheeled()?(size==0?4:0):GuiOptionCycle.next(size,LandingGearDialog.wheelSizes());for(GuiButton button:buttonList)if(button.id==4)button.displayString=sizeLabel();
+            PacketHandler.INSTANCE.sendToServer(new MessageLandingGear(tile.getPos(),-1,0,length.getValueInt()*LandingGearDialog.STEP_PIXELS,size));
         }else if(b.id==3)submit();}
     protected void keyTyped(char c,int key)throws IOException{if(key==Keyboard.KEY_RETURN){submit();return;}if(page!=1||!channel.textboxKeyTyped(c,key))super.keyTyped(c,key);}
     protected void mouseClicked(int x,int y,int b)throws IOException{
@@ -49,16 +60,16 @@ public final class GuiLandingGear extends GuiContainer {
         if(!length.dragging&&seenRevision!=tile.getConfigurationRevision()){
             seenRevision=tile.getConfigurationRevision();lastSentPixels=tile.getExtensionPixels();size=tile.getSize();
             for(GuiButton button:buttonList)if(button.id==4)button.displayString=sizeLabel();
-            length.setValue(lastSentPixels/8D);length.displayString=lengthLabel(lastSentPixels);
+            length.setValue(lastSentPixels/(double)LandingGearDialog.STEP_PIXELS);length.displayString=LandingGearDialog.lengthLabel(lastSentPixels);
         }
     }
     public void onGuiClosed(){super.onGuiClosed();Keyboard.enableRepeatEvents(false);}
     protected void drawGuiContainerBackgroundLayer(float partial,int x,int y){drawRect(guiLeft,guiTop,guiLeft+xSize,guiTop+ySize,0xEE171B23);DialogHeader.logo(guiLeft,guiTop,xSize);}
     protected void drawGuiContainerForegroundLayer(int x,int y){
         fontRenderer.drawString(fontRenderer.trimStringToWidth(new net.minecraft.item.ItemStack(tile.getBlockType()).getDisplayName(),xSize-50),14,12,0xFFFFFF);
-        if(page==1)fontRenderer.drawString("Receive channels",14,54,0xDDDDDD);
-        if(page==1)fontRenderer.drawString("On: extend with power; Off: without",14,132,0xBBBBBB);
-        if(page==1)fontRenderer.drawString("Manual: right-click to move",14,146,0xBBBBBB);
+        if(page==1)fontRenderer.drawString(LandingGearDialog.CHANNEL_LABEL,LandingGearDialog.X,LandingGearDialog.CHANNEL_LABEL_Y,0xDDDDDD);
+        if(page==1)fontRenderer.drawString(LandingGearDialog.ACTIVATION_HINT,LandingGearDialog.X,LandingGearDialog.ACTIVATION_HINT_Y,0xBBBBBB);
+        if(page==1)fontRenderer.drawString(LandingGearDialog.MANUAL_HINT,LandingGearDialog.X,LandingGearDialog.MANUAL_HINT_Y,0xBBBBBB);
     }
     public void drawScreen(int x,int y,float partial){drawDefaultBackground();super.drawScreen(x,y,partial);net.minecraft.client.renderer.GlStateManager.disableLighting();channel.drawTextBox();}
 }

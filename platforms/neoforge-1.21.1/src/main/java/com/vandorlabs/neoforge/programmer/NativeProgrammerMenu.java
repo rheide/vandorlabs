@@ -1,5 +1,6 @@
 package com.vandorlabs.neoforge.programmer;
 
+import com.vandorlabs.ui.ProgrammerDialog;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
@@ -17,19 +18,21 @@ public final class NativeProgrammerMenu extends AbstractContainerMenu {
         super(type,id);this.tile=java.util.Objects.requireNonNull(tile);
         if(!(tile.getBlockState().getBlock() instanceof NativeProgrammerBlock owner))throw new IllegalArgumentException("Missing Programmer root");
         block=owner;contents=inventory.player==null||inventory.player.level().isClientSide?new SimpleContainer(3):tile;
-        for(int i=0;i<3;i++){final int slot=i;addSlot(new Slot(contents,i,18+i*90,38){
+        for(int i=0;i<ProgrammerDialog.MACHINE_SLOTS;i++){final int slot=i;addSlot(new Slot(contents,i,ProgrammerDialog.slotX(i),ProgrammerDialog.slotY(i)){
             @Override public boolean mayPlace(ItemStack stack){return NativeProgrammerRules.validSlot(slot,stack)&&(!(tile.getLevel() instanceof ServerLevel)||tile.canPlaceItem(slot,stack));}
             @Override public int getMaxStackSize(){return 1;}
         });}
-        for(int row=0;row<3;row++)for(int col=0;col<9;col++)addPlayerSlot(inventory,col+row*9+9,44+col*18,104+row*18);
-        for(int col=0;col<9;col++)addPlayerSlot(inventory,col,44+col*18,166);
+        for(int row=0;row<3;row++)for(int col=0;col<9;col++)addPlayerSlot(inventory,col+row*9+9);
+        for(int col=0;col<9;col++)addPlayerSlot(inventory,col);
     }
     public NativeProgrammerMenu(MenuType<?> type,int id,Inventory inventory,BlockPos pos){this(type,id,inventory,require(inventory.player,pos));}
     private static NativeProgrammerEntity require(Player player,BlockPos pos){
         if(!player.level().hasChunkAt(pos)||!(player.level().getBlockEntity(pos) instanceof NativeProgrammerEntity tile))throw new IllegalArgumentException("Missing loaded Programmer root");
         return tile;
     }
-    private void addPlayerSlot(Inventory inventory,int index,int x,int y){addSlot(new Slot(inventory,index,x,y){@Override public boolean isActive(){return !journalPage;}});}
+    private void addPlayerSlot(Inventory inventory,int index){
+        int slot=slots.size();addSlot(new Slot(inventory,index,ProgrammerDialog.slotX(slot),ProgrammerDialog.slotY(slot)){@Override public boolean isActive(){return !journalPage;}});
+    }
     /** Local visibility only; fixed slot indices and server inventory ownership never change. */
     public void journalPage(boolean journal){if(contents!=tile)journalPage=journal;}
     public Container contents(){return contents;}
