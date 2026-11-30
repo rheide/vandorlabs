@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep occupied native seats through assembly and parking, walk inside a vehicle in Flight, and split a moving Taxi consist through a carried Coupler signal.
+
 - Use captured Barrels and Signs on NeoForge Turntables. A stopped Taxi can turn with its pilot and passengers aboard.
 
 - Carry and rotate Immersive Engineering structural blocks and Chisel Reborn finishes on NeoForge. The Synthesis Tower also learns their eligible blocks, Industrial Renewal structural parts, and pristine Carpenter blocks and hatches.

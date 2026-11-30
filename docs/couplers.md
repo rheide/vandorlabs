@@ -33,23 +33,12 @@
    Vehicle Controller, pilot station and ground support. All Controllers must
    have the same owner.
 
-### Attaching and releasing rigid sections
+### Attach a section or split a consist
 
-1. Stop the assembled vehicle in Taxi mode on a level loading area and
-   dismount every rider. For attaching or returning blocks to the world,
-   straighten the joints and center the hull on the grid at a cardinal heading.
-2. Align a matching parked head in the adjacent block space. Leave a gap
-   everywhere else along the seam. As the owner, right-click the carried head
-   with an empty hand to attach the parked section and its contents.
-3. Stop and dismount again to release it. Both sections need clear
-   space. Right-click either locked head with an empty hand. A cargo section
-   without a Controller returns to blocks. A section with its own Controller
-   and pilot station stays in Taxi mode as a separate vehicle when both
-   sections have ground support. At an articulated joint, two independently
-   controlled sections can separate while bent and keep their headings. Both
-   heads open and each section keeps its cargo.
-4. Board the pilot station on either vehicle and drive it independently. To
-   write a Vehicle Chip for a section, separate it and park it first.
+1. Stop on level ground. Straighten the joints and align the vehicle with the block grid at a cardinal heading. Park the matching head one block space from the carried head, leaving the seam clear elsewhere.
+2. As the owner, right-click the carried head with an empty hand to attach the section. For automatic attachment, configure both heads to request a lock. An onboard programmable output or a configured wireless channel supplies the signal. Invert the setting to lock when the signal goes off.
+3. Release with the carried signal or by right-clicking the locked head. A section without a Controller returns to world blocks and needs clear, aligned terrain. Independently controlled sections can separate while Taxiing or at a bent joint if both vehicles have safe ground support. The owner must be aboard or within reach. Area protection still applies.
+4. Riders stay with their seats. If the detached portion contains several linked sections, the nearest detached Controller leads and the other joints stay coupled. Either vehicle can then be driven independently. Park a detached section before writing its Vehicle Chip.
 
 The server saves ownership before either new vehicle can be used. A restart
 during separation recovers either the joined vehicle or the completed pair.

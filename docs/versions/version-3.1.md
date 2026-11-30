@@ -6,6 +6,8 @@ Plan a build with the [flight calculator](https://htmlpreview.github.io/?https:/
 
 ## After 3.1.0
 
+On NeoForge, keep your seat through assembly or parking and stand up to walk in Flight with **Sprint + Sneak**. A carried Coupler can respond to an onboard signal and release an independently controlled section while Taxiing. [Passengers](../vehicles-1.21.md#carry-passengers) · [Couplers](../couplers.md#neoforge-1211)
+
 NeoForge vehicles and floor Turntables also carry Immersive Engineering structural parts and Chisel Reborn finishes. See the [compatibility guide](../mod-compatibility.md#more-neoforge-building-materials) for the supported shapes and Synthesis Tower rules.
 
 Right-click a Barrel or edit a Sign while its Turntable rotates. Pilots can stay in a stopped Taxi as the disc turns it to a new heading. [Turntable guide](../turntables.md#minecraft-1211)

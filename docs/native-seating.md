@@ -22,3 +22,5 @@ Pilot Seat provides four stationary seating heights and hides armrests against a
 Assembled vehicles can carry Pilot Seats and Programmable Chairs. Luxury and Military Seats remain stationary furniture. Arms and ramps refuse seating cells before ownership transfer.
 
 The [chair gallery](gallery/chairs.md) shows the shared authored styles. The construction and settings images above show native placement and the same dedicated editor used by the Configurizer.
+
+For seat handoff during vehicle assembly, walking in Flight and returning to a seat, see [carrying passengers](vehicles-1.21.md#carry-passengers).
