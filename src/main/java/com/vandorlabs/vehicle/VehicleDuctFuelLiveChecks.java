@@ -44,6 +44,7 @@ public final class VehicleDuctFuelLiveChecks {
     private static volatile int visualVehicle=-1;
     private static String attachmentShape;
     private static int totalFuel;
+    private static int lastTankAmount=-1,stableFuelTicks;
 
     private VehicleDuctFuelLiveChecks(){}
 
@@ -109,10 +110,12 @@ public final class VehicleDuctFuelLiveChecks {
             // Let the native grid form and carry fuel, as on a player's craft.
             TileEntityConstructor drive=(TileEntityConstructor)world.getTileEntity(engine);
             int stored=((TileEntityHexTank)world.getTileEntity(tank)).tank.getFluidAmount();
+            if(stored!=lastTankAmount){lastTankAmount=stored;stableFuelTicks=0;}
+            else stableFuelTicks++;
             String flow="tank="+stored+" drive="+drive.maxwellFuel()+"/"+drive.maxwellCapacity()+" ducts="+fuelInTransit(world)+" fuel="+fuel().getName();
             if(ticks%40==0)System.out.println("[vandorlabs] vehicle-duct-fuel flow "+flow);
             require(ticks<240,"fuel reaches the Maxwell inlet through the Fluiduct: "+flow);
-            if(ticks<60||drive.maxwellFuel()<drive.maxwellCapacity()||fuelInTransit(world)==0)return false;
+            if(ticks<60||stableFuelTicks<10||drive.maxwellFuel()<drive.maxwellCapacity()||fuelInTransit(world)==0)return false;
             require("TILE_CONNECTION".equals(shape(world.getTileEntity(ducts[0]),EnumFacing.EAST)),"parked Fluiduct reaches the Maxwell inlet");
             require("DUCT".equals(shape(world.getTileEntity(ducts[0]),EnumFacing.WEST)),"parked Fluiduct joins its neighbor");
             require("NONE".equals(shape(world.getTileEntity(ducts[0]),EnumFacing.NORTH)),"parked blocked branch stays shut");
@@ -159,7 +162,7 @@ public final class VehicleDuctFuelLiveChecks {
             if(!craft.isDead||VehicleTransfer.pending(world)||VehicleTransfer.busy(world)||ticks<10)return false;
             require(world.getTileEntity(CONTROL) instanceof TileEntityVehicleController,"parked controller returns to its place");
             for(BlockPos duct:ducts)require(TransferNetworkCompat.onboard(world.getTileEntity(duct)),"parked Fluiduct returns to the native world at "+duct);
-            round=1;stage=1;ticks=0;return false;
+            round=1;stage=1;ticks=0;lastTankAmount=-1;return false;
         }
         if(stage==5&&visualVehicle==craft.getEntityId()){
             System.out.println("[vandorlabs] vehicle-duct-fuel PASS fuelled Thermal Fluiduct converts, parks, and reloads; native client duct arms, Servo shape and closed branch");
