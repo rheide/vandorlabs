@@ -161,11 +161,13 @@ public final class LargeDoorWorldClientChecks {
     if(!actor(mc,GameType.CREATIVE,Items.AIR)||mc.player.getY()<root.getY()+2||ticks<wait+35)return;
     var h=horizontalTile(mc);
     need(h!=null&&(Object)mc.getBlockEntityRenderDispatcher().getRenderer(h) instanceof NativeDoorRenderer,"production horizontal BER");
+    if(LargeDoorWorldClientFixture.horizontalOnly() && !NativeDoorRenderer.terrainVisible(h))return;
     mc.options.hideGui=true;mc.options.fov().set(42);mc.options.bobView().set(false);
     capture("horizontal-large-"+horizontal+"-positive.png");stage=43;
    }
    case 43->{
     if(!captured)return;var h=horizontalTile(mc);renderer(mc,false,h);
+    NativeDoorRenderer.clear(mc.level);
     need(mc.getBlockEntityRenderDispatcher().getRenderer(h)==null,"horizontal renderer-disabled control");
     capture("horizontal-large-"+horizontal+"-negative.png");stage=44;
    }

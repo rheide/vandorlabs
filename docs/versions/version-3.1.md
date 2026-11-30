@@ -26,7 +26,7 @@ Build Rocket Thrusters, Ion Drives, Plasma Vents, Impulse Engines, Antigravity P
 
 Stationary Programmable Walls, Diagonal Glass and resting Programmable Doors can render with the surrounding terrain. Doors switch back to their tile renderer to animate. Glass with a Vehicle Status panel keeps its interactive display.
 
-On NeoForge, resting ordinary Doors and independent upright Large Doors can render in their terrain section. Doors crossing a section boundary retain their block-entity renderer.
+On NeoForge, resting ordinary Doors and independent upright and horizontal Large Doors can render in their terrain section. Doors crossing a section boundary retain their block-entity renderer.
 
 ## Display Arm
 

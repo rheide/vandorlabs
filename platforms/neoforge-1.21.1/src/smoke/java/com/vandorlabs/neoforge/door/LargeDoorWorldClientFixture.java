@@ -22,7 +22,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 /** Actual canonical player inventory/world setup. No replacement blocks, menus or renderers are registered. */
 @EventBusSubscriber(modid="vandorlabs")
 public final class LargeDoorWorldClientFixture {
- public static final BlockPos POS=new BlockPos(0,95,0);private static int canonicalDrops;private static boolean completed;
+ public static final BlockPos POS=horizontalOnly()?new BlockPos(8,95,8):new BlockPos(0,95,0);private static int canonicalDrops;private static boolean completed;
  static final BlockPos TERRAIN=POS.offset(5,5,5);
  public static boolean enabled(){return System.getProperty("vandorlabs.transmitterPhase","").startsWith("large-door-world-client");}
  public static boolean joinedOnly(){return "large-door-world-client-joined".equals(System.getProperty("vandorlabs.transmitterPhase",""));}

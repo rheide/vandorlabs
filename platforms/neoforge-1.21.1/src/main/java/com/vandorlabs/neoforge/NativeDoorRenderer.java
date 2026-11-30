@@ -151,7 +151,17 @@ public final class NativeDoorRenderer implements BlockEntityRenderer<NativeProgr
   renderLargeAt(bake,visual,world,owner,progress,time,poses,buffers,light,overlay,horizontal,columns,rows,true);
  }
  private static void renderLargeAt(Bake bake,NativeProgrammableDoorEntity.Visual visual,Object world,BlockPos owner,float progress,double time,PoseStack poses,MultiBufferSource buffers,int light,int overlay,boolean horizontal,int columns,int rows,boolean body){
-  var cfg=visual.settings();Direction facing=visual.state().getValue(NativeProgrammableDoorBlock.FACING);double size=1.5,depth=SpaceDoorData.positionOffset(cfg.door().sliding,cfg.door().framed,cfg.door().hinges,cfg.depth());poses.pushPose();try{poses.mulPose(FACING[facing.get3DDataValue()]);if(horizontal){poses.translate(0,1,0);poses.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90));}for(int hand=0;hand<2;hand++){boolean right=hand!=0;var draw=bake.draw(visual,right,columns,rows);var motion=POSE.get();DoorRenderPose.write(cfg.door().sliding,cfg.door().framed,true,right,cfg.door().direction,progress,size,motion);poses.pushPose();try{poses.translate(hand*size,0,0);if(body){emit(draw.fixed,poses.last(),buffers,Direction.SOUTH,depth,light,overlay,null,size);if(draw.leaf.panels!=null)emitSplit(draw.leaf,cfg,progress,size,poses.last(),buffers,depth,light,overlay);else{lastLeafAcross=columns;emit(draw.leaf,poses.last(),buffers,Direction.SOUTH,depth,light,overlay,motion,size,columns);}}if(body&&draw.pane!=null){if(draw.pane.panels!=null)emitSplit(draw.pane,cfg,progress,size,poses.last(),buffers,depth,light,overlay);else emit(draw.pane,poses.last(),buffers,Direction.SOUTH,depth,light,overlay,motion,size,columns);}var side=draw.pad==null?SpaceDoorControlPanel.Side.NONE:right?SpaceDoorControlPanel.Side.RIGHT:SpaceDoorControlPanel.Side.LEFT;panels(bake,draw,visual,world,owner,Direction.SOUTH,depth,time,side,size,poses,buffers,light,overlay);}finally{poses.popPose();}}}finally{poses.popPose();}
+  var cfg=visual.settings();Direction facing=visual.state().getValue(NativeProgrammableDoorBlock.FACING);double size=1.5,depth=SpaceDoorData.positionOffset(cfg.door().sliding,cfg.door().framed,cfg.door().hinges,cfg.depth());poses.pushPose();try{poses.mulPose(largeOrientation(facing,horizontal));for(int hand=0;hand<2;hand++){boolean right=hand!=0;var draw=bake.draw(visual,right,columns,rows);var motion=POSE.get();DoorRenderPose.write(cfg.door().sliding,cfg.door().framed,true,right,cfg.door().direction,progress,size,motion);poses.pushPose();try{poses.translate(hand*size,0,0);if(body){emit(draw.fixed,poses.last(),buffers,Direction.SOUTH,depth,light,overlay,null,size);if(draw.leaf.panels!=null)emitSplit(draw.leaf,cfg,progress,size,poses.last(),buffers,depth,light,overlay);else{lastLeafAcross=columns;emit(draw.leaf,poses.last(),buffers,Direction.SOUTH,depth,light,overlay,motion,size,columns);}}if(body&&draw.pane!=null){if(draw.pane.panels!=null)emitSplit(draw.pane,cfg,progress,size,poses.last(),buffers,depth,light,overlay);else emit(draw.pane,poses.last(),buffers,Direction.SOUTH,depth,light,overlay,motion,size,columns);}var side=draw.pad==null?SpaceDoorControlPanel.Side.NONE:right?SpaceDoorControlPanel.Side.RIGHT:SpaceDoorControlPanel.Side.LEFT;panels(bake,draw,visual,world,owner,Direction.SOUTH,depth,time,side,size,poses,buffers,light,overlay);}finally{poses.popPose();}}}finally{poses.popPose();}
+ }
+ private static org.joml.Matrix4f largeOrientation(Direction facing,boolean horizontal){
+  return (horizontal?HORIZONTAL:FACING)[facing.get3DDataValue()];
+ }
+ private static void orientTerrain(List<BakedQuad> quads,org.joml.Matrix4f matrix,net.neoforged.neoforge.client.model.IQuadTransformer transform){
+  quads.replaceAll(quad->{
+   transform.processInPlace(quad);
+   var face=Direction.rotate(matrix,quad.getDirection());
+   return new BakedQuad(quad.getVertices(),quad.getTintIndex(),face,quad.getSprite(),quad.isShade(),quad.hasAmbientOcclusion());
+  });
  }
  private static void terrainLeaf(Part part,List<BakedQuad> quads,Direction facing,double depth,double[] motion,
                                  double size,double offset,NativeDoorSettings cfg,double progress){
@@ -179,7 +189,7 @@ public final class NativeDoorRenderer implements BlockEntityRenderer<NativeProgr
   double time=CLOCK.sample(System.nanoTime(),Minecraft.getInstance().isPaused());
   float progress=pose(tile.getLevel(),tile.getBlockPos(),NativeDoorTerrain.animationTarget(tile,visual,visual.state().getValue(NativeProgrammableDoorBlock.OPEN)),time,true);
   var cfg=visual.settings();
-  boolean eligible=geometry!=null&&geometry.columns()==1&&geometry.rows()==1&&!tile.joinEnabled()&&!tile.isHorizontal()
+  boolean eligible=geometry!=null&&geometry.columns()==1&&geometry.rows()==1&&!tile.joinEnabled()
       &&!visual.recovery()&&cfg.securityMode()==0&&cfg.panelMode()!=2
       &&progress==(visual.state().getValue(NativeProgrammableDoorBlock.OPEN)?1:0);
   boolean covered=NativeDoorTerrain.covered(tile,visual,eligible,()->{
@@ -188,13 +198,21 @@ public final class NativeDoorRenderer implements BlockEntityRenderer<NativeProgr
       double size=1.5;
       Direction facing=visual.state().getValue(NativeProgrammableDoorBlock.FACING);
       double depth=SpaceDoorData.positionOffset(cfg.door().sliding,cfg.door().framed,cfg.door().hinges,cfg.depth());
+      boolean horizontal=tile.isHorizontal();
+      Direction meshFace=horizontal?Direction.SOUTH:facing;
       for(int hand=0;hand<2;hand++){
           boolean right=hand!=0;var draw=bake.draw(visual,right,1,1);double offset=hand*size;
-          draw.fixed.mesh.terrain(quads,facing,depth,NO_MOTION,size,offset);
+          draw.fixed.mesh.terrain(quads,meshFace,depth,NO_MOTION,size,offset);
           var motion=new double[5];
           DoorRenderPose.write(cfg.door().sliding,cfg.door().framed,true,right,cfg.door().direction,progress,size,motion);
-          terrainLeaf(draw.leaf,quads,facing,depth,motion,size,offset,cfg,progress);
-          if(draw.pane!=null)terrainLeaf(draw.pane,draw.pane.opaque?quads:glass,facing,depth,motion,size,offset,cfg,progress);
+          terrainLeaf(draw.leaf,quads,meshFace,depth,motion,size,offset,cfg,progress);
+          if(draw.pane!=null)terrainLeaf(draw.pane,draw.pane.opaque?quads:glass,meshFace,depth,motion,size,offset,cfg,progress);
+      }
+      if(horizontal){
+          var matrix=largeOrientation(facing,true);
+          var rotation=net.neoforged.neoforge.client.model.QuadTransformers.applying(new com.mojang.math.Transformation(matrix));
+          orientTerrain(quads,matrix,rotation);
+          orientTerrain(glass,matrix,rotation);
       }
       return new NativeDoorTerrain.Layers(quads,glass);
   });
@@ -219,6 +237,13 @@ public final class NativeDoorRenderer implements BlockEntityRenderer<NativeProgr
  private static void emit(Part part,PoseStack.Pose pose,MultiBufferSource buffers,Direction face,double depth,int light,int overlay,double[] motion,double size,double across){double x=motion==null?0:motion[0],y=motion==null?0:motion[1],px=motion==null?0:motion[2],pz=motion==null?0:motion[3],angle=motion==null?0:motion[4];RenderType layer=part.pane?(part.opaque?Layers.OPAQUE_PANE:Layers.PANE):NativePanelPlaybackRenderer.frameRenderType();if(part.mesh.hasDiffuse(false))part.mesh.emit(pose,buffers.getBuffer(layer),face,depth,light,overlay,x,y,px,pz,angle,size,0,1,false,across);if(part.mesh.hasDiffuse(true))part.mesh.emit(pose,buffers.getBuffer(part.opaque?Layers.LIT_BODY:Layers.LIT_PANE),face,depth,light,overlay,x,y,px,pz,angle,size,0,1,true,across);}
  private static final org.joml.Matrix4f[] FACING=new org.joml.Matrix4f[6];
  static{FACING[Direction.SOUTH.get3DDataValue()]=new org.joml.Matrix4f();FACING[Direction.NORTH.get3DDataValue()]=new org.joml.Matrix4f().m00(-1).m22(-1).m30(1).m32(1);FACING[Direction.EAST.get3DDataValue()]=new org.joml.Matrix4f().m00(0).m20(1).m02(-1).m22(0).m32(1);FACING[Direction.WEST.get3DDataValue()]=new org.joml.Matrix4f().m00(0).m20(-1).m02(1).m22(0).m30(1);}
+ private static final org.joml.Matrix4f[] HORIZONTAL=new org.joml.Matrix4f[6];
+ static {
+  for(Direction facing:Direction.Plane.HORIZONTAL){
+   int id=facing.get3DDataValue();
+   HORIZONTAL[id]=new org.joml.Matrix4f(FACING[id]).translate(0,1,0).rotate(com.mojang.math.Axis.XP.rotationDegrees(90));
+  }
+ }
  private static void panels(Bake bake,Draw draw,NativeProgrammableDoorEntity.Visual visual,Object world,BlockPos owner,Direction face,double depth,double time,SpaceDoorControlPanel.Side side,double size,PoseStack poses,MultiBufferSource buffers,int light,int overlay){if(draw.pad==null)return;var cfg=visual.settings();poses.pushPose();try{poses.mulPose(FACING[face.get3DDataValue()]);for(int index=0;index<(cfg.panelMode()==2?2:1);index++){poses.pushPose();try{if(index!=0){poses.translate(0,0,1);poses.scale(1,1,-1);}if(cfg.securityMode()>0){Direction normal=side==SpaceDoorControlPanel.Side.LEFT?Direction.EAST:Direction.WEST;double cx=(side==SpaceDoorControlPanel.Side.LEFT?SpaceDoorControlPanel.x1(side):SpaceDoorControlPanel.x0(side))*size/16,cy=(SpaceDoorControlPanel.Y0+SpaceDoorControlPanel.Y1)*size/32+SpaceDoorControlPanel.verticalOffset(size),cz=(SpaceDoorControlPanel.z0(cfg.door().sliding,cfg.depth()==2)+SpaceDoorControlPanel.z1(cfg.door().sliding,cfg.depth()==2))/32+depth;poses.translate(cx,cy,cz);poses.scale((float)(.5*size),(float)(.5*size),(float)(.5*size));poses.translate(-.5+normal.getStepX()*.5,-.5,-.5);var target=buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));bake.readers.frame(false,normal,0,poses.last(),target,light,overlay,false);bake.readers.frame(false,normal,0,poses.last(),target,light,overlay,true);var reader=visual.readers().side(index);var clock=NativeReaderVisualClock.sampleAt(world,owner,index,reader.visual(),reader.motion(),time);NativeReaderRenderer.contents(reader.visual(),reader.motion(),clock.age(),clock.rejected(),normal,0,poses,buffers,light,overlay);}else draw.pad.emit(poses.last(),buffers.getBuffer(NativePanelPlaybackRenderer.frameRenderType()),Direction.SOUTH,depth,light,overlay,0,0,0,0,0,size,0,1,false);}finally{poses.popPose();}}}finally{poses.popPose();}}
  /** Test hook: the module count a Large Door leaf last swung with. */
  public static volatile int lastLeafAcross;

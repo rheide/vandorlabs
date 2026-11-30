@@ -26,7 +26,7 @@
 - Restore the canopy HUD capture and texture state across native render passes.
 - Carry NeoForge canopy assemblies with vehicles, preserving joined glazing, Pilot Seat sharing, and settled open or closed positions through parking. Both Long Canopy HUDs read from the moving craft.
 
-- Bake resting ordinary Doors and independent upright Large Doors on NeoForge when their mesh fits within one terrain section.
+- Bake resting ordinary Doors and independent upright and horizontal Large Doors on NeoForge when their mesh fits within one terrain section.
 - Bake eligible stationary Forge doors, walls and diagonal glass into their chunk sections. Moving doors and carried panels keep their tile renderers. Dry programmable block, slab and stair housings skip tile rendering.
 - Bake stationary NeoForge Diagonal Glass with static atlas artwork into the terrain when its complete pane and frame fit inside the render section.
 - Slide the installed NeoForge Cockpit’s seat, rider and armrests one block rearward with the button behind the throttle. The Cockpit reserves the rear space until the seat returns.
