@@ -14,10 +14,20 @@ public final class IrisShutter {
         return start+(end-start)*across-Math.toRadians(30)*(1-radiusFraction);
     }
 
-    public static boolean framePixel(int x, int y) {
-        double dx = x + .5 - SIZE / 2, dy = y + .5 - SIZE / 2;
-        return dx * dx + dy * dy >= 15.35 * 15.35;
+    public static final double FRAME_FLAT=14.5;
+    private static final double FRAME_DIAGONAL=FRAME_FLAT*Math.sqrt(2);
+    public static double apertureRadius(double dx,double dy){
+        return Math.min(FRAME_FLAT/Math.max(Math.abs(dx),Math.abs(dy)),FRAME_DIAGONAL/(Math.abs(dx)+Math.abs(dy)));
     }
+    public static boolean framePixel(int x,int y){
+        double dx=Math.abs(x+.5-SIZE/2),dy=Math.abs(y+.5-SIZE/2);
+        return Math.max(dx,dy)>=FRAME_FLAT||dx+dy>=FRAME_DIAGONAL;
+    }
+    private static final int[] FRAME_ROWS=new int[SIZE];
+    static{
+        for(int y=0;y<SIZE;y++)for(int x=0;x<SIZE;x++)if(framePixel(x,y))FRAME_ROWS[y]|=1<<x;
+    }
+    public static int frameRow(int y){return FRAME_ROWS[y];}
 
     public static final int STEPS=16;
     public static double sweep(boolean full){return full?Math.PI:Math.PI/2;}
@@ -79,6 +89,11 @@ public final class IrisShutter {
         if(edge==0)return 0;
         if(edge==SIZE)return span;
         return (span-diameter)/2+edge*diameter/SIZE;
+    }
+    /** Extend straight rails along the long dimension while preserving the bevel angle. */
+    public static double frameCoordinate(int edge,double span,double diameter){
+        double local=edge*diameter/SIZE;
+        return edge<SIZE/2?local:edge>SIZE/2?local+span-diameter:span/2;
     }
     private IrisShutter() {}
 }

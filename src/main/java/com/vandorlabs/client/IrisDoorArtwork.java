@@ -16,7 +16,7 @@ final class IrisDoorArtwork {
     private static final ResourceLocation FRAME=texture("shutter_frame");
     private static final String[] STYLES={"plain","windowed","industrial"};
     private static final ResourceLocation[] SKINS={texture("blade_plain"),texture("blade_windowed"),texture("blade_industrial")};
-    private static final Face[] HOUSING=housing();
+    private static final Face[] RAIL=housing(false),WALL=housing(true);
     private static final java.util.Map<Integer,Face[]> BLADES=new java.util.HashMap<>();
     private static final Writer WRITER=new Writer();
     private static ResourceLocation texture(String name){return new ResourceLocation("vandorlabs","textures/iris/"+name+".png");}
@@ -39,9 +39,7 @@ final class IrisDoorArtwork {
         WRITER.right=paired&&!right?0:WRITER.xExtent;
         WRITER.light=light;
         if(!full){
-            WRITER.begin(FRAME);
-            WRITER.mesh(HOUSING,1,0,0,0,0);
-            Tessellator.getInstance().draw();
+            drawHousing(tile,false);
         }
         // Only split the two draws at their shared seam; moving tips can pass the frame.
         WRITER.left=paired&&right?0:Double.NEGATIVE_INFINITY;WRITER.right=paired&&!right?0:Double.POSITIVE_INFINITY;
@@ -112,37 +110,67 @@ final class IrisDoorArtwork {
         }
         return faces.toArray(new Face[0]);
     }
-    private static double[] frameVertex(int x,int y,double z){return point(x-16,y-16,z,x/32D,1-y/32D);}
-    private static Face[] housing(){
+    static void drawDiagonalFrame(com.vandorlabs.tiles.TileEntitySpaceDoor tile,boolean right,boolean paired,int light,double halfWidth,double halfHeight){
+        double width=(paired?2:1)*halfWidth,height=2*halfHeight,diameter=Math.min(width,height);
+        GlStateManager.translate(paired?(right?0:1):.5,1,tile.isSliding()?0:5.24/16);
+        GlStateManager.scale(diameter/(32*halfWidth),diameter/(32*halfHeight),1);
+        WRITER.xExtent=16*width/diameter;
+        WRITER.yExtent=16*height/diameter;
+        WRITER.left=paired&&right?0:Double.NEGATIVE_INFINITY;
+        WRITER.right=paired&&!right?0:Double.POSITIVE_INFINITY;
+        WRITER.light=light;
+        GlStateManager.disableLighting();GlStateManager.disableCull();GlStateManager.color(1,1,1,1);
+        drawHousing(tile,true);
+        GlStateManager.enableCull();GlStateManager.enableLighting();
+    }
+
+    private static void drawHousing(com.vandorlabs.tiles.TileEntitySpaceDoor tile,boolean extendRails){
+        WRITER.extendRails=extendRails;
+        drawFrameFaces(RAIL,extendRails&&tile.frameAppearance.front>=0?tile.frameAppearance.rail(""):null);
+        drawFrameFaces(WALL,extendRails&&tile.frameAppearance.interior>=0?tile.frameAppearance.interior(""):null);
+        WRITER.extendRails=false;
+    }
+    private static void drawFrameFaces(Face[] faces,String sprite){
+        WRITER.begin(sprite==null?FRAME:net.minecraft.client.renderer.texture.TextureMap.LOCATION_BLOCKS_TEXTURE);
+        if(sprite!=null)WRITER.sprite=Minecraft.getMinecraft().getTextureMapBlocks().getAtlasSprite(sprite);
+        WRITER.mesh(faces,1,0,0,0,0);
+        Tessellator.getInstance().draw();
+    }
+
+    private static double[] framePoint(int index,boolean outer,double z){
+        double a=(index%64)*Math.PI/32,dx=Math.cos(a),dy=Math.sin(a);
+        if(Math.abs(dx)<1e-12)dx=0;
+        if(Math.abs(dy)<1e-12)dy=0;
+        double perimeter=16/Math.max(Math.abs(dx),Math.abs(dy));
+        double radius=outer?perimeter:IrisShutter.apertureRadius(dx,dy);
+        // The texture's inner cyan rim follows a circle. Lay it along the straight bevels.
+        double uv=outer?perimeter:14.05;
+        return point(dx*radius,dy*radius,z,.5+dx*uv/32,.5-dy*uv/32);
+    }
+    private static Face[] housing(boolean walls){
         List<Face> faces=new ArrayList<>();
-        for(int y=0;y<32;y++)for(int x=0;x<32;){
-            if(!IrisShutter.framePixel(x,y)){x++;continue;}
-            int start=x++;
-            while(x<32&&IrisShutter.framePixel(x,y)&&x!=1&&x!=31)x++;
-            for(double z:new double[]{.337,.663}){
-                double[] a=frameVertex(start,y,z),b=frameVertex(x,y,z),c=frameVertex(x,y+1,z),d=frameVertex(start,y+1,z);
+        for(int i=0;i<64;i++){
+            if(walls){
+                for(boolean outer:new boolean[]{false,true})
+                    faces.add(new Face(framePoint(i,outer,.337),framePoint(i+1,outer,.337),
+                            framePoint(i+1,outer,.663),framePoint(i,outer,.663)));
+            }else for(double z:new double[]{.337,.663}){
+                double[] a=framePoint(i,false,z),b=framePoint(i,true,z),c=framePoint(i+1,true,z),d=framePoint(i+1,false,z);
                 faces.add(z>.5?new Face(a,b,c,d):new Face(d,c,b,a));
-            }
-        }
-        for(int y=0;y<32;y++)for(int x=0;x<32;x++)if(IrisShutter.framePixel(x,y)){
-            int[] xs={x,x+1,x+1,x},ys={y,y,y+1,y+1};
-            int[] dx={0,1,0,-1},dy={-1,0,1,0};
-            for(int k=0;k<4;k++){
-                int xx=x+dx[k],yy=y+dy[k];
-                if(xx>=0&&xx<32&&yy>=0&&yy<32&&IrisShutter.framePixel(xx,yy))continue;
-                int j=(k+1)%4;
-                double u=(x+.5)/32,v=1-(y+.5)/32;
-                faces.add(new Face(point(xs[k]-16,ys[k]-16,.337,u,v),point(xs[j]-16,ys[j]-16,.337,u,v),
-                        point(xs[j]-16,ys[j]-16,.663,u,v),point(xs[k]-16,ys[k]-16,.663,u,v)));
             }
         }
         return faces.toArray(new Face[0]);
     }
-
     private static final class Writer {
         final BufferBuilder buffer=Tessellator.getInstance().getBuffer();
         double[][] from=new double[12][5],to=new double[12][5];
         double left,right,xExtent,yExtent;
+        boolean extendRails;
+        double framePosition(double coordinate,double extent){
+            if(Math.abs(coordinate)>15.99999)return Math.copySign(extent-.045,coordinate);
+            if(extendRails&&coordinate!=0)return coordinate+Math.copySign(extent-16,coordinate);
+            return coordinate;
+        }
         int light;
         net.minecraft.client.renderer.texture.TextureAtlasSprite sprite;
         void begin(ResourceLocation skin){
@@ -155,7 +183,7 @@ final class IrisDoorArtwork {
                 for(int i=0;i<4;i++){
                     double[] v=f.vertices[i],p=from[i];
                     double x=v[0],y=v[1];
-                    if(faces==HOUSING){if(Math.abs(x)==16)x=Math.copySign(xExtent-.045,x);if(Math.abs(y)==16)y=Math.copySign(yExtent-.045,y);}
+                    if(faces==RAIL||faces==WALL){x=framePosition(x,xExtent);y=framePosition(y,yExtent);}
                     p[0]=dx+c*x-s*y;p[1]=dy+s*x+c*y;p[2]=v[2]+dz;p[3]=v[3];p[4]=v[4];
                 }
                 int n=clip(4,0,left,1);n=clip(n,0,right,-1);
