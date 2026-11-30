@@ -160,10 +160,10 @@ public final class CanopyDisplayRenderer {
             GL11.glClearColor(0,0,0,hud?0:1);
             GlStateManager.depthMask(true);GlStateManager.clear(GL11.GL_COLOR_BUFFER_BIT|GL11.GL_DEPTH_BUFFER_BIT);
             GlStateManager.enableDepth();
-            if(hud&&tile.resizable()&&height==128)
+            if(hud&&tile.block()!=null&&"long_canopy".equals(tile.block().kind))
+                VehicleInstrumentRenderer.draw(display.requested,tile.getWorld(),tile.getPos(),height,false,height==128&&longSlope(tile),true);
+            else if(hud&&tile.resizable()&&height==128)
                 VehicleInstrumentRenderer.draw(display.requested,tile.getWorld(),tile.getPos(),height,true);
-            else if(hud&&height==128&&longSlope(tile))
-                VehicleInstrumentRenderer.draw(display.requested,tile.getWorld(),tile.getPos(),height,false,true);
             else RedstoneScreenRenderer.drawVehicleSelection(display.requested,tile.getWorld(),tile.getPos(),height);
             display.rendered=display.requested;display.updated=tick;
         }finally{

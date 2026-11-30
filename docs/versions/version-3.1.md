@@ -64,9 +64,11 @@ On Forge, Taxi now recognizes common running-gear layouts: a tricycle nose wheel
 
 ## Vehicle Status on glass
 
-On Forge, Programmable Glass and Programmable Diagonal Glass can show any panel from the **Vehicle Status** folder, including the HUDs. The panel covers both sides of the pane, works on parked and moving craft, and its Status and Autopilot buttons respond to right-clicks. See [Cockpits](../cockpits.md).
+On Forge, Programmable Glass and Programmable Diagonal Glass can show any panel from the **Vehicle Status** folder, including the HUDs. Mild, Normal and Strong tint show the readout directly on the glass at increasing opacity. Opaque keeps the panel background. The panel covers both sides of the pane, works on parked and moving craft, and its Status and Autopilot buttons respond to right-clicks. See [Cockpits](../cockpits.md).
 
 ![Vehicle Status on glass](../images/gallery/version-3.1/glass-vehicle-status.png)
+
+The Long Canopy HUD keeps a horizon and aiming mark with three readings: speed on the left, altitude on the right and heading below. The small projection is half the width and height of the large one.
 
 ## Maxwell Drive engine sound
 

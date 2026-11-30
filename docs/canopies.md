@@ -171,3 +171,5 @@ When placing a Canopy or Long Canopy against the rear face of a Cockpit, its rea
 Configurizer clicks on a shared cockpit cell configure the visible canopy or cockpit surface. The cockpit seat can extend and return beneath compatible upper canopy cells; returning releases the seat helpers without removing the canopy.
 
 A solid wall directly behind the seat can also support a Canopy or Long Canopy. Click the wall face beside the raised cockpit/backrest cell: the canopy extends forward over the seat, and both client placement prediction and server placement accept the shared upper space.
+
+On Long Canopy glass the HUD shows speed on the left, altitude on the right and heading beneath the aiming mark. Choose HUD (Small) for half the projected width and height of HUD (Large).

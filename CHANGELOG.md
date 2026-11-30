@@ -2,6 +2,7 @@
 
 ## 3.1.0 (in development)
 
+- Apply glass tint to Vehicle Status instruments and omit the panel background on translucent glass. Reduce both Long Canopy HUD sizes and simplify their flight readouts.
 - Carry Industrial Renewal structural blocks on Forge vehicles and Turntables, preserving catwalk rail openings and gate and hatch positions. The mod compatibility chart now lists Turntable support separately.
 - Teach the Forge Synthesis Tower selected Thermal, Mekanism and Galacticraft block items, preserving their material, colour, frame or factory tier on reproduction.
 

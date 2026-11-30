@@ -41,6 +41,10 @@ final class VehicleInstrumentRenderer {
      *                  horizon on that sightline and lists every readout at or below it.
      */
     static void draw(VehicleInstrument instrument,World world,BlockPos pos,int height,boolean frontGlass,boolean longSlope){
+        draw(instrument,world,pos,height,frontGlass,longSlope,false);
+    }
+
+    static void draw(VehicleInstrument instrument,World world,BlockPos pos,int height,boolean frontGlass,boolean longSlope,boolean longCanopy){
         if(instrument==VehicleInstrument.RESERVES){
             RedstoneScreenRenderer.drawReserves(VehicleStatus.reserves(world,pos),height);
             return;
@@ -51,7 +55,7 @@ final class VehicleInstrumentRenderer {
             double altitude = controller == null ? pos.getY() : controller.getPos().getY();
             EnumFacing facing = controller == null ? EnumFacing.NORTH : world.getBlockState(controller.getPos())
                     .getValue(com.vandorlabs.blocks.BlockVehicleController.FACING);
-            drawFace(instrument,height,0,0,heading(facing,0),altitude,0,0,frontGlass,longSlope);
+            drawFace(instrument,height,0,0,heading(facing,0),altitude,0,0,frontGlass,longSlope,longCanopy);
             return;
         }
         VehiclePose pose = craft.visualPose(Minecraft.getMinecraft().getRenderPartialTicks());
@@ -59,7 +63,7 @@ final class VehicleInstrumentRenderer {
                 : ((VehicleWorld)world).parent.getActualHeight() - craft.structure.bounds.maxY - 1;
         double projected = craft.flightReadout().projectedSpeed(ceiling) * 72;
         drawFace(instrument,height,pose.pitch,pose.bank,heading(craft.structure.facing,pose.yaw),
-                craft.flightAltitude(),Math.abs(craft.driveSpeed)*72,projected,frontGlass,longSlope);
+                craft.flightAltitude(),Math.abs(craft.driveSpeed)*72,projected,frontGlass,longSlope,longCanopy);
     }
 
     private static double heading(EnumFacing face, double yaw) {
@@ -68,14 +72,14 @@ final class VehicleInstrumentRenderer {
 
     static void drawFace(VehicleInstrument instrument, int height, double pitch, double bank, double heading,
                          double altitude, double speed, double projectedMax) {
-        drawFace(instrument,height,pitch,bank,heading,altitude,speed,projectedMax,false,false);
+        drawFace(instrument,height,pitch,bank,heading,altitude,speed,projectedMax,false,false,false);
     }
 
     private static void drawFace(VehicleInstrument instrument,int height,double pitch,double bank,double heading,
-                                 double altitude,double speed,double projectedMax,boolean frontGlass,boolean longSlope){
+                                 double altitude,double speed,double projectedMax,boolean frontGlass,boolean longSlope,boolean longCanopy){
         if(instrument.isHud()){
             // Keep the pilot's sightline clear and group the readouts around the pane centre.
-            float scale=instrument==VehicleInstrument.HUD?.48F:.72F;
+            float scale=instrument==VehicleInstrument.HUD?(longCanopy?.24F:.48F):(longCanopy?.48F:.72F);
             GlStateManager.pushMatrix();
             try{
                 // A long slope's picture runs from the nose (bottom) to the rear (top). Two thirds of the
@@ -83,7 +87,7 @@ final class VehicleInstrumentRenderer {
                 GlStateManager.translate(64,height*(longSlope?LONG_SLOPE_HUD_CENTER:.5),0);
                 GlStateManager.scale(scale,scale,1);
                 GlStateManager.translate(-64,-height*(frontGlass?.48:.40),0);
-                drawHud(height,pitch,bank,heading,altitude,speed,frontGlass,longSlope);
+                drawHud(height,pitch,bank,heading,altitude,speed,frontGlass,longSlope,longCanopy);
             }finally{
                 GlStateManager.popMatrix();
             }
@@ -101,7 +105,7 @@ final class VehicleInstrumentRenderer {
         RedstoneScreenRenderer.bindWhite();
         BufferBuilder buffer = Tessellator.getInstance().getBuffer();
         buffer.begin(7,BlockSurfaceFormat.get());
-        RedstoneScreenRenderer.rect(buffer,0,0,128,height,0,0xff101a22);
+        RedstoneScreenRenderer.panelBackground(buffer,height,0xff101a22);
         arcDisc(buffer,x,y,radius,.01,EDGE,0,TAU,x,y);
         arcDisc(buffer,x,y,radius-1.4,.015,FACE,0,TAU,x,y);
         switch (instrument) {
@@ -170,7 +174,7 @@ final class VehicleInstrumentRenderer {
     /** Transparent flight symbology. The centre stays clear at the horizon. */
     static final double LONG_SLOPE_HUD_CENTER=.33;
 
-    private static void drawHud(int height,double pitch,double bank,double heading,double altitude,double speed,boolean frontGlass,boolean longSlope){
+    private static void drawHud(int height,double pitch,double bank,double heading,double altitude,double speed,boolean frontGlass,boolean longSlope,boolean longCanopy){
         final int green=0xff8dffbf;
         double x=frontGlass?45:64,y=height*(frontGlass?.35:.38),angle=Math.toRadians(bank),nx=Math.sin(angle),ny=Math.cos(angle);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,240,240);
@@ -196,6 +200,11 @@ final class VehicleInstrumentRenderer {
         double speedX=frontGlass||longSlope?44:28,altX=frontGlass||longSlope?84:100;
         double valueY=height*(frontGlass?.66:.43);
         hudLabel(font,String.format(Locale.ROOT,"%03d°",Math.floorMod(Math.round(heading),360L)),headingX,headingY,34,1,green);
+        if(longCanopy){
+            hudLabel(font,Long.toString(Math.round(speed)),speedX,valueY,34,1,green);
+            hudLabel(font,Long.toString(Math.round(altitude)),altX,valueY,34,1,green);
+            GlStateManager.color(1,1,1,1);return;
+        }
         hudLabel(font,"SPD",speedX,valueY-9,32,.8F,green);
         hudLabel(font,String.format(Locale.ROOT,"%.1f kb/h",speed),speedX,valueY,34,1,green);
         hudLabel(font,"ALT",altX,valueY-9,32,.8F,green);
@@ -298,6 +307,6 @@ final class VehicleInstrumentRenderer {
     }
 
     private static void vertex(BufferBuilder b,double x,double y,double z,int color) {
-        b.pos(x,y,z).color(color>>16&255,color>>8&255,color&255,color>>>24).tex(.5,.5).lightmap(240,240).normal(0,0,1).endVertex();
+        b.pos(x,y,z).color(color>>16&255,color>>8&255,color&255,RedstoneScreenRenderer.alpha(color>>>24)).tex(.5,.5).lightmap(240,240).normal(0,0,1).endVertex();
     }
 }

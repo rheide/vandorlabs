@@ -36,7 +36,7 @@ final class GlassVehicleDisplayRenderer {
             if(state.getValue(BlockGlassWall.ROTATED)){GlStateManager.translate(.5,0,.5);GlStateManager.rotate(-90,0,1,0);GlStateManager.translate(-.5,0,-.5);}
             GlStateManager.translate(0,0,com.vandorlabs.blocks.PanelDepth.offset(state.getValue(BlockGlassWall.DEPTH))/16D);
             GlStateManager.scale(1F/16,1F/16,1F/16);
-            both(tile.getWorld(),tile.getPos(),quad,quad,instrument);
+            both(tile.getWorld(),tile.getPos(),quad,quad,instrument,tile.getTint());
         }finally{GlStateManager.popMatrix();}
     }
 
@@ -53,19 +53,30 @@ final class GlassVehicleDisplayRenderer {
         try(TurntableRenderState saved=new TurntableRenderState()){
             GlStateManager.translate(x+.5,y+.5,z+.5);GlStateManager.rotate(180F-facing.getHorizontalAngle(),0,1,0);GlStateManager.translate(-.5,-.5,-.5);
             GlStateManager.scale(1F/16,1F/16,1F/16);
-            both(tile.getWorld(),tile.getPos(),front,back,instrument);
+            both(tile.getWorld(),tile.getPos(),front,back,instrument,tile.getGlassTint());
         }finally{GlStateManager.popMatrix();}
     }
 
-    private static void both(net.minecraft.world.World world,net.minecraft.util.math.BlockPos pos,ScreenSurface.Quad front,ScreenSurface.Quad back,VehicleInstrument instrument){
+    private static void both(net.minecraft.world.World world,net.minecraft.util.math.BlockPos pos,ScreenSurface.Quad front,ScreenSurface.Quad back,VehicleInstrument instrument,int tint){
         float block=net.minecraft.client.renderer.OpenGlHelper.lastBrightnessX,sky=net.minecraft.client.renderer.OpenGlHelper.lastBrightnessY;
         GlStateManager.disableLighting();GlStateManager.disableCull();GlStateManager.color(1,1,1,1);
         GlStateManager.enableDepth();GlStateManager.depthMask(true);
-        RedstoneScreenRenderer.drawVehicle(world,pos,front,GlassVehicleDisplay.HEIGHT,instrument);
+        float alpha=com.vandorlabs.render.GlassRenderPolicy.opacity(0,tint);
+        if(alpha==1||visibleFace(front))RedstoneScreenRenderer.drawVehicle(world,pos,front,GlassVehicleDisplay.HEIGHT,instrument,alpha);
         GlStateManager.translate(8,0,8);GlStateManager.rotate(180,0,1,0);GlStateManager.translate(-8,0,-8);
-        RedstoneScreenRenderer.drawVehicle(world,pos,back,GlassVehicleDisplay.HEIGHT,instrument);
+        if(alpha==1||visibleFace(back))RedstoneScreenRenderer.drawVehicle(world,pos,back,GlassVehicleDisplay.HEIGHT,instrument,alpha);
         net.minecraft.client.renderer.OpenGlHelper.setLightmapTextureCoords(net.minecraft.client.renderer.OpenGlHelper.lightmapTexUnit,block,sky);
         GlStateManager.color(1,1,1,1);
+    }
+
+    private static final java.nio.FloatBuffer MODEL=org.lwjgl.BufferUtils.createFloatBuffer(16);
+    private static final org.lwjgl.util.vector.Matrix4f INVERSE=new org.lwjgl.util.vector.Matrix4f();
+    /** The viewer in pane space also accounts for banked and pitched vehicles. */
+    private static boolean visibleFace(ScreenSurface.Quad q){
+        MODEL.clear();org.lwjgl.opengl.GL11.glGetFloat(org.lwjgl.opengl.GL11.GL_MODELVIEW_MATRIX,MODEL);
+        INVERSE.load(MODEL);if(INVERSE.invert()==null)return false;
+        double dy=q.topLeft.y-q.bottomLeft.y,dz=q.topLeft.z-q.bottomLeft.z;
+        return (INVERSE.m31-q.bottomLeft.y)*dz-(INVERSE.m32-q.bottomLeft.z)*dy>=0;
     }
 
     /** Quads are cached by value so the screen renderer's per-quad matrix cache stays bounded. */

@@ -103,11 +103,12 @@ final class RedstoneScreenRenderer {
         GlStateManager.popMatrix();
     }
     /** A Vehicle Status panel for any host block, on {@code q} in the caller's 1/16-block local frame. */
-    static void drawVehicle(net.minecraft.world.World world,net.minecraft.util.math.BlockPos pos,ScreenSurface.Quad q,int height,VehicleInstrument instrument){
+    static void drawVehicle(net.minecraft.world.World world,net.minecraft.util.math.BlockPos pos,ScreenSurface.Quad q,int height,VehicleInstrument instrument,float alpha){
         FloatBuffer transform=MATRICES.get(q);if(transform==null){transform=matrix(q,height);MATRICES.put(q,transform);}
         GlStateManager.pushMatrix();transform.rewind();GlStateManager.multMatrix(transform);
-        drawVehicleSelection(instrument,world,pos,height);
-        GlStateManager.popMatrix();
+        float previous=panelAlpha;panelAlpha=alpha;
+        try{drawVehicleSelection(instrument,world,pos,height);}
+        finally{panelAlpha=previous;GlStateManager.popMatrix();}
     }
     static void drawVehicleSelection(VehicleInstrument instrument, net.minecraft.world.World world,
                                      net.minecraft.util.math.BlockPos pos, int height){
@@ -124,7 +125,7 @@ final class RedstoneScreenRenderer {
         bindWhite();
         BufferBuilder buffer=Tessellator.getInstance().getBuffer();
         buffer.begin(7,BlockSurfaceFormat.get());
-        rect(buffer,0,0,128,height,0,0xff12212b);
+        panelBackground(buffer,height,0xff12212b);
         reserveBar(buffer,first+11,supply.fuel,supply.tankCapacity,0xffe5a344);
         reserveBar(buffer,second+11,supply.charge,supply.batteryCapacity,0xff54d4b0);
         Tessellator.getInstance().draw();
@@ -154,7 +155,7 @@ final class RedstoneScreenRenderer {
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,240,240);
         GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(770,771,1,0);
         bindWhite();BufferBuilder buffer=Tessellator.getInstance().getBuffer();
-        buffer.begin(7,BlockSurfaceFormat.get());rect(buffer,0,0,128,height,0,0xff14212e);
+        buffer.begin(7,BlockSurfaceFormat.get());panelBackground(buffer,height,0xff14212e);
         for(int action=SpeedAutopilotPanel.TOGGLE;action<=SpeedAutopilotPanel.INCREASE;action++)
             rect(buffer,SpeedAutopilotPanel.left(action),SpeedAutopilotPanel.top(action,height),
                     SpeedAutopilotPanel.right(action),SpeedAutopilotPanel.bottom(action,height),.01,
@@ -194,7 +195,7 @@ final class RedstoneScreenRenderer {
         GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(770,771,1,0);GlStateManager.enableTexture2D();
         bindWhite();
         BufferBuilder buffer=Tessellator.getInstance().getBuffer();buffer.begin(org.lwjgl.opengl.GL11.GL_QUADS,BlockSurfaceFormat.get());
-        rect(buffer,0,0,128,height,0,craft==null||missing?0xFF362B19:craft.flying()?0xFF222947:hover?0xFF152D48:0xFF153A29);
+        panelBackground(buffer,height,craft==null||missing?0xFF362B19:craft.flying()?0xFF222947:hover?0xFF152D48:0xFF153A29);
         if(busy){
             int progress=(int)(VehicleShapeRenderer.ticks()*3)%90;
             rect(buffer,6,layout.footerTop,122,layout.footerBottom,.01,VehicleStatusLayout.ENABLED_COLOR);
@@ -265,14 +266,20 @@ final class RedstoneScreenRenderer {
         text(font,value,0,0,color);GlStateManager.popMatrix();
     }
 
+    // Scoped to the current render-thread call for both font and mesh primitives.
+    private static float panelAlpha=1;
+    static int alpha(int a){return Math.round(a*panelAlpha);}
+    static void panelBackground(BufferBuilder buffer,int height,int color){
+        if(panelAlpha==1)rect(buffer,0,0,128,height,0,color);
+    }
     static void rect(BufferBuilder b,int left,int top,int right,int bottom,double z,int color){
-        int r=color>>16&255,g=color>>8&255,blue=color&255,a=color>>>24;
+        int r=color>>16&255,g=color>>8&255,blue=color&255,a=alpha(color>>>24);
         b.pos(left,bottom,z).color(r,g,blue,a).tex(.5,.5).lightmap(240,240).normal(0,0,1).endVertex();b.pos(right,bottom,z).color(r,g,blue,a).tex(.5,.5).lightmap(240,240).normal(0,0,1).endVertex();
         b.pos(right,top,z).color(r,g,blue,a).tex(.5,.5).lightmap(240,240).normal(0,0,1).endVertex();b.pos(left,top,z).color(r,g,blue,a).tex(.5,.5).lightmap(240,240).normal(0,0,1).endVertex();
     }
     static void text(FontRenderer font,String value,int x,int y,int color){
         GlStateManager.pushMatrix();GlStateManager.translate(0,0,.04F);
-        font.drawString(value,x,y,color);GlStateManager.popMatrix();
+        font.drawString(value,x,y,panelAlpha==1?color:(color&0xffffff)|(alpha(255)<<24));GlStateManager.popMatrix();
     }
     private RedstoneScreenRenderer(){}
 }
