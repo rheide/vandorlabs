@@ -20,14 +20,14 @@ public final class NativeLightScreen extends AbstractContainerScreen<NativeLight
  private int selected,offSelected,housing,level,offset,trigger,layout;private boolean join,small,signalBrightness;private String draft;private ChannelList lastValidChannels;
  public NativeLightScreen(NativeLightMenu menu,Inventory inventory,Component title){this(menu,inventory,title,edit->PacketDistributor.sendToServer(new LightSettingsPayload(edit)));}
  public NativeLightScreen(NativeLightMenu menu,Inventory inventory,Component title,Consumer<NativeLightSettingsEdit> send){super(menu,inventory,title);this.send=Objects.requireNonNull(send);var tile=menu.tile;var own=tile.settings().light();selected=own.faceTexture<0?HousingFinishCatalog.legacyCount()+own.texture:own.faceTexture;offSelected=own.offFaceTexture;housing=tile.inheritedSettings().housing().mainTexture;level=own.configuredLevel;offset=own.offset;trigger=own.trigger;layout=tile.inheritedSettings().housing().layout();join=own.join;small=tile.visual().small();signalBrightness=own.signalBrightness;lastValidChannels=tile.getRedstoneChannels();draft=lastValidChannels.toString();}
- public ProgrammableDialogLayout panel(){return panel;}public NativeMaterialPicker activePicker(){return picker;}public EditBox channelField(){return channels;}public NativeIntegerSlider slider(){return slider;}public Button button(int id){return buttons.get(id);}public int page(){return page;}public NativeLightEdit choices(){return new NativeLightEdit(selected,offSelected,level,join,housing,trigger,small,layout,signalBrightness,offset);}public NativeLightSettingsEdit edit(){return new NativeLightSettingsEdit(menu.tile.getBlockPos(),menu.containerId,choices(),lastValidChannels);}public String sliderLabel(){return (signalBrightness?"Signal offset: ":"Light level: ")+(signalBrightness?offset:level);}
+ public ProgrammableDialogLayout panel(){return panel;}public NativeMaterialPicker activePicker(){return picker;}public EditBox channelField(){return channels;}public NativeIntegerSlider slider(){return slider;}public Button button(int id){return buttons.get(id);}public int page(){return page;}public NativeLightEdit choices(){return new NativeLightEdit(selected,offSelected,level,join,housing,trigger,small,layout,signalBrightness,offset);}public NativeLightSettingsEdit edit(){return new NativeLightSettingsEdit(menu.tile.getBlockPos(),menu.containerId,choices(),lastValidChannels);}public String sliderLabel(){return resolved.control(LightDialog.CAPTION).label+": "+(signalBrightness?offset:level);}
  @Override protected void init(){super.init();panel=new ProgrammableDialogLayout(width,height);imageWidth=panel.width;imageHeight=panel.height;leftPos=panel.left;topPos=panel.top;rebuild(true);}
  private DialogPage resolved;
  private void rebuild(boolean center){
   if(channels!=null)draft=channels.getValue();
   if(picker!=null)picker.closeInventory();
   clearWidgets();buttons.clear();picker=null;slider=null;
-  resolved=LightDialog.page(panel,page,menu.tile.kind()==NativeLightBlock.Kind.FRAME,join,small,layout,offSelected,trigger,
+  resolved=LightDialog.page(panel,page,menu.tile.kind()==NativeLightBlock.Kind.FRAME,small,layout,offSelected,trigger,
           signalBrightness,draft,ChannelList.parse(draft)!=null,Component.translatable(join?"options.on":"options.off").getString());
   channels=NativeDialogWidgets.field(LightDialog.channels(panel,draft),font,ChannelList.MAX_TEXT_LENGTH);
   channels.setFilter(value->value.matches("[0-9, ]*"));
@@ -35,7 +35,7 @@ public final class NativeLightScreen extends AbstractContainerScreen<NativeLight
   channels.setResponder(value->{draft=value;apply();});
   for(var c:resolved.controls()){
    switch(c.kind){
-    case BUTTON,TAB -> {
+    case BUTTON,ACTIVATION,TAB -> {
      Button.OnPress press=b->action(c.id,1);
      var button=NativeDialogWidgets.button(c,press);
      buttons.put(c.id,button);addRenderableWidget(button);

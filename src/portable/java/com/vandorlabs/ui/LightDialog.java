@@ -9,7 +9,7 @@ public final class LightDialog {
     public static DialogControl channels(ProgrammableDialogLayout p,String draft){
         return new DialogControl(CHANNELS,FIELD,p.listX,p.top+68,p.width-24,18,draft,true);
     }
-    public static DialogPage page(ProgrammableDialogLayout p,int page,boolean frame,boolean join,boolean small,
+    public static DialogPage page(ProgrammableDialogLayout p,int page,boolean frame,boolean small,
             int layout,int off,int activation,boolean numeric,String draft,boolean valid,String onOff) {
         DialogPage.Builder b=new DialogPage.Builder();
         String[] titles={"ON","OFF","Sides","Redstone"};

@@ -38,7 +38,7 @@ public final class GuiProgrammableLight extends GuiContainer {
     private ProgrammableDialogLayout layout;
     private int textureTab;
     private com.vandorlabs.ui.DialogPage page;
-    private static final int SLIDER_W = 138;
+
 
     public GuiProgrammableLight(InventoryPlayer inventory, TileEntityProgrammableLight tile) {
         super(new ContainerAnimatedScreenSelector(inventory, tile));
@@ -58,7 +58,7 @@ public final class GuiProgrammableLight extends GuiContainer {
         super.initGui();buttonList.clear();Keyboard.enableRepeatEvents(true);
         String draft=channelField==null?ChannelFields.text(tile.getRedstoneChannels()):channelField.getText();
         page=com.vandorlabs.ui.LightDialog.page(layout.shared(),textureTab,
-                tile.getBlockType() instanceof com.vandorlabs.blocks.BlockProgrammableLightFrame,join,small,textureLayout,offSelected,
+                tile.getBlockType() instanceof com.vandorlabs.blocks.BlockProgrammableLightFrame,small,textureLayout,offSelected,
                 trigger,signalBrightness,draft,com.vandorlabs.redstone.ChannelList.parse(draft)!=null,I18n.format(join?"options.on":"options.off"));
         channelField=ForgeDialogWidgets.field(com.vandorlabs.ui.LightDialog.channels(layout.shared(),draft),fontRenderer,com.vandorlabs.redstone.ChannelList.MAX_TEXT_LENGTH);
         ChannelFields.configure(channelField);
@@ -98,9 +98,10 @@ public final class GuiProgrammableLight extends GuiContainer {
     }
 
     private void setLevelFromMouse(int mouseX) {
-        int next = Math.max(0, Math.min(15,
-                Math.round(15F * (mouseX - layout.controlsX - 8) / SLIDER_W)));
-        if(signalBrightness){offset=Math.max(-15,Math.min(15,Math.round(30F*(mouseX-layout.controlsX-8)/SLIDER_W)-15));send();return;}
+        com.vandorlabs.ui.DialogControl slider=page.control(com.vandorlabs.ui.LightDialog.LEVEL);
+        float position=(mouseX-slider.x-4)/(float)(slider.width-8);
+        int next=Math.max(0,Math.min(15,Math.round(15*position)));
+        if(signalBrightness){offset=Math.max(-15,Math.min(15,Math.round(30F*position)-15));send();return;}
         if (next != level) {
             level = next;
             send();
@@ -214,7 +215,7 @@ public final class GuiProgrammableLight extends GuiContainer {
         com.vandorlabs.ui.DialogControl slider=page.control(com.vandorlabs.ui.LightDialog.LEVEL);
         int sliderX=slider.x+4;
         drawRect(sliderX,slider.y+4,sliderX+slider.width-8,slider.y+10,0xFF555560);
-        int thumb=sliderX+Math.round(SLIDER_W*(signalBrightness?(offset+15)/2F:level)/15F);
+        int thumb=sliderX+Math.round((slider.width-8)*(signalBrightness?(offset+15)/2F:level)/15F);
         drawRect(thumb-3,slider.y,thumb+3,slider.y+slider.height,0xFFB8D7E8);
         }
         if(textureTab==3){com.vandorlabs.ui.DialogControl caption=page.control(com.vandorlabs.ui.LightDialog.CAPTION);fontRenderer.drawString(caption.label,caption.x,caption.y,0xDAE8F0);
