@@ -15,7 +15,7 @@ public record NativeCanopyEdit(BlockPos pos,int window,int request,NativeCanopyS
     }
     public static boolean valid(CanopySettingsData d){return d.valid()&&d.mount>=0&&d.mount<=3&&d.motion>=0&&d.motion<=1
         &&d.hinge>=0&&d.hinge<=3&&d.angle>=0&&d.angle<=3&&d.textureLayout()>=0&&d.textureLayout()<=2
-        &&(d.material==-1||ModernFinishCatalog.validChoice(d.material))&&d.channels.size()<=ChannelList.MAX_CHANNELS;}
+        &&(d.material==-1||NativeCanopySettings.hud(d.material)||ModernFinishCatalog.validChoice(d.material))&&d.channels.size()<=ChannelList.MAX_CHANNELS;}
     public void encode(RegistryFriendlyByteBuf b){
         b.writeBlockPos(pos);b.writeInt(window);b.writeInt(request);var d=settings.data();
         b.writeInt(d.depth);b.writeInt(d.scale);b.writeInt(d.shade);b.writeInt(d.tint);b.writeInt(d.mount);

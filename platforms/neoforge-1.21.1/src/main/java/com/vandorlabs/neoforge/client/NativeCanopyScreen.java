@@ -38,12 +38,16 @@ public final class NativeCanopyScreen extends AbstractContainerScreen<NativeCano
     public NativeCanopyScreen(NativeCanopyMenu menu,Inventory inventory,Component title,Consumer<CanopySettingsPayload> send){
         super(menu,inventory,title);this.send=Objects.requireNonNull(send);draft=menu.tile.settings();sent=tag(draft);
         picker=new NativeMaterialPicker(selected(),id->{var e=ModernFinishCatalog.option(id);return e.general()||e.displaySelectable();},this::choose).presentation(NativeDoorAssets::preview);
+        if(menu.tile.kind().equals("long_canopy")){
+            for(var view:new com.vandorlabs.screen.VehicleInstrument[]{com.vandorlabs.screen.VehicleInstrument.HUD,com.vandorlabs.screen.VehicleInstrument.HUD_LARGE})
+                picker.specialMaterial(view.choice,view.label,"Vehicle Status","vandorlabs:glass-palette/clear");
+        }
         for(int i=0;i<GlassTextures.IDS.length;i++)picker.specialMaterial(SHADE_BASE-i,GlassTextures.LABELS[i],"Glass","vandorlabs:glass-palette/"+GlassTextures.IDS[i]);
     }
     public static void register(RegisterMenuScreensEvent event,MenuType<NativeCanopyMenu> type){event.<NativeCanopyMenu,NativeCanopyScreen>register(type,(menu,inventory,title)->new NativeCanopyScreen(menu,inventory,title));CanopySettingsPayload.bindResults(result->{if(Minecraft.getInstance().screen instanceof NativeCanopyScreen screen)screen.acknowledge(result);});}
     public NativeCanopySettings editingSettings(){return draft;}public ProgrammableDialogLayout panel(){return panel;}public NativeMaterialPicker activePicker(){return page==0?picker:null;}public EditBox channelField(){return channels;}public Button button(int id){return buttons.get(id);}public int page(){return page;}public String error(){return error;}
     private static CompoundTag tag(NativeCanopySettings settings){var tag=new CompoundTag();settings.write(tag);return tag;}
-    private int selected(){return draft.data().material<0?SHADE_BASE-draft.data().shade:draft.data().material;}
+    private int selected(){return NativeCanopySettings.hud(draft.data().material)?draft.data().material:draft.data().material<0?SHADE_BASE-draft.data().shade:draft.data().material;}
     private boolean resizable(){return CanopySettingsData.supports(menu.tile.kind());}
     private boolean opening(){return menu.tile.kind().equals("canopy")||menu.tile.kind().equals("long_canopy");}
     @Override protected void init(){super.init();panel=new ProgrammableDialogLayout(width,height);imageWidth=panel.width;imageHeight=panel.height;leftPos=panel.left;topPos=panel.top;rebuild(true);}
@@ -83,7 +87,7 @@ public final class NativeCanopyScreen extends AbstractContainerScreen<NativeCano
         sliderDirty=false;var next=tag(draft);if(next.equals(sent))return true;sent=next;
         send.accept(new CanopySettingsPayload(new NativeCanopyEdit(menu.tile.getBlockPos(),menu.containerId,++request,draft)));return true;
     }
-    public void choose(int choice){var next=tag(draft);if(choice<=SHADE_BASE&&choice>SHADE_BASE-GlassTextures.IDS.length){next.putInt("CanopyShade",SHADE_BASE-choice);next.putInt("CanopyMaterial",-1);}else{if(!ModernFinishCatalog.validChoice(choice))throw new IllegalArgumentException("Invalid Canopy material");next.putInt("CanopyMaterial",choice);}draft=NativeCanopySettings.read(next);picker.select(choice,false);apply();}
+    public void choose(int choice){var next=tag(draft);if(choice<=SHADE_BASE&&choice>SHADE_BASE-GlassTextures.IDS.length){next.putInt("CanopyShade",SHADE_BASE-choice);next.putInt("CanopyMaterial",-1);}else{if(!(menu.tile.kind().equals("long_canopy")&&NativeCanopySettings.hud(choice))&&!ModernFinishCatalog.validChoice(choice))throw new IllegalArgumentException("Invalid Canopy material");next.putInt("CanopyMaterial",choice);}draft=NativeCanopySettings.read(next);picker.select(choice,false);apply();}
     private static int cycle(int value,int count,int direction){return Math.floorMod(value+(direction<0?-1:1),count);}
     public void action(int id,int direction){
         if(id==8){onClose();return;}if(id==90||id==91){apply();page=id-90;picker.closeInventory();rebuild(true);return;}

@@ -45,12 +45,13 @@ public final class NativeCanopyRenderer {
         private void emit(PoseStack.Pose pose,VertexConsumer target,int light,int overlay){NativePreparedVertices.emit(data,colors,count,pose,target,light,overlay);}
     }
     public static final class Draw {
-        private final Mesh body,pane;private final List<BakedQuad> solid,glass,all;
-        private Draw(Mesh body,Mesh pane){this.body=body;this.pane=pane;solid=body.quads();glass=pane.quads();var combined=new ArrayList<BakedQuad>(solid.size()+glass.size());combined.addAll(solid);combined.addAll(glass);all=List.copyOf(combined);}
+        private final Mesh body,pane;
+        final List<NativeCanopyHud.Triangle> hud;private final List<BakedQuad> solid,glass,all;
+        private Draw(Mesh body,Mesh pane,List<NativeCanopyHud.Triangle> hud){this.hud=hud;this.body=body;this.pane=pane;solid=body.quads();glass=pane.quads();var combined=new ArrayList<BakedQuad>(solid.size()+glass.size());combined.addAll(solid);combined.addAll(glass);all=List.copyOf(combined);}
         public List<BakedQuad> terrain(boolean pane){return pane?glass:solid;}
         public List<BakedQuad> terrain(){return all;}
         public int bodyVertices(){return body.vertices();}public int paneVertices(){return pane.vertices();}
-        public int bytes(){return 128+body.bytes()+pane.bytes()+all.size()*672;}
+        public int bytes(){return 128+hud.size()*400+body.bytes()+pane.bytes()+all.size()*672;}
         public double[] bounds(){double[] b={Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY};for(Mesh mesh:new Mesh[]{body,pane})for(int i=0;i<mesh.count;i++)for(int a=0;a<3;a++){double v=mesh.data[i*8+a];b[a]=Math.min(b[a],v);b[a+3]=Math.max(b[a+3],v);}return b;}
         public void emit(PoseStack.Pose pose,MultiBufferSource target,int light,int overlay,boolean body,boolean pane){if(body&&this.body.count>0)this.body.emit(pose,target.getBuffer(NativePanelPlaybackRenderer.frameRenderType(true)),light,overlay);if(pane&&this.pane.count>0)this.pane.emit(pose,target.getBuffer(NativePanelPlaybackRenderer.frameRenderType(true,false)),light,overlay);}
     }
@@ -91,7 +92,12 @@ public final class NativeCanopyRenderer {
                 for(var face:faces){var prepared=new CanopyEmission.Prepared(face,visual.facing(),CanopyEmission.opacity(face,s.material,s.tint));(CanopyEmission.translucent(face,s.material,s.tint)?pane:body).add(prepared);}
                 boolean chunk=visual.kind().equals("regular_canopy_glass");Mesh a=new Mesh(body.stream().mapToInt(CanopyEmission.Prepared::vertexCount).sum(),chunk),b=new Mesh(pane.stream().mapToInt(CanopyEmission.Prepared::vertexCount).sum(),chunk);
                 for(var face:body){var material=surface(face.source,s.material);a.sprite=material.sprite();CanopyEmission.emit(face,sprite(material),chunk,a);}for(var face:pane){var material=surface(face.source,s.material);b.sprite=material.sprite();CanopyEmission.emit(face,sprite(material),chunk,b);}
-                draw=new Draw(a,b);builds++;if(draw.bytes()+128<=LIMIT){draws.put(key,draw);bytes+=draw.bytes()+128;}
+                List<NativeCanopyHud.Triangle> hud=List.of();
+                if(visual.kind().equals("long_canopy")&&NativeCanopySettings.hud(s.material)){
+                    var projected=CanopyHudSurface.project(base,s.angle==2);
+                    hud=NativeCanopyHud.triangles(new CanopyDrawingGeometry(projected,visual.kind(),visual.width(),s).posed(progress,visual.centered()),visual.facing());
+                }
+                draw=new Draw(a,b,hud);builds++;if(draw.bytes()+128<=LIMIT){draws.put(key,draw);bytes+=draw.bytes()+128;}
             }
             if(binding==null){binding=new Binding(pose,key,512+s.channels.size()*32+visual.kind().length()*2);bindings.put(visual,binding);bindingOrder.addLast(visual);bindingBytes+=binding.bytes;}else{binding.pose=pose;binding.key=key;}
             while(bindings.size()>1024){var old=bindings.remove(bindingOrder.removeFirst());bindingBytes-=old.bytes;}
