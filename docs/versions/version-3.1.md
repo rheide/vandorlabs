@@ -8,7 +8,7 @@ Plan a build with the [flight calculator](https://htmlpreview.github.io/?https:/
 
 - On Forge, the Arm and Segmented Door keep their selected positions when the client refreshes a moving Taxi after an onboard screen-row click.
 
-- Iris (Inset) takes about 50% longer to open. Iris (Full) takes four times its previous opening time. Both close at their usual speed. Regular and Large Programmable Doors have a **Corners** control on the **Frame** tab. With ordinary door motion, choose **Diagonal** for solid chamfered corners.
+- Iris (Inset) takes about 50% longer to open. Iris (Full) takes four times its previous opening time. Each shutter takes the same time to close as it does to open. Regular and Large Programmable Doors have a **Corners** control on the **Frame** tab. With ordinary door motion, choose **Diagonal** for solid chamfered corners.
 
 - Choose Navigation on Programmable Glass or Programmable Diagonal Glass to view and control a surveyed map through the pane.
 
@@ -90,7 +90,7 @@ On Forge and NeoForge, the **APU** burns Maxwell Drive fuel into RF. On a vehicl
 
 ## Iris doors
 
-Forge Iris doors have four to eight solid pivoting blades. Inset has four straight diagonal corners. Other framed doors can use them too through the Frame tab. Full opens the corners. The leaves remain visible beyond the frame in both modes. Under **Doors → Iris**, choose Windowed, Hazard Shutter, Pressure Seal, Sensor Interlock or Observation Window. Each of the four MCTrek finishes has separate artwork for four through eight blades. See [Programmable Doors](../space-doors.md).
+Forge Iris doors have four to eight solid pivoting blades. Inset has four straight diagonal corners. Other framed doors can use them too through the Frame tab. Full opens the corners. The solid leaves rotate just past center to close and park at the edge once they clear the opening. Under **Doors → Iris**, choose Windowed, Hazard Shutter, Pressure Seal, Sensor Interlock or Observation Window. Each of the four MCTrek finishes has separate artwork for four through eight blades. See [Programmable Doors](../space-doors.md).
 
 ![Iris doors](../images/gallery/version-3.1/door-iris.png)
 

@@ -33,7 +33,8 @@ final class LargeDoorIrisChecks {
     private static Future<?> pending;
     private static int stage,ticks,frame;
     private static BlockPos anchor,regular;
-    private static BufferedImage closed;
+    private static BufferedImage closed,open;
+    private static boolean sawClosing;
     private static double movingDifference;
     private static BufferedImage squareOpening;
     private static final String[] BLADE_SKINS={"hazard_shutter","pressure_seal","sensor_interlock","observation_window"};
@@ -83,7 +84,7 @@ final class LargeDoorIrisChecks {
                 }
             }
             if(ticks<60)return false;
-            BufferedImage open=shot(mc,output,"open");
+            open=shot(mc,output,"open");
             double opened=difference(closed,open);
             System.out.println(String.format(Locale.ROOT,"[vandorlabs] large-door-iris measured moving=%.2f open=%.2f",movingDifference,opened));
             require(movingDifference>3,"the blades move while opening: "+movingDifference);
@@ -92,7 +93,17 @@ final class LargeDoorIrisChecks {
             stage=3;return false;
         }
         if(stage==3){
-            if(ticks<20)return false;
+            if(ticks<20){
+                if(!sawClosing){
+                    BufferedImage pose=ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer());
+                    if(difference(open,pose)>4&&difference(closed,pose)>4){
+                        ImageIO.write(pose,"png",new File(output,"large_door_iris-closing.png"));
+                        sawClosing=true;
+                    }
+                }
+                return false;
+            }
+            require(sawClosing,"closing renders intermediate blade poses");
             pending=mc.getIntegratedServer().addScheduledTask(()->{
                 WorldServer w=player(mc).getServerWorld();
                 require(!w.getCollisionBoxes(null,centreProbe()).isEmpty(),"closed leaves block the centre");
@@ -206,6 +217,32 @@ final class LargeDoorIrisChecks {
                     if(redLoss>18&&greenGain>18)leaks++;
                 }
             require(leaks==0,"background visible through closed oblique blade tips at "+leaks+" pixels");
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                WorldServer world=player(mc).getServerWorld();
+                com.vandorlabs.tiles.TileEntitySpaceDoor door=(com.vandorlabs.tiles.TileEntitySpaceDoor)world.getTileEntity(RESTING);
+                door.setIrisBlades(5);
+                door.setFaceTexture(java.util.Arrays.asList(com.vandorlabs.tiles.ScreenHousingTextures.IDS).indexOf("iris_blade_hazard_shutter"));
+                player(mc).connection.setPlayerLocation(RESTING.getX()+.5,RESTING.getY()+1-player(mc).getEyeHeight(),
+                        RESTING.getZ()-.45,0,0);
+            });
+            stage++;return false;
+        }
+        if(stage==16){
+            if(ticks<30)return false;
+            shot(mc,output,"closed-hazard-center");
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                WorldServer world=player(mc).getServerWorld();
+                com.vandorlabs.tiles.TileEntitySpaceDoor door=(com.vandorlabs.tiles.TileEntitySpaceDoor)world.getTileEntity(RESTING);
+                door.configure(2,1,true,SpaceDoorData.IRIS_FULL,true,true,false,0,false);
+                ((com.vandorlabs.blocks.BlockVandorDoor)world.getBlockState(RESTING).getBlock()).toggleDoor(world,RESTING,true);
+                player(mc).connection.setPlayerLocation(RESTING.getX()+.5,RESTING.getY()+1-player(mc).getEyeHeight(),
+                        RESTING.getZ()-2.5,0,0);
+            });
+            stage++;return false;
+        }
+        if(stage==17){
+            if(ticks<60)return false;
+            shot(mc,output,"open-hazard-full");
         }
         System.out.println("[vandorlabs] large-door-iris PASS closed blocks, blades turn and retract, open blades park outside the opening");
         return true;
@@ -259,16 +296,21 @@ final class LargeDoorIrisChecks {
         }
         for(com.vandorlabs.tiles.TileEntitySpaceDoor timingDoor:new com.vandorlabs.tiles.TileEntitySpaceDoor[]{
                 new com.vandorlabs.tiles.TileEntitySpaceDoor(),new TileEntityLargeProgrammableDoor()}){
-            int closing=timingDoor.closingTicks();
+            int ordinary=timingDoor.closingTicks();
             for(int direction:new int[]{SpaceDoorData.IRIS,SpaceDoorData.IRIS_FULL}){
                 timingDoor.configure(2,1,true,direction,true,true,false);
-                int opening=direction==SpaceDoorData.IRIS?closing*3/2:closing*4;
-                require(timingDoor.openingTicks()==opening,"shutter opening duration for "+direction);
-                com.vandorlabs.animation.DoorAnimation motion=new com.vandorlabs.animation.DoorAnimation(timingDoor.openingTicks(),closing);
+                int opening=direction==SpaceDoorData.IRIS?ordinary*3/2:ordinary*4;
+                require(timingDoor.openingTicks()==opening&&timingDoor.closingTicks()==opening,"equal shutter stroke durations for "+direction);
+                com.vandorlabs.animation.DoorAnimation motion=new com.vandorlabs.animation.DoorAnimation(timingDoor.openingTicks(),timingDoor.closingTicks());
                 motion.sample(false,0);motion.sample(true,0);
-                require(motion.sample(true,closing)<1&&motion.sample(true,opening)==1,"slower opening reaches full travel");
+                require(motion.sample(true,ordinary)<1&&motion.sample(true,opening)==1,"slower opening reaches full travel");
                 motion.sample(false,opening);
-                require(motion.sample(false,opening+closing)==0,"shutter closes at the original speed");
+                double half=motion.sample(false,opening*1.5);
+                require(Math.abs(half-.5)<1e-6&&motion.sample(false,2*opening)==0,"gradual return to the closed endpoint");
+                motion.sample(true,2*opening);
+                double partial=motion.sample(true,2.5*opening);
+                require(motion.sample(false,2.5*opening)==partial&&motion.sample(false,3*opening)<partial,
+                        "reversing a moving shutter continues from its current pose");
             }
         }
         root.setIrisBlades(6);
