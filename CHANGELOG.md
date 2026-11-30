@@ -19,6 +19,8 @@
 
 - Choose Navigation on Programmable Glass or Programmable Diagonal Glass to view and control a surveyed map through the pane.
 
+- Adjust seat height, Programmable Chair rotation, and mounted control height and angles with the Alignifier on both Minecraft versions.
+- On Forge 1.12.2, the Maxwell Drive’s Tone, Rumble and Volume sliders now follow a held mouse drag while the sound preview plays.
 - Move a Display Arm up to 12 pixels per axis. In Alignifier Position mode, vertical mouse movement sets height and walking adjusts depth.
 
 - On Forge, the cockpit Dish switch reaches Survey Dishes mounted on Arms and Extenders. Onboard APU power and Battery Modules cover any shortfall in wired RF.

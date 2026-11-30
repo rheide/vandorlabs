@@ -190,6 +190,8 @@ Craft without Maxwell Drives or three lift blocks have no sampled weight, so the
 
 Craft a Configurizer with shears. Sneak-right-click to cycle Position, Aim and Depth / Roll, then hold Use on the screen and drag. The tool and dialog allow 12 pixels in either direction on each position axis. In Position mode, look up or down to adjust height and step toward or away from the screen to adjust depth. The Displays tab offers Full and Small widths independently of the Arm tab’s height setting. See [Programmable Display Arm](../display-arm.md).
 
+The Alignifier also adjusts seat height and mounted control height in Position mode. Use Aim to rotate a Programmable Chair or set the tilt and direction of a switch or lever base. [Supported fixtures and gestures](../display-arm.md#adjust-seats-and-mounted-controls)
+
 ![Adjusting the Display Arm with the Alignifier in Position mode](../images/gallery/version-3.1/alignifier-drag.webp)
 
 In NeoForge 1.21.1, same-owner sections with their own Vehicle Controllers and pilot stations can [separate into two Taxi vehicles](../couplers.md#attaching-and-releasing-rigid-sections) when stopped and dismounted. At a bent articulated joint, the two vehicles retain their headings. Each vehicle keeps its own cargo.

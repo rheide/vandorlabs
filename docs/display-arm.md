@@ -54,6 +54,16 @@ Craft a Configurizer with shears. Sneak-right-click to cycle the instrument's mo
 
 In Position mode, vertical mouse movement adjusts height. Keep holding Use and step toward or away from the screen to adjust depth along its facing. Depth / Roll also lets you adjust depth while standing still.
 
+## Adjust seats and mounted controls
+
+Hold Use on the fixture, drag, then release. Vertical movement in **Position** changes height in two-pixel steps within the range of that fixture’s dialog.
+
+| Fixture | Position | Aim |
+| --- | --- | --- |
+| Programmable Chair | Seat height | Drag horizontally to turn the chair in 45° steps. |
+| Luxury and Military connected seats, Pilot Seat and Advanced Pilot Chair | Seat height | — |
+| Mounted buttons, switches, levers, throttles, wall sliders, and card or chip mounts | Base height | Drag vertically for tilt in 15° steps and horizontally to turn the tilt direction in 90° steps. |
+
 ## Mounting and screen direction are independent
 
 The plate always stays against the face clicked during placement. Changing the

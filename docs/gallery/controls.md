@@ -98,6 +98,8 @@ Set **Tilt** to **Flat**, **15 deg**, **30 deg** or **45 deg**, then select
 The control tilts on top of a straight height extension, perpendicular to the
 support face. Increasing height raises the tilted assembly without shifting it
 sideways. A solid wedge fills underneath the tilt. This works on each control’s supported mounting faces.
+Hold Use with an Alignifier to change the base height in Position mode, or its tilt and direction in Aim mode. [Alignifier gestures](../display-arm.md#adjust-seats-and-mounted-controls)
+
 The controls have solid collision for their base, panel and handles, with a stepped
 collision surface along the wedge. The selection outline follows the control.
 Click **Done** to apply. Right-click a setting button to cycle backward.
