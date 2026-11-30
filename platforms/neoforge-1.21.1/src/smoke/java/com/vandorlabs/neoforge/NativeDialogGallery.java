@@ -9,10 +9,10 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 /** Traverse visible notebook states with real widget clicks and record the framebuffer. */
 final class NativeDialogGallery {
     private static final Set<String> visited = new LinkedHashSet<>();
-    private static final Set<String> transitions = new HashSet<>();
+    private static com.vandorlabs.ui.DialogTabTraversal walk=new com.vandorlabs.ui.DialogTabTraversal();
     private static String path = "default";
 
-    static void reset() { visited.clear(); transitions.clear(); path="default"; }
+    static void reset() { visited.clear(); walk=new com.vandorlabs.ui.DialogTabTraversal(); path="default"; }
     static void missing(Minecraft mc,String family,Throwable exception)throws java.io.IOException {
         var file=mc.gameDirectory.toPath().resolve("screenshots/gallery-errors.tsv");
         Files.createDirectories(file.getParent());
@@ -32,15 +32,13 @@ final class NativeDialogGallery {
             Files.writeString(dir.resolve("pages.tsv"),screen.getClass().getSimpleName()+"\t"+selected+"\t"+png+"\n",
                     StandardOpenOption.CREATE,StandardOpenOption.APPEND);
         }
-        if(visited.size()>80)throw new IllegalStateException("Unexpected notebook state count");
-        // Exhaust children of this state before following a previously visited primary tab.
-        var options=tabs.stream().filter(Tab::enabled).sorted(Comparator
-                .comparingInt((Tab b)->-b.y())).toList();
-        for(var button:options){
-            String target=button.label();
-            if(!transitions.add(selected+"/"+button.y()+"/"+target))continue;
-            path=target;
+        var options=new LinkedHashMap<String,Tab>();
+        for(var button:tabs)if(button.enabled())options.put(button.y()+"/"+button.x()+"/"+button.label(),button);
+        for(String next;(next=walk.next(selected,new ArrayList<>(options.keySet())))!=null;){
+            var button=options.get(next);
+            path=button.label();
             if(screen.mouseClicked(button.x()+2,button.y()+2,0))return true;
+            options.remove(next);
         }
         return false;
     }

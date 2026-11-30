@@ -63,6 +63,9 @@ final class SourceDialogGallery {
         GuiHandler handler = new GuiHandler();
         Set<String> visited = new HashSet<>();
         List<Block> blocks = new ArrayList<>(com.vandorlabs.blocks.ModBlocks.BLOCKS);
+        // Choose the same representative as the native gallery before visiting specialized roles.
+        java.util.List<String> preferred=Arrays.asList("programmable_block","programmable_viewscreen","hexagonal_fuel_tank");
+        blocks.sort(Comparator.comparingInt(block->{int index=preferred.indexOf(block.getRegistryName().getResourcePath());return index<0?preferred.size():index;}));
         Set<String> roles = new HashSet<>();
         Method mouse;
         try { mouse = GuiScreen.class.getDeclaredMethod("mouseClicked",int.class,int.class,int.class); }
@@ -98,6 +101,7 @@ final class SourceDialogGallery {
                     if (gui==null) continue;
                     String family=gui.getClass().getSimpleName();
                     String key=family+(name.matches(".*(cockpit|longburn|maxwell|display_arm|vehicle_controller|battery_block|half_console).*")?"-"+name:"");
+                    if(family.equals("GuiProgrammableWall")&&!name.equals("programmable_block"))key=family+"-"+name;
                     if(visited.contains(key))continue;
                     try {
                         capturePages(mc,gui,dir,key,manifest,mouse);
@@ -111,27 +115,25 @@ final class SourceDialogGallery {
     }
     private static void capturePages(Minecraft mc, GuiScreen gui, File dir, String key, PrintWriter manifest, Method mouse)throws Exception {
         gui.setWorldAndResolution(mc,427,240);
-        capture(mc,gui,dir,key,"default",manifest);
-        List<Integer> tabs=new ArrayList<>();
-        for(GuiButton button:buttons(gui))if(button.visible&&button instanceof DialogTabButton)tabs.add(button.id);
-        for(int tab:tabs) {
-            GuiButton button=find(gui,tab);
-            if(button==null||!button.enabled)continue;
-            String label=slug(button.displayString);
-            mouse.invoke(gui,button.x+2,button.y+2,0);
-            capture(mc,gui,dir,key,tab+"-"+label,manifest);
-            for(GuiButton child:new ArrayList<>(buttons(gui))) {
-                if(!(child instanceof DialogTabButton)||tabs.contains(child.id)||!child.enabled||!child.visible)continue;
-                GuiButton current=find(gui,child.id);
-                if(current==null||!current.enabled)continue;
-                mouse.invoke(gui,current.x+2,current.y+2,0);
-                capture(mc,gui,dir,key,tab+"-"+label+"-"+child.id+"-"+slug(child.displayString),manifest);
+        Set<String> captured=new HashSet<>();
+        com.vandorlabs.ui.DialogTabTraversal walk=new com.vandorlabs.ui.DialogTabTraversal();
+        String fallback="default";
+        for(int clicks=0;clicks<1500;clicks++){
+            Map<String,GuiButton> options=new LinkedHashMap<>();
+            List<String> selected=new ArrayList<>();
+            for(GuiButton tab:buttons(gui))if(tab.visible&&tab instanceof DialogTabButton){
+                if(tab.enabled)options.put(Integer.toString(tab.id),tab);
+                else selected.add(slug(tab.displayString));
             }
+            String page=selected.isEmpty()?fallback:String.join("-",selected);
+            if(captured.add(page))capture(mc,gui,dir,key,page,manifest);
+            String next=walk.next(page,new ArrayList<>(options.keySet()));
+            if(next==null)return;
+            GuiButton tab=options.get(next);
+            fallback=slug(tab.displayString);
+            mouse.invoke(gui,tab.x+2,tab.y+2,0);
         }
-    }
-    private static GuiButton find(GuiScreen gui,int id) {
-        for(GuiButton b:buttons(gui))if(b.id==id && b.visible)return b;
-        return null;
+        throw new IllegalStateException("Unbounded notebook transitions for "+key);
     }
     private static void capture(Minecraft mc,GuiScreen gui,File dir,String family,String page,PrintWriter out)throws Exception {
         String file=family+"-"+page+".png";
