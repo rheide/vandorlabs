@@ -446,6 +446,7 @@ public final class NativeVehicleTransfer {
                     NativeRedstoneChannels.queueRegistration(coupler);
                 }
                 if (tile instanceof NativeScreenEntity screen) NativeRedstoneChannels.queueRegistration(screen);
+                if (tile instanceof com.vandorlabs.neoforge.apu.NativeApuEntity apu) apu.refreshChannels();
                 var state = world.getBlockState(position);
                 world.sendBlockUpdated(position, state, state, Block.UPDATE_CLIENTS);
             }

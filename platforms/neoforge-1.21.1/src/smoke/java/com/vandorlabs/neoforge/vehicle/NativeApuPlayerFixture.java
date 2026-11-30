@@ -236,6 +236,8 @@ public final class NativeApuPlayerFixture {
                 var apu = (NativeApuEntity)world.getBlockEntity(parkRoot.offset(apuLocal));
                 require(rack.batteryEnergy() == expectedParkCharge && apu.fuelAmount() > 0
                         && apu.settings().mode() == ApuRules.ALWAYS, "parked owner keeps APU resources and the precise module charge");
+                if (NativeRedstoneChannels.level(world, apu.getBlockPos(), POWER_SIGNAL) == 0
+                        || NativeRedstoneChannels.level(world, apu.getBlockPos(), FUEL_SIGNAL) == 0) return;
                 message(PARKED);
                 System.out.println("[vandorlabs][apu-player] server PASS placed wired RF, carried RF priority, rack recharge and durable parking");
                 stage = Stage.DONE;

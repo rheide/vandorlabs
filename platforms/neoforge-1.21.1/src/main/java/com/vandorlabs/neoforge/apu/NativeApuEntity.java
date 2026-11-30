@@ -42,6 +42,7 @@ public final class NativeApuEntity extends BlockEntity implements NativeChannelM
     boolean installed() {
         if (inert || unloading || isRemoved() || !(level instanceof ServerLevel server)
                 || !server.getServer().isSameThread() || NativeTransferHolds.reserved(level, worldPosition)
+                || com.vandorlabs.neoforge.vehicle.NativeVehicleTransfer.holdsScreenChannels(server, worldPosition)
                 || com.vandorlabs.neoforge.ramp.NativeRampHeldOwners.blocked(level, worldPosition)) return false;
         var chunk = server.getChunkSource().getChunkNow(worldPosition.getX() >> 4, worldPosition.getZ() >> 4);
         return chunk != null && chunk.getBlockEntities().get(worldPosition) == this;
@@ -119,6 +120,10 @@ public final class NativeApuEntity extends BlockEntity implements NativeChannelM
     @Override public void onLoad() {
         super.onLoad();
         unloading = false;
+        refreshChannels();
+    }
+
+    public void refreshChannels() {
         NativeRedstoneChannels.queueRegistration(this);
         NativeRedstoneChannels.queueRegistration(power);
         NativeRedstoneChannels.queueRegistration(fuel);
