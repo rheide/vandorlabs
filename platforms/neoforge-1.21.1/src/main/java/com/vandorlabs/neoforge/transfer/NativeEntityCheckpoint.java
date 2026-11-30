@@ -55,8 +55,26 @@ public final class NativeEntityCheckpoint {
     }
     /** Loaded actor sections also contain actors not yet admitted to the visible-world lookup. */
     public Entity actor(UUID identity){
-        thread();var sections=((NativeRampEntityManagerAccess)(Object)manager()).vandorlabs$rampActorSections();Entity found=null;
-        for(var chunk:chunks){var actors=sections.getExistingSectionsInChunk(chunk.toLong()).flatMap(section->section.getEntities()).iterator();while(actors.hasNext()){var actor=actors.next();if(actor.getUUID().equals(identity)){if(found!=null&&found!=actor)throw new IllegalStateException("Duplicate native escrow actor identity");found=actor;}}}return found;
+        Entity found=null;
+        for(var chunk:chunks){
+            var actor=actor(chunk,identity);
+            if(actor!=null){if(found!=null&&found!=actor)throw new IllegalStateException("Duplicate native escrow actor identity");found=actor;}
+        }
+        return found;
+    }
+    public Entity actor(ChunkPos chunk,UUID identity){
+        thread();if(!chunks.contains(chunk))throw new IllegalArgumentException("Entity checkpoint does not own the chunk");
+        var sections=((NativeRampEntityManagerAccess)(Object)manager()).vandorlabs$rampActorSections();
+        Entity found=null;
+        var actors=sections.getExistingSectionsInChunk(chunk.toLong()).flatMap(section->section.getEntities()).iterator();
+        while(actors.hasNext()){
+            var actor=actors.next();
+            if(actor.getUUID().equals(identity)){
+                if(found!=null&&found!=actor)throw new IllegalStateException("Duplicate native escrow actor identity");
+                found=actor;
+            }
+        }
+        return found;
     }
     public boolean poll(){
         thread();requireAuthority.run();if(level.noSave||!loaded())return false;var manager=manager();var storage=((NativeRampEntityManagerAccess)(Object)manager).vandorlabs$rampActorStorage();if(!(storage instanceof EntityStorage entityStorage))throw new IllegalStateException("Unsupported native actor storage");var regions=((NativeRampEntityStorageAccess)(Object)entityStorage).vandorlabs$rampActorRegions();

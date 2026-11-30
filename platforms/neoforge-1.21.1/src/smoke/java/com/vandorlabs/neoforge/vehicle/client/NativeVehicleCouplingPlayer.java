@@ -46,7 +46,7 @@ public final class NativeVehicleCouplingPlayer {
         if (mc.gameMode.getPlayerMode() != GameType.SURVIVAL || player.getInventory().selected != 0 || !player.getMainHandItem().isEmpty()) return;
         var barrel = ROOT.offset(BARREL);
         var mate = ROOT.offset(MATE);
-        if (phase().equals("attach") && stage == 0) {
+        if ((phase().equals("attach") || phase().equals("split-assemble")) && stage == 0) {
             if (mc.level.getBlockState(ROOT).is(NativeVehicleBindings.CONTROLLER) && player.position().z < ROOT.getZ() && mc.screen == null) {
                 var hit = Vec3.atCenterOf(ROOT).add(0, 0, -.5);
                 aim(mc, hit);
@@ -61,6 +61,10 @@ public final class NativeVehicleCouplingPlayer {
                 require(dialog.mouseClicked(button.getX() + 3, button.getY() + 3, 0), "ordinary Controller assembly click");
                 stage = 2;
             }
+            return;
+        }
+        if (splitPhase()) {
+            split(mc);
             return;
         }
         if (player.position().z < ROOT.getZ() + 2 || mc.screen != null) return;
@@ -78,6 +82,40 @@ public final class NativeVehicleCouplingPlayer {
             if (stage == 3 && message.contains("Parking is obstructed") && mc.level.isEmptyBlock(barrel) && click(mc, craft)) stage = 4;
             if (stage == 4 && !locked && mc.level.getBlockState(barrel).is(Blocks.BARREL)
                     && !mc.level.getBlockState(mate).getValue(NativeCouplerBlock.LOCKED) && message.equals("Coupler fixture complete")) done(mc);
+        }
+    }
+
+    private static void split(Minecraft mc) {
+        if (message.equals("Coupler fixture complete")) {
+            mc.options.keyUp.setDown(false);
+            done(mc);
+            return;
+        }
+        if (phase().equals("split-assemble") || mc.screen != null) return;
+        var player = mc.player;
+        var vehicles = mc.level.getEntitiesOfClass(NativeGroundVehicle.class,new AABB(ROOT).inflate(14));
+        if (vehicles.size()==1 && stage==0 && message.equals("Rigid split rollback recovered")
+                && player.getZ()>ROOT.getZ()+2 && click(mc,vehicles.getFirst())) {
+            stage=3;
+            return;
+        }
+        if (vehicles.size()!=2 || stage!=3 || vehicles.stream().anyMatch(craft->!craft.admitted())) return;
+        if (player.getVehicle() instanceof NativeGroundVehicle mounted) {
+            mc.options.keyUp.setDown(mounted.isPilot(player));
+            return;
+        }
+        mc.options.keyUp.setDown(false);
+        for (var craft : vehicles) {
+            var seat=craft.pilotSeat();
+            var goal=craft.position().add(craft.rotateLocalDirection(new Vec3(seat.getX(),seat.getY()+.45,seat.getZ()),
+                    craft.getYRot(),craft.hullPitch()));
+            if (Math.abs(goal.x-player.getX())>.1 || Math.abs(player.getZ()-goal.z-2.2)>.3) continue;
+            aim(mc,goal);
+            var target=craft.hit(player);
+            if ((seat.equals(target) || seat.above().equals(target)) && ticks%5==0) {
+                mc.gameMode.interact(player,craft,InteractionHand.MAIN_HAND);
+                return;
+            }
         }
     }
 

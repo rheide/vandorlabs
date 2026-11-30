@@ -1,7 +1,6 @@
 package com.vandorlabs.neoforge.vehicle;
 
 import com.vandorlabs.neoforge.gear.NativeGearEntity;
-import com.vandorlabs.neoforge.seating.NativeSeatBlock;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
 import java.util.*;
@@ -28,25 +27,22 @@ final class NativeVehicleScan {
         if (!(world.getBlockEntity(controller) instanceof NativeVehicleControllerEntity root)) {
             throw new IllegalArgumentException("Missing Vehicle Controller");
         }
-        var captured = capture(world, controller, controller, root.ownerId(), actor, true, writerMount);
-        var local = NativeVehicleStructure.translate(captured.physical, BlockPos.ZERO.subtract(controller), Rotation.NONE);
-        NativeVehicleStructure.validate(local, captured.pilot, captured.facing, world.registryAccess());
-        return new Result(captured.physical, local, captured.pilot, captured.facing);
+        var physical = capture(world, controller, controller, root.ownerId(), actor, writerMount);
+        var local = NativeVehicleStructure.translate(physical, BlockPos.ZERO.subtract(controller), Rotation.NONE);
+        var pilot = NativeVehicleCouplings.pilot(local);
+        NativeVehicleStructure.validate(local, pilot.seat(), pilot.facing(), world.registryAccess());
+        return new Result(physical, local, pilot.seat(), pilot.facing());
     }
 
     static NativeTransferSnapshot trailer(ServerLevel world, BlockPos mate, BlockPos controller, UUID owner, UUID actor) {
-        return capture(world, mate, controller, owner, actor, false, null).physical;
+        return capture(world, mate, controller, owner, actor, null);
     }
 
-    private record Capture(NativeTransferSnapshot physical, BlockPos pilot, Direction facing) {}
-
-    private static Capture capture(ServerLevel world, BlockPos start, BlockPos controller, UUID owner, UUID actor, boolean fullCraft, BlockPos writerMount) {
+    private static NativeTransferSnapshot capture(ServerLevel world, BlockPos start, BlockPos controller, UUID owner, UUID actor, BlockPos writerMount) {
         if (!world.getServer().isSameThread()) throw new IllegalStateException("Vehicle scan requires its server thread");
         var visited = new HashSet<BlockPos>();
         var pending = new ArrayDeque<BlockPos>();
         var cells = new ArrayList<NativeRawCell>();
-        BlockPos pilot = null;
-        Direction facing = null;
         long tileBytes = 0;
         visited.add(start);
         pending.add(start);
@@ -58,17 +54,7 @@ final class NativeVehicleScan {
             var chunk = requireLoaded(world, pos);
             var state = chunk.getBlockState(pos);
             NativeVehicleStructure.requireSupported(state);
-            if (!fullCraft && (state.is(NativeVehicleBindings.CONTROLLER) || NativeVehicleStructure.pilot(state))) {
-                throw new IllegalArgumentException("A parked Coupler section cannot have a Vehicle Controller or pilot station");
-            }
             if (state.getDestroySpeed(world, pos) < 0) throw new IllegalArgumentException("The hull contains an immovable block at " + pos.toShortString());
-            if (NativeVehicleStructure.pilot(state)) {
-                var local = pos.subtract(controller);
-                if (NativeVehicleStructure.preferredPilot(local, pilot)) {
-                    pilot = local;
-                    facing = state.getValue(NativeSeatBlock.FACING);
-                }
-            }
             var tile = world.getBlockEntity(pos);
             if (tile instanceof NativeGearEntity gear && !gear.canCarryWithVehicle()) {
                 throw new IllegalArgumentException("Deploy and settle the mounted Arm at " + pos.toShortString());
@@ -107,7 +93,7 @@ final class NativeVehicleScan {
                 }
             }
         }
-        return new Capture(new NativeTransferSnapshot(cells, NativeVehicleStructure.LIMITS), pilot, facing);
+        return new NativeTransferSnapshot(cells, NativeVehicleStructure.LIMITS);
     }
 
     static void requireStorageAccess(ServerLevel world, BlockPos pos, BlockState state, BlockEntity tile, UUID owner, UUID actor) {

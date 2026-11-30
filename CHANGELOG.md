@@ -4,6 +4,8 @@
 
 - Carry NeoForge passengers in separate Programmable Chairs and pilot stations. High Flight gives each rider the terrain projection and keeps their assigned seat through reentry.
 
+- Separate a stopped, grid-aligned NeoForge Taxi hull into two independently piloted vehicles through its Couplers. Each section keeps its own cargo.
+
 - Select separate flight instruments or finishes for the main and side glazing on supported NeoForge canopies.
 
 - Carry joined empty Arm columns on a NeoForge craft, including per-column resource routing and quarter-turn parking.

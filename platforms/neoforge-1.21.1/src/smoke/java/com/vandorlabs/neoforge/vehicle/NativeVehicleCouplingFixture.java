@@ -37,21 +37,45 @@ public final class NativeVehicleCouplingFixture {
     public static final BlockPos HEAD = new BlockPos(2, 0, 0);
     public static final BlockPos MATE = new BlockPos(3, 0, 0);
     public static final BlockPos BARREL = new BlockPos(4, 0, 0);
+    public static final BlockPos SECOND = ROOT.east(8);
+    private static final BlockPos PRIMARY_BARREL = ROOT.south();
     public static final UUID RECEIPT = new UUID(0, 4930);
     private static ServerPlayer player;
     private static NativeGroundVehicle initial, stale;
     private static int obstructedFor;
     private static boolean complete;
+    private static int splitStage;
+    private static NativeGroundVehicle primary, secondary;
+    private static Vec3 startPrimary, startSecondary;
     private static ServerLevel crashWorld;
 
     public static String phase() { return System.getProperty("vandorlabs.vehicleCouplerChecks", ""); }
 
     @SubscribeEvent public static void started(ServerStartedEvent event) {
-        if (!phase().equals("crash-detach")) return;
+        if (phase().equals("split-committed")) {
+            var world = event.getServer().overworld();
+            world.getChunk(ROOT);
+            world.getChunk(SECOND);
+            return;
+        }
+        if (!phase().equals("crash-detach") && !phase().startsWith("split-crash-")) return;
         crashWorld = event.getServer().overworld();
         crashWorld.getChunk(ROOT);
+        crashWorld.getChunk(SECOND);
         NativeBuilderJournalFault.set((point, header, cell) -> {
-            if (!point.equals("checkpoint-durable") || !header.family().getPath().equals("vehicle_transfer")) return;
+            if (!header.family().getPath().equals("vehicle_transfer")) return;
+            if (phase().startsWith("split-crash-")) {
+                var expected = phase().equals("split-crash-applied") ? "committed-durable" : "checkpoint-durable";
+                if (!point.equals(expected)) return;
+                var owned = splitVehicles(crashWorld);
+                require(owned.size() == 2 && owned.stream().allMatch(NativeVehicleTransfer::escrowed),
+                        "two inert actors saved across entity chunks");
+                require(owned.stream().noneMatch(craft -> craft == initial), "original actor unpublished before outage");
+                System.out.println("[vandorlabs][vehicle-coupler-player] split crash " + expected);
+                System.out.flush();
+                Runtime.getRuntime().halt(0);
+            }
+            if (!point.equals("checkpoint-durable")) return;
             require(header.root().equals(ROOT), "detachment checkpoint anchor");
             var owned = crashWorld.getEntitiesOfClass(NativeGroundVehicle.class, new AABB(ROOT).inflate(8));
             require(owned.size() == 1 && NativeVehicleTransfer.escrowed(owned.getFirst())
@@ -64,14 +88,16 @@ public final class NativeVehicleCouplingFixture {
         });
     }
 
+    public static boolean splitPhase() { return phase().startsWith("split-"); }
+
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (phase().isEmpty() || !(event.getEntity() instanceof ServerPlayer actor)) return;
         player = actor;
         player.setGameMode(GameType.SURVIVAL);
         player.getInventory().clearContent();
         var world = player.serverLevel();
-        if (phase().equals("attach")) {
-            for (int x = -3; x <= 6; x++) for (int z = -3; z <= 4; z++) {
+        if (phase().equals("attach") || phase().equals("split-assemble")) {
+            for (int x = -3; x <= (splitPhase() ? 11 : 6); x++) for (int z = -3; z <= 4; z++) {
                 world.setBlockAndUpdate(ROOT.offset(x, -2, z), Blocks.STONE.defaultBlockState());
                 for (int y = -1; y <= 2; y++) world.setBlockAndUpdate(ROOT.offset(x, y, z), Blocks.AIR.defaultBlockState());
             }
@@ -88,6 +114,22 @@ public final class NativeVehicleCouplingFixture {
             var box = (BarrelBlockEntity) world.getBlockEntity(ROOT.offset(BARREL));
             box.setItem(6, cargo());
             box.setChanged();
+            if (splitPhase()) {
+                for (int x = 5; x < 8; x++) world.setBlockAndUpdate(ROOT.east(x), Blocks.STONE.defaultBlockState());
+                place(new ItemStack(NativeVehicleBindings.CONTROLLER), SECOND);
+                place(new ItemStack(NativeSeatBindings.ITEMS.get(NativeSeatKind.PILOT)), SECOND.east());
+                world.setBlockAndUpdate(PRIMARY_BARREL, Blocks.BARREL.defaultBlockState());
+                var firstCargo = (BarrelBlockEntity) world.getBlockEntity(PRIMARY_BARREL);
+                firstCargo.setItem(6, new ItemStack(Items.DIAMOND));
+                firstCargo.setChanged();
+                for (var at : new BlockPos[]{ROOT.offset(HEAD), ROOT.offset(MATE)}) {
+                    var tile = world.getBlockEntity(at);
+                    var data = com.vandorlabs.neoforge.coupler.NativeCouplerEntity.manualState(
+                            tile.saveWithFullMetadata(world.registryAccess()), true);
+                    world.setBlockAndUpdate(at, tile.getBlockState().setValue(NativeCouplerBlock.LOCKED, true));
+                    world.getBlockEntity(at).loadWithComponents(data, world.registryAccess());
+                }
+            }
         } else {
             moveToCoupler();
         }
@@ -106,7 +148,8 @@ public final class NativeVehicleCouplingFixture {
     }
 
     private static void moveToCoupler() {
-        player.teleportTo(ROOT.getX() + 2.45, ROOT.getY() - 1, ROOT.getZ() + 2.4);
+        player.teleportTo(ROOT.getX() + 2.45, splitPhase() ? ROOT.getY() : ROOT.getY() - 1,
+                ROOT.getZ() + (splitPhase() ? 2.8 : 2.4));
     }
 
     private static ItemStack cargo() {
@@ -120,8 +163,21 @@ public final class NativeVehicleCouplingFixture {
             crashDetach();
             return;
         }
+        if (phase().equals("split-committed")) {
+            var world = event.getServer().overworld();
+            var owned = splitVehicles(world);
+            if (owned.size() != 2 || owned.stream().anyMatch(NativeVehicleTransfer::escrowed)) return;
+            checkSplit(world, owned);
+            System.out.println("[vandorlabs][vehicle-coupler-player] split committed cold PASS");
+            event.getServer().halt(false);
+            return;
+        }
         if (player == null || complete) return;
         var world = player.serverLevel();
+        if (splitPhase()) {
+            splitTick(world);
+            return;
+        }
         var nearby = world.getEntitiesOfClass(NativeGroundVehicle.class, new AABB(ROOT).inflate(8));
         if (nearby.isEmpty()) return;
         require(nearby.size() == 1, "exactly one vehicle identity");
@@ -185,13 +241,120 @@ public final class NativeVehicleCouplingFixture {
 
     private static void crashDetach() {
         if (initial != null) return;
-        var vehicles = crashWorld.getEntitiesOfClass(NativeGroundVehicle.class, new AABB(ROOT).inflate(8));
+        var vehicles = splitPhase() ? splitVehicles(crashWorld)
+                : crashWorld.getEntitiesOfClass(NativeGroundVehicle.class, new AABB(ROOT).inflate(8));
         if (vehicles.size() != 1 || !vehicles.getFirst().canPark() || NativeVehicleTransfer.escrowed(vehicles.getFirst())) return;
         initial = vehicles.getFirst();
         var actor = FakePlayerFactory.get(crashWorld, new GameProfile(initial.owner(), "CouplerOwner"));
         actor.setGameMode(GameType.SURVIVAL);
-        actor.setPos(ROOT.getX() + 2.45, ROOT.getY() - 1, ROOT.getZ() + 2.4);
+        actor.setPos(ROOT.getX() + 2.45, splitPhase() ? ROOT.getY() : ROOT.getY() - 1,
+                ROOT.getZ() + (splitPhase() ? 2.8 : 2.4));
         NativeVehicleTransfer.toggleCoupler(actor, initial, HEAD);
+    }
+
+    private static java.util.List<NativeGroundVehicle> splitVehicles(ServerLevel world) {
+        return world.getEntitiesOfClass(NativeGroundVehicle.class, new AABB(ROOT).inflate(14));
+    }
+
+    private static NativeGroundVehicle atAnchor(java.util.List<NativeGroundVehicle> vehicles, BlockPos anchor) {
+        return vehicles.stream().filter(craft -> NativeVehicleTransfer.anchor(craft).getX() == anchor.getX()).findFirst().orElseThrow();
+    }
+
+    private static void splitTick(ServerLevel world) {
+        var owned = splitVehicles(world);
+        if (owned.isEmpty() || owned.stream().anyMatch(craft -> !craft.admitted() || NativeVehicleTransfer.escrowed(craft))) return;
+        if (phase().equals("split-assemble")) {
+            require(owned.size() == 1, "ordinary assembly produced one joined actor");
+            var craft = owned.getFirst();
+            require(NativeVehicleCouplings.attached(craft.snapshot(), HEAD)
+                    && controllers(craft) == 2 && craft.pilotSeat().equals(new BlockPos(-1,0,0)), "primary station selected across the locked joint");
+            for (int x = -3; x <= 11; x++) for (int z = -3; z <= 4; z++)
+                world.setBlockAndUpdate(ROOT.offset(x,-1,z), Blocks.STONE.defaultBlockState());
+            craft.setPos(ROOT.getX()+.5,ROOT.getY(),ROOT.getZ()+.5);
+            craft.setOnGround(true);
+            craft.getPersistentData().putUUID("CouplerOriginal", craft.getUUID());
+            pass();
+            return;
+        }
+        if (splitStage == 0) {
+            require(owned.size()==1, "cold rollback restored exactly one joined actor");
+            initial=owned.getFirst();
+            require(initial.getUUID().equals(initial.getPersistentData().getUUID("CouplerOriginal"))
+                    && NativeVehicleCouplings.attached(initial.snapshot(),HEAD) && controllers(initial)==2,
+                    "cold rollback kept the original identity and locked pair");
+            checkCargo(initial,PRIMARY_BARREL.subtract(ROOT),new ItemStack(Items.DIAMOND));
+            checkCargo(initial,BARREL,cargo());
+            splitStage=1;
+            player.displayClientMessage(Component.literal("Rigid split rollback recovered"),true);
+            return;
+        }
+        if (splitStage == 1 && owned.size() == 2) {
+            checkSplit(world,owned);
+            require(initial.isRemoved(),"retired original before admission");
+            primary=atAnchor(owned,ROOT);
+            secondary=atAnchor(owned,SECOND);
+            startPrimary=primary.position();
+            startSecondary=secondary.position();
+            moveToSeat(primary);
+            splitStage=2;
+        }
+        if (splitStage == 2 && primary.position().distanceToSqr(startPrimary) > .4) {
+            require(player.getVehicle()==primary && primary.isPilot(player)
+                    && secondary.position().distanceToSqr(startSecondary)<.002,
+                    "primary drove from its station while detached vehicle stayed stopped");
+            player.stopRiding();
+            moveToSeat(secondary);
+            splitStage=3;
+        }
+        if (splitStage == 3 && secondary.position().distanceToSqr(startSecondary) > .4) {
+            require(player.getVehicle()==secondary && secondary.isPilot(player),
+                    "detached vehicle drove from its own station");
+            player.stopRiding();
+            checkSplit(world,owned);
+            pass();
+        }
+    }
+
+    private static void moveToSeat(NativeGroundVehicle craft) {
+        var seat=craft.toWorld(craft.pilotSeat());
+        player.teleportTo(seat.x,ROOT.getY(),seat.z+2.2);
+    }
+
+    private static long controllers(NativeGroundVehicle craft) {
+        return craft.snapshot().cells().stream().filter(raw -> raw.state.is(NativeVehicleBindings.CONTROLLER)).count();
+    }
+
+    private static void checkSplit(ServerLevel world, java.util.List<NativeGroundVehicle> owned) {
+        var first=atAnchor(owned,ROOT);
+        var second=atAnchor(owned,SECOND);
+        require(controllers(first)==1 && controllers(second)==1 && first.owner().equals(second.owner())
+                && !first.getUUID().equals(second.getUUID()),"distinct controllers and actor identities retain the same owner");
+        require(first.pilotSeat().equals(new BlockPos(-1,0,0)) && second.pilotSeat().equals(new BlockPos(1,0,0)),
+                "two separately rooted pilot stations");
+        require(!first.getPersistentData().getUUID("CouplerOriginal").equals(first.getUUID())
+                && !second.getPersistentData().contains("CouplerOriginal"),"source actor metadata retained exactly once");
+        require(!NativeVehicleCouplings.attached(first.snapshot(),HEAD)
+                && !NativeVehicleCouplings.attached(second.snapshot(),MATE.subtract(SECOND.subtract(ROOT))),"both Couplers opened");
+        require(world.isEmptyBlock(ROOT)&&world.isEmptyBlock(SECOND)&&world.isEmptyBlock(ROOT.offset(BARREL))
+                && world.isEmptyBlock(PRIMARY_BARREL),"no terrain acquired a copy of either hull or cargo");
+        require(!new net.minecraft.world.level.ChunkPos(ROOT).equals(new net.minecraft.world.level.ChunkPos(SECOND)),
+                "split transaction checkpoint spans two entity chunks");
+        checkCargo(first,PRIMARY_BARREL.subtract(ROOT),new ItemStack(Items.DIAMOND));
+        checkCargo(second,BARREL.subtract(SECOND.subtract(ROOT)),cargo());
+    }
+
+    private static void checkCargo(NativeGroundVehicle craft, BlockPos pos, ItemStack expected) {
+        var cell=craft.snapshot().cells().stream().filter(raw->raw.pos.equals(pos)).findFirst().orElseThrow();
+        var tags=cell.tile().getList("Items",net.minecraft.nbt.Tag.TAG_COMPOUND);
+        require(tags.size()==1 && tags.getCompound(0).getByte("Slot")==6
+                && ItemStack.matches(ItemStack.parseOptional(craft.level().registryAccess(),tags.getCompound(0)),expected),
+                "exact single cargo owner and stack at " + pos);
+    }
+
+    private static void pass() {
+        complete=true;
+        System.out.println("[vandorlabs][vehicle-coupler-player] server PASS "+phase());
+        player.displayClientMessage(Component.literal("Coupler fixture complete"),true);
     }
 
     private static void checkLoadedCargo(NativeGroundVehicle craft) {

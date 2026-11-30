@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Rotation;
@@ -17,6 +18,8 @@ import net.minecraft.world.level.block.Rotation;
 /** Planning and recovery both derive trailer ownership from one exact coupler contact. */
 final class NativeVehicleCouplings {
     record Plan(NativeTransferSnapshot retained, NativeTransferSnapshot terrain) {}
+    record Sections(NativeTransferSnapshot retained, NativeTransferSnapshot detached) {}
+    record Pilot(BlockPos seat, Direction facing) {}
 
     private static final NativeTransferSnapshot.Limits LIMITS = NativeVehicleStructure.LIMITS;
 
@@ -39,7 +42,7 @@ final class NativeVehicleCouplings {
         var incoming = map(local);
         var second = requireHead(incoming.get(mate));
         requirePair(first, second, face);
-        if (!connected(incoming, mate, null, null).equals(incoming.keySet()))
+        if (!connected(incoming, mate, null, null, false).equals(incoming.keySet()))
             throw new IllegalArgumentException("The parked Coupler section contains disconnected cells");
 
         // Only the selected contact can weld the two structures together.
@@ -61,6 +64,12 @@ final class NativeVehicleCouplings {
     }
 
     static Plan detach(NativeTransferSnapshot original, BlockPos clicked, BlockPos anchor, Rotation rotation) {
+        var sections = separate(original, clicked);
+        var fragment = NativeVehicleStructure.translate(sections.detached(), anchor, rotation);
+        return new Plan(sections.retained(), fragment);
+    }
+
+    static Sections separate(NativeTransferSnapshot original, BlockPos clicked) {
         var before = map(original);
         var first = requireHead(before.get(clicked));
         var face = NativeCouplerBlock.facing(first.state);
@@ -68,7 +77,7 @@ final class NativeVehicleCouplings {
         var second = requireHead(before.get(opposite));
         if (!NativeCouplerBlock.pair(first.state, second.state, face))
             throw new IllegalArgumentException("Select a locked Coupler pair");
-        var retained = connected(before, BlockPos.ZERO, clicked, opposite);
+        var retained = connected(before, BlockPos.ZERO, clicked, opposite, false);
         if (retained.contains(clicked) == retained.contains(opposite))
             throw new IllegalArgumentException("Separate the other hull connections before detaching");
         var front = new ArrayList<NativeRawCell>();
@@ -77,8 +86,59 @@ final class NativeVehicleCouplings {
             var updated = cell.pos.equals(clicked) || cell.pos.equals(opposite) ? locked(cell, false) : cell;
             (retained.contains(cell.pos) ? front : trailer).add(updated);
         }
-        var fragment = NativeVehicleStructure.translate(new NativeTransferSnapshot(trailer, LIMITS), anchor, rotation);
-        return new Plan(new NativeTransferSnapshot(front, LIMITS), fragment);
+        return new Sections(new NativeTransferSnapshot(front, LIMITS), new NativeTransferSnapshot(trailer, LIMITS));
+    }
+
+    static BlockPos detachedController(Sections sections) {
+        BlockPos controller = null;
+        for (var cell : sections.detached().cells()) if (cell.state.is(NativeVehicleBindings.CONTROLLER)) {
+            if (controller != null) throw new IllegalArgumentException("Release the other controlled sections first");
+            controller = cell.pos;
+        }
+        return controller;
+    }
+
+    /** Root selection cannot cross a coupling into a different controller's section. */
+    static Pilot pilot(NativeTransferSnapshot snapshot) {
+        var cells = map(snapshot);
+        boolean multiple = snapshot.cells().stream().filter(cell -> cell.state.is(NativeVehicleBindings.CONTROLLER)).limit(2).count() > 1;
+        var section = multiple ? connected(cells, BlockPos.ZERO, null, null, true) : cells.keySet();
+        return pilot(cells, section, BlockPos.ZERO);
+    }
+
+    static void requireControlledSections(Map<BlockPos, NativeRawCell> cells, BlockPos rootPilot) {
+        var primary = cells.get(BlockPos.ZERO).tile();
+        if (primary == null || !primary.hasUUID("VehicleOwner"))
+            throw new IllegalArgumentException("The primary Vehicle Controller must have an owner");
+        UUID owner = primary.getUUID("VehicleOwner");
+        var examined = new HashSet<BlockPos>();
+        for (var cell : cells.values()) {
+            if (!cell.state.is(NativeVehicleBindings.CONTROLLER) || examined.contains(cell.pos)) continue;
+            var section = connected(cells, cell.pos, null, null, true);
+            for (var position : section) {
+                if (!position.equals(cell.pos) && cells.get(position).state.is(NativeVehicleBindings.CONTROLLER))
+                    throw new IllegalArgumentException("Separate the Vehicle Controllers with matching locked Couplers");
+            }
+            var tag = cell.tile();
+            if (tag == null || !tag.hasUUID("VehicleOwner") || !owner.equals(tag.getUUID("VehicleOwner")))
+                throw new IllegalArgumentException("All coupled Vehicle Controllers must have the same owner");
+            if (cell.pos.equals(BlockPos.ZERO) && !section.contains(rootPilot))
+                throw new IllegalArgumentException("Keep the reference pilot station in the primary Coupler section");
+            pilot(cells, section, cell.pos);
+            examined.addAll(section);
+        }
+    }
+
+    private static Pilot pilot(Map<BlockPos, NativeRawCell> cells, Set<BlockPos> section, BlockPos controller) {
+        BlockPos chosen = null;
+        for (var pos : section) {
+            if (!NativeVehicleStructure.pilot(cells.get(pos).state)) continue;
+            var local = pos.subtract(controller);
+            if (NativeVehicleStructure.preferredPilot(local, chosen)) chosen = local;
+        }
+        if (chosen == null) throw new IllegalArgumentException("Each controlled Coupler section needs a pilot station");
+        var facing = cells.get(controller.offset(chosen)).state.getValue(com.vandorlabs.neoforge.seating.NativeSeatBlock.FACING);
+        return new Pilot(chosen, facing);
     }
 
     private static void requirePair(NativeRawCell first, NativeRawCell second, Direction face) {
@@ -105,7 +165,12 @@ final class NativeVehicleCouplings {
         return indexed;
     }
 
-    private static Set<BlockPos> connected(Map<BlockPos, NativeRawCell> cells, BlockPos start, BlockPos first, BlockPos second) {
+    static Set<BlockPos> connected(Map<BlockPos, NativeRawCell> cells, BlockPos start) {
+        return connected(cells, start, null, null, false);
+    }
+
+    private static Set<BlockPos> connected(Map<BlockPos, NativeRawCell> cells, BlockPos start, BlockPos first,
+                                           BlockPos second, boolean cutAllCouplers) {
         var seen = new HashSet<BlockPos>();
         var queue = new ArrayDeque<BlockPos>();
         seen.add(start);
@@ -116,11 +181,15 @@ final class NativeVehicleCouplings {
             var state = cell.state;
             for (var part : NativeVehicleStructure.requiredParts(at, state, cell.tile()))
                 if (cells.containsKey(part) && seen.add(part)) queue.add(part);
+            for (var part : NativeVehicleCanopies.links(cell, false))
+                if (cells.containsKey(part) && seen.add(part)) queue.add(part);
+            if (NativeVehicleCanopies.helper(cell)) continue;
             for (var side : Direction.values()) {
                 var next = at.relative(side);
                 if (at.equals(first) && next.equals(second) || at.equals(second) && next.equals(first)) continue;
                 var peer = cells.get(next);
-                if (peer != null && NativeVehicleStructure.touches(state, peer.state, side) && seen.add(next)) queue.add(next);
+                if (peer == null || cutAllCouplers && NativeCouplerBlock.pair(state, peer.state, side)) continue;
+                if (NativeVehicleStructure.touches(state, peer.state, side) && seen.add(next)) queue.add(next);
             }
         }
         return seen;

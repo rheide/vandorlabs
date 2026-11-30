@@ -18,7 +18,7 @@ The [3.1 version guide](../versions/version-3.1.md) covers the flight changes, M
 
 Tile mode repeats artwork once per module of a joined Large Door. A resting ordinary Door or an independent upright or horizontal Large Door can draw its frame and leaves from the terrain mesh when they fit inside the section. Tinted glazing keeps its own material pass. Stationary diagonal Wall finishes and eligible Diagonal Glass panes also use the terrain mesh. Moving leaves, joined assemblies and geometry crossing a section boundary use the block-entity renderer. Iris Doors are available on Forge 1.12.2.
 
-Grounded, grid-aligned vehicles can attach and release a parked rigid section through matching Couplers. Each section retains its cargo across parking and restart. Moving articulation and multi-controller splits remain open. [Coupler guide](../couplers.md#neoforge-1211)
+Grounded, grid-aligned vehicles can attach and release a parked rigid section through matching Couplers. A grounded rigid hull can also separate into two Taxi vehicles with independent pilot stations and durable cargo ownership. Moving articulation remains open. [Coupler guide](../couplers.md#neoforge-1211)
 
 Full-height Screens can pair two instruments or configure four independent Redstone controls on each half, both on a block and aboard a vehicle. Supported canopies have separate Main and Side finish and flight instrument selections.
 
@@ -26,7 +26,7 @@ Full-height Screens can pair two instruments or configure four independent Redst
 
 | Feature | Current NeoForge 1.21.1 limit |
 | --- | --- |
-| Coupled vehicles | Rigid sections can attach or release while parked. A moving articulated train and a split into independently controlled vehicles still require Forge. |
+| Coupled vehicles | Grounded, grid-aligned Taxi hulls can separate into two independently controlled vehicles. Moving articulation remains in Forge. |
 | Seats | Assembled craft support Programmable Chair passengers and group cruise. Forge-style walking inside a moving cabin and carrying riders directly from parked seats during assembly are pending. |
 | Carried Arms | Complete independent and joined bare columns travel with their hull and retain their resource endpoints. Arm-owned payloads and hidden sections remain pending. |
 | Turntable riders | An upward disc can turn a stopped, unoccupied Taxi. Riders can cross into an adjacent entity-ticking chunk. A turn is refused if the destination cannot tick the rider. |
@@ -72,7 +72,7 @@ Remaining parity work:
 | Ramp controllers and moving endpoints | partial (Controllers and Slabs enabled; bounded actor recovery) | unimplemented | non-vehicle first |
 | Vehicles and controller/navigation blocks | Vehicle Controller, Taxi, Hover, Maxwell Flight, high cruise, Speed Autopilot, Waypoint routes with timed or redstone departures, and Block parking and resumption | unimplemented | articulated couplers and other carried systems pending |
 | Cockpits and peripherals | stationary Cockpit with sliding pilot seat, rear clearance and screen lift, seven independently configurable surfaces and one or two physical throttles; Advanced Pilot Chair armrest controls and Yoke and Screen Redstone | unimplemented | carried Cockpit and Advanced Pilot Chair support piloting, throttle and status controls |
-| Vehicle Couplers | both Gantry products, six-way full Coupler, upper/lower Slabs, channel and manual controls, rigid hull discovery, grounded attachment and release of parked sections | unimplemented | in-motion articulation and multi-controller splits remain in Forge |
+| Vehicle Couplers | both Gantry products, six-way full Coupler, upper/lower Slabs, channel and manual controls, rigid hull discovery, grounded attachment, release of parked cargo and durable rigid splits into two controlled Taxi vehicles | unimplemented | in-motion articulation remains in Forge |
 | Modular landing gear and wheels | partial (modular arms/feet, Track and stationary side wheels enabled; opt-in imported wheel and inventory conversion) | unimplemented | standalone first; vehicle effects deferred |
 | Turntables | Programmable Surfaces and Controller public; Scan, rendered rotation with swept collision, Redstone, upward-facing riders, dropped items, stopped Taxi vehicles and quarter-turn Restore | unimplemented | non-vehicle first |
 | Industrial Table and Programmable Pressure Plate | both enabled for stationary use | partial | non-vehicle first |

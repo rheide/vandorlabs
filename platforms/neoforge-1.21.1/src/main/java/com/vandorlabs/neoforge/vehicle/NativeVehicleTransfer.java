@@ -19,6 +19,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -32,6 +34,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
@@ -45,8 +48,12 @@ public final class NativeVehicleTransfer {
     private static final ResourceLocation FAMILY_ID = ResourceLocation.fromNamespaceAndPath("vandorlabs", "vehicle_transfer");
     private static final String ESCROW = "VandorLabsVehicleEscrow";
     private static final Set<String> RECIPE_FIELDS = Set.of("Schema", "Parking", "Pilot", "Facing", "Quarter", "Entity");
+    private static final Set<String> SPLIT_FIELDS = Set.of("Schema", "Head", "Entity");
+    private static final Set<String> DETACHED_ENTITY_FIELDS = Set.of("Motion","Rotation","FallDistance","Fire","Air",
+            "OnGround","Invulnerable","PortalCooldown");
     private static final Set<String> COUPLING_FIELDS = Set.of("Schema", "Attach", "Head", "Entity");
     private static final Set<String> MARKER_FIELDS = Set.of("Operation", "Owner", "Actor", "Root");
+    private static final Set<String> SPLIT_MARKER_FIELDS = Set.of("Operation", "Owner", "Actor", "Root", "ActorRoot");
     private static final NativeTransferSnapshot.Limits LIMITS = NativeVehicleStructure.LIMITS;
     private static final Map<ServerLevel, Set<UUID>> PENDING_ACTORS = new IdentityHashMap<>();
     private static final ThreadLocal<BreakProbe> PROBE = new ThreadLocal<>();
@@ -147,6 +154,11 @@ public final class NativeVehicleTransfer {
                 var parked = NativeVehicleScan.trailer(world, mate, root, craft.owner(), player.getUUID());
                 plan = NativeVehicleCouplings.attach(hull, head, root, rotation, parked);
             } else {
+                var sections = NativeVehicleCouplings.separate(hull, head);
+                if (NativeVehicleCouplings.detachedController(sections) != null) {
+                    split(world, player, craft, root, entity, head, rotation);
+                    return;
+                }
                 plan = NativeVehicleCouplings.detach(hull, head, root, rotation);
             }
             var data = new CompoundTag();
@@ -160,6 +172,20 @@ public final class NativeVehicleTransfer {
         } catch (RuntimeException failure) {
             refused(player, failure);
         }
+    }
+
+    private static void split(ServerLevel world, ServerPlayer player, NativeGroundVehicle craft, BlockPos root,
+                              CompoundTag entity, BlockPos head, Rotation rotation) {
+        var projection = NativeVehicleStructure.translate(craft.snapshot(), root, rotation);
+        var held = projection.cells().stream().map(cell -> cell.pos).toList();
+        // The existing controller anchor is the unchanged terrain witness. No additional block is needed.
+        var witness = new NativeTransferSnapshot(List.of(
+                new NativeRawCell(root, NativeVehicleScan.requireLoaded(world, root).getBlockState(root), null, LIMITS.tileBytes())), LIMITS);
+        var data = new CompoundTag();
+        data.putInt("Schema", 3);
+        data.putLong("Head", head.asLong());
+        data.put("Entity", entity);
+        submit(world, player, root, craft.owner(), witness, witness, held, data);
     }
 
     private static NativeTransferSnapshot emptyDestination(ServerLevel world, NativeTransferSnapshot occupied) {
@@ -208,14 +234,20 @@ public final class NativeVehicleTransfer {
                                NativeTransferSnapshot before, NativeTransferSnapshot after, CompoundTag data) {
         var held = new LinkedHashSet<>(before.cells().stream().map(cell -> cell.pos).toList());
         held.add(root);
+        submit(world, actor, root, owner, before, after, held, data);
+    }
+
+    private static void submit(ServerLevel world, ServerPlayer actor, BlockPos root, UUID owner,
+                               NativeTransferSnapshot before, NativeTransferSnapshot after, Collection<BlockPos> held, CompoundTag data) {
         var op = NativeCellTransactions.submit(world, FAMILY, actor,
             new NativeCellTransactions.Request(root, owner, before, after, held, data));
         if (op == null) throw new IllegalArgumentException("Vehicle transfer is waiting for journal capacity or recovery");
-        boolean coupling = data.getInt("Schema") == 2;
-        if (coupling || data.getBoolean("Parking")) {
+        int schema = data.getInt("Schema");
+        if (schema >= 2 || data.getBoolean("Parking")) {
             PENDING_ACTORS.computeIfAbsent(world, unused -> new HashSet<>()).add(data.getCompound("Entity").getUUID("UUID"));
         }
-        var message = coupling ? data.getBoolean("Attach") ? "Preparing Coupler attachment" : "Preparing Coupler release"
+        var message = schema == 3 ? "Preparing vehicle separation"
+            : schema == 2 ? data.getBoolean("Attach") ? "Preparing Coupler attachment" : "Preparing Coupler release"
             : data.getBoolean("Parking") ? "Preparing vehicle parking" : "Preparing vehicle assembly";
         actor.displayClientMessage(Component.literal(message), true);
     }
@@ -278,59 +310,57 @@ public final class NativeVehicleTransfer {
         return craft.saveWithoutId(new CompoundTag());
     }
 
+    private record ActorReceipt(UUID identity, BlockPos anchor, CompoundTag tag) {
+        ActorReceipt(CompoundTag tag, BlockPos anchor) {
+            this(tag.getUUID("UUID"), anchor, tag.copy());
+        }
+
+        ChunkPos chunk() { return new ChunkPos(anchor); }
+    }
+
     private static final class Receipt {
         final boolean placesTerrain;
-        final UUID identity;
-        final ChunkPos entityChunk;
-        final CompoundTag original;
-        final CompoundTag coupled;
+        final ActorReceipt original;
+        final ActorReceipt coupled;
+        final ActorReceipt detached;
+        final List<ActorReceipt> actors;
         final BlockPos coupler;
         final NativeTransferSnapshot occupied;
         final Set<BlockPos> held;
         NativeEntityCheckpoint checkpoint;
         boolean checkpointRollback;
-        NativeGroundVehicle staged;
-        boolean stagedRollback;
+        final Map<UUID, NativeGroundVehicle> staged = new HashMap<>();
         Future<Void> retirement;
         boolean retirementRollback;
 
-        Receipt(boolean placesTerrain, UUID identity, ChunkPos entityChunk, CompoundTag original,
-                NativeTransferSnapshot occupied, Set<BlockPos> held) {
-            this(placesTerrain, identity, entityChunk, original, null, null, occupied, held);
-        }
-
-        Receipt(boolean placesTerrain, UUID identity, ChunkPos entityChunk, CompoundTag original, CompoundTag coupled,
+        Receipt(boolean placesTerrain, ActorReceipt original, ActorReceipt coupled, ActorReceipt detached,
                 BlockPos coupler, NativeTransferSnapshot occupied, Set<BlockPos> held) {
             this.placesTerrain = placesTerrain;
-            this.identity = identity;
-            this.entityChunk = entityChunk;
-            this.original = original.copy();
-            this.coupled = coupled == null ? null : coupled.copy();
+            this.original = original;
+            this.coupled = coupled;
+            this.detached = detached;
             this.coupler = coupler;
             this.occupied = occupied;
             this.held = held;
+            actors = detached != null ? List.of(original, coupled, detached)
+                : coupled != null ? List.of(original, coupled) : List.of(original);
         }
 
-        boolean expectsActor(boolean rollback) {
-            return coupled != null || placesTerrain == rollback;
-        }
-
-        CompoundTag actorTag(boolean rollback) {
-            return coupled != null && !rollback ? coupled : original;
-        }
-
-        UUID identity(boolean rollback) {
-            return coupled != null && !rollback ? coupled.getUUID("UUID") : identity;
+        List<ActorReceipt> expected(boolean rollback) {
+            if (coupled == null) return placesTerrain == rollback ? List.of(original) : List.of();
+            if (rollback) return List.of(original);
+            return detached == null ? List.of(coupled) : List.of(coupled, detached);
         }
 
         NativeEntityCheckpoint checkpoint(ServerLevel world, NativeCellTransactions.Header header, boolean rollback) {
             if (checkpoint == null || checkpointRollback != rollback) {
                 checkpointRollback = rollback;
-                checkpoint = new NativeEntityCheckpoint(world, List.of(entityChunk), () -> {
-                    if (!NativeCellTransactions.reservedBy(world, header, header.root())) {
+                staged.clear();
+                checkpoint = new NativeEntityCheckpoint(world, actors.stream().map(ActorReceipt::chunk).toList(), () -> {
+                    for (var actor : actors) if (!NativeCellTransactions.reservedBy(world, header, actor.anchor())) {
                         throw new IllegalStateException("Vehicle actor checkpoint lost its cell authority");
                     }
-                }, 1, (chunk, saved) -> requireActorRecord(header, this, rollback, saved));
+                }, 2, (chunk, saved) -> requireActorRecord(header, this, rollback, chunk, saved));
             }
             return checkpoint;
         }
@@ -339,7 +369,7 @@ public final class NativeVehicleTransfer {
             if (!placesTerrain && coupled == null) return true;
             if (retirement == null || retirementRollback != rollback) {
                 try {
-                    retirement = NativeVehicleRetirements.checkpoint(world, identity, header.owner(), header.operation(), rollback);
+                    retirement = NativeVehicleRetirements.checkpoint(world, original.identity(), header.owner(), header.operation(), rollback);
                     retirementRollback = rollback;
                 } catch (RejectedExecutionException busy) {
                     return false;
@@ -362,8 +392,11 @@ public final class NativeVehicleTransfer {
     private static Receipt decode(HolderLookup.Provider registries, NativeCellTransactions.Header header,
                                   NativeTransferSnapshot before, NativeTransferSnapshot after, Set<BlockPos> held,
                                   CompoundTag encoded) {
-        if (encoded.contains("Schema", Tag.TAG_INT) && encoded.getInt("Schema") == 2)
-            return decodeCoupling(registries, header, before, after, held, encoded);
+        if (encoded.contains("Schema", Tag.TAG_INT)) {
+            int schema = encoded.getInt("Schema");
+            if (schema == 2) return decodeCoupling(registries, header, before, after, held, encoded);
+            if (schema == 3) return decodeSplit(registries, header, before, after, held, encoded);
+        }
         if (!encoded.getAllKeys().equals(RECIPE_FIELDS) || !encoded.contains("Schema", Tag.TAG_INT)
             || encoded.getInt("Schema") != 1 || !encoded.contains("Parking", Tag.TAG_BYTE)
             || encoded.getByte("Parking") < 0 || encoded.getByte("Parking") > 1 || !encoded.contains("Pilot", Tag.TAG_LONG)
@@ -420,7 +453,7 @@ public final class NativeVehicleTransfer {
         for (int i = 0; i < reproduced.cells().size(); i++) if (!reproduced.cells().get(i).identical(occupied.cells().get(i))) {
             throw new IllegalArgumentException("Vehicle terrain receipt is not a reversible hull");
         }
-        return new Receipt(parking, original.getUUID("UUID"), new ChunkPos(position), original, occupied, held);
+        return new Receipt(parking, new ActorReceipt(original, position), null, null, null, occupied, held);
     }
 
     private static Receipt decodeCoupling(HolderLookup.Provider registries, NativeCellTransactions.Header header,
@@ -466,7 +499,81 @@ public final class NativeVehicleTransfer {
         next.putUUID("UUID", header.operation());
         next.getCompound("Vehicle").put("Blocks", plan.retained().write());
         NativeGroundVehicle.readSavedVehicle(next, registries);
-        return new Receipt(!attach, old.getUUID("UUID"), new ChunkPos(root), old, next, root.offset(head.rotate(rotation)), occupied, held);
+        if (!attach && plan.terrain().cells().stream().anyMatch(cell -> cell.state.is(NativeVehicleBindings.CONTROLLER)))
+            throw new IllegalArgumentException("A controlled section must separate as its own vehicle");
+        return new Receipt(!attach, new ActorReceipt(old, root), new ActorReceipt(next, root), null,
+                root.offset(head.rotate(rotation)), occupied, held);
+    }
+
+    private static Receipt decodeSplit(HolderLookup.Provider registries, NativeCellTransactions.Header header,
+                                       NativeTransferSnapshot before, NativeTransferSnapshot after, Set<BlockPos> held,
+                                       CompoundTag encoded) {
+        if (!encoded.getAllKeys().equals(SPLIT_FIELDS) || !encoded.contains("Head", Tag.TAG_LONG)
+                || !encoded.contains("Entity", Tag.TAG_COMPOUND) || !header.owner().equals(header.actor())) {
+            throw new IllegalArgumentException("Malformed rigid vehicle separation");
+        }
+        var old = encoded.getCompound("Entity");
+        if (!old.hasUUID("UUID") || old.contains("Passengers") || old.contains("id")
+                || old.getCompound("NeoForgeData").contains(ESCROW)) {
+            throw new IllegalArgumentException("Invalid separation owner receipt");
+        }
+        var root = header.root();
+        var rotation = couplingRotation(root, old);
+        var saved = NativeGroundVehicle.readSavedVehicle(old, registries);
+        if (!header.owner().equals(saved.owner()) || saved.mode() != NativeGroundVehicle.TAXI || Math.abs(saved.speed()) >= .001
+                || !saved.seatAssignments().isEmpty()) {
+            throw new IllegalArgumentException("Separation requires a settled vehicle owned by the player");
+        }
+        var projected = NativeVehicleStructure.translate(saved.snapshot(), root, rotation);
+        var positions = new HashSet<>(projected.cells().stream().map(cell -> cell.pos).toList());
+        var witness = before.cells().getFirst();
+        if (before.cells().size() != 1 || after.cells().size() != 1 || !witness.identical(after.cells().getFirst())
+                || !witness.pos.equals(root) || !witness.state.isAir() || witness.hasTile() || !positions.equals(held)) {
+            throw new IllegalArgumentException("Separation does not own its exact hull footprint");
+        }
+        var head = BlockPos.of(encoded.getLong("Head"));
+        var sections = NativeVehicleCouplings.separate(saved.snapshot(), head);
+        var controller = NativeVehicleCouplings.detachedController(sections);
+        if (controller == null) throw new IllegalArgumentException("The detached section has no Vehicle Controller");
+        var detached = NativeVehicleStructure.translate(sections.detached(), BlockPos.ZERO.subtract(controller), Rotation.NONE);
+        var pilot = NativeVehicleCouplings.pilot(detached);
+        var detachedAnchor = root.offset(controller.rotate(rotation));
+        var detachedId = UUID.nameUUIDFromBytes(("vandorlabs:rigid_split/" + header.operation())
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        if (header.operation().equals(old.getUUID("UUID")) || detachedId.equals(old.getUUID("UUID"))
+                || detachedId.equals(header.operation())) throw new IllegalArgumentException("Duplicate separation vehicle identity");
+
+        var retainedActor = old.copy();
+        retainedActor.putUUID("UUID", header.operation());
+        retainedActor.getCompound("Vehicle").put("Blocks", sections.retained().write());
+
+        // Block/entity attachments stay with their owning cells. The new actor receives only vanilla pose state.
+        var detachedActor = new CompoundTag();
+        for (String key : DETACHED_ENTITY_FIELDS) if (old.contains(key)) detachedActor.put(key, old.get(key).copy());
+        detachedActor.putUUID("UUID", detachedId);
+        var pose = old.getList("Pos", Tag.TAG_DOUBLE);
+        float yaw = old.getList("Rotation", Tag.TAG_FLOAT).getFloat(0);
+        var offset = NativeVehicleHull.rotate(new Vec3(controller.getX(), controller.getY(), controller.getZ()), yaw, 0, saved.facing());
+        var detachedPosition = new ListTag();
+        detachedPosition.add(DoubleTag.valueOf(pose.getDouble(0) + offset.x));
+        detachedPosition.add(DoubleTag.valueOf(pose.getDouble(1) + offset.y));
+        detachedPosition.add(DoubleTag.valueOf(pose.getDouble(2) + offset.z));
+        if (!BlockPos.containing(detachedPosition.getDouble(0), Math.round(detachedPosition.getDouble(1)),
+                detachedPosition.getDouble(2)).equals(detachedAnchor)) throw new IllegalArgumentException("Split anchor pose changed");
+        detachedActor.put("Pos", detachedPosition);
+        var body = old.getCompound("Vehicle").copy();
+        body.put("Blocks", detached.write());
+        body.putLong("Pilot", pilot.seat().asLong());
+        body.putInt("Facing", pilot.facing().get3DDataValue());
+        body.putDouble("HoverTarget", detachedPosition.getDouble(1));
+        body.remove("PilotAssignment");
+        body.remove("SpeedHold");
+        body.remove("Autonavigation");
+        detachedActor.put("Vehicle", body);
+        NativeGroundVehicle.readSavedVehicle(retainedActor, registries);
+        NativeGroundVehicle.readSavedVehicle(detachedActor, registries);
+        return new Receipt(false, new ActorReceipt(old, root), new ActorReceipt(retainedActor, root),
+                new ActorReceipt(detachedActor, detachedAnchor), root.offset(head.rotate(rotation)), projected, held);
     }
 
     private static final NativeCellTransactions.Family<Receipt> FAMILY = new NativeCellTransactions.Family<>() {
@@ -484,9 +591,9 @@ public final class NativeVehicleTransfer {
             NativeVehicleScan.requireLoaded(world, root);
             NativeGroundVehicle craft = null;
             if (receipt.placesTerrain || receipt.coupled != null) {
-                if (!(world.getEntity(receipt.identity) instanceof NativeGroundVehicle current)
+                if (!(world.getEntity(receipt.original.identity()) instanceof NativeGroundVehicle current)
                     || !mayOperateStopped(world, actor, current) || !current.resources().armsReadyToPark()
-                    || !sameActor(receipt, current, null, true)) {
+                    || !sameActor(receipt.original, current, null)) {
                     throw new IllegalArgumentException("The vehicle or its owner changed before parking");
                 }
                 craft = current;
@@ -506,6 +613,26 @@ public final class NativeVehicleTransfer {
                     || actor.distanceToSqr(root.getCenter()) > 64) {
                     throw new IllegalArgumentException("The Vehicle Controller or its authorization changed");
                 }
+            }
+            if (receipt.detached != null) {
+                var detachedAnchor = receipt.detached.anchor();
+                if (!NativeVehicleScan.requireLoaded(world, detachedAnchor).getBlockState(detachedAnchor).isAir()
+                        || world.getBlockEntity(detachedAnchor) != null) {
+                    throw new IllegalArgumentException("Clear terrain at the detached Vehicle Controller");
+                }
+                var bounds = craft.getBoundingBox().inflate(.125, 0, .125);
+                if (!world.getEntities(craft, bounds).isEmpty()) {
+                    throw new IllegalArgumentException("Clear players and other entities from the coupled hull");
+                }
+                for (var cell : receipt.occupied.cells()) {
+                    NativeVehicleScan.requireLoaded(world, cell.pos);
+                    requirePermission(world, header, actor, cell.pos);
+                }
+                for (var candidate : receipt.staged.values()) {
+                    if (candidate.turntableBounds(candidate.position(), candidate.getYRot()) == null)
+                        throw new IllegalArgumentException("Both sections must have clear poses and ground support");
+                }
+                return;
             }
             if (!receipt.placesTerrain) {
                 var section = new HashSet<>(receipt.occupied.cells().stream().map(cell -> cell.pos).toList());
@@ -574,34 +701,37 @@ public final class NativeVehicleTransfer {
 
         @Override public boolean readyAdditional(ServerLevel world, NativeCellTransactions.Header header, boolean rollback, Receipt receipt) {
             if (!receipt.checkpoint(world, header, rollback).loaded()) return false;
-            if (receipt.expectsActor(rollback) && (receipt.staged == null || receipt.stagedRollback != rollback)) {
+            for (var actor : receipt.expected(rollback)) if (!receipt.staged.containsKey(actor.identity())) {
                 var staged = create(world);
-                staged.load(receipt.actorTag(rollback).copy());
-                if (!sameActor(receipt, staged, null, rollback)) throw new IllegalStateException("Vehicle actor factory changed its saved receipt");
-                receipt.staged = staged;
-                receipt.stagedRollback = rollback;
+                staged.load(actor.tag().copy());
+                if (!sameActor(actor, staged, null)) throw new IllegalStateException("Vehicle actor factory changed its saved receipt");
+                receipt.staged.put(actor.identity(), staged);
             }
             return true;
         }
 
         @Override public void installAdditional(ServerLevel world, NativeCellTransactions.Header header, Receipt receipt) {
-            if (receipt.placesTerrain || receipt.coupled != null) removeActor(world, header, receipt, false);
-            if (!receipt.placesTerrain || receipt.coupled != null) restoreActor(world, header, receipt, false);
+            if (receipt.placesTerrain || receipt.coupled != null) removeActor(world, header, receipt, receipt.original, false);
+            for (var target : receipt.expected(false)) restoreActor(world, header, receipt, target, false);
         }
 
         @Override public void beforeRollbackAdditional(ServerLevel world, NativeCellTransactions.Header header, Receipt receipt) {
-            if (!receipt.placesTerrain || receipt.coupled != null) removeActor(world, header, receipt, true);
+            for (var target : receipt.expected(false)) removeActor(world, header, receipt, target, true);
         }
 
         @Override public void rollbackAdditional(ServerLevel world, NativeCellTransactions.Header header, Receipt receipt) {
-            if (receipt.placesTerrain || receipt.coupled != null) restoreActor(world, header, receipt, true);
+            for (var target : receipt.expected(true)) restoreActor(world, header, receipt, target, true);
         }
 
         @Override public boolean additionalMatches(ServerLevel world, NativeCellTransactions.Header header, boolean rollback, Receipt receipt) {
-            var actor = actor(world, header, receipt, rollback, receipt.identity(rollback));
-            if (receipt.coupled != null && actor(world, header, receipt, rollback, receipt.identity(!rollback)) != null) return false;
-            return receipt.expectsActor(rollback) ? actor instanceof NativeGroundVehicle craft && sameActor(receipt, craft, marker(header), rollback)
-                : actor == null;
+            var expected = receipt.expected(rollback);
+            for (var target : receipt.actors) {
+                var actor = actor(world, header, receipt, target, rollback);
+                if (expected.contains(target)) {
+                    if (!(actor instanceof NativeGroundVehicle craft) || !sameActor(target, craft, marker(header, target))) return false;
+                } else if (actor != null) return false;
+            }
+            return true;
         }
 
         @Override public boolean checkpointAdditional(ServerLevel world, NativeCellTransactions.Header header, boolean rollback, Receipt receipt) {
@@ -611,10 +741,10 @@ public final class NativeVehicleTransfer {
         @Override public void released(ServerLevel world, NativeCellTransactions.Header header, boolean rollback, String error, Receipt receipt) {
             var pending = PENDING_ACTORS.get(world);
             if (pending != null) {
-                pending.remove(receipt.identity);
+                pending.remove(receipt.original.identity());
                 if (pending.isEmpty()) PENDING_ACTORS.remove(world);
             }
-            for (var position : receipt.held) {
+            for (var position : receipt.detached == null ? receipt.held : Set.<BlockPos>of()) {
                 if (world.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4) == null) continue;
                 world.invalidateCapabilities(position);
                 var tile = world.getBlockEntity(position);
@@ -632,76 +762,79 @@ public final class NativeVehicleTransfer {
                 var state = world.getBlockState(position);
                 world.sendBlockUpdated(position, state, state, Block.UPDATE_CLIENTS);
             }
-            if (receipt.expectsActor(rollback) && world.getEntity(receipt.identity(rollback)) instanceof NativeGroundVehicle craft
-                && craft.getPersistentData().getCompound(ESCROW).equals(marker(header))) {
-                // Newly published actors and restored originals are admitted by this completed lease.
-                NativeVehicleRetirements.active(craft);
-                craft.getPersistentData().remove(ESCROW);
+            for (var target : receipt.expected(rollback)) {
+                if (world.getEntity(target.identity()) instanceof NativeGroundVehicle craft
+                    && craft.getPersistentData().getCompound(ESCROW).equals(marker(header, target))) {
+                    NativeVehicleRetirements.active(craft);
+                    craft.getPersistentData().remove(ESCROW);
+                }
             }
             var player = world.getServer().getPlayerList().getPlayer(header.actor());
             if (rollback && !error.isEmpty()) com.mojang.logging.LogUtils.getLogger()
                 .warn("Vehicle transfer rolled back at {}: {}", header.root().toShortString(), error);
             if (player != null) player.displayClientMessage(Component.literal(rollback
                 ? error.isEmpty() ? "Vehicle transfer rolled back" : error
+                : receipt.detached != null ? "Coupler separated into two vehicles"
                 : receipt.coupled != null ? receipt.placesTerrain ? "Coupler section released" : "Coupler section attached"
                     : receipt.placesTerrain ? "Vehicle parked" : "Vehicle assembled"), true);
         }
     };
 
-    private static Entity actor(ServerLevel world, NativeCellTransactions.Header header, Receipt receipt, boolean rollback, UUID identity) {
-        var actual = receipt.checkpoint(world, header, rollback).actor(identity);
-        var visible = world.getEntity(identity);
+    private static Entity actor(ServerLevel world, NativeCellTransactions.Header header, Receipt receipt,
+                                ActorReceipt target, boolean rollback) {
+        var actual = receipt.checkpoint(world, header, rollback).actor(target.chunk(), target.identity());
+        var visible = world.getEntity(target.identity());
         if (visible != null && visible != actual) {
             if (world.getServer().getTickCount() != 0 || !(receipt.placesTerrain || receipt.coupled != null)
-                || !identity.equals(receipt.identity)
+                || !target.equals(receipt.original)
                 || !(visible instanceof NativeGroundVehicle stale) || !header.owner().equals(stale.owner())) {
                 throw new IllegalStateException("Vehicle actor moved outside its escrow chunk");
             }
-            // Native storage may still have the same UUID in the preceding entity chunk.
-            // Only the journal's captured pose supplies the restored actor during cold recovery.
+            // Native storage may still have the original UUID in the preceding entity chunk.
             visible.discard();
         }
         return actual == null || actual.isRemoved() ? null : actual;
     }
 
-    private static void restoreActor(ServerLevel world, NativeCellTransactions.Header header, Receipt receipt, boolean rollback) {
-        var marker = marker(header);
-        var there = actor(world, header, receipt, rollback, receipt.identity(rollback));
+    private static void restoreActor(ServerLevel world, NativeCellTransactions.Header header, Receipt receipt,
+                                     ActorReceipt target, boolean rollback) {
+        var marker = marker(header, target);
+        var there = actor(world, header, receipt, target, rollback);
         if (there != null) {
             if (!(there instanceof NativeGroundVehicle current)
-                || !sameActor(receipt, current, marker, rollback) && !(rollback && sameActor(receipt, current, null, true))) {
+                || !sameActor(target, current, marker) && !(rollback && sameActor(target, current, null))) {
                 throw new IllegalStateException("Vehicle recovery found another entity owner");
             }
             current.getPersistentData().put(ESCROW, marker);
             return;
         }
-        var staged = receipt.staged;
+        var staged = receipt.staged.get(target.identity());
         if (staged == null || staged.isRemoved()) throw new IllegalStateException("Missing staged Vehicle actor");
         staged.getPersistentData().put(ESCROW, marker);
         if (!world.addFreshEntity(staged)) throw new IllegalStateException("Vehicle actor publication refused");
     }
 
-    private static void removeActor(ServerLevel world, NativeCellTransactions.Header header, Receipt receipt, boolean rollback) {
-        // Forward publication removes the original. Rollback removes only the published replacement.
-        var there = actor(world, header, receipt, rollback, receipt.identity(!rollback));
+    private static void removeActor(ServerLevel world, NativeCellTransactions.Header header, Receipt receipt,
+                                    ActorReceipt target, boolean rollback) {
+        var there = actor(world, header, receipt, target, rollback);
         if (there == null && rollback) return;
-        if (!(there instanceof NativeGroundVehicle craft) || !sameActor(receipt, craft, rollback ? marker(header) : null, !rollback)) {
+        if (!(there instanceof NativeGroundVehicle craft) || !sameActor(target, craft, rollback ? marker(header, target) : null)) {
             throw new IllegalStateException("Vehicle owner changed before removal");
         }
         craft.discard();
     }
 
-    private static boolean sameActor(Receipt receipt, NativeGroundVehicle craft, CompoundTag marker, boolean rollback) {
-        return craft.snapshot() != null && craft.getPassengers().isEmpty() && craft.getUUID().equals(receipt.identity(rollback))
-            && actorDataMatches(receipt, save(craft), marker, rollback);
+    private static boolean sameActor(ActorReceipt receipt, NativeGroundVehicle craft, CompoundTag marker) {
+        return craft.snapshot() != null && craft.getPassengers().isEmpty() && craft.getUUID().equals(receipt.identity())
+            && actorDataMatches(receipt, save(craft), marker);
     }
 
-    private static boolean actorDataMatches(Receipt receipt, CompoundTag raw, CompoundTag marker, boolean rollback) {
+    private static boolean actorDataMatches(ActorReceipt receipt, CompoundTag raw, CompoundTag marker) {
         var canonical = raw.copy();
         var data = canonical.getCompound("NeoForgeData");
         if (marker == null ? data.contains(ESCROW) : !data.getCompound(ESCROW).equals(marker)) return false;
         data.remove(ESCROW);
-        return canonicalActor(canonical).equals(receipt.actorTag(rollback));
+        return canonicalActor(canonical).equals(receipt.tag());
     }
 
     private static CompoundTag canonicalActor(CompoundTag raw) {
@@ -712,34 +845,32 @@ public final class NativeVehicleTransfer {
     }
 
     private static void requireActorRecord(NativeCellTransactions.Header header, Receipt receipt,
-                                           boolean rollback, CompoundTag chunk) {
-        CompoundTag saved = null;
+                                           boolean rollback, ChunkPos position, CompoundTag chunk) {
+        var expected = new HashMap<UUID, ActorReceipt>();
+        for (var actor : receipt.expected(rollback)) if (actor.chunk().equals(position)) expected.put(actor.identity(), actor);
         if (chunk != null) for (var item : chunk.getList("Entities", Tag.TAG_COMPOUND)) {
             var raw = (CompoundTag) item;
             if (!raw.hasUUID("UUID")) continue;
             var identity = raw.getUUID("UUID");
-            if (receipt.coupled != null && identity.equals(receipt.identity(!rollback)))
-                throw new IllegalStateException("Both Coupler ownership revisions entered the saved entity checkpoint");
-            if (!identity.equals(receipt.identity(rollback))) continue;
-            if (saved != null) throw new IllegalStateException("Duplicate Vehicle identity in saved entity checkpoint");
-            saved = raw.copy();
+            if (receipt.actors.stream().noneMatch(actor -> actor.identity().equals(identity))) continue;
+            var target = expected.remove(identity);
+            if (target == null) throw new IllegalStateException("Unexpected or duplicate Vehicle in the saved entity checkpoint");
+            var type = BuiltInRegistries.ENTITY_TYPE.getKey(NativeVehicleBindings.VEHICLE);
+            if (!raw.getString("id").equals(type.toString())) throw new IllegalStateException("Saved Vehicle type differs");
+            var saved = raw.copy();
+            saved.remove("id");
+            if (!actorDataMatches(target, saved, marker(header, target))) throw new IllegalStateException("Saved Vehicle ownership receipt differs");
         }
-        if ((saved != null) != receipt.expectsActor(rollback)) {
-            throw new IllegalStateException("Missing or unexpected Vehicle at the entity checkpoint");
-        }
-        if (saved == null) return;
-        var expected = BuiltInRegistries.ENTITY_TYPE.getKey(NativeVehicleBindings.VEHICLE);
-        if (!saved.getString("id").equals(expected.toString())) throw new IllegalStateException("Saved Vehicle type differs");
-        saved.remove("id");
-        if (!actorDataMatches(receipt, saved, marker(header), rollback)) throw new IllegalStateException("Saved Vehicle ownership receipt differs");
+        if (!expected.isEmpty()) throw new IllegalStateException("Missing Vehicle in the saved entity checkpoint");
     }
 
-    private static CompoundTag marker(NativeCellTransactions.Header header) {
+    private static CompoundTag marker(NativeCellTransactions.Header header, ActorReceipt actor) {
         var data = new CompoundTag();
         data.putUUID("Operation", header.operation());
         data.putUUID("Owner", header.owner());
         data.putUUID("Actor", header.actor());
         data.putLong("Root", header.root().asLong());
+        if (!actor.anchor().equals(header.root())) data.putLong("ActorRoot", actor.anchor().asLong());
         return data;
     }
 
@@ -751,16 +882,20 @@ public final class NativeVehicleTransfer {
         var data = craft.getPersistentData();
         if (!data.contains(ESCROW)) return retirementBlocks(world, craft);
         var saved = data.getCompound(ESCROW);
-        if (!saved.getAllKeys().equals(MARKER_FIELDS) || !saved.hasUUID("Operation") || !saved.hasUUID("Owner")
+        boolean detached = saved.contains("ActorRoot", Tag.TAG_LONG);
+        if (!saved.getAllKeys().equals(detached ? SPLIT_MARKER_FIELDS : MARKER_FIELDS)
+            || !saved.hasUUID("Operation") || !saved.hasUUID("Owner")
             || !saved.hasUUID("Actor") || !saved.contains("Root", Tag.TAG_LONG)) return true;
         var root = BlockPos.of(saved.getLong("Root"));
-        if (!saved.getUUID("Owner").equals(craft.owner()) || !root.equals(anchor(craft))) return true;
+        var actorRoot = detached ? BlockPos.of(saved.getLong("ActorRoot")) : root;
+        if (!saved.getUUID("Owner").equals(craft.owner()) || !actorRoot.equals(anchor(craft))) return true;
         var state = NativeCellTransactions.escrowState(world, FAMILY, saved.getUUID("Operation"), root,
-            craft.owner(), saved.getUUID("Actor"), receipt -> receipt.identity(true).equals(craft.getUUID()) || receipt.identity(false).equals(craft.getUUID()));
+            craft.owner(), saved.getUUID("Actor"), receipt -> receipt.actors.stream().anyMatch(actor ->
+                actor.identity().equals(craft.getUUID()) && actor.anchor().equals(actorRoot)));
         if (state != NativeCellTransactions.EscrowState.ABSENT) return true;
         if (retirementBlocks(world, craft)) return true;
-        var chunk = world.getChunkSource().getChunkNow(root.getX() >> 4, root.getZ() >> 4);
-        if (chunk == null || !chunk.getBlockState(root).isAir()) return true;
+        var chunk = world.getChunkSource().getChunkNow(actorRoot.getX() >> 4, actorRoot.getZ() >> 4);
+        if (chunk == null || !chunk.getBlockState(actorRoot).isAir()) return true;
         data.remove(ESCROW);
         return false;
     }

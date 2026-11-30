@@ -24,25 +24,30 @@
 
 4. With both heads engaged, assemble the parked hull through its Vehicle
    Controller. The matching heads connect the sections during that scan. The
-   resulting rigid hull needs one Vehicle Controller, one Pilot Seat and the
-   usual support for its selected mode.
+   assembled Controller and its section supply the reference pilot station.
+   To separate sections as two vehicles later, give each section its own
+   Vehicle Controller, pilot station and ground support. All Controllers must
+   have the same owner.
 
-### Attaching and releasing a parked section
+### Attaching and releasing rigid sections
 
 1. Stop the assembled vehicle in Taxi mode on a level loading area. Center it
-   on the block grid at a cardinal heading and dismount.
-2. Align a matching parked head in the adjacent block space. The parked section
-   must have its own mounting blocks, with a gap everywhere else along the
-   seam. Keep the Vehicle Controller and Pilot Seat on the vehicle.
-3. As the owner, right-click the carried head with an empty hand to attach the
-   parked section. Both heads lock and the vehicle carries the section and its
-   contents together.
-4. Stop, align and dismount again to restore the section to blocks. Clear the
-   destination cells, then right-click either of the
-   locked heads with an empty hand. The section keeps its cargo and both heads
-   open.
+   on the block grid at a cardinal heading and dismount every rider.
+2. Align a matching parked head in the adjacent block space. Leave a gap
+   everywhere else along the seam. As the owner, right-click the carried head
+   with an empty hand to attach the parked section and its contents.
+3. Stop, align and dismount again to release it. Both sections need clear
+   space. Right-click either locked head with an empty hand. A cargo section
+   without a Controller returns to blocks. A section with its own Controller
+   and pilot station stays in Taxi mode as a separate vehicle when both
+   sections have ground support. Both heads open and each section keeps its
+   cargo.
+4. Board the pilot station on either vehicle and drive it independently. To
+   write a Vehicle Chip for a section, separate it and park it first.
 
-Forge 1.12.2 also supports articulated joints and signal-driven transitions.
+The server saves ownership before either new vehicle can be used. A restart
+during separation recovers either the joined vehicle or the completed pair.
+Forge 1.12.2 also supports moving articulated joints and signal-driven separation.
 
 ## Forge 1.12.2
 

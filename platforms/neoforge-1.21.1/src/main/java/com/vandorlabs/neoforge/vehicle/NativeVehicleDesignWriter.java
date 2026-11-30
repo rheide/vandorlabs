@@ -53,6 +53,8 @@ final class NativeVehicleDesignWriter {
         if (!NativeChipJournal.vehicle(original) || !writer.canPlaceItem(0, original))
             throw new IllegalArgumentException("Insert a retained Vehicle Chip in the Data Chip Mount");
         var hull = NativeVehicleScan.scan(world, root, player.getUUID(), writer.getBlockPos());
+        if (hull.local().cells().stream().filter(cell -> cell.state.is(NativeVehicleBindings.CONTROLLER)).limit(2).count() > 1)
+            throw new IllegalArgumentException("Separate the controlled sections before writing a Vehicle Chip");
         for (var cell : hull.physical().cells()) permission(world, player, cell.pos);
         var result = original.copy();
         NativeBlueprintDesign.write(result, name, payload(hull.local(), name), world.registryAccess());

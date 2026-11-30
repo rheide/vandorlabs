@@ -69,9 +69,9 @@ public final class NativeVehicleStructure {
             }
         }
         var referenceSeat = cells.get(pilot);
-        if (controllers != 1 || referenceSeat == null || !pilot(referenceSeat.state) || cells.size() < 4
+        if (controllers == 0 || referenceSeat == null || !pilot(referenceSeat.state) || cells.size() < 4
             || !cells.containsKey(BlockPos.ZERO) || !cells.get(BlockPos.ZERO).state.is(NativeVehicleBindings.CONTROLLER)) {
-            throw new IllegalArgumentException("Connect one Vehicle Controller and a complete pilot station to the hull");
+            throw new IllegalArgumentException("Connect a Vehicle Controller and a complete pilot station to the hull");
         }
         if (referenceSeat.state.getValue(NativeSeatBlock.FACING) != facing) {
             throw new IllegalArgumentException("The reference pilot station heading changed");
@@ -94,24 +94,9 @@ public final class NativeVehicleStructure {
             }
         }
         NativeVehicleCanopies.validate(cells);
-        var connected = new HashSet<BlockPos>();
-        var pending = new ArrayDeque<BlockPos>();
-        connected.add(BlockPos.ZERO);
-        pending.add(BlockPos.ZERO);
-        while (!pending.isEmpty()) {
-            var at = pending.removeFirst();
-            var cell = cells.get(at);
-            var state = cell.state;
-            for (var p : requiredParts(at, state, cell.tile())) if (connected.add(p)) pending.add(p);
-            for (var p : NativeVehicleCanopies.links(cell, false)) if (connected.add(p)) pending.add(p);
-            if (NativeVehicleCanopies.helper(cell)) continue;
-            for (var side : Direction.values()) {
-                var other = at.relative(side);
-                var neighbor = cells.get(other);
-                if (neighbor != null && touches(state, neighbor.state, side) && connected.add(other)) pending.add(other);
-            }
-        }
-        if (connected.size() != cells.size()) throw new IllegalArgumentException("Vehicle hull contains disconnected cells");
+        if (NativeVehicleCouplings.connected(cells, BlockPos.ZERO).size() != cells.size())
+            throw new IllegalArgumentException("Vehicle hull contains disconnected cells");
+        if (controllers > 1) NativeVehicleCouplings.requireControlledSections(cells, pilot);
         NativeBuilderTransfer.validateVehicle(snapshot.cells(), registries);
         NativeVehicleObservers.build(snapshot.cells(), cells);
         NativeVehicleArms.validate(cells);
