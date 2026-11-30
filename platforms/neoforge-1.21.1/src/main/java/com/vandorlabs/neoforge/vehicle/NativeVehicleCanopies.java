@@ -46,7 +46,8 @@ public final class NativeVehicleCanopies {
     public static boolean block(BlockState state) { return state.getBlock() instanceof NativeCanopyBlock; }
 
     static boolean sharesPilotUpper(BlockState seat, BlockState upper) {
-        return NativeVehicleStructure.pilot(seat) && upper.getBlock() instanceof NativeCanopyBlock canopy
+        return seat.getBlock() instanceof NativeSeatBlock block && block.kind == NativeSeatKind.PILOT
+                && !seat.getValue(NativeSeatBlock.UPPER) && upper.getBlock() instanceof NativeCanopyBlock canopy
                 && NativeSeatBackrests.supports(canopy.kind());
     }
 

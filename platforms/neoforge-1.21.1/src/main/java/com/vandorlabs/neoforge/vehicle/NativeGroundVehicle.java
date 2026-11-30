@@ -12,7 +12,7 @@ import com.vandorlabs.neoforge.builders.NativeDriveDesign;
 import com.vandorlabs.neoforge.builders.NativeBuilderCoreBlock;
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
 import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
-import com.vandorlabs.neoforge.shape.NativeDiagonalWallGeometry;
+import com.vandorlabs.neoforge.seating.NativeCarriedSeat;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
 import com.vandorlabs.persistence.ChairSettings;
 import com.vandorlabs.physics.FlightEnvelope;
@@ -92,6 +92,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private final NativeVehicleCruise cruise = new NativeVehicleCruise(this);
     private final NativeFlightTerrain flightTerrain = new NativeFlightTerrain(this);
     private NativeTransferSnapshot snapshot;
+    private static final EntityDataAccessor<org.joml.Vector3f> SEAT_SHIFT = SynchedEntityData.defineId(
+            NativeGroundVehicle.class, EntityDataSerializers.VECTOR3);
+    private Set<BlockPos> pilotCells = Set.of();
     private NativeVehicleHull hull;
     private NativeVehiclePropulsion propulsion;
     private NativeVehicleResources resources;
@@ -150,6 +153,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         data.define(READY, false);
         data.define(PILOT, BlockPos.ZERO);
         data.define(CUSHION, (float) ChairSettings.pilotCushion(0));
+        data.define(SEAT_SHIFT, new org.joml.Vector3f());
         data.define(FACING, Direction.NORTH);
         data.define(MODE, (byte) 0);
         data.define(PITCH, 0F);
@@ -337,20 +341,23 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     public void install(NativeTransferSnapshot blocks, BlockPos localPilot, Direction facing) {
         NativeVehicleStructure.validate(blocks, localPilot, facing, level().registryAccess());
         var states = new LinkedHashMap<BlockPos, BlockState>();
-        var panes=new HashMap<BlockPos,NativeDiagonalWallGeometry.Geometry>();
+        var customCollision=new HashMap<BlockPos,List<AABB>>();
         var glassPanels=new HashMap<BlockPos,NativeGlassDisplay.Panel>();
         CompoundTag seat = null;
         for (var cell : blocks.cells()) {
             states.put(cell.pos, cell.state);
             if (cell.pos.equals(localPilot)) seat = cell.tile();
-            if(NativeGlassDisplay.block(cell.state))addGlass(cell.pos,cell.state,cell.tile(),panes,glassPanels);
+            if(NativeGlassDisplay.block(cell.state))addGlass(cell.pos,cell.state,cell.tile(),customCollision,glassPanels);
         }
-        int height = seat == null ? 0 : Mth.clamp(seat.getInt(ChairSettings.PILOT_HEIGHT), 0, 3);
+        var pilotState = states.get(localPilot);
+        var pilotPosition = NativeCarriedSeat.cushion(pilotState, seat);
+        var station = Set.copyOf(NativeCarriedSeat.cells(localPilot, pilotState));
+        addPilotCollision(states, station, seat, customCollision);
         var appearance = NativeVehicleVisual.project(blocks, level().registryAccess());
         var drive = new NativeVehiclePropulsion(blocks, level().registryAccess());
         var controls = NativeVehicleMeters.server(blocks, level().getGameTime());
         var resources = new NativeVehicleResources(blocks, level(), drive, controls);
-        var geometry = new NativeVehicleHull(states, resources::armCollision, panes,
+        var geometry = new NativeVehicleHull(states, resources::armCollision, customCollision,
                 NativeVehicleCanopies.collision(NativeVehicleCanopies.owners(blocks)));
         snapshot = blocks;
         hull = geometry;
@@ -366,10 +373,12 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         glassStatus=Map.copyOf(glassPanels);
         visualTag = appearance;
         pilot = localPilot.immutable();
+        pilotCells = station;
         heading = facing;
         entityData.set(PILOT, pilot);
         entityData.set(FACING, heading);
-        entityData.set(CUSHION, (float) ChairSettings.pilotCushion(height));
+        entityData.set(CUSHION, (float) pilotPosition.y);
+        entityData.set(SEAT_SHIFT, new org.joml.Vector3f((float) (pilotPosition.x - .5), 0, (float) (pilotPosition.z - .5)));
         entityData.set(READY, true);
         entityData.set(MAXWELL_SETTINGS, drive.engineSettings());
         if (!level().isClientSide) publishFlightReadout();
@@ -431,13 +440,18 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private ServerPlayer pilot() { return getFirstPassenger() instanceof ServerPlayer rider ? rider : null; }
 
     @Override protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+        return rotateLocalDirection(seatPosition(), getYRot(), hullPitch());
+    }
+
+    private Vec3 seatPosition() {
         BlockPos at = pilotSeat();
-        return rotateLocalDirection(new Vec3(at.getX(), at.getY() + entityData.get(CUSHION), at.getZ()), getYRot(), hullPitch());
+        var offset = entityData.get(SEAT_SHIFT);
+        return new Vec3(at.getX() + offset.x(), at.getY() + entityData.get(CUSHION), at.getZ() + offset.z());
     }
 
     @Override public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
         if (admitted() && mode()==TAXI && onGround()) {
-            var seat=BlockPos.containing(toWorld(pilotSeat()));
+            var seat=BlockPos.containing(position().add(rotateLocalDirection(seatPosition(),getYRot(),hullPitch())));
             var heading=Direction.fromYRot(getYRot()+facing().toYRot());
             var offsets=net.minecraft.world.entity.vehicle.DismountHelper.offsetsForDirection(heading);
             for(int radius=1;radius<=4;radius++)for(var direction:offsets){
@@ -534,7 +548,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
-        if ((target.equals(pilotSeat()) || target.equals(pilotSeat().above())) && !actor.isPassenger()) {
+        if (pilotCells.contains(target) && !actor.isPassenger()) {
             if (!level().isClientSide && (owner == null || owner.equals(actor.getUUID()) || actor.isCreative())) actor.startRiding(this);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
@@ -609,7 +623,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     private BlockPos hit(Ray ray, Player actor) {
-        return hull.hit(ray.start, ray.end, actor.getVehicle() == this ? pilotSeat() : null);
+        return hull.hit(ray.start, ray.end, actor.getVehicle() == this ? pilotCells : Set.of());
     }
 
     public BlockPos hit(Player actor) {
@@ -646,10 +660,20 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     }
 
     private static void addGlass(BlockPos pos,BlockState state,CompoundTag raw,
-            Map<BlockPos,NativeDiagonalWallGeometry.Geometry> panes,Map<BlockPos,NativeGlassDisplay.Panel> panels){
-        if(NativeGlassDisplay.isDiagonal(state))panes.put(pos,NativeGlassDisplay.diagonalGeometry(state,raw));
+            Map<BlockPos,List<AABB>> collision,Map<BlockPos,NativeGlassDisplay.Panel> panels){
+        if(NativeGlassDisplay.isDiagonal(state))collision.put(pos,NativeGlassDisplay.diagonalGeometry(state,raw).boxes());
         var panel=NativeGlassDisplay.fromSnapshot(pos,state,raw);
         if(panel!=null&&VehicleInstrument.interactive(panel.choice()))panels.put(pos,panel);
+    }
+
+    private static void addPilotCollision(Map<BlockPos, BlockState> states, Set<BlockPos> station,
+                                          CompoundTag owner, Map<BlockPos, List<AABB>> collision) {
+        for (var at : station) {
+            var state = states.get(at);
+            if (state == null || !NativeCarriedSeat.supports(state)) continue;
+            var shape = NativeCarriedSeat.collision(state, owner);
+            if (shape != null) collision.put(at, shape);
+        }
     }
 
     void input(ServerPlayer actor, int mask) {
@@ -1152,11 +1176,14 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             var engines = new HashSet<BlockPos>();
             var apus = new HashSet<BlockPos>();
             var capacities = new HashMap<BlockPos, Integer>();
-            var panes=new HashMap<BlockPos,NativeDiagonalWallGeometry.Geometry>();
+            var customCollision=new HashMap<BlockPos,List<AABB>>();
             var glassPanels=new HashMap<BlockPos,NativeGlassDisplay.Panel>();
+            BlockPos seatAt = pilotSeat();
+            CompoundTag seatData = null;
             for (var cell : appearance.cells()) {
                 states.put(cell.pos(), cell.state());
-                if(NativeGlassDisplay.block(cell.state()))addGlass(cell.pos(),cell.state(),cell.appearance(),panes,glassPanels);
+                if (cell.pos().equals(seatAt)) seatData = cell.appearance();
+                if(NativeGlassDisplay.block(cell.state()))addGlass(cell.pos(),cell.state(),cell.appearance(),customCollision,glassPanels);
                 var block = cell.state().getBlock();
                 if (block instanceof NativeApuBlock) apus.add(cell.pos());
                 if (block instanceof com.vandorlabs.neoforge.builders.NativeBuilderPartBlock) engines.add(cell.pos());
@@ -1169,7 +1196,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             clientApuCells = Set.copyOf(apus);
             clientEngineCells = Set.copyOf(engines);
             clientEngineCapacities = Map.copyOf(capacities);
-            hull = new NativeVehicleHull(states, null, panes, NativeVehicleCanopies.collision(appearance.canopies()));
+            pilotCells=Set.copyOf(NativeCarriedSeat.cells(seatAt,states.get(seatAt)));
+            addPilotCollision(states,pilotCells,seatData,customCollision);
+            hull = new NativeVehicleHull(states, null, customCollision, NativeVehicleCanopies.collision(appearance.canopies()));
             var panels = new java.util.ArrayList<NativeVehicleStatus.Panel>();
             for (var cell : appearance.cells()) panels.addAll(NativeVehicleStatus.panels(cell.pos(), cell.state(), cell.appearance()));
             status = List.copyOf(panels);

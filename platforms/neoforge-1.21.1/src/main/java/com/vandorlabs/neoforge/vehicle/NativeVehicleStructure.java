@@ -16,11 +16,11 @@ import com.vandorlabs.neoforge.navigation.observer.*;
 import com.vandorlabs.neoforge.transfer.NativeConstructorFrame;
 import com.vandorlabs.neoforge.ports.NativeResourcePortEntity;
 import com.vandorlabs.neoforge.reservoir.NativeBufferEntity;
+import com.vandorlabs.neoforge.seating.NativeCarriedSeat;
 import com.vandorlabs.neoforge.seating.NativeChairEntity;
 import com.vandorlabs.neoforge.seating.NativeSeatBlock;
 import com.vandorlabs.neoforge.coupler.NativeCouplerBlock;
 import com.vandorlabs.neoforge.coupler.NativeCouplerEntity;
-import com.vandorlabs.neoforge.seating.NativeSeatKind;
 import com.vandorlabs.neoforge.storage.NativeStorageEntity;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
@@ -61,7 +61,7 @@ public final class NativeVehicleStructure {
             if (cell.state.is(NativeVehicleBindings.CONTROLLER)) controllers++;
             if (pilot(cell.state)) {
                 if (!cell.pos.equals(pilot) || cell.state.getValue(NativeSeatBlock.FACING) != facing) {
-                    throw new IllegalArgumentException("The Pilot Seat position or heading changed");
+                    throw new IllegalArgumentException("The pilot station position or heading changed");
                 }
                 pilots++;
             }
@@ -76,13 +76,13 @@ public final class NativeVehicleStructure {
         }
         if (controllers != 1 || pilots != 1 || cells.size() < 4
             || !cells.containsKey(BlockPos.ZERO) || !cells.get(BlockPos.ZERO).state.is(NativeVehicleBindings.CONTROLLER)) {
-            throw new IllegalArgumentException("Connect one Vehicle Controller and one complete Pilot Seat to a hull");
+            throw new IllegalArgumentException("Connect one Vehicle Controller and one complete pilot station to a hull");
         }
         for (var cell : cells.values()) {
             for (var position : requiredParts(cell.pos, cell.state)) {
                 var member = cells.get(position);
                 if (member == null || !sameAssembly(cell, member)) {
-                    throw new IllegalArgumentException("Include every part of the Pilot Seat and each Wheel");
+                    throw new IllegalArgumentException("Include every part of the pilot station and each Wheel");
                 }
             }
             if (cell.state.getBlock() instanceof NativeCredentialReaderBlock reader
@@ -114,15 +114,11 @@ public final class NativeVehicleStructure {
         NativeVehicleArms.validate(cells);
     }
 
-    static boolean pilot(BlockState state) {
-        return state.getBlock() instanceof NativeSeatBlock seat && seat.kind == NativeSeatKind.PILOT
-            && !state.getValue(NativeSeatBlock.UPPER);
-    }
+    static boolean pilot(BlockState state) { return NativeCarriedSeat.pilot(state); }
 
     static List<BlockPos> requiredParts(BlockPos at, BlockState state) {
-        if (state.getBlock() instanceof NativeSeatBlock) {
-            return List.of(state.getValue(NativeSeatBlock.UPPER) ? at.below() : at.above());
-        }
+        if (NativeCarriedSeat.supports(state))
+            return NativeCarriedSeat.cells(at,state).stream().filter(pos -> !pos.equals(at)).toList();
         if (state.getBlock() instanceof NativeSideWheel wheel && wheel.size() == 2) {
             var root = wheel.root(at, state);
             var facing = state.getValue(NativeSideWheel.FACING);
@@ -136,10 +132,8 @@ public final class NativeVehicleStructure {
     private static boolean sameAssembly(NativeRawCell a, NativeRawCell b) {
         if (b.pos.equals(a.pos.above()) && NativeVehicleCanopies.sharesPilotUpper(a.state,b.state)) return true;
         if (!b.state.is(a.state.getBlock())) return false;
-        if (a.state.getBlock() instanceof NativeSeatBlock) {
-            return a.state.getValue(NativeSeatBlock.UPPER) != b.state.getValue(NativeSeatBlock.UPPER)
-                && a.state.getValue(NativeSeatBlock.FACING) == b.state.getValue(NativeSeatBlock.FACING);
-        }
+        if (NativeCarriedSeat.supports(a.state))
+            return NativeCarriedSeat.sameAssembly(a.pos,a.state,b.pos,b.state);
         var wheel = (NativeSideWheel) a.state.getBlock();
         return a.state.getValue(NativeSideWheel.FACING) == b.state.getValue(NativeSideWheel.FACING)
             && wheel.root(a.pos, a.state).equals(wheel.root(b.pos, b.state));
@@ -195,7 +189,7 @@ public final class NativeVehicleStructure {
             || block instanceof NativeBuilderPartBlock || NativeVehicleObservers.block(state)
             || block instanceof NativeCouplerBlock
             || block instanceof NativeCredentialReaderBlock reader && !reader.chip()
-            || block instanceof NativeSeatBlock seat && seat.kind == NativeSeatKind.PILOT
+            || NativeCarriedSeat.supports(state)
             || block instanceof com.vandorlabs.neoforge.ports.NativePortBlock
             || block instanceof com.vandorlabs.neoforge.propulsion.NativePropulsionBlock
             || block instanceof com.vandorlabs.neoforge.apu.NativeApuBlock
@@ -253,7 +247,7 @@ public final class NativeVehicleStructure {
             return !reader.chip() && !reader.inert() && reader.behavior() == 0 && !reader.visual().motion().returning()
                 && reader.mountRotation() == reader.getBlockState().getValue(NativeMountedSwitchBlock.ROTATION);
         }
-        if (tile instanceof NativeChairEntity seat) return seat.kind() == NativeSeatKind.PILOT && !seat.inert();
+        if (tile instanceof NativeChairEntity seat) return NativeCarriedSeat.carries(seat);
         if (tile instanceof NativeCouplerEntity coupler) return !coupler.inert();
         if (tile instanceof NativeResourcePortEntity port) return !port.inert();
         if (tile instanceof com.vandorlabs.neoforge.rack.NativeRackEntity rack) return !rack.inert();

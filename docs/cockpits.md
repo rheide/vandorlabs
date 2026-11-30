@@ -44,7 +44,7 @@ positions. Aim the Configurizer at the throttle to edit its channel bank and
 limits or switch between one centered throttle and two independent throttles. The [seat-slide button](#moving-screens-and-exit-clearance) is directly behind the throttle slots.
 
 The **Advanced Pilot Chair** offers height, numeric armrest sliders and an
-independent right touch panel. The **Yoke and Screen** can operate Redstone
+independent right touch panel. It can serve as the pilot station on a NeoForge vehicle. Its four cells and cushion height move with the hull. The **Yoke and Screen** can operate Redstone
 from its main display and touch panel. Open its editor with the Configurizer or
 sneak-right-click. The display supports six control rows and the touch panel
 supports three.

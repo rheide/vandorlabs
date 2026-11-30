@@ -57,6 +57,8 @@ public final class NativeSnapshotAppearance {
             return com.vandorlabs.neoforge.rack.NativeRackData.appearance(raw);
         }else if(name.equals("vandorlabs:turntable_surface")){
             return com.vandorlabs.neoforge.surface.NativeSurfaceAppearance.project(raw);
+        }else if(com.vandorlabs.neoforge.seating.NativeCarriedSeat.supports(state)){
+            return com.vandorlabs.neoforge.seating.NativeCarriedSeat.appearance(state,raw);
         }else if(NativeGlassDisplay.isFlat(state)){
             NativeGlassSettings.read(raw).write(result);
         }else if(NativeGlassDisplay.isDiagonal(state)){

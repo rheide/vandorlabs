@@ -55,11 +55,11 @@ final class NativeVehicleScan {
             var state = chunk.getBlockState(pos);
             NativeVehicleStructure.requireSupported(state);
             if (!fullCraft && (state.is(NativeVehicleBindings.CONTROLLER) || NativeVehicleStructure.pilot(state))) {
-                throw new IllegalArgumentException("A parked Coupler section cannot have a Vehicle Controller or Pilot Seat");
+                throw new IllegalArgumentException("A parked Coupler section cannot have a Vehicle Controller or pilot station");
             }
             if (state.getDestroySpeed(world, pos) < 0) throw new IllegalArgumentException("The hull contains an immovable block at " + pos.toShortString());
             if (NativeVehicleStructure.pilot(state)) {
-                if (pilot != null) throw new IllegalArgumentException("Use one Pilot Seat in the hull");
+                if (pilot != null) throw new IllegalArgumentException("Use one pilot station in the hull");
                 pilot = pos.subtract(controller);
                 facing = state.getValue(NativeSeatBlock.FACING);
             }

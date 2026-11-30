@@ -6,7 +6,10 @@ import com.vandorlabs.neoforge.canopy.NativeCanopyEntity;
 import com.vandorlabs.neoforge.canopy.NativeCanopyFootprint;
 import com.vandorlabs.neoforge.canopy.NativeCanopyLifecycle;
 import com.vandorlabs.neoforge.canopy.NativeCanopyRegistrations;
+import com.vandorlabs.neoforge.seating.NativeCarriedSeat;
+import com.vandorlabs.neoforge.seating.NativeChairEntity;
 import com.vandorlabs.neoforge.seating.NativeSeatBindings;
+import com.vandorlabs.neoforge.seating.NativeSeatBlock;
 import com.vandorlabs.neoforge.landing.NativeLandingBindings;
 import com.vandorlabs.neoforge.rack.NativeRackBindings;
 import com.vandorlabs.neoforge.rack.NativeRackEntity;
@@ -80,8 +83,12 @@ public final class NativeVehiclePlayerFixture {
 
     public static boolean matchesCells(int count) {
         if (canopies()) return canopyOpen() ? count >= 11 && count <= 15 : count == 26;
-        return count == (taxiAxles() ? 33 : autonavigation() ? 12 : 9);
+        return count == (taxiAxles() ? 33 : autonavigation() ? 12 : advancedSeat() ? 11 : 9);
     }
+
+    public static boolean advancedSeat() { return Boolean.getBoolean("vandorlabs.vehicleAdvancedSeat"); }
+
+    private static BlockPos advancedAnchor() { return ROOT.east(2).south(); }
 
     public static boolean emergency() { return Boolean.getBoolean("vandorlabs.vehicleEmergencyPark"); }
 
@@ -105,8 +112,12 @@ public final class NativeVehiclePlayerFixture {
         else player.teleportTo(ROOT.getX()+1.5,ROOT.getY()-1,ROOT.getZ()-1.7);
         player.setYRot(0);
         place(player,ROOT,new ItemStack(NativeVehicleBindings.CONTROLLER));
-        var pilot = rearPilot() ? ROOT.east(2).south(2) : ROOT.east();
-        if (!rearPilot()) place(player, pilot, new ItemStack(NativeSeatBindings.ITEMS.get(NativeSeatKind.PILOT)));
+        var pilot = rearPilot() ? ROOT.east(2).south(2) : advancedSeat() ? advancedAnchor() : ROOT.east();
+        if (!rearPilot()) place(player,pilot,new ItemStack(NativeSeatBindings.ITEMS.get(advancedSeat()?NativeSeatKind.ADVANCED:NativeSeatKind.PILOT)));
+        if (advancedSeat()) {
+            var chair = NativeSeatBlock.owner(level, pilot);
+            require(chair != null && chair.configureCopied(chair.settings(), 3, null), "configure authored height on installed Advanced Pilot Chair");
+        }
         require(level.getBlockEntity(ROOT) instanceof NativeVehicleControllerEntity tile && player.getUUID().equals(tile.ownerId()),"placed Controller records owner");
         if (canopies()) {
             level.setBlockAndUpdate(ROOT.east(2), Blocks.STONE.defaultBlockState());
@@ -206,8 +217,10 @@ public final class NativeVehiclePlayerFixture {
                 craft=nearby.get(0); origin=craft.position();
                 if (taxiAxles()) actor.teleportTo(ROOT.getX() + 3.6, ROOT.getY() - 1, ROOT.getZ() + .5);
                 if (rearPilot()) actor.teleportTo(ROOT.getX() + 2.5, ROOT.getY() - 1, ROOT.getZ() + 5);
+                if (advancedSeat()) actor.teleportTo(ROOT.getX()+4,ROOT.getY()-1,ROOT.getZ()+1.5);
                 require(matchesCells(craft.snapshot().cells().size()), "complete deck, controller and Pilot Seat");
                 if (canopies()) verifyCarried();
+                if (advancedSeat()) verifyAdvanced();
                 previousYaw = craft.getYRot();
             }
             return;
@@ -218,12 +231,23 @@ public final class NativeVehiclePlayerFixture {
             return;
         }
         if (actor.getVehicle()==craft) {
+            if(advancedSeat() && rode) {
+                Vec3 seat = com.vandorlabs.neoforge.seating.NativeAdvancedChairGeometry.cushion(craft.facing(), 3);
+                var expected = craft.position().add(craft.rotateLocalDirection(
+                        seat.add(Vec3.atLowerCornerOf(craft.pilotSeat())).add(-.5, 0, -.5), craft.getYRot(), craft.hullPitch()));
+                require(actor.position().subtract(expected).horizontalDistanceSqr() < .02,
+                        "actual Advanced pilot follows authored horizontal cushion");
+            }
             rode=true;
             if (craft.position().subtract(origin).horizontalDistanceSqr()>=1) drove=true;
         } else if (rode && drove && !positioned && craft.canPark()) {
             require(actor.isAlive() && actor.position().distanceToSqr(craft.position())<36,
                 "ordinary dismount lands beside the vehicle within Controller reach");
             landing=NativeVehicleTransfer.anchor(craft); positioned=true;
+            if (advancedSeat()) {
+                craft.setYRot(90);
+                actor.teleportTo(craft.getX() - 2, ROOT.getY() - 1, craft.getZ());
+            }
             if (rearPilot()) actor.teleportTo(craft.getX() - 2, ROOT.getY() - 1, craft.getZ());
             if (emergency()) {
                 require(!craft.mayEmergencyPark(actor), "Survival owner cannot trigger emergency parking");
@@ -243,12 +267,36 @@ public final class NativeVehiclePlayerFixture {
                         if (NativeTransferHolds.reserved(world, pos)) return;
                         verifyParked(pos);
                     }
+                    if (advancedSeat()) {
+                        if (NativeTransferHolds.reserved(world, pos)) return;
+                        var at = pos.offset(advancedAnchor().subtract(ROOT).rotate(Rotation.CLOCKWISE_90));
+                        var seat = NativeSeatBlock.owner(world, at);
+                        require(seat != null && seat.pilotHeight() == 3
+                                && seat.getBlockState().getValue(NativeSeatBlock.FACING) == Direction.EAST
+                                && ((NativeSeatBlock) seat.getBlockState().getBlock()).complete(world, at),
+                                "rotated parking restores all four Advanced Pilot Chair cells and configured height");
+                    }
                     finished=true;
                     System.out.println("[vandorlabs][vehicle-player] server PASS saved-owner assembly board drive brake park");
                     break;
                 }
             }
         }
+    }
+
+    private static void verifyAdvanced() {
+        var snapshot = craft.snapshot();
+        var local = advancedAnchor().subtract(ROOT);
+        var cell = snapshot.cells().stream().filter(value -> value.pos.equals(local)).findFirst().orElseThrow();
+        require(craft.pilotSeat().equals(local) && NativeCarriedSeat.pilot(cell.state)
+                && NativeCarriedSeat.cells(local,cell.state).size() == 4, "four-cell Advanced Pilot Chair selected as the single pilot");
+        var saved = new CompoundTag();
+        require(craft.save(saved), "save the carried Advanced Pilot Chair");
+        var loaded = new NativeGroundVehicle(NativeVehicleBindings.VEHICLE, craft.level());
+        loaded.load(saved);
+        require(loaded.snapshot() != null && loaded.snapshot().write().equals(snapshot.write())
+                && loaded.pilotSeat().equals(local), "restore the same Advanced Pilot Chair and four member states");
+        System.out.println("[vandorlabs][vehicle-player] Advanced pilot snapshot PASS");
     }
 
     private static void verifyCarried() {

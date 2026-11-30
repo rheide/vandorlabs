@@ -100,7 +100,11 @@ public final class NativeVehiclePlayerChecks {
                 if(frames<5||!p.getMainHandItem().isEmpty())return;
                 var seat=craft.pilotSeat();
                 aim(mc,craft.position().add(seat.getX(),seat.getY()+.55,seat.getZ()));
-                if(!seat.equals(craft.hit(p)) && !seat.above().equals(craft.hit(p)))return;
+                if(NativeVehiclePlayerFixture.advancedSeat()){
+                    var owner=craft.visual().cells().stream().filter(cell->cell.pos().equals(seat)).findFirst().orElseThrow();
+                    var target=craft.hit(p);
+                    if(target==null||!com.vandorlabs.neoforge.seating.NativeCarriedSeat.cells(seat,owner.state()).contains(target))return;
+                }else if(!seat.equals(craft.hit(p))&&!seat.above().equals(craft.hit(p)))return;
                 mc.gameMode.interact(p,craft,InteractionHand.MAIN_HAND);next();
             }
             case 6 -> {

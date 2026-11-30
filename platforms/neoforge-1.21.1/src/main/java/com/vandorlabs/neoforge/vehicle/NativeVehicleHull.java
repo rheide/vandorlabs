@@ -61,7 +61,7 @@ final class NativeVehicleHull {
     }
 
     NativeVehicleHull(Map<BlockPos, BlockState> cells, Supplier<List<AABB>> mechanism,
-                      Map<BlockPos, com.vandorlabs.neoforge.shape.NativeDiagonalWallGeometry.Geometry> panes, List<AABB> canopy) {
+                      Map<BlockPos, List<AABB>> customCollision, List<AABB> canopy) {
         this.mechanism = mechanism;
         this.canopy = canopy;
         var view = new SnapshotBlocks(Map.copyOf(cells));
@@ -81,13 +81,13 @@ final class NativeVehicleHull {
             AABB volume = new AABB(at).move(-.5, 0, -.5);
             envelope = envelope == null ? volume : envelope.minmax(volume);
             if (NativeVehicleCanopies.block(state)) continue;
-            var pane = panes.get(at);
-            var outline = pane == null ? state.getShape(view, at, CollisionContext.empty()).toAabbs() : pane.boxes();
+            var custom = customCollision.get(at);
+            var outline = custom == null ? state.getShape(view, at, CollisionContext.empty()).toAabbs() : custom;
             if (!outline.isEmpty()) {
                 selection.add(new Target(at, outline.stream().map(box -> box.move(at).move(-.5, 0, -.5)).toList()));
             }
             if (mechanism != null && NativeVehicleArms.block(state)) continue;
-            var collision=pane==null?state.getCollisionShape(view, at, CollisionContext.empty()).toAabbs():pane.boxes();
+            var collision=custom==null?state.getCollisionShape(view, at, CollisionContext.empty()).toAabbs():custom;
             for (var part : collision) {
                 if (++count > MAX_SHAPES) throw new IllegalArgumentException("Vehicle collision shape limit");
                 AABB box = part.move(at).move(-.5, 0, -.5);
@@ -348,12 +348,11 @@ final class NativeVehicleHull {
         return Math.abs(amount * left) < EPSILON ? 0 : amount * left;
     }
 
-    BlockPos hit(Vec3 start, Vec3 end, BlockPos riddenSeat) {
+    BlockPos hit(Vec3 start, Vec3 end, Set<BlockPos> riddenSeat) {
         BlockPos result = null;
         double distance = start.distanceToSqr(end);
-        var upper = riddenSeat == null ? null : riddenSeat.above();
         for (var target : targets) {
-            if (target.pos.equals(riddenSeat) || target.pos.equals(upper)) continue;
+            if (riddenSeat.contains(target.pos)) continue;
             for (var shape : target.shapes) {
                 var hit = shape.clip(start, end);
                 if (hit.isEmpty()) continue;
