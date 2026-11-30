@@ -26,7 +26,10 @@ public final class FrameSettings {
     /** Legacy pane initialization is a private draft, not an edit until the pane publishes a choice. */
     public FrameSettings editor(boolean usesMainFront,boolean deviceHousing,int defaultScreen){
         return new FrameSettings(usesMainFront?-1:front,interior,exteriorChoice(),deviceHousing?1:artworkVersion,
-                splitTop<0?defaultScreen:splitTop,splitBottom<0?defaultScreen:splitBottom,tile,displayFit,split,bare);
+                editorSplit(splitTop,defaultScreen),editorSplit(splitBottom,defaultScreen),tile,displayFit,split,bare);
+    }
+    private static int editorSplit(int choice,int fallback){
+        return choice<0&&!com.vandorlabs.screen.VehicleInstrument.includes(choice)?fallback:choice;
     }
     public int exteriorChoice(){return exterior==-2?interior:exterior;}
     public void write(Tag tag){write(tag,front,interior,exterior,artworkVersion,splitTop,splitBottom,tile,displayFit,split,bare);}
@@ -35,8 +38,12 @@ public final class FrameSettings {
         if(artworkVersion>0)tag.putInt("DisplayArtworkVersion",artworkVersion);else tag.remove("DisplayArtworkVersion");
         if(artworkVersion>0)tag.putInt("FrameFront",front);else optional(tag,"FrameFront",front);
         optional(tag,"FrameInterior",interior);if(exterior>=-1)tag.putInt("FrameExterior",exterior);else tag.remove("FrameExterior");
-        optional(tag,"DisplaySplitTop",splitTop);optional(tag,"DisplaySplitBottom",splitBottom);
+        split(tag,"DisplaySplitTop",splitTop);split(tag,"DisplaySplitBottom",splitBottom);
         flag(tag,"FrameBare",bare);flag(tag,"FrameTile",tile);flag(tag,"DisplayFit",displayFit);flag(tag,"DisplaySplit",split);
+    }
+    private static void split(Tag tag,String key,int value){
+        if(com.vandorlabs.screen.VehicleInstrument.includes(value))tag.putInt(key,value);
+        else optional(tag,key,value);
     }
     private static void optional(Tag tag,String key,int value){if(value<0)tag.remove(key);else tag.putInt(key,value);}
     private static void flag(Tag tag,String key,boolean value){if(value)tag.putBoolean(key,true);else tag.remove(key);}

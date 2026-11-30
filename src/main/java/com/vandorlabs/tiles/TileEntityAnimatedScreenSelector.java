@@ -48,8 +48,8 @@ public class TileEntityAnimatedScreenSelector extends TileEntity implements Reds
     public boolean hasVehicleStatus(int slot){return getSurfaceTexture(slot)==VEHICLE_SURFACE;}
     public boolean hasVehiclePanel(int slot){return VehicleInstrument.includes(getSurfaceTexture(slot));}
     public boolean hasSplitVehiclePanel(int slot){
-        return slot==0&&splitDisplay()&&com.vandorlabs.blocks.RedstoneScreenInteractions.supportsSplitVehiclePanel(getBlockType())
-                &&(FrameAppearance.vehicleSplit(frameAppearance.splitTop)||FrameAppearance.vehicleSplit(frameAppearance.splitBottom));
+        return slot==0&&com.vandorlabs.blocks.RedstoneScreenInteractions.supportsSplitVehiclePanel(getBlockType())
+                &&VehicleInstrument.splitPanel(splitDisplay(),frameAppearance.splitTop,frameAppearance.splitBottom);
     }
     public static final int SPLIT_TOP=2,SPLIT_BOTTOM=3,REDSTONE_SLOTS=4;
     private static final String[] ROW_TAGS={"RedstonePrimary","RedstoneSecondary","RedstoneSplitTop","RedstoneSplitBottom"};

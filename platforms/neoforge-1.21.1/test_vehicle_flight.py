@@ -20,6 +20,7 @@ def main():
     modes.add_argument('--dual-maxwell', action='store_true')
     modes.add_argument('--thrusters', action='store_true')
     modes.add_argument('--speed-autopilot', action='store_true')
+    modes.add_argument('--split-controls', action='store_true', help='use independent carried Status and Speed Autopilot halves')
     args = parser.parse_args()
     properties = ['vandorlabs.vehicleFlightChecks=true']
     if args.restart:
@@ -30,9 +31,12 @@ def main():
     elif args.dual_maxwell:
         output = run_connected_player('dual-maxwell', args.xvfb, ['vandorlabs.dualMaxwellChecks=true'])
         print('Native dual Maxwell throttle and Flight envelope passed: ' + str(output), flush=True)
-    elif args.speed_autopilot:
+    elif args.speed_autopilot or args.split_controls:
+        properties.append('vandorlabs.vehicleSpeedAutopilot=true')
+        if args.split_controls:
+            properties.append('vandorlabs.vehicleSplitControls=true')
         output = run_connected_player('vehicle-speed-autopilot', args.xvfb,
-                                      properties + ['vandorlabs.vehicleSpeedAutopilot=true'])
+                                      properties)
         print('Native Speed Autopilot passed: ' + str(output), flush=True)
     elif args.thrusters:
         output = run_connected_player('vehicle-flight', args.xvfb, properties + ['vandorlabs.vehicleFlightThrusters=true'])

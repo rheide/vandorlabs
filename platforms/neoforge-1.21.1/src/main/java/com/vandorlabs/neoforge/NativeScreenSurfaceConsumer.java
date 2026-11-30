@@ -12,6 +12,6 @@ import org.joml.Matrix4fc;
 public interface NativeScreenSurfaceConsumer {
  /** content is Source pixel space after frame inset; ownerPoses has no pixel transform applied.
   * pixelToOwner is a read-only bake-owned affine. World access belongs to the outer caller. */
- void emit(NativeScreenRenderPlan.Binding binding,NativeScreenEntity.Visual currentVisual,ScreenFamily.State state,int slot,ScreenSurface.Quad content,Matrix4fc pixelToOwner,PoseStack ownerPoses,MultiBufferSource buffers,int packedLight,int overlay,long controlTime);
+ void emit(NativeScreenRenderPlan.Fragment fragment,NativeScreenEntity.Visual currentVisual,ScreenFamily.State state,int slot,ScreenSurface.Quad content,Matrix4fc pixelToOwner,PoseStack ownerPoses,MultiBufferSource buffers,int packedLight,int overlay,long controlTime);
  NativeScreenSurfaceConsumer MISSING=(binding,visual,state,slot,content,transform,poses,buffers,light,overlay,time)->{throw new IllegalStateException("Screen "+binding+" emitter is not installed");};
 }

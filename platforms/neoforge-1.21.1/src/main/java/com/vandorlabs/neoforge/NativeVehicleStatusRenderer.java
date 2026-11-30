@@ -7,10 +7,9 @@ import com.vandorlabs.neoforge.screen.NativeScreenBlock;
 import com.vandorlabs.neoforge.screen.NativeScreenEntity;
 import com.vandorlabs.neoforge.screen.NativeScreenRenderProjection;
 import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
-import com.vandorlabs.neoforge.vehicle.NativeVehicleStatus;
+import com.vandorlabs.screen.VehicleInstrument;
 import com.vandorlabs.screen.VehicleStatusLayout;
 import com.vandorlabs.screen.ScreenFamily;
-import com.vandorlabs.screen.ScreenRenderPose;
 import net.minecraft.core.BlockPos;
 import com.vandorlabs.render.ScreenSurface;
 import org.joml.Matrix4fc;
@@ -27,7 +26,6 @@ import org.joml.Matrix4f;
 
 /** Carried mode controls drawn on the same surface and pixel bounds hit-tested by the pilot. */
 public final class NativeVehicleStatusRenderer {
-    private record Face(Matrix4f local, int height) {}
     private record Reading(int mode, int available, int y, int clearance, int speed, int fuel, int capacity,
                            boolean high, int x, int z, boolean emergency, String flightBlocker, String navigation, boolean following) {}
     private static final class Labels {
@@ -67,28 +65,16 @@ public final class NativeVehicleStatusRenderer {
         }
         return new NativeScreenControls(true,surface.title(),rows);
     }
-    private final Map<NativeVehicleStatus.Panel, Face> faces = new WeakHashMap<>();
     private final Map<NativeGroundVehicle, Labels> readings = new WeakHashMap<>();
     private final Map<net.minecraft.world.level.block.entity.BlockEntity, Labels> parkedReadings = new WeakHashMap<>();
     private final Matrix4f matrix = new Matrix4f();
+    private final Matrix4f ui = new Matrix4f();
     private NativeFlatWallModel.Bake source;
     private NativeScreenRenderer.Bake screens;
 
     public NativeVehicleStatusRenderer(Font font) {
         canvas = new NativeOverlayCanvas(font);
         rows = new NativeScreenRowsRenderer(font);
-    }
-
-    private static Face face(NativeVehicleStatus.Panel panel) {
-        double[] values = new double[16];
-        var arm = panel.projection().armPose();
-        if (arm == null) ScreenRenderPose.write(ScreenFamily.SCREEN, new ScreenFamily.State(panel.facing(), false, false, false), false, -1, values);
-        else NativeDisplayArmMesh.transform(arm, values);
-        float[] floats = new float[16];
-        for (int index = 0; index < floats.length; index++) floats[index] = (float)values[index];
-        var ui = new Matrix4f();
-        NativeOverlayCanvas.uiMatrix(panel.projection().surface, VehicleStatusLayout.WIDTH, panel.projection().height, ui);
-        return new Face(new Matrix4f().set(floats).mul(ui), panel.projection().height);
     }
 
     public void renderScreen(NativeGroundVehicle craft, BlockPos local, NativeScreenEntity tile, PoseStack poses,
@@ -108,31 +94,27 @@ public final class NativeVehicleStatusRenderer {
             var visual=screenRows(craft,local,tile);
             var state=block.screenState(tile.getBlockState());
             if(tile.displayArm())NativeScreenRenderer.renderArmAt(screens,visual,state,tile.armShape().geometry(),craft.level(),tile.getBlockPos(),
-                    poses,buffers,light,overlay,craft.level().getGameTime(),this::renderRows);
+                    poses,buffers,light,overlay,craft.level().getGameTime(),this::renderSurface);
             else NativeScreenRenderer.renderAt(screens,visual,state,NativeScreenRenderProjection.SINGLE,craft.level(),tile.getBlockPos(),
-                    poses,buffers,light,overlay,craft.level().getGameTime(),this::renderRows);
+                    poses,buffers,light,overlay,craft.level().getGameTime(),this::renderSurface);
         } finally { drawingCraft=null; }
     }
 
-    private void renderRows(NativeScreenRenderPlan.Binding binding,NativeScreenEntity.Visual visual,
+    private void renderSurface(NativeScreenRenderPlan.Fragment fragment,NativeScreenEntity.Visual visual,
             ScreenFamily.State state,int slot,ScreenSurface.Quad content,Matrix4fc transform,
             PoseStack poses,MultiBufferSource buffers,int light,int overlay,long time){
-        if(binding==NativeScreenRenderPlan.Binding.INSTRUMENT)instruments.draw(com.vandorlabs.screen.VehicleInstrument.forChoice(visual.appearance().surface(slot)),visual.family().half(slot)?64:128,content,transform,poses,buffers,drawingCraft,drawingCraft.blockPosition(),1,false,false,false);
-        else if(binding==NativeScreenRenderPlan.Binding.SPEED_AUTOPILOT)speedAutopilot.draw(drawingCraft,visual.family().half(slot)?64:128,content,transform,poses,buffers);
-        else if(binding==NativeScreenRenderPlan.Binding.RESERVES)reserves.draw(reserves.carried(drawingCraft),visual.family().half(slot)?64:128,content,transform,poses,buffers);
-        else if(binding==NativeScreenRenderPlan.Binding.ROWS)
-            rows.emit(binding,visual,state,slot,content,transform,poses,buffers,light,overlay,time);
-    }
-
-    public void render(NativeGroundVehicle craft, PoseStack poses, MultiBufferSource buffers) {
-        if (craft.statusPanels().isEmpty()) return;
-        var labels=carried(craft);
-        for (var panel : craft.statusPanels()) {
-            if (panel.choice() != NativeVehicleStatus.SURFACE) continue;
-            var face = faces.computeIfAbsent(panel, NativeVehicleStatusRenderer::face);
-            var at = panel.pos();
-            matrix.set(poses.last().pose()).translate(at.getX(), at.getY(), at.getZ()).mul(face.local);
-            draw(labels,face.height,matrix,buffers,1);
+        int height = fragment.half() != 0 || visual.family().half(slot) ? 64 : 128;
+        switch (fragment.binding()) {
+            case INSTRUMENT -> instruments.draw(VehicleInstrument.forChoice(fragment.material()),height,content,transform,
+                    poses,buffers,drawingCraft,drawingCraft.blockPosition(),1,false,false,false);
+            case SPEED_AUTOPILOT -> speedAutopilot.draw(drawingCraft,height,content,transform,poses,buffers);
+            case RESERVES -> reserves.draw(reserves.carried(drawingCraft),height,content,transform,poses,buffers);
+            case VEHICLE_STATUS -> {
+                NativeOverlayCanvas.uiMatrix(content,VehicleStatusLayout.WIDTH,height,ui);
+                draw(carried(drawingCraft),height,matrix.set(poses.last().pose()).mul(transform).mul(ui),buffers,1);
+            }
+            case ROWS -> rows.emit(fragment,visual,state,slot,content,transform,poses,buffers,light,overlay,time);
+            default -> { }
         }
     }
 
@@ -153,6 +135,11 @@ public final class NativeVehicleStatusRenderer {
     void renderGlass(net.minecraft.world.level.block.entity.BlockEntity owner,NativeReservesRenderer resources,
                      NativeGroundVehicle craft,Matrix4fc surface,MultiBufferSource buffers,float opacity) {
         if(craft!=null){draw(carried(craft),128,surface,buffers,opacity);return;}
+        renderParked(owner, resources, 128, surface, buffers, opacity);
+    }
+
+    void renderParked(net.minecraft.world.level.block.entity.BlockEntity owner, NativeReservesRenderer resources,
+                      int height, Matrix4fc surface, MultiBufferSource buffers, float opacity) {
         var value=resources.parked(owner);
         var controller=resources.controller(owner);
         int modes=1<<VehicleStatusLayout.PARK;
@@ -161,7 +148,7 @@ public final class NativeVehicleStatusRenderer {
                 -1,0,(int)value.fuel,(int)value.tankCapacity,false,0,0,false,null,"",false);
         var labels=parkedReadings.get(owner);
         if(labels==null||!labels.state.equals(reading)){labels=new Labels(reading);parkedReadings.put(owner,labels);}
-        draw(labels,128,surface,buffers,opacity);
+        draw(labels,height,surface,buffers,opacity);
     }
 
     private void draw(Labels labels,int height,Matrix4fc surface,MultiBufferSource buffers,float opacity){

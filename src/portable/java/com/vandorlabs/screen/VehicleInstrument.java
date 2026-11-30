@@ -17,6 +17,10 @@ public enum VehicleInstrument {
         return instrument!=null&&instrument!=STATUS&&instrument!=AUTOPILOT&&instrument!=RESERVES;
     }
 
+    public static boolean splitPanel(boolean enabled, int top, int bottom) {
+        return enabled && (includes(top) || includes(bottom));
+    }
+
     public boolean isHud() { return this == HUD || this == HUD_LARGE; }
 
 

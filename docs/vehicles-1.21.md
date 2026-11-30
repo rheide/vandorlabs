@@ -43,6 +43,10 @@ Dish or Sentinel Array if the vehicle needs an engine or observer.
 
 For an engine, follow the [Maxwell Drive construction guide](multiblocks/maxwell-drive/README.md). Feed fuel through any of the three marked inlet faces.
 
+## Pair two instruments on one screen
+
+Open a full-height display and select **Frame → Split**. Choose **Top** or **Bottom**, open **Vehicle Status**, and pick the instrument for that half. For example, pair **Autopilot** above **Status** to adjust speed and switch modes from one screen. Each half keeps its own controls when several screens share a frame.
+
 ## Fuel and Flight
 
 Use a formed Maxwell Drive and install an onboard Vehicle Status screen. Set its thrust

@@ -254,7 +254,6 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
                     poses.popPose();
                 }
             }
-            status.render(craft, poses, buffers);
         } finally {
             poses.popPose();
         }

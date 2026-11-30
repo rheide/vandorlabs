@@ -72,6 +72,7 @@ public final class NativeVehicleFlightFixture {
     public static final BlockPos SPEED_FULL = new BlockPos(0, 1, 2);
     public static final BlockPos SPEED_HALF = new BlockPos(2, 1, 2);
     public static final BlockPos SPEED_GLASS = new BlockPos(2, 2, 2);
+    public static final BlockPos STATUS = new BlockPos(1, 1, 3);
     public static final String SPEED_SETTLED = "Speed hold reached the selected airspeed";
     private static boolean speedReduced, savedSpeedHold;
     private static double speedBeforeHold;
@@ -92,6 +93,10 @@ public final class NativeVehicleFlightFixture {
     public static boolean visualArrival() { return Boolean.getBoolean("vandorlabs.vehicleFlightVisualArrival"); }
 
     public static boolean speedAutopilot() { return Boolean.getBoolean("vandorlabs.vehicleSpeedAutopilot"); }
+
+    public static boolean splitControls() { return Boolean.getBoolean("vandorlabs.vehicleSplitControls"); }
+
+    public static int expectedStatusPanels() { return splitControls() ? 4 : speedAutopilot() ? 3 : 1; }
 
     public static boolean thrustersOnly() { return Boolean.getBoolean("vandorlabs.vehicleFlightThrusters"); }
 
@@ -166,8 +171,18 @@ public final class NativeVehicleFlightFixture {
         world.setBlockAndUpdate(panelPos, panel.state(new ScreenFamily.State(Direction.NORTH.get3DDataValue(), false, false, false)));
         var monitor = (NativeScreenEntity)world.getBlockEntity(panelPos);
         var config = monitor.saveWithFullMetadata(world.registryAccess());
-        config.putInt("PrimarySurfaceTexture", NativeVehicleStatus.SURFACE);
+        if (splitControls()) {
+            config.remove("PrimarySurfaceTexture");
+            config.putBoolean("DisplaySplit", true);
+            config.putInt("DisplaySplitTop", VehicleInstrument.AUTOPILOT.choice);
+            config.putInt("DisplaySplitBottom", VehicleInstrument.STATUS.choice);
+        } else config.putInt("PrimarySurfaceTexture", NativeVehicleStatus.SURFACE);
         monitor.loadWithComponents(config, world.registryAccess());
+        if (splitControls()) {
+            var frames = monitor.visual().frames();
+            require(frames.split && frames.splitTop == VehicleInstrument.AUTOPILOT.choice
+                    && frames.splitBottom == VehicleInstrument.STATUS.choice, "stationary Screen retains both saved instrument choices");
+        }
         monitor.setChanged();
         if (speedAutopilot()) installSpeedPanels(player);
         if (thrustersOnly()) {
@@ -239,6 +254,7 @@ public final class NativeVehicleFlightFixture {
                 restored.load(saved);
                 require(restored.hasSpeedModule() && restored.canHoldSpeed() && restored.speedHoldSetting() == setting,
                         "saved aircraft restores the active speed setting and actual module ownership");
+                if (splitControls()) verifySplitControls(restored);
                 savedSpeedHold = true;
                 actor.sendSystemMessage(net.minecraft.network.chat.Component.literal(SPEED_SETTLED));
             }
@@ -248,6 +264,14 @@ public final class NativeVehicleFlightFixture {
             System.out.println("[vandorlabs][vehicle-speed-autopilot-player] server PASS speed target controls Flight and survives entity save");
             landed = true;
         }
+    }
+
+    private static void verifySplitControls(NativeGroundVehicle vehicle) {
+        var panels = vehicle.statusPanels().stream().filter(panel -> panel.pos().equals(STATUS)).toList();
+        require(panels.size() == 2 && panels.get(0).choice() == VehicleInstrument.AUTOPILOT.choice
+                && panels.get(1).choice() == VehicleInstrument.STATUS.choice
+                && panels.get(0).projection().height == 64 && panels.get(1).projection().height == 64,
+                "one carried Screen retains top Speed Autopilot and bottom Status as independent half-height panels");
     }
 
     @SubscribeEvent public static void load(ChunkEvent.Load event) {
@@ -288,7 +312,7 @@ public final class NativeVehicleFlightFixture {
                 var hull = NativeVehicleScan.scan(world, root, actor.getUUID());
                 var admissionProbe = new NativeGroundVehicle(NativeVehicleBindings.VEHICLE, world);
                 admissionProbe.install(hull.local(), hull.pilot(), hull.facing());
-                require(admissionProbe.statusPanels().size() == (speedAutopilot() ? 3 : 1), "Flight monitor present in verified assembly preview");
+                require(admissionProbe.statusPanels().size() == expectedStatusPanels(), "Flight monitor present in verified assembly preview");
                 NativeVehicleTransfer.assemble(actor, root);
                 stage = Stage.ASSEMBLE;
             }
@@ -305,7 +329,8 @@ public final class NativeVehicleFlightFixture {
                     require(telemetry.drives() == 1 && telemetry.fuel() == initialFuel() && telemetry.ceiling() > 1000,
                             "formed Maxwell carried at the measured takeoff weight");
                 }
-                require(craft.statusPanels().size() == (speedAutopilot() ? 3 : 1), "carried Vehicle Status");
+                require(craft.statusPanels().size() == expectedStatusPanels(), "carried Vehicle Status");
+                if (splitControls()) verifySplitControls(craft);
                 expectedRoll = FlightEnvelope.runwayLength(telemetry.effectiveMass(), telemetry.thrust());
                 if (NativeVehicleEngineMenuFixture.enabled()) NativeVehicleEngineMenuFixture.prepare(actor, craft);
                 stage = Stage.BOARD;

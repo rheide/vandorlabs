@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
 import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
 import com.vandorlabs.neoforge.vehicle.NativeVehicleFlightFixture;
+import com.vandorlabs.neoforge.vehicle.NativeVehicleStatus;
 import com.vandorlabs.screen.GlassVehicleDisplay;
 import com.vandorlabs.screen.SpeedAutopilotPanel;
 import com.vandorlabs.screen.VehicleInstrument;
@@ -87,7 +88,8 @@ public final class NativeVehicleFlightPlayerChecks {
             case 0 -> {
                 if (!assembled || mc.gameMode.getPlayerMode() != GameType.SURVIVAL || !player.getMainHandItem().isEmpty()) return;
                 var found = mc.level.getEntitiesOfClass(NativeGroundVehicle.class, player.getBoundingBox().inflate(10));
-                if (found.size() != 1 || !found.getFirst().admitted() || found.getFirst().statusPanels().size() != (NativeVehicleFlightFixture.speedAutopilot() ? 3 : 1)) return;
+                if (found.size() != 1 || !found.getFirst().admitted()
+                        || found.getFirst().statusPanels().size() != NativeVehicleFlightFixture.expectedStatusPanels()) return;
                 craft = found.getFirst();
                 if (player.getVehicle() == craft) {
                     stage++;
@@ -111,7 +113,7 @@ public final class NativeVehicleFlightPlayerChecks {
                 if (!NativeVehicleFlightFixture.impact().equals("hover") && statusTicks < 12) {
                     double x = layout.centerX(VehicleStatusLayout.HOVER);
                     double y = layout.centerY(VehicleStatusLayout.HOVER);
-                    aim(mc, craft.position().add(at.getX() + .5 - x / 128, at.getY() + 1 - y / height, at.getZ() - .5));
+                    aimPanel(mc, panel, x / 128, y / height);
                     if (statusTicks == 0) {
                         if (!at.equals(craft.hit(player))) return;
                         NativeVehicleFlightFixture.require(!craft.pointsAtMountedControl(player), "Hover is disabled without a lift package");
@@ -125,7 +127,7 @@ public final class NativeVehicleFlightPlayerChecks {
                 }
                 double column = layout.centerX(VehicleStatusLayout.FLIGHT);
                 double row = layout.centerY(VehicleStatusLayout.FLIGHT);
-                aim(mc, craft.position().add(at.getX() + .5 - column / 128, at.getY() + 1 - row / height, at.getZ() - .5));
+                aimPanel(mc, panel, column / 128, row / height);
                 if (!craft.pointsAtMountedControl(player)) {
                     if (ticks % 40 == 0) System.out.println("[vandorlabs][vehicle-flight-player] Status ray hit=" + craft.hit(player)
                             + " target=" + at + " eye=" + player.getEyePosition() + " pose=" + craft.position());
@@ -311,8 +313,9 @@ public final class NativeVehicleFlightPlayerChecks {
         mc.getToasts().clear();
         int[] actions = {SpeedAutopilotPanel.CAPTURE, SpeedAutopilotPanel.TOGGLE, SpeedAutopilotPanel.DECREASE,
                 SpeedAutopilotPanel.INCREASE, SpeedAutopilotPanel.DECREASE, SpeedAutopilotPanel.TOGGLE};
-        BlockPos[] places = {NativeVehicleFlightFixture.SPEED_FULL, NativeVehicleFlightFixture.SPEED_HALF,
-                NativeVehicleFlightFixture.SPEED_GLASS, NativeVehicleFlightFixture.SPEED_FULL,
+        var primary = NativeVehicleFlightFixture.splitControls() ? NativeVehicleFlightFixture.STATUS : NativeVehicleFlightFixture.SPEED_FULL;
+        BlockPos[] places = {primary, NativeVehicleFlightFixture.SPEED_HALF,
+                NativeVehicleFlightFixture.SPEED_GLASS, primary,
                 NativeVehicleFlightFixture.SPEED_GLASS, NativeVehicleFlightFixture.SPEED_GLASS};
         NativeVehicleFlightFixture.require(craft.hasSpeedModule() && craft.canHoldSpeed() && mc.player.getVehicle() == craft,
                 "mounted powered aircraft exposes speed controls");
@@ -359,7 +362,9 @@ public final class NativeVehicleFlightPlayerChecks {
 
     private static void finishSpeedCheck(Minecraft mc) {
         if (ticks - lastSpeedClick < 12) return;
-        System.out.println("[vandorlabs][vehicle-speed-autopilot-player] client PASS full, half and glass clicks change the mounted speed setting");
+        System.out.println(NativeVehicleFlightFixture.splitControls()
+                ? "[vandorlabs][vehicle-speed-autopilot-player] client PASS bottom Status selects Flight and the same Screen's top Autopilot changes speed"
+                : "[vandorlabs][vehicle-speed-autopilot-player] client PASS full, half and glass clicks change the mounted speed setting");
         mc.stop();
     }
 
@@ -375,9 +380,19 @@ public final class NativeVehicleFlightPlayerChecks {
                     at.getY() + Mth.lerp(y, face[4], face[2])/16,
                     at.getZ() - .5 + (Mth.lerp(y, face[5], face[3]) + display.depth())/16);
         }
-        var panel = craft.statusPanels().stream().filter(p -> p.pos().equals(at)).findFirst().orElseThrow();
+        var panel = craft.statusPanels().stream().filter(p -> p.pos().equals(at) && p.choice() == VehicleInstrument.AUTOPILOT.choice)
+                .findFirst().orElseThrow();
+        return panelPoint(panel, x, speedRow(action, panel.projection().height));
+    }
+
+    private static void aimPanel(Minecraft mc, NativeVehicleStatus.Panel panel, double column, double row) {
+        var target = panelPoint(panel, column, row);
+        aim(mc, craft.position().add(craft.rotateLocalDirection(target, craft.getYRot(), craft.hullPitch())));
+    }
+
+    private static Vec3 panelPoint(NativeVehicleStatus.Panel panel, double x, double y) {
+        var at = panel.pos();
         var quad = panel.projection().surface;
-        double y = speedRow(action, panel.projection().height);
         return new Vec3(at.getX() - .5 + Mth.lerp(x, quad.topRight.x, quad.topLeft.x)/16,
                 at.getY() + Mth.lerp(y, quad.topRight.y, quad.bottomRight.y)/16,
                 at.getZ() - .5 + Mth.lerp(y, quad.topRight.z, quad.bottomRight.z)/16);

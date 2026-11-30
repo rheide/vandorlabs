@@ -41,16 +41,17 @@ final class NativeVehicleMeters {
     private static final class Panel {
         final BlockPos pos;
         final int offset, range;
-        final boolean local;
+        final boolean local, splitMain;
         final Surface[] surfaces;
         final NativeVehicleCockpit cockpit;
 
-        Panel(BlockPos pos, int offset, int range, boolean local, NativeVehicleCockpit cockpit) {
+        Panel(BlockPos pos, int offset, int range, boolean local, NativeVehicleCockpit cockpit, boolean splitMain) {
             this.pos = pos;
             this.offset = offset;
             this.range = range;
             this.local = local;
             this.cockpit = cockpit;
+            this.splitMain = splitMain;
             surfaces = new Surface[cockpit == null ? SLOT_KEYS.length : NativeVehicleCockpit.FIRST_THROTTLE + cockpit.throttleCount];
         }
     }
@@ -158,7 +159,8 @@ final class NativeVehicleMeters {
         var scalar = settings.scalar();
         var transmission = tag.getCompound("ForgeData").getCompound(TransmissionSettings.SETTINGS).getCompound("main");
         int range = TransmissionSettings.readRange(transmission.contains("Range", Tag.TAG_INT), transmission.getInt("Range"), true);
-        var panel = new Panel(pos, slotCount, range, transmission.getBoolean("Local"), null);
+        var panel = new Panel(pos, slotCount, range, transmission.getBoolean("Local"), null,
+                (arm == null || !arm.settings.half) && NativeVehicleStatus.splitPanel(family, tag));
         CompoundTag largest = server ? tag.copy() : null;
         for (int slot = 0; slot < 2; slot++) {
             if (!family.supportsSlot(slot)) continue;
@@ -183,7 +185,7 @@ final class NativeVehicleMeters {
 
     private void addCockpit(BlockPos pos, BlockState state, CompoundTag tag, boolean server) {
         var cockpit = new NativeVehicleCockpit(state, tag);
-        var panel = new Panel(pos, slotCount, TransmissionSettings.DEFAULT_RANGE, false, cockpit);
+        var panel = new Panel(pos, slotCount, TransmissionSettings.DEFAULT_RANGE, false, cockpit, false);
         var largest = server ? tag.copy() : null;
         for (int slot = 0; slot < panel.surfaces.length; slot++) {
             if (NativeVehicleCockpit.throttle(slot)) {
@@ -233,6 +235,7 @@ final class NativeVehicleMeters {
         if (panel == null || panel.cockpit != null) return null;
         double x = at.getX() - .5, y = at.getY(), z = at.getZ() - .5;
         for (int slot = 0; slot < panel.surfaces.length; slot++) {
+            if (slot == 0 && panel.splitMain) continue;
             var surface = panel.surfaces[slot];
             if (surface == null) continue;
             var sample = surface.geometry.sample(start.x - x, start.y - y, start.z - z, end.x - x, end.y - y, end.z - z);

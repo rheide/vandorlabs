@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
@@ -30,13 +30,33 @@ public final class NativeVehicleStatus {
     public record Panel(BlockPos pos, int facing, ScreenControlLayout.Projection projection, int choice) {
         int action(Vec3 from, Vec3 to) {
             Vec3 base = Vec3.atLowerCornerOf(pos).add(-.5, 0, -.5);
-            var start = from.subtract(base);
-            var end = to.subtract(base);
-            var sample = projection.sample(start.x, start.y, start.z, end.x, end.y, end.z);
-            return choice == VehicleInstrument.AUTOPILOT.choice
-                    ? SpeedAutopilotPanel.action(projection.height, sample.column, sample.line)
-                    : VehicleStatusLayout.forHeight(projection.height).target(sample.column, sample.line);
+            return panelAction(choice, projection, from.subtract(base), to.subtract(base));
         }
+    }
+
+    private static int panelAction(int choice, ScreenControlLayout.Projection projection, Vec3 start, Vec3 end) {
+        var sample = projection.sample(start.x, start.y, start.z, end.x, end.y, end.z);
+        return choice == VehicleInstrument.AUTOPILOT.choice
+                ? SpeedAutopilotPanel.action(projection.height, sample.column, sample.line)
+                : VehicleStatusLayout.forHeight(projection.height).target(sample.column, sample.line);
+    }
+
+    public static int parkedAction(int top, int bottom, ScreenControlLayout.Projection projection, Vec3 start, Vec3 end) {
+        if (top == SURFACE) {
+            int action = panelAction(SURFACE, projection.half(true), start, end);
+            if (action >= 0) return action;
+        }
+        return bottom == SURFACE ? panelAction(SURFACE, projection.half(false), start, end) : -1;
+    }
+
+    public static int parkedAction(ScreenControlLayout.Projection projection, Vec3 start, Vec3 end) {
+        return panelAction(SURFACE, projection, start, end);
+    }
+
+    public static void assembleParked(ServerPlayer actor, BlockPos screen) {
+        var connected = new NativeVehicleReserves();
+        connected.parked(actor.serverLevel(), screen);
+        if (connected.controller() != null) NativeVehicleTransfer.assemble(actor, connected.controller());
     }
 
     public static boolean supports(BlockState state) {
@@ -50,9 +70,7 @@ public final class NativeVehicleStatus {
         settings.write(result);
         for (String key : List.of("DisplayActivation", "RedstoneChannels", "RedstoneInverted", "ChannelLevel",
                 SaveSchema.Redstone.CHANNEL, SaveSchema.Redstone.SIGNAL)) result.remove(key);
-        var catalog = NativeScreenCatalog.INSTANCE;
-        FrameSettings.read(new ModernHousingTags(raw), catalog::validFrame, catalog::validFrameSurface, catalog::validMaterial)
-                .write(new ModernHousingTags(result));
+        frames(raw).write(new ModernHousingTags(result));
         if (block instanceof NativeDisplayArmBlock) NativeDisplayArmData.project(raw, state, result);
         for (int slot = 0; slot < 2; slot++) {
             String tag = slot == 0 ? "PrimarySurfaceTexture" : "SecondarySurfaceTexture";
@@ -66,6 +84,20 @@ public final class NativeVehicleStatus {
         return result;
     }
 
+    private static FrameSettings frames(CompoundTag raw) {
+        var catalog = NativeScreenCatalog.INSTANCE;
+        return FrameSettings.read(new ModernHousingTags(raw), catalog::validFrame, catalog::validFrameSurface,
+                catalog::validSplitArtwork);
+    }
+
+    static boolean splitPanel(ScreenFamily family, CompoundTag raw) {
+        return splitPanel(family, frames(raw));
+    }
+
+    private static boolean splitPanel(ScreenFamily family, FrameSettings frames) {
+        return !family.half(0) && VehicleInstrument.splitPanel(frames.split, frames.splitTop, frames.splitBottom);
+    }
+
     private static boolean selected(ScreenFamily family, NativeScreenSettings settings, CompoundTag raw, int slot) {
         String key = slot == 0 ? "RedstonePrimary" : "RedstoneSecondary";
         if (!family.supportsSlot(slot) || raw.getCompound(key).getBoolean("Enabled")) return false;
@@ -73,20 +105,28 @@ public final class NativeVehicleStatus {
     }
 
     public static List<Panel> panels(BlockPos pos, BlockState state, CompoundTag raw) {
-        if (!supports(state) || !raw.contains("PrimarySurfaceTexture", Tag.TAG_INT)
-                && !raw.contains("SecondarySurfaceTexture", Tag.TAG_INT)) return List.of();
+        if (!supports(state)) return List.of();
         var block = (NativeScreenBlock)state.getBlock();
         var settings = NativeScreenSettings.read(raw, NativeScreenCatalog.INSTANCE);
         var data = settings.scalar();
         var shape = block.screenState(state);
         var arm = block instanceof NativeDisplayArmBlock ? NativeDisplayArmData.read(raw).geometry(state) : null;
-        var result = new ArrayList<Panel>(2);
+        var frames = frames(raw);
+        boolean split = (arm == null || !arm.settings.half) && splitPanel(block.family(), frames);
+        var result = new ArrayList<Panel>(split ? 3 : 2);
         for (int slot = 0; slot < 2; slot++) {
-            if (!selected(block.family(), settings, raw, slot)) continue;
+            if (!(slot == 0 && split) && !selected(block.family(), settings, raw, slot)) continue;
             var projection = arm == null ? ScreenControlLayout.of(block.family(), shape, slot, data.smallInput, data.wallPosition,
                     settings.ceilingMounted(), settings.ceilingPosition(), false) : ScreenControlLayout.forArm(arm, slot);
             if (projection == null) continue;
-            result.add(new Panel(pos, shape.facing, projection, slot == 0 ? settings.primarySurface() : settings.secondarySurface()));
+            if (slot == 0 && split) {
+                if (VehicleInstrument.interactive(frames.splitTop))
+                    result.add(new Panel(pos, shape.facing, projection.half(true), frames.splitTop));
+                if (VehicleInstrument.interactive(frames.splitBottom))
+                    result.add(new Panel(pos, shape.facing, projection.half(false), frames.splitBottom));
+            } else {
+                result.add(new Panel(pos, shape.facing, projection, slot == 0 ? settings.primarySurface() : settings.secondarySurface()));
+            }
         }
         return List.copyOf(result);
     }

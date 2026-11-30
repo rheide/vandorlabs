@@ -4,6 +4,7 @@ import com.vandorlabs.display.DisplayArmGeometry.Box;
 import com.vandorlabs.display.DisplayArmGeometry.Pose;
 import com.vandorlabs.display.DisplayArmGeometry.Vec;
 import com.vandorlabs.render.ScreenSurface;
+import com.vandorlabs.screen.ScreenControlLayout;
 
 /** Mount-independent poses, real component picking and persistence bounds without a loader. */
 public final class DisplayArmGeometryTest {
@@ -191,7 +192,28 @@ public final class DisplayArmGeometryTest {
         need(immutable, "component collection cannot be mutated by adapters");
     }
 
+    private static void splitControlProjection() {
+        DisplayArmGeometry geometry = DisplayArmGeometry.create(4, 3,
+                new DisplayArmSettings(false, true, -7, 5, 12, 45, 30, -45));
+        ScreenControlLayout.Projection full = ScreenControlLayout.forArm(geometry, 0);
+        for (boolean top : new boolean[] {true, false}) {
+            ScreenControlLayout.Projection half = full.half(top);
+            ScreenSurface.Quad q = half.surface;
+            double x = (q.topRight.x + q.topLeft.x) / 2;
+            double y = (q.topRight.y + q.bottomRight.y) / 2;
+            double z = (q.topRight.z + q.bottomRight.z) / 2;
+            Vec from = geometry.display.point(x, y + 5 * q.ny, z + 5 * q.nz).scale(1D / 16);
+            Vec to = geometry.display.point(x, y - 5 * q.ny, z - 5 * q.nz).scale(1D / 16);
+            ScreenControlLayout.Sample hit = half.sample(from.x, from.y, from.z, to.x, to.y, to.z);
+            near(hit.column, 64, "posed split horizontal center");
+            near(hit.line, 32, "posed split vertical center");
+            ScreenControlLayout.Sample other = full.half(!top).sample(from.x, from.y, from.z, to.x, to.y, to.z);
+            need(other.line < 0 || other.line >= 64, "ray belongs only to the chosen half");
+        }
+    }
+
     public static void main(String[] args) {
+        splitControlProjection();
         settings(); cardinalOffsets(); allMounts(); extremeAndDegenerate();
         System.out.println("Display arm geometry PASS " + checks
                 + " settings/mount-invariance/cardinal-offsets/pose-inverse/variants/rays/bounds");

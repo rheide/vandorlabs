@@ -21,12 +21,15 @@ public final class ScreenControlLayout {
         public final int height,rowTop;
         private final int facing;
         private final DisplayArmGeometry arm;
-        private final int slot;
-        private Projection(ScreenSurface.Quad surface,int facing,boolean half){this(surface,facing,half,null,0);}
-        private Projection(ScreenSurface.Quad surface,int facing,boolean half,DisplayArmGeometry arm,int slot){this.surface=surface;this.facing=facing;this.arm=arm;this.slot=slot;height=half?HALF_HEIGHT:FULL_HEIGHT;rowTop=half?HALF_ROW_TOP:FULL_ROW_TOP;}
+        private Projection(ScreenSurface.Quad surface,int facing,boolean half){this(surface,facing,half,null);}
+        private Projection(ScreenSurface.Quad surface,int facing,boolean half,DisplayArmGeometry arm){this.surface=surface;this.facing=facing;this.arm=arm;height=half?HALF_HEIGHT:FULL_HEIGHT;rowTop=half?HALF_ROW_TOP:FULL_ROW_TOP;}
         public DisplayArmGeometry.Pose armPose(){return arm==null?null:arm.display;}
+        public Projection half(boolean top){
+            if(height!=FULL_HEIGHT)throw new IllegalStateException("Only a full screen can be split");
+            return new Projection(ScreenSurface.half(surface,top),facing,true,arm);
+        }
         public Sample sample(double sx,double sy,double sz,double ex,double ey,double ez){
-            if(arm!=null)return posed(arm,slot,new Vec(sx*16,sy*16,sz*16),new Vec(ex*16,ey*16,ez*16));
+            if(arm!=null)return posed(arm,surface,height,rowTop,new Vec(sx*16,sy*16,sz*16),new Vec(ex*16,ey*16,ez*16));
             double x=sx-.5,y=sy-.5,z=sz-.5,lx=x,ly=y,lz=z;
             switch(facing){case 5:lx=z;lz=-x;break;case 3:lx=-x;lz=-z;break;case 4:lx=-z;lz=x;break;case 1:lx=-x;ly=-z;lz=-y;break;case 0:ly=-z;lz=y;break;default:break;}
             double ax=(lx+.5)*16,ay=(ly+.5)*16,az=(lz+.5)*16;
@@ -36,13 +39,15 @@ public final class ScreenControlLayout {
         }
     }
     public static Projection forArm(DisplayArmGeometry arm,int slot){
-        return arm.hasSurface(slot)?new Projection(arm.surface(slot),arm.screenFacing,slot==1,arm,slot):null;
+        return arm.hasSurface(slot)?new Projection(arm.surface(slot),arm.screenFacing,slot==1,arm):null;
     }
     public static Sample posed(DisplayArmGeometry arm,int slot,Vec start,Vec end){
         if(!arm.hasSurface(slot))return MISS;
+        return posed(arm,arm.surface(slot),slot==0?FULL_HEIGHT:HALF_HEIGHT,slot==0?FULL_ROW_TOP:HALF_ROW_TOP,start,end);
+    }
+    private static Sample posed(DisplayArmGeometry arm,ScreenSurface.Quad surface,int height,int rowTop,Vec start,Vec end){
         Vec a=arm.display.inverse(start),b=arm.display.inverse(end);
-        return samplePixels(arm.surface(slot),slot==0?FULL_HEIGHT:HALF_HEIGHT,slot==0?FULL_ROW_TOP:HALF_ROW_TOP,
-                a.x,a.y,a.z,b.x,b.y,b.z);
+        return samplePixels(surface,height,rowTop,a.x,a.y,a.z,b.x,b.y,b.z);
     }
     private static Sample samplePixels(ScreenSurface.Quad surface,int height,int top,double ax,double ay,double az,double bx,double by,double bz){
         double dx=bx-ax,dy=by-ay,dz=bz-az,denom=surface.ny*dy+surface.nz*dz;if(denom>=-1e-8)return MISS;
