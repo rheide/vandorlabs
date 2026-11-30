@@ -138,7 +138,7 @@ public final class NativeVehiclePlayerChecks {
                     if(NativeVehiclePlayerFixture.authoredSeat()&&frames>10){stage=5;frames=0;}
                     return;
                 }
-                if (NativeVehiclePlayerFixture.autonavigation()) { stage=60; frames=0; return; }
+                if (NativeVehiclePlayerFixture.autonavigation()) { stage=160; frames=0; return; }
                 mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
                 p.setXRot(17);stage=21;frames=0;
             }
@@ -188,25 +188,25 @@ public final class NativeVehiclePlayerChecks {
                 stage = 0;
                 frames = 0;
             }
-            case 60 -> {
+            case 160 -> {
                 if (!craft.hasAutonavigation() || frames < 5) return;
                 if (navigationClick(mc, false)) {
                     if (NativeVehiclePlayerFixture.waypointHover()) { stage = 74; frames = 0; }
                     else if (NativeVehiclePlayerFixture.waypointBlock()) { stage = 76; frames = 0; }
-                    else if (NativeVehiclePlayerFixture.waypointControls()) { stage = 64; frames = 0; }
+                    else if (NativeVehiclePlayerFixture.waypointControls()) { stage = 164; frames = 0; }
                     else next();
                 }
             }
-            case 61 -> {
+            case 161 -> {
                 if (!craft.autonavigationRunning() || craft.driveSpeed() < .05 || frames < 6) return;
                 if (navigationClick(mc, false)) next();
             }
-            case 62 -> {
+            case 162 -> {
                 if (craft.autonavigationRunning() || frames < 5) return;
                 NativeVehiclePlayerFixture.require(craft.driveSpeed() == 0, "pilot can stop route motion from the panel");
                 if (navigationClick(mc, false)) next();
             }
-            case 63 -> {
+            case 163 -> {
                 if (!craft.autonavigationStatus().equals("Waiting at waypoint") || frames < 8) return;
                 if (navigationClick(mc, true)) {
                     snap(mc, "autonavigation-waypoint.png");
@@ -235,10 +235,10 @@ public final class NativeVehiclePlayerChecks {
             case 75 -> {
                 if (frames < 5) return;
                 snap(mc, "waypoint-hover-leg.png");
-                stage = 64;
+                stage = 164;
                 frames = 0;
             }
-            case 64 -> {
+            case 164 -> {
                 if (!lastMessage.equals("Autonavigation check passed") || craft.autonavigationRunning() || craft.driveSpeed() != 0) return;
                 NativeVehiclePlayerFixture.require(craft.autonavigationStatus().equals("End of route"), "ended route releases controls");
                 System.out.println(NativeVehiclePlayerFixture.waypointControls()
