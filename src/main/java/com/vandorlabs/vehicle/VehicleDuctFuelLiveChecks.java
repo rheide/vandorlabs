@@ -14,6 +14,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
@@ -25,6 +26,8 @@ import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fml.relauncher.Side;
 import net.minecraftforge.fml.relauncher.SideOnly;
 import java.util.concurrent.Future;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 
 /**
  * A fuelled Thermal Fluiduct between a carried Hex Tank and a Maxwell Drive inlet, converted through the
@@ -35,9 +38,11 @@ public final class VehicleDuctFuelLiveChecks {
     private static final BlockPos ROOT=new BlockPos(229,122,149),CONTROL=ROOT.east();
     private static Future<Boolean> pending;
     private static int stage,ticks,round;
-    private static BlockPos engine,tank;
+    private static BlockPos engine,tank,origin,blocked;
     private static BlockPos[] ducts;
-    private static EntityGroundVehicle craft;
+    private static volatile EntityGroundVehicle craft;
+    private static volatile int visualVehicle=-1;
+    private static String attachmentShape;
     private static int totalFuel;
 
     private VehicleDuctFuelLiveChecks(){}
@@ -50,6 +55,7 @@ public final class VehicleDuctFuelLiveChecks {
             if(pending.get())return true;
             pending=null;
         }
+        sampleVisuals(client);
         pending=client.getIntegratedServer().callFromMainThread(()->advance(client.getIntegratedServer().getWorld(0),client.getIntegratedServer().getPlayerList().getPlayers().get(0)));
         return false;
     }
@@ -82,6 +88,10 @@ public final class VehicleDuctFuelLiveChecks {
                 world.setBlockState(duct,fluiduct.getStateFromMeta(0),3);
                 fluiduct.onBlockPlacedBy(world,duct,world.getBlockState(duct),actor,new ItemStack(fluiduct));
             }
+            blocked=ducts[0].north();
+            world.setBlockState(blocked,fluiduct.getStateFromMeta(0),3);
+            setBlocked(world.getTileEntity(ducts[0]),EnumFacing.NORTH);
+            setBlocked(world.getTileEntity(blocked),EnumFacing.SOUTH);
             // A Hex Tank is passive: as on a player's craft, a Servo on the tank side pulls fuel into the duct.
             net.minecraft.item.Item servo=net.minecraft.item.Item.getByNameOrId("thermaldynamics:servo");
             require(servo!=null,"Thermal Servo item installed");
@@ -103,9 +113,15 @@ public final class VehicleDuctFuelLiveChecks {
             if(ticks%40==0)System.out.println("[vandorlabs] vehicle-duct-fuel flow "+flow);
             require(ticks<240,"fuel reaches the Maxwell inlet through the Fluiduct: "+flow);
             if(ticks<60||drive.maxwellFuel()<drive.maxwellCapacity()||fuelInTransit(world)==0)return false;
+            require("TILE_CONNECTION".equals(shape(world.getTileEntity(ducts[0]),EnumFacing.EAST)),"parked Fluiduct reaches the Maxwell inlet");
+            require("DUCT".equals(shape(world.getTileEntity(ducts[0]),EnumFacing.WEST)),"parked Fluiduct joins its neighbor");
+            require("NONE".equals(shape(world.getTileEntity(ducts[0]),EnumFacing.NORTH)),"parked blocked branch stays shut");
+            attachmentShape=shape(world.getTileEntity(ducts[1]),EnumFacing.WEST);
+            require(!"NONE".equals(attachmentShape),"parked tank side has the Servo shape");
             VehicleScan scan=new VehicleScan(world,CONTROL);scan.holdSource();scan.measureWeight();
             try{for(int i=0;i<400&&!scan.step(256);i++){}}finally{scan.releaseSource();}
             require(scan.error==null&&scan.result!=null,"round "+round+" scan admits the fuelled Fluiduct between the Hex Tank and the Maxwell inlet: "+scan.error);
+            origin=scan.origin;
             VehicleService.screenMode(actor,CONTROL,null,1);
             next();return false;
         }
@@ -126,7 +142,16 @@ public final class VehicleDuctFuelLiveChecks {
             next();return false;
         }
         if(stage==3){
-            if(ticks<30||!craft.onGround||!craft.stopped())return false;
+            if(ticks<30||!craft.onGround||!craft.stopped()||visualVehicle!=craft.getEntityId())return false;
+            if(round==1){
+                NBTTagCompound saved=craft.writeToNBT(new NBTTagCompound());
+                EntityGroundVehicle restored=new EntityGroundVehicle(world);
+                restored.readFromNBT(saved);
+                world.removeEntityDangerously(craft);
+                require(world.spawnEntity(restored),"reload the saved Taxi with its native Thermal NBT");
+                craft=restored;
+            }
+            if(round==1){stage=5;ticks=0;return false;}
             VehicleService.screenMode(actor,craft.structure.controller().pos,craft,0);
             next();return false;
         }
@@ -134,11 +159,53 @@ public final class VehicleDuctFuelLiveChecks {
             if(!craft.isDead||VehicleTransfer.pending(world)||VehicleTransfer.busy(world)||ticks<10)return false;
             require(world.getTileEntity(CONTROL) instanceof TileEntityVehicleController,"parked controller returns to its place");
             for(BlockPos duct:ducts)require(TransferNetworkCompat.onboard(world.getTileEntity(duct)),"parked Fluiduct returns to the native world at "+duct);
-            if(round==0){round=1;stage=1;ticks=0;return false;}
-            System.out.println("[vandorlabs] vehicle-duct-fuel PASS fuelled Thermal Fluiduct between Hex Tank and Maxwell inlet converts to Taxi, parks and converts again");
+            round=1;stage=1;ticks=0;return false;
+        }
+        if(stage==5&&visualVehicle==craft.getEntityId()){
+            System.out.println("[vandorlabs] vehicle-duct-fuel PASS fuelled Thermal Fluiduct converts, parks, and reloads; native client duct arms, Servo shape and closed branch");
             return true;
         }
         return false;
+    }
+
+    private static void sampleVisuals(Minecraft client){
+        EntityGroundVehicle active=craft;
+        if(active==null||visualVehicle==active.getEntityId())return;
+        Entity raw=client.world.getEntityByID(active.getEntityId());
+        if(!(raw instanceof EntityGroundVehicle))return;
+        VehicleWorld view=((EntityGroundVehicle)raw).view;
+        if(view==null)return;
+        TileEntity inlet=view.getTileEntity(ducts[0].subtract(origin));
+        TileEntity servo=view.getTileEntity(ducts[1].subtract(origin));
+        TileEntity closed=view.getTileEntity(blocked.subtract(origin));
+        require(inlet!=null&&servo!=null&&closed!=null,"the client loaded all three actual Fluiducts from the Taxi snapshot");
+        String east=shape(inlet,EnumFacing.EAST),west=shape(inlet,EnumFacing.WEST);
+        require("TILE_CONNECTION".equals(east)&&"DUCT".equals(west),"carried renderer reaches the Maxwell and adjacent Fluiduct: "+east+"/"+west);
+        require("DUCT".equals(shape(servo,EnumFacing.EAST))&&attachmentShape.equals(shape(servo,EnumFacing.WEST)),"both inter-duct arm and native Servo shape survive capture");
+        require("NONE".equals(shape(inlet,EnumFacing.NORTH))&&"NONE".equals(shape(closed,EnumFacing.SOUTH)),"both blocked faces stay closed");
+        System.out.println("[vandorlabs] vehicle-duct-fuel client rendered edges "+east+"/"+west+"/"+attachmentShape+" entity="+active.getEntityId());
+        visualVehicle=active.getEntityId();
+    }
+
+    private static String shape(TileEntity duct,EnumFacing side){
+        try{
+            ClassLoader loader=duct.getClass().getClassLoader();
+            Class<?> tile=loader.loadClass("cofh.thermaldynamics.duct.tiles.TileGrid");
+            Class<?> visual=loader.loadClass("cofh.thermaldynamics.block.BlockDuct$ConnectionType");
+            return ((Enum<?>)MethodHandles.publicLookup().findVirtual(tile,"getVisualConnectionType",MethodType.methodType(visual,int.class))
+                .invoke(duct,side.getIndex())).name();
+        }catch(Throwable failed){throw new IllegalStateException("Cannot inspect Thermal model side",failed);}
+    }
+
+    private static void setBlocked(TileEntity duct,EnumFacing side){
+        try{
+            ClassLoader loader=duct.getClass().getClassLoader();
+            Class<?> tile=loader.loadClass("cofh.thermaldynamics.duct.tiles.TileGrid");
+            Class<?> mode=loader.loadClass("cofh.thermaldynamics.duct.ConnectionType");
+            MethodHandles.Lookup lookup=MethodHandles.publicLookup();
+            Object value=lookup.findStaticGetter(mode,"BLOCKED",mode).invoke();
+            lookup.findVirtual(tile,"setConnectionType",MethodType.methodType(void.class,int.class,mode)).invoke(duct,side.getIndex(),value);
+        }catch(Throwable failed){throw new IllegalStateException("Cannot close Thermal test branch",failed);}
     }
 
     /** Fuel held in the Fluiduct grid's shared buffer, by conservation against the tank and the drive. */

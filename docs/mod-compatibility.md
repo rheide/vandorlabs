@@ -6,6 +6,8 @@
 
 **Installed blocks.** A door placed in the hull needs a compatible rotation and restoration path. Keep both halves and any required linked parts together. A machine may travel idle and resume when parked. Fixed-coordinate links, remote inventories and incomplete multiblocks can prevent capture.
 
+Carried Thermal Dynamics Fluiducts show their connected arms and installed attachment shapes in Forge vehicle mode, including on vehicles saved before this visual fix. The duct's saved blocked faces stay closed.
+
 **Turntables.** A floor-mounted Turntable uses the same rotation adapters as vehicle parking for supported building blocks, including Industrial Renewal catwalks, gates and hatches. The scan must include the whole assembly. Captured machinery pauses, and transfer networks that require a complete vehicle cannot be scanned. Wall-mounted Turntables also require a valid sideways orientation when restoring. [Turntable guide](turntables.md)
 
 ### More NeoForge building materials

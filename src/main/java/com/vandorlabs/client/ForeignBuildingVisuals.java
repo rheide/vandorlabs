@@ -9,7 +9,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraftforge.fluids.IFluidTank;
 
-/** Initialize carried Galacticraft displays without native load callbacks or client packets. */
+/** Initialize carried mod visuals without native load callbacks or client packets. */
 public final class ForeignBuildingVisuals {
     private static final String SCREEN="micdoodle8.mods.galacticraft.core.tile.TileEntityScreen";
     private static Field screenField;
@@ -18,6 +18,7 @@ public final class ForeignBuildingVisuals {
         if(!parent.isRemote)return;
         for(TileEntity tile:view.tiles.values()){
             prepareTank(tile);
+            ThermalFluiductVisuals.prepare(view,tile);
             if(tile.getClass().getName().equals(SCREEN))try{
             if(screenField==null)screenField=tile.getClass().getField("screen");
             if(screenField.get(tile)!=null)continue;
