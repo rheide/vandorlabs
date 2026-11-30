@@ -211,12 +211,20 @@ public final class NativeVehicleFlightPlayerChecks {
                 NativeVehicleFlightFixture.require(feet.z > -3.22 && player.getVehicle() == craft,
                         "connected standing rider stops at the cabin wall");
                 if (++cabinTicks < 12) return;
+                mc.options.keyUp.setDown(false);
+                cabinTicks = 0;
+                stage = 26;
+            }
+            case 26 -> {
+                var side = craft.rotateLocalDirection(new Vec3(1, -.45, 0), craft.getYRot(), 0, 0);
+                aim(mc, player.getEyePosition().add(side));
+                mc.getToasts().clear();
+                if (++cabinTicks < 8) return;
                 var renderer = (net.minecraft.client.renderer.entity.player.PlayerRenderer) mc.getEntityRenderDispatcher().getRenderer(player);
                 NativeVehicleFlightFixture.require(!renderer.getModel().riding, "third-person renderer shows the standing rider's legs");
                 snapshot(mc, "flight-cabin-standing.png");
-                mc.options.keyUp.setDown(false);
                 mc.options.keyJump.setDown(true);
-                stage++;
+                stage = 22;
             }
             case 22 -> {
                 var feet = craft.cabinFeet(player);
