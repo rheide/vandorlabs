@@ -530,7 +530,7 @@ final class NativeVehicleResources {
         }
 
         Endpoint(NativeRawCell cell, Direction inletSide, NativeMaxwellTank tank) {
-            this(cell, NativePortKind.FLUID, null, NativeMaxwellTank.FUEL_TAG, MaxwellEngine.CAPACITY);
+            this(cell, NativePortKind.FLUID, null, NativeMaxwellTank.FUEL_TAG, tank.capacity());
             this.inletSide = inletSide;
             fuel = tank;
             inlet = tank.inlet(() -> true, () -> {});

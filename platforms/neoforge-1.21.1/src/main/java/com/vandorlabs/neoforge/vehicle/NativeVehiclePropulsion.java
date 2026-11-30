@@ -12,7 +12,10 @@ import com.vandorlabs.neoforge.redstone.NativeRedstoneChannels;
 import com.vandorlabs.neoforge.transfer.NativeRawCell;
 import com.vandorlabs.neoforge.transfer.NativeTransferSnapshot;
 import com.vandorlabs.physics.FlightEnvelope;
+import com.vandorlabs.physics.FlightTuning;
+import com.vandorlabs.propulsion.PropulsionEmission;
 import com.vandorlabs.redstone.ChannelList;
+import com.vandorlabs.render.ConnectedSquare;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -49,8 +52,8 @@ public final class NativeVehiclePropulsion {
     private final NativeTransferSnapshot source;
     private NativeTransferSnapshot saved;
     private double dryMass;
-    private int plates, repulsors, verticalThrusters;
-    private boolean thrust;
+    private int liftBlocks;
+    private double liftUnits, liftCapacity, thrusters;
     private boolean changed;
 
     NativeVehiclePropulsion(NativeTransferSnapshot source, HolderLookup.Provider registries) {
@@ -83,7 +86,7 @@ public final class NativeVehiclePropulsion {
                 drives.put(cell.pos, new Drive(cell, NativeDriveSettings.readMaxwell(tag),
                         ChannelList.of(tag.getIntArray("Channels")), layout.width,
                         NativeMaxwellTank.read(tag, registries), localPower, power));
-                dryMass += MaxwellEngine.dryMass(layout.width);
+                dryMass += MaxwellEngine.sizedDryMass(layout.width);
                 continue;
             }
             if (cell.state.getBlock() instanceof NativeBuilderPartBlock) continue;
@@ -91,19 +94,66 @@ public final class NativeVehiclePropulsion {
             var tile = cell.tile();
             if (tile != null) dryMass += cargoMass(tile, registries);
             if (cell.state.getBlock() instanceof NativePropulsionBlock nozzle) {
+                double efficiency = efficiency(cell, cells, nozzle);
                 switch (nozzle.definition().id) {
-                    case "antigravity_plate" -> plates++;
-                    case "repulsor_array" -> repulsors++;
-                    case "vertical_hover_thruster" -> verticalThrusters++;
-                    default -> thrust = true;
+                    case "antigravity_plate" -> {
+                        liftBlocks++;
+                        liftUnits += FlightTuning.PLATE_FLIGHT_LIFT_UNITS * efficiency;
+                        liftCapacity += FlightTuning.PLATE_HOVER_LIFT * efficiency;
+                    }
+                    case "repulsor_array" -> {
+                        liftBlocks++;
+                        liftUnits += FlightTuning.REPULSOR_FLIGHT_LIFT_UNITS * efficiency;
+                        liftCapacity += FlightTuning.REPULSOR_HOVER_LIFT * efficiency;
+                    }
+                    case "vertical_hover_thruster" -> {
+                        liftBlocks++;
+                        liftCapacity += FlightTuning.VERTICAL_THRUSTER_HOVER_LIFT * efficiency;
+                    }
+                    default -> thrusters += efficiency;
                 }
             }
         }
     }
 
-    boolean canHover() { return plates + repulsors + verticalThrusters >= 3 && thrust; }
-    boolean hasThruster() { return thrust; }
+    private static boolean joins(NativeRawCell cell) {
+        var tag = cell.tile();
+        return tag == null || !tag.contains("PropulsionJoin") || tag.getBoolean("PropulsionJoin");
+    }
+
+    private static double efficiency(NativeRawCell cell, Map<BlockPos, NativeRawCell> cells, NativePropulsionBlock nozzle) {
+        int maximum = nozzle.definition().maxConnected;
+        if (maximum == 0 || !joins(cell)) return 1;
+        Direction face = cell.state.getValue(NativePropulsionBlock.FACING);
+        Direction right = Direction.from3DDataValue(PropulsionEmission.right(face.get3DDataValue()));
+        Direction up = Direction.from3DDataValue(PropulsionEmission.up(face.get3DDataValue()));
+        var part = ConnectedSquare.findPartitioned(maximum, (x, y) -> {
+            var peer = cells.get(cell.pos.relative(right, x).relative(up, y));
+            return peer != null && peer.state.is(nozzle) && peer.state.getValue(NativePropulsionBlock.FACING) == face
+                    && joins(peer);
+        });
+        return FlightEnvelope.joinedEfficiency(part.size);
+    }
+
+    double hoverCapacity() { return Math.floor(liftCapacity + 1e-9); }
+
+    private boolean canHover(double grossMass) {
+        return liftBlocks >= FlightTuning.MIN_LIFT_BLOCKS && thrusters > 0 && grossMass <= hoverCapacity();
+    }
+
+    boolean canHover(NativeGroundVehicle craft) { return canHover(grossMass(craft)); }
+    boolean hasThruster() { return thrusters > 0; }
     boolean hasMaxwell() { return !drives.isEmpty(); }
+    double thrusterThrust() { return FlightTuning.THRUSTER_FLIGHT_THRUST * thrusters; }
+
+    double thrusterSpeedShare(NativeGroundVehicle craft) {
+        return Math.min(1, thrusters * FlightTuning.THRUSTER_PUSH / Math.max(1, grossMass(craft)));
+    }
+
+    double ceiling(double mass, double thrust) {
+        double ceiling = FlightEnvelope.maximumAltitude(mass, thrust);
+        return thrust > thrusterThrust() ? ceiling : Math.min(FlightTuning.THRUSTER_ONLY_CEILING, ceiling);
+    }
 
     NativeMaxwellTank tank(BlockPos core) {
         var drive = drives.get(core);
@@ -207,8 +257,7 @@ public final class NativeVehiclePropulsion {
     }
 
     double mass(NativeGroundVehicle craft) {
-        double loaded = dryMass + craft.resources().fluidMass() + fuel() / 1000D;
-        return FlightEnvelope.effectiveMass(loaded, plates, repulsors);
+        return FlightEnvelope.effectiveMass(grossMass(craft), liftUnits);
     }
 
     Readout readout(NativeGroundVehicle craft) {
@@ -218,17 +267,22 @@ public final class NativeVehiclePropulsion {
     private Readout readout(double fluidMass, java.util.function.ToIntFunction<Drive> signals) {
         int fuel = fuel();
         double mass = dryMass + fluidMass + fuel / 1000D;
-        double effective = FlightEnvelope.effectiveMass(mass, plates, repulsors);
-        double available = 0, rated = 0;
+        double effective = FlightEnvelope.effectiveMass(mass, liftUnits);
+        double available = thrusterThrust(), rated = available;
+        int capacity = 0;
         for (var drive : drives.values()) {
             int signal = signals.applyAsInt(drive);
             double full = MaxwellEngine.thrustUnits(drive.width);
             rated += full;
             available += full * drive.tank.throttle(drive.settings, signal, true) / 15;
         }
-        return new Readout(mass, effective, drives.size(), fuel, drives.size() * MaxwellEngine.CAPACITY, available,
-                FlightEnvelope.takeoffMass(available), FlightEnvelope.takeoffMass(rated), FlightEnvelope.maximumAltitude(effective, available), canHover());
+        return new Readout(mass, effective, drives.size(), fuel, capacity, available,
+                FlightEnvelope.takeoffMass(available), FlightEnvelope.takeoffMass(rated), ceiling(effective, available), canHover(mass));
     }
+    double grossMass(NativeGroundVehicle craft) {
+        return dryMass + craft.resources().fluidMass() + fuel() / 1000D;
+    }
+
 
     private int previewSignal(Drive drive, ServerLevel world, BlockPos origin) {
         int signal = drive.localPower;
@@ -248,18 +302,25 @@ public final class NativeVehiclePropulsion {
                 resources.channelLevel(craft, drive.powerPort, drive.channels)));
     }
 
-    double thrust(NativeGroundVehicle craft, boolean demand, boolean burn) {
-        double total = 0;
+            capacity += drive.tank.capacity();
+    double thrust(NativeGroundVehicle craft, boolean demand) {
+        double total = thrusterThrust();
+        for (var drive : drives.values()) {
+            int level = drive.tank.throttle(drive.settings, signalAt(drive, craft), demand);
+            total += MaxwellEngine.thrustUnits(drive.width) * level / 15;
+        }
+        return total;
+    }
+
+    double burn(NativeGroundVehicle craft, boolean demand, double mass) {
+        double load = demand ? FlightEnvelope.burnLoadFactor(mass, thrust(craft, true)) : 1;
+        double total = thrusterThrust();
         for (var drive : drives.values()) {
             int signal = signalAt(drive, craft);
             int level = drive.tank.throttle(drive.settings, signal, demand);
-            if (burn) {
-                int previous = drive.tank.activeLevel();
-                boolean publicChange = drive.tank.tick(level, craft.level().getGameTime());
-                changed |= publicChange || previous != 0 || level != 0;
-                level = drive.tank.activeLevel();
-            }
-            total += MaxwellEngine.thrustUnits(drive.width) * level / 15;
+            boolean publicChange = drive.tank.tick(level, craft.level().getGameTime(), load);
+            changed |= publicChange || level != 0;
+            total += MaxwellEngine.thrustUnits(drive.width) * drive.tank.activeLevel() / 15;
         }
         return total;
     }

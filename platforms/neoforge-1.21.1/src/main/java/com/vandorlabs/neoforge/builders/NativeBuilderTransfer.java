@@ -71,6 +71,7 @@ public final class NativeBuilderTransfer {
         controls.remove(NativeMaxwellTank.FUEL_TAG);
         controls.remove(NativeMaxwellTank.ACTIVE_TAG);
         controls.remove(NativeMaxwellTank.BURN_TAG);
+        controls.remove(NativeMaxwellTank.LEGACY_BURN_TAG);
         requireIdleData(controls,NativeDriveDesign.LONGBURN);
     }
 

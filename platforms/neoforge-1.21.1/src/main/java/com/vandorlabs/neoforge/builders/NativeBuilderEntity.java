@@ -19,17 +19,17 @@ public final class NativeBuilderEntity extends BlockEntity implements Container,
  private boolean maxwellPowerDirty;
  public boolean maxwell(){return drive()==NativeDriveDesign.LONGBURN;}
  public int maxwellFuel(){return publicOnly?publicMaxwellFuel:maxwellTank.amount();}
- public int maxwellCapacity(){return MaxwellEngine.CAPACITY;}
+ public int maxwellCapacity(){return MaxwellEngine.tankCapacity(maxwellWidth);}
  /** Update a detached public renderer proxy from its vehicle's tracked fuel and throttle. */
  public void updateCarriedMaxwellVisual(int fuel,int throttle){
   if(level==null||!level.isClientSide||!publicOnly||publicOriginal==null||!publicOriginal.getBoolean(MAXWELL_VISUAL)
-      ||fuel<0||fuel>MaxwellEngine.CAPACITY||throttle<0||throttle>15||fuel==0&&throttle!=0)return;
+      ||fuel<0||fuel>MaxwellEngine.maxSavedFuel()||throttle<0||throttle>15||fuel==0&&throttle!=0)return;
   if(publicMaxwellFuel!=fuel||publicDriveLevel!=throttle){
    publicMaxwellFuel=fuel;publicDriveLevel=throttle;cachedVisual=null;
   }
  }
 
- public double maxwellDryMass(){return MaxwellEngine.dryMass(maxwellWidth);}
+ public double maxwellDryMass(){return MaxwellEngine.sizedDryMass(maxwellWidth);}
  public double maxwellThrustUnits(){return MaxwellEngine.thrustUnits(maxwellWidth);}
  public int maxwellThrustLevel(boolean flightDemand){
   if(!maxwell()||!formed()||!inputReady)return 0;
@@ -40,7 +40,7 @@ public final class NativeBuilderEntity extends BlockEntity implements Container,
  public void tickMaxwell(boolean flightDemand,long gameTime){
   if(!maxwell()||!formed()||!available()||!inputReady)return;
   if(maxwellPowerDirty){maxwellPowerDirty=false;samplePower();}
-  if(maxwellTank.tick(maxwellThrustLevel(flightDemand),gameTime))changed();
+  if(maxwellTank.tick(maxwellThrustLevel(flightDemand),gameTime,1))changed();
   else if(maxwellTank.activeLevel()!=0)level.getChunkAt(worldPosition).setUnsaved(true);
  }
  boolean purgeMaxwell(){
@@ -102,7 +102,7 @@ public final class NativeBuilderEntity extends BlockEntity implements Container,
   if(raw.contains(MAXWELL_VISUAL)){
    if(!raw.contains(MAXWELL_VISUAL,Tag.TAG_BYTE)||raw.getByte(MAXWELL_VISUAL)!=1)
     throw new IllegalArgumentException("Invalid Maxwell appearance marker");
-   projected.putInt(MAXWELL_PUBLIC_FUEL,maxwellVisualInt(raw,MAXWELL_PUBLIC_FUEL,MaxwellEngine.CAPACITY));
+   projected.putInt(MAXWELL_PUBLIC_FUEL,maxwellVisualInt(raw,MAXWELL_PUBLIC_FUEL,MaxwellEngine.maxSavedFuel()));
    projected.putInt("DriveLevel",maxwellVisualInt(raw,"DriveLevel",15));
   }else{
    var tank=NativeMaxwellTank.read(raw,registries);
@@ -161,7 +161,7 @@ public final class NativeBuilderEntity extends BlockEntity implements Container,
  public Visual visual(){var existing=cachedVisual;if(existing!=null)return existing;return cachedVisual=new Visual(design().id(),facing(),pivot(),formed(),processing(),buildProgress(),selectedDesign(),buildDesign(),connected(),stack(2),stack(3),java.util.List.of(stack(2),stack(4),stack(5),stack(6)),java.util.List.of(batterySequences[0],batterySequences[1],batterySequences[2],batterySequences[3]),working(),portConnections,mode(),runtime.previewInput(),publicOnly?publicTemplate.copy():runtime.previewTemplate());}public ItemStack stack(int slot){return getItem(slot).copy();}
  void formation(int width,int x,int z,boolean form){
   cornerX=x;cornerZ=z;
-  if(maxwell()){maxwellWidth=width;if(!form)maxwellTank.stop();}
+  if(maxwell()){maxwellWidth=width;maxwellTank.resize(width);if(!form)maxwellTank.stop();}
  }void pending(boolean value){pending=value;}ItemStack owned(int slot){return items[slot];}void own(int slot,ItemStack stack){if(slot==2||slot>=4)batterySequences[slot==2?0:slot-3]++;items[slot]=stack;changed();if(slot==2||slot>=4)publishVisual();}
  private void publishVisual(){if(available()){dirty=false;level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);}}
  public void refreshConnections(){if(!available()||!formed()||!production())return;int mask=0;if(powerConnected(facing().getOpposite()))mask|=1;if(powerConnected(Direction.DOWN))mask|=2;if(endpoint(itemPort(),facing().getOpposite(),false))mask|=4;if(endpoint(itemPort(),facing().getCounterClockWise(),false))mask|=8;if(endpoint(itemPort(),Direction.DOWN,false))mask|=16;boolean connected=com.vandorlabs.machines.SynthesisConnections.power(mask);if(mask!=portConnections||connected!=runtime.connected()){portConnections=mask;runtime.connection(connected);changed();publishVisual();}}
@@ -210,10 +210,10 @@ public final class NativeBuilderEntity extends BlockEntity implements Container,
   long[] sequences=tag.contains("BatterySequences")?tag.getLongArray("BatterySequences"):new long[4];if(sequences.length!=4||tag.contains("BatterySequences")&&!tag.contains("BatterySequences",Tag.TAG_LONG_ARRAY))throw new IllegalArgumentException("Builder battery sequences");for(long sequence:sequences)if(sequence<0)throw new IllegalArgumentException("Builder battery sequence");var stagedWork=new NativeSynthesisRuntime(this);stagedWork.read(tag.getCompound("Synthesis"),r);var next=NativeBuilderData.read(tag.getCompound("Inventory"),r,design().id(),stagedWork.digitizing());if(stagedWork.digitizing()&&!next[1].isEmpty())throw new IllegalArgumentException("Digitize output ownership");if(synthesis()&&tag.getCompound("Synthesis").getInt("Building")==NativeSynthesisRuntime.DYNAMIC&&!next[1].isEmpty()&&(next[1].getCount()!=1||!NativeBlockRecipeData.eligible(next[1])))throw new IllegalArgumentException("Dynamic output ownership");int x=tag.getInt("ConstructorCoreX"),z=tag.getInt("ConstructorCoreZ"),mode=tag.getInt("Activation");
   int width=NativeBuilderFormation.savedLayout(design(),facing(),tag).width;
   NativeMaxwellTank tank=maxwell()?NativeMaxwellTank.read(tag,r):new NativeMaxwellTank();
-  if(!maxwell()&&(tag.contains(NativeMaxwellTank.FUEL_TAG)||tag.contains(NativeMaxwellTank.ACTIVE_TAG)||tag.contains(NativeMaxwellTank.BURN_TAG)))throw new IllegalArgumentException("Unexpected Maxwell fuel data");
+  if(!maxwell()&&(tag.contains(NativeMaxwellTank.FUEL_TAG)||tag.contains(NativeMaxwellTank.ACTIVE_TAG)||tag.contains(NativeMaxwellTank.BURN_TAG)||tag.contains(NativeMaxwellTank.LEGACY_BURN_TAG)))throw new IllegalArgumentException("Unexpected Maxwell fuel data");
   if(mode<0||mode>2)throw new IllegalArgumentException("Builder activation snapshot");var nextChannels=ChannelList.of(tag.getIntArray("Channels"));
   try(var guard=com.vandorlabs.neoforge.NativePlatformComponents.guardLoad(this)){super.loadAdditional(original,r);guard.requireSuccessful();}
-  runtime.read(tag.getCompound("Synthesis"),r);driveSettings=parsedDrive;maxwellWidth=width;maxwellTank=tank;maxwellCarriedSignal=0;drivePhysical=0;driveActivity=parsedActivity;items=next;runtime.restoreInventory(r);publicOnly=false;publicOriginal=null;publicRecipe=publicTemplate=ItemStack.EMPTY;batterySequences=sequences.clone();cornerX=x;cornerZ=z;activation=mode;channels=nextChannels;if(tag.hasUUID("BuilderKey"))key=tag.getUUID("BuilderKey");inert=false;retained=tag.copy();for(var k:java.util.List.of("id","x","y","z","BuilderKey","ConstructorCoreX","ConstructorCoreZ","Activation","Channels","Inventory","Synthesis","BuilderPublic","BuilderInert","BatterySequences","Working","PortConnections","Drive",MaxwellEngine.WIDTH_TAG,NativeMaxwellTank.FUEL_TAG,NativeMaxwellTank.ACTIVE_TAG,NativeMaxwellTank.BURN_TAG))retained.remove(k);com.vandorlabs.neoforge.NativePlatformComponents.forgetLoadedFields(retained);
+  runtime.read(tag.getCompound("Synthesis"),r);driveSettings=parsedDrive;maxwellWidth=width;maxwellTank=tank;maxwellCarriedSignal=0;drivePhysical=0;driveActivity=parsedActivity;items=next;runtime.restoreInventory(r);publicOnly=false;publicOriginal=null;publicRecipe=publicTemplate=ItemStack.EMPTY;batterySequences=sequences.clone();cornerX=x;cornerZ=z;activation=mode;channels=nextChannels;if(tag.hasUUID("BuilderKey"))key=tag.getUUID("BuilderKey");inert=false;retained=tag.copy();for(var k:java.util.List.of("id","x","y","z","BuilderKey","ConstructorCoreX","ConstructorCoreZ","Activation","Channels","Inventory","Synthesis","BuilderPublic","BuilderInert","BatterySequences","Working","PortConnections","Drive",MaxwellEngine.WIDTH_TAG,NativeMaxwellTank.FUEL_TAG,NativeMaxwellTank.ACTIVE_TAG,NativeMaxwellTank.BURN_TAG,NativeMaxwellTank.LEGACY_BURN_TAG))retained.remove(k);com.vandorlabs.neoforge.NativePlatformComponents.forgetLoadedFields(retained);
  }catch(RuntimeException bad){inert=true;retained=original;java.util.Arrays.fill(items,ItemStack.EMPTY);runtime.read(new CompoundTag());}}
  @Override public CompoundTag getUpdateTag(HolderLookup.Provider r){var tag=new CompoundTag();tag.putBoolean("BuilderPublic",true);tag.putUUID("BuilderKey",key);tag.putBoolean("BuilderInert",inert);tag.putInt("ConstructorCoreX",cornerX);tag.putInt("ConstructorCoreZ",cornerZ);tag.putInt("Activation",activation);tag.putIntArray("Channels",channels.toArray());tag.putInt("BatteryCharge",batteryEnergy(0));tag.putBoolean("BatteryPresent",!items[2].isEmpty());int[] charges=new int[4];int mask=0;for(int bay=0;bay<4;bay++){charges[bay]=batteryEnergy(bay);if(!batteryStack(bay).isEmpty())mask|=1<<bay;}tag.putIntArray("BatteryCharges",charges);tag.putInt("BatteryMask",mask);tag.putLongArray("BatterySequences",batterySequences.clone());tag.putInt("PortConnections",portConnections);tag.putBoolean("Working",working());tag.putInt("ChipCompany",items[3].isEmpty()?-1:com.vandorlabs.neoforge.credentials.NativeCredentialItems.company(items[3]));int output=-1;if(!items[1].isEmpty())for(int i=0;i<outputIndexLimit();i++)if(fixedOutput(i)&&items[1].is(runtime.product(i).getItem()))output=i;if(synthesis()&&runtime.building()==NativeSynthesisRuntime.DYNAMIC&&!items[1].isEmpty())output=NativeSynthesisRuntime.DYNAMIC;tag.putInt("Output",output);var work=new CompoundTag();runtime.saveVisual(work);tag.put("Synthesis",work);if(synthesis()){var input=runtime.previewInput();var template=runtime.previewTemplate();var recipe=runtime.dynamicTemplate();if(!input.isEmpty())tag.put("BuilderInput",input.save(r));if(!template.isEmpty())tag.put("BuilderTemplate",template.save(r));if(!recipe.isEmpty())tag.put("BuilderRecipe",recipe.save(r));}
  if(maxwell()){NativeBuilderFormation.writeWidth(tag,maxwellWidth);tag.putInt(MAXWELL_PUBLIC_FUEL,maxwellFuel());}
@@ -223,7 +223,7 @@ public final class NativeBuilderEntity extends BlockEntity implements Container,
  private void readPublic(CompoundTag tag,HolderLookup.Provider r){cachedVisual=null;if(level instanceof ServerLevel){inert=true;retained=tag.copy();items=emptyItems();publicOnly=false;return;}publicOnly=true;publicOriginal=tag.copy();try{if(tag.sizeInBytes()>64*1024)throw new IllegalArgumentException("Builder public bound");if(tag.hasUUID("BuilderKey"))key=tag.getUUID("BuilderKey");cornerX=tag.getInt("ConstructorCoreX");cornerZ=tag.getInt("ConstructorCoreZ");maxwellWidth=NativeBuilderFormation.savedLayout(design(),facing(),tag).width;activation=Math.max(0,Math.min(2,tag.getInt("Activation")));channels=ChannelList.of(tag.getIntArray("Channels"));
  if(maxwell()){
   publicMaxwellFuel=tag.getInt(MAXWELL_PUBLIC_FUEL);
-  if(tag.contains(MAXWELL_PUBLIC_FUEL)&&(!tag.contains(MAXWELL_PUBLIC_FUEL,Tag.TAG_INT)||publicMaxwellFuel<0||publicMaxwellFuel>MaxwellEngine.CAPACITY))
+  if(tag.contains(MAXWELL_PUBLIC_FUEL)&&(!tag.contains(MAXWELL_PUBLIC_FUEL,Tag.TAG_INT)||publicMaxwellFuel<0||publicMaxwellFuel>MaxwellEngine.maxSavedFuel()))
    throw new IllegalArgumentException("Maxwell public fuel amount");
  }
  if(drive()!=null){

@@ -48,6 +48,7 @@ public final class NativeDriveMenu extends AbstractContainerMenu {
     public NativeDriveSettings settings() { return tile == null ? initial.config() : tile.driveSettings(); }
     public ChannelList channels() { return tile == null ? initial.channels() : tile.channels(); }
     public int fuel() { return tile == null ? Math.max(0, craft.maxwellGauge(root())) >>> 4 : tile.maxwellFuel(); }
+    public int capacity() { return tile == null ? craft.maxwellCapacity(root()) : tile.maxwellCapacity(); }
     public int throttle() { return tile == null ? Math.max(0, craft.maxwellGauge(root())) & 15 : tile.driveLevel(); }
 
     private static NativeBuilderEntity require(Player player, BlockPos root) {

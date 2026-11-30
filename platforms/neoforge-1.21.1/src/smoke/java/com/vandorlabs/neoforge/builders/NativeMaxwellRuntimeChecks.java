@@ -2,6 +2,7 @@ package com.vandorlabs.neoforge.builders;
 
 import com.mojang.authlib.GameProfile;
 import com.vandorlabs.drives.MaxwellEngine;
+import com.vandorlabs.physics.FlightTuning;
 import com.vandorlabs.redstone.ChannelList;
 import java.util.HashSet;
 import java.util.Set;
@@ -40,6 +41,7 @@ public final class NativeMaxwellRuntimeChecks {
     private static Set<BlockPos> cells;
     private static int index, ticks, checks;
     private static long litAt;
+    private static final int BURN_TICKS = 20;
     private static Fluid ethanol, rocketFuel;
     private static Stage stage;
 
@@ -130,7 +132,7 @@ public final class NativeMaxwellRuntimeChecks {
                 }
                 case DISMANTLE -> {
                     if (owner.formed()) return;
-                    need(owner.maxwellFuel() == 1000 && owner.driveLevel() == 0, "dismantle retains fuel in idle Core");
+                    need(owner.maxwellFuel() == owner.maxwellCapacity() && owner.driveLevel() == 0, "dismantle retains fuel in idle Core");
                     need(retired.fill(fuel(1), FluidAction.EXECUTE) == 0 && retired.getFluidInTank(0).isEmpty(),
                             "cached inlet cannot access dismantled owner");
                     if (index < WIDTHS.length - 1) {
@@ -139,7 +141,7 @@ public final class NativeMaxwellRuntimeChecks {
                         return;
                     }
                     var saved = owner.saveWithoutMetadata(world.registryAccess());
-                    need(saved.getInt(MaxwellEngine.WIDTH_TAG) == WIDTHS[index] && NativeMaxwellTank.read(saved, world.registryAccess()).amount() == 1000,
+                    need(saved.getInt(MaxwellEngine.WIDTH_TAG) == WIDTHS[index] && NativeMaxwellTank.read(saved, world.registryAccess()).amount() == owner.maxwellCapacity(),
                             "unformed owner saves full fuel and size");
                     need(NativeBuilderTransactions.request(owner, actor, true), "refilled Core reformation queued");
                     stage = Stage.REPAIR;
@@ -147,7 +149,7 @@ public final class NativeMaxwellRuntimeChecks {
                 case REMOVE -> throw new IllegalStateException("Removal stage handled before resolving the Core");
                 case REPAIR -> {
                     if (!owner.formed()) return;
-                    need(owner.maxwellFuel() == 1000 && owner.maxwellThrustLevel(true) == 15 && owner.driveLevel() == 0,
+                    need(owner.maxwellFuel() == owner.maxwellCapacity() && owner.maxwellThrustLevel(true) == 15 && owner.driveLevel() == 0,
                             "reformation retains fuel and automatic demand policy");
                     need(owner.configureDrive(NativeDriveSettings.maxwell(true, false, true), ChannelList.EMPTY),
                             "real Redstone configuration");
@@ -159,25 +161,23 @@ public final class NativeMaxwellRuntimeChecks {
                     if (owner.driveLevel() == 15 && litAt == Long.MIN_VALUE) litAt = world.getGameTime();
                     if (litAt == Long.MIN_VALUE) return;
                     long elapsed = world.getGameTime() - litAt;
-                    if (elapsed < 199) {
-                        need(owner.maxwellFuel() == 1000, "full power retains 1 mB until the 200th tick");
-                        return;
-                    }
-                    need(owner.maxwellFuel() == 999 && owner.driveLevel() == 15, "stationary signaled drive consumes exactly 1 mB");
+                    if (elapsed + 1 < BURN_TICKS) return;
+                    need(owner.maxwellFuel() == owner.maxwellCapacity() - spentFuel() && owner.driveLevel() == 15,
+                            "stationary signaled drive consumes the sized full-load amount");
                     world.setBlock(owner.maxwellPort(owner.facing()).relative(owner.facing()), Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                     stage = Stage.STOP;
                 }
                 case STOP -> {
                     if (owner.driveLevel() != 0) return;
-                    need(owner.maxwellFuel() == 999, "removing physical signal stops burn");
+                    need(owner.maxwellFuel() == owner.maxwellCapacity() - spentFuel(), "removing physical signal stops burn");
                     event.getServer().saveEverything(true, true, true);
                     finish("save PASS fiveSizes/threeSidedFluidCaps/retiredCap/realAnalogSignalAndBurn/reform");
                 }
                 case COLD -> {
-                    need(owner.formed() && owner.layout().width == 9 && owner.maxwellFuel() == 999 && owner.driveLevel() == 0,
+                    need(owner.formed() && owner.layout().width == 9 && owner.maxwellFuel() == owner.maxwellCapacity() - spentFuel() && owner.driveLevel() == 0,
                             "cold restart reloads geometry, fuel and unpowered state");
                     var front = inlet(owner, owner.facing());
-                    need(front.getFluidInTank(0).getFluid() == ethanol && front.fill(fuel(4), FluidAction.SIMULATE) == 1,
+                    need(front.getFluidInTank(0).getFluid() == ethanol && front.fill(fuel(spentFuel() + 1), FluidAction.SIMULATE) == spentFuel(),
                             "cold registered fluid identity and capacity");
                     var menu = new NativeDriveMenu(NativeDriveBindings.MENU, 44, owner, ROOT);
                     need(!menu.clickMenuButton(actor, NativeDriveMenu.PURGE_TANK), "unattached menu cannot purge");
@@ -196,6 +196,7 @@ public final class NativeMaxwellRuntimeChecks {
     }
 
     private static IFluidHandler fill(NativeBuilderEntity owner) {
+        int capacity = owner.maxwellCapacity(), first = capacity / 2;
         var front = inlet(owner, owner.facing());
         var left = inlet(owner, owner.facing().getCounterClockWise());
         var right = inlet(owner, owner.facing().getClockWise());
@@ -210,22 +211,22 @@ public final class NativeMaxwellRuntimeChecks {
                 && world.getCapability(Capabilities.FluidHandler.BLOCK, port.above(), owner.facing()) == null,
                 "no wrong side or other cell capability");
         need(front.fill(new FluidStack(Fluids.WATER, 30), FluidAction.EXECUTE) == 0
-                && front.fill(fuel(2000), FluidAction.SIMULATE) == 1000 && owner.maxwellFuel() == 0, "reject water and simulate exact capacity");
-        need(left.fill(fuel(600), FluidAction.EXECUTE) == 600
+                && front.fill(fuel(capacity + 1), FluidAction.SIMULATE) == capacity && owner.maxwellFuel() == 0, "reject water and simulate exact capacity");
+        need(left.fill(fuel(first), FluidAction.EXECUTE) == first
                 && right.fill(new FluidStack(rocketFuel, 100), FluidAction.EXECUTE) == 0
-                && right.fill(fuel(500), FluidAction.EXECUTE) == 400 && owner.maxwellFuel() == 1000
-                && front.getFluidInTank(0).getAmount() == 1000 && front.drain(3, FluidAction.EXECUTE).isEmpty(),
+                && right.fill(fuel(capacity), FluidAction.EXECUTE) == capacity - first && owner.maxwellFuel() == owner.maxwellCapacity()
+                && front.getFluidInTank(0).getAmount() == capacity && front.drain(3, FluidAction.EXECUTE).isEmpty(),
                 "all inlets share one fill-only tank and reject mixing accepted fuels");
         var client = new NativeBuilderEntity(ROOT, owner.getBlockState());
         var data = owner.getUpdateTag(world.registryAccess());
         client.handleUpdateTag(data, world.registryAccess());
-        need(!data.contains(NativeMaxwellTank.FUEL_TAG) && !client.inert() && client.maxwellFuel() == 1000
+        need(!data.contains(NativeMaxwellTank.FUEL_TAG) && !client.inert() && client.maxwellFuel() == capacity
                 && client.layout().width == owner.layout().width, "public render state carries gauge quantity and frame dimensions");
         var saved = owner.saveWithoutMetadata(world.registryAccess());
         var projection = com.vandorlabs.neoforge.transfer.NativeSnapshotAppearance.project(owner.getBlockState(), saved, world.registryAccess());
         var moving = new NativeBuilderEntity(ROOT, owner.getBlockState());
         moving.loadWithComponents(projection, world.registryAccess());
-        need(!moving.inert() && moving.maxwellFuel() == 1000 && moving.layout().width == owner.layout().width
+        need(!moving.inert() && moving.maxwellFuel() == capacity && moving.layout().width == owner.layout().width
                 && moving.pivot().equals(owner.pivot()) && !projection.contains(NativeMaxwellTank.FUEL_TAG)
                 && !projection.contains("Drive") && !projection.contains("Inventory"),
                 "carried renderer keeps the casing, pivot and gauge while the fluid stays private");
@@ -233,7 +234,7 @@ public final class NativeMaxwellRuntimeChecks {
         refused.setLevel(world);
         refused.loadWithComponents(projection, world.registryAccess());
         need(refused.inert() && refused.maxwellFuel() == 0, "visual-only projection cannot own placed fuel");
-        saved.getCompound(NativeMaxwellTank.FUEL_TAG).putInt("amount", 2000);
+        saved.getCompound(NativeMaxwellTank.FUEL_TAG).putInt("amount", MaxwellEngine.maxSavedFuel() + 1);
         var damaged = new NativeBuilderEntity(ROOT, owner.getBlockState());
         damaged.loadWithComponents(saved, world.registryAccess());
         need(damaged.inert() && damaged.saveWithoutMetadata(world.registryAccess()).equals(saved),
@@ -243,7 +244,7 @@ public final class NativeMaxwellRuntimeChecks {
 
     private static IFluidHandler inlet(NativeBuilderEntity owner, Direction side) {
         var handler = world.getCapability(Capabilities.FluidHandler.BLOCK, owner.maxwellPort(side), side);
-        need(handler != null && handler.getTanks() == 1 && handler.getTankCapacity(0) == 1000, "formed fluid inlet " + side);
+        need(handler != null && handler.getTanks() == 1 && handler.getTankCapacity(0) == owner.maxwellCapacity(), "formed fluid inlet " + side);
         return handler;
     }
 
@@ -256,16 +257,40 @@ public final class NativeMaxwellRuntimeChecks {
         var digital = NativeDriveSettings.maxwell(true, false, false);
         need(tank.throttle(analog, 5, false) == 5 && tank.throttle(digital, 5, false) == 15
                 && tank.throttle(inverted, 5, false) == 10, "analog, digital and inverted throttle");
-        for (int i = 0; i < 599; i++) tank.tick(5, i);
+        long unit = MaxwellEngine.burnMicroUnits(3, 5, 1);
+        int steps = (int)(FlightTuning.MAXWELL_BURN_MICRO_PER_MB / unit);
+        for (int i = 0; i < steps; i++) tank.tick(5, i, 1);
         var saved = new CompoundTag();
         tank.write(saved, world.registryAccess());
         var reload = NativeMaxwellTank.read(saved, world.registryAccess());
-        need(reload.amount() == 4 && saved.getInt(NativeMaxwellTank.BURN_TAG) == 2995, "save exact fractional burn");
-        reload.tick(0, 599);
-        reload.tick(5, 599);
+        need(reload.amount() == 4 && saved.getInt(NativeMaxwellTank.BURN_TAG) == steps * unit,
+                "save exact fractional burn");
+        reload.tick(0, steps, 1);
+        reload.tick(5, steps, 1);
         need(reload.amount() == 4 && reload.activeLevel() == 0, "paused and duplicate timestep burn nothing");
-        reload.tick(5, 600);
+        reload.tick(5, steps + 1, 1);
         need(reload.amount() == 3, "resumed analog pays one exact mB");
+
+        saved.getCompound(NativeMaxwellTank.FUEL_TAG).putInt("amount", MaxwellEngine.CAPACITY);
+        saved.remove(NativeMaxwellTank.BURN_TAG);
+        saved.putInt(NativeMaxwellTank.LEGACY_BURN_TAG, MaxwellEngine.BURN_UNITS_PER_MB - 1);
+        var previous = NativeMaxwellTank.read(saved, world.registryAccess());
+        need(previous.capacity() == MaxwellEngine.tankCapacity(3) && previous.amount() == MaxwellEngine.CAPACITY
+                && previous.inlet(() -> true, () -> {}).fill(fuel(1), FluidAction.EXECUTE) == 0,
+                "3.0 over-capacity fuel is retained and cannot be topped up");
+        var beforeBurn = new CompoundTag();
+        previous.write(beforeBurn, world.registryAccess());
+        need(beforeBurn.equals(saved), "legacy fractional burn survives an exact idle transfer");
+        previous.tick(5, 1, 1);
+        var afterBurn = new CompoundTag();
+        previous.write(afterBurn, world.registryAccess());
+        need(previous.amount() == MaxwellEngine.CAPACITY - 1 && !afterBurn.contains(NativeMaxwellTank.LEGACY_BURN_TAG)
+                && afterBurn.getInt(NativeMaxwellTank.BURN_TAG) == MaxwellEngine.legacyBurnToMicro(MaxwellEngine.BURN_UNITS_PER_MB - 1)
+                + unit - FlightTuning.MAXWELL_BURN_MICRO_PER_MB, "legacy partial burn is spent at equivalent resolution");
+    }
+
+    private static int spentFuel() {
+        return (int)(BURN_TICKS * MaxwellEngine.burnMicroUnits(WIDTHS[index], 15, 1) / FlightTuning.MAXWELL_BURN_MICRO_PER_MB);
     }
 
     private static void finish(String summary) {
