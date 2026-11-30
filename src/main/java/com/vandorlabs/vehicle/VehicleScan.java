@@ -401,7 +401,7 @@ public final class VehicleScan {
                 require(cells.size()<maxBlocks, "Craft exceeds the configured "+maxBlocks+" block limit; check for connections to the ground.");
                 minX=Math.min(minX,p.getX()); minY=Math.min(minY,p.getY()); minZ=Math.min(minZ,p.getZ());
                 maxX=Math.max(maxX,p.getX()); maxY=Math.max(maxY,p.getY()); maxZ=Math.max(maxZ,p.getZ());
-                require(maxX-minX<64 && maxY-minY<64 && maxZ-minZ<64, "Craft exceeds 64 blocks along an axis.");
+                require(VehicleHullLimits.fitsAxis(minX,maxX) && VehicleHullLimits.fitsAxis(minY,maxY) && VehicleHullLimits.fitsAxis(minZ,maxZ), "Craft exceeds 64 blocks along an axis.");
                 NBTTagCompound data=capture(p,tile);
                 cells.put(p,new VehicleStructure.Cell(p,state,data));
                 if(tile instanceof TileEntityCockpit){

@@ -1,5 +1,6 @@
 package com.vandorlabs.neoforge.copier;
 
+import com.vandorlabs.neoforge.transfer.NativeVanillaStorage;
 import com.vandorlabs.copier.core.CopyGeometry;
 import com.vandorlabs.copier.core.CopySettings;
 import com.vandorlabs.neoforge.surface.NativeSurfaceLayout;
@@ -41,7 +42,7 @@ final class NativeCopyPlan {
             linked(world,sourceVolume,pos,state);var tile=world.getBlockEntity(pos);if(state.hasBlockEntity()&&tile==null)throw new IllegalArgumentException("An input tile is still loading");var cell=new NativeRawCell(pos,state,tile==null?null:tile.saveWithFullMetadata(world.registryAccess()),LIMITS.tileBytes());inputCells.add(cell);source.add(cell);
         }
         if(source.isEmpty())throw new IllegalArgumentException("The input contains no blocks");
-        NativeCopyTiles.requireCompleteChests(source);
+        NativeVanillaStorage.requireCompleteChests(source);
         NativeCopyVehicle.validate(source, settings.chip);
         NativeCopyObservers.validate(source);
         NativeCopyBuilders.validate(source,settings.chip);

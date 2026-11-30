@@ -58,6 +58,7 @@ public final class NativeVehicleTransferChecks {
     private static final BlockPos ROOT = new BlockPos(15, 91, 8);
     private static final BlockPos PILOT = ROOT.east();
     private static final BlockPos BARREL = ROOT.south();
+    private static final BlockPos CHEST = ROOT.north();
     private static final BlockPos PARK = ROOT.east(8);
     private static final BlockPos ENGINE = ROOT.east(2).south().above(), CARD = ROOT.west();
     // Leave room for the exact reserve-port refill in the 3.1 width-3 Maxwell buffer.
@@ -113,6 +114,7 @@ public final class NativeVehicleTransferChecks {
         if (phase().equals("roundtrip")) {
             NativeVehiclePropulsionGroupsChecks.run();
             NativeVehicleSaveChecks.run(world);
+            largeHull();
         }
             for (int x = 0; x <= 1; x++) {
                 world.setChunkForced(x, 0, true);
@@ -143,6 +145,13 @@ public final class NativeVehicleTransferChecks {
             player.setGameMode(GameType.SURVIVAL);
             movePlayer(ROOT);
             if (phase().equals("roundtrip")) {
+                var chest = Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, Direction.SOUTH);
+                var left = chest.setValue(BlockStateProperties.CHEST_TYPE, net.minecraft.world.level.block.state.properties.ChestType.LEFT);
+                var right = chest.setValue(BlockStateProperties.CHEST_TYPE, net.minecraft.world.level.block.state.properties.ChestType.RIGHT);
+                world.setBlock(CHEST, left, Block.UPDATE_CLIENTS);
+                world.setBlock(chestMate(), right, Block.UPDATE_CLIENTS);
+                ((net.minecraft.world.Container)world.getBlockEntity(CHEST)).setItem(26, gold());
+                ((net.minecraft.world.Container)world.getBlockEntity(chestMate())).setItem(0, new ItemStack(Items.AMETHYST_SHARD, 11));
                 stageMaxwell();
                 stageSecurity();
             }
@@ -307,6 +316,13 @@ public final class NativeVehicleTransferChecks {
             requireMaxwellParked();
             if (registeredEthanol()) System.out.println("[vandorlabs][vehicle-transfer] installed ethanol PASS " + FUEL_MB
                 + " mB retained plus " + NativeVehicleResourceFixture.FUEL_REFILL + " mB delivered through the genuine registered fluid");
+            var left = parked(CHEST);
+            var right = parked(chestMate());
+            require(com.vandorlabs.neoforge.transfer.NativeVanillaStorage.chestPartners(left,world.getBlockState(left),right,world.getBlockState(right)),
+                    "rotated double chest keeps its reciprocal halves");
+            require(ItemStack.matches(((net.minecraft.world.Container)world.getBlockEntity(left)).getItem(26),gold())
+                    && ((net.minecraft.world.Container)world.getBlockEntity(right)).getItem(0).getCount()==11,
+                    "both double chest inventories survive parking");
             transit.parked(PARK);
             requireParkedSecurity();
             require(!new ChunkPos(ROOT).equals(new ChunkPos(PARK)), "parking crossed to a different entity storage chunk");
@@ -503,6 +519,28 @@ public final class NativeVehicleTransferChecks {
         data.putString("Fixture", "single-owner");
         result.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
         return result;
+    }
+
+    private static BlockPos chestMate() { return CHEST.west(); }
+
+    private static void largeHull() {
+        var limits = NativeVehicleStructure.LIMITS;
+        var cells = new java.util.ArrayList<com.vandorlabs.neoforge.transfer.NativeRawCell>(limits.cells());
+        for (int i = 0; i < limits.cells(); i++) {
+            var at = new BlockPos(i & 63, (i >> 6) & 15, i >> 10);
+            cells.add(new com.vandorlabs.neoforge.transfer.NativeRawCell(at, Blocks.IRON_BLOCK.defaultBlockState(), null, limits.tileBytes()));
+        }
+        var source = new com.vandorlabs.neoforge.transfer.NativeTransferSnapshot(cells, limits);
+        var data = source.write();
+        var read = com.vandorlabs.neoforge.transfer.NativeTransferSnapshot.read(world.registryAccess(),data,limits,tag -> java.util.Map.of());
+        require(read.write().equals(data) && read.cells().size() == 32768, "maximum hull snapshot roundtrip");
+        var visual = NativeVehicleVisual.project(read, world.registryAccess());
+        require(NativeVehicleVisual.read(visual,world.registryAccess()).cells().size() == 32768, "maximum hull spawn appearance");
+        data.getIntArray("States")[0] = -1;
+        try {
+            com.vandorlabs.neoforge.transfer.NativeTransferSnapshot.read(world.registryAccess(),data,limits,tag -> java.util.Map.of());
+            throw new AssertionError("invalid hull palette index accepted");
+        } catch (IllegalArgumentException expected) { }
     }
 
     private static void requireCarried(NativeGroundVehicle vehicle) {

@@ -1,5 +1,6 @@
 package com.vandorlabs.neoforge.copier;
 
+import com.vandorlabs.neoforge.transfer.NativeVanillaStorage;
 import com.vandorlabs.copier.core.CopySettings;
 import com.vandorlabs.neoforge.inventory.NativeInventoryItems;
 import com.vandorlabs.neoforge.surface.*;
@@ -42,7 +43,7 @@ final class NativeCopyReceipt {
         if(settings.chip){var design=NativeBlueprintDesign.read(chip,registries);for(var cell:design.cells){var tag=cell.tile();if(tag!=null){tag.putInt("x",cell.offset.getX());tag.putInt("y",cell.offset.getY());tag.putInt("z",cell.offset.getZ());}rawSource.add(new NativeRawCell(cell.offset,cell.state,tag,NativeCopyPlan.LIMITS.tileBytes()));}}
         else for(var cell:source.cells())if(!cell.state.isAir())rawSource.add(cell);
         if(rawSource.isEmpty()||rawSource.size()!=costSource.cells().size())throw new IllegalArgumentException("Copy cost/source coverage");
-        NativeCopyTiles.requireCompleteChests(rawSource);
+        NativeVanillaStorage.requireCompleteChests(rawSource);
         NativeCopyVehicle.validate(rawSource, settings.chip);
         NativeCopyObservers.validate(rawSource);
         NativeCopyBuilders.validate(rawSource,settings.chip);

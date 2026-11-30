@@ -28,7 +28,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 /** Local immutable collision shapes. World contacts only query already loaded terrain. */
 final class NativeVehicleHull {
     private static final double EPSILON = 1e-6;
-    private static final int MAX_SHAPES = 8192;
+    private static final int MAX_SHAPES = 4 * com.vandorlabs.vehicle.VehicleHullLimits.MAX_BLOCKS;
 
     enum FlightContact { CLEAR, WHEEL, OBSTRUCTION }
 

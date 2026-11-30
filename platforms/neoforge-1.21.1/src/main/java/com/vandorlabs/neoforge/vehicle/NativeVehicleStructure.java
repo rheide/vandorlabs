@@ -38,14 +38,15 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.ChestType;
+import com.vandorlabs.neoforge.transfer.NativeVanillaStorage;
+import com.vandorlabs.vehicle.VehicleHullLimits;
 import net.minecraft.world.level.block.state.properties.SlabType;
 
 /** Canonical controller-relative hull, with explicit adapters for tiles that own contents. */
 public final class NativeVehicleStructure {
-    static final int RADIUS = 32;
+    static final int RADIUS = VehicleHullLimits.MAX_AXIS - 1;
     public static final NativeTransferSnapshot.Limits LIMITS =
-        new NativeTransferSnapshot.Limits(2048, 128 * 1024, 1536 * 1024, 16 * 1024 * 1024);
+        new NativeTransferSnapshot.Limits(VehicleHullLimits.MAX_BLOCKS, 128 * 1024, 4 * 1024 * 1024, 48 * 1024 * 1024, true);
 
     public static void validate(NativeTransferSnapshot snapshot, BlockPos pilot, Direction facing, HolderLookup.Provider registries) {
         if (snapshot == null || pilot == null || facing == null || !facing.getAxis().isHorizontal()
@@ -54,10 +55,22 @@ public final class NativeVehicleStructure {
         }
         var cells = new HashMap<BlockPos, NativeRawCell>();
         int controllers = 0;
+        int minX = 0, minY = 0, minZ = 0, maxX = 0, maxY = 0, maxZ = 0;
         for (var cell : snapshot.cells()) {
             if (!within(cell.pos) || cells.put(cell.pos, cell) != null) {
                 throw new IllegalArgumentException("Vehicle cell outside its controller-relative bounds");
             }
+            minX = Math.min(minX, cell.pos.getX());
+            minY = Math.min(minY, cell.pos.getY());
+            minZ = Math.min(minZ, cell.pos.getZ());
+            maxX = Math.max(maxX, cell.pos.getX());
+            maxY = Math.max(maxY, cell.pos.getY());
+            maxZ = Math.max(maxZ, cell.pos.getZ());
+            // Older native saves allowed -32 through +32 (65 cells) around the controller.
+            if ((!VehicleHullLimits.fitsAxis(minX, maxX) && (minX < -32 || maxX > 32))
+                    || (!VehicleHullLimits.fitsAxis(minY, maxY) && (minY < -32 || maxY > 32))
+                    || (!VehicleHullLimits.fitsAxis(minZ, maxZ) && (minZ < -32 || maxZ > 32)))
+                throw new IllegalArgumentException("Craft exceeds 64 blocks along an axis");
             requireSupported(cell.state);
             if (cell.state.is(NativeVehicleBindings.CONTROLLER)) controllers++;
             var raw = cell.tile();
@@ -94,6 +107,7 @@ public final class NativeVehicleStructure {
                 throw new IllegalArgumentException("The Access Card Slot must retain its hull mount");
             }
         }
+        NativeVanillaStorage.requireCompleteChests(snapshot.cells());
         NativeVehicleCanopies.validate(cells);
         if (NativeVehicleCouplings.connected(cells, BlockPos.ZERO).size() != cells.size())
             throw new IllegalArgumentException("Vehicle hull contains disconnected cells");
@@ -196,8 +210,7 @@ public final class NativeVehicleStructure {
             || programmable(state) || NativeGlassDisplay.block(state);
         boolean optionalBuilding = NativeOptionalBuildingMaterials.canCarry(state, identity)
             || NativeIndustrialRenewal.carries(state, identity);
-        if ((!plainVanilla && !nativeBlock && !optionalBuilding && !NativeVehicleMekanismTank.supports(state) && !NativeVehicleMekanismCube.supports(state)) || state.isAir() || !state.getFluidState().isEmpty()
-            || block instanceof ChestBlock && state.getValue(BlockStateProperties.CHEST_TYPE) != ChestType.SINGLE) {
+        if ((!plainVanilla && !nativeBlock && !optionalBuilding && !NativeVehicleMekanismTank.supports(state) && !NativeVehicleMekanismCube.supports(state)) || state.isAir() || !state.getFluidState().isEmpty()) {
             throw new IllegalArgumentException("Vehicle cannot move " + identity);
         }
         var heading = state;

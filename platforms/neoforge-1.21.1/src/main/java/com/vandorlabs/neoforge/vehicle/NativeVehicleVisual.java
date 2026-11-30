@@ -22,10 +22,10 @@ import net.minecraft.world.phys.Vec3;
 
 /** The public model of a carried craft. Inventory and tile ownership data stay on the server. */
 public final class NativeVehicleVisual {
-    public static final int MAX_BYTES = 512 * 1024;
+    public static final int MAX_BYTES = 1024 * 1024;
     private static final int MAX_TILE_BYTES = 48 * 1024;
-    private static final int MAX_CELLS = 2048;
-    private static final int MAX_OFFSET = 32;
+    private static final int MAX_CELLS = com.vandorlabs.vehicle.VehicleHullLimits.MAX_BLOCKS;
+
 
     public record Cell(BlockPos pos, BlockState state, CompoundTag appearance) {
         public Cell {
@@ -85,9 +85,18 @@ public final class NativeVehicleVisual {
 
     static CompoundTag project(NativeTransferSnapshot snapshot, HolderLookup.Provider registries) {
         var rows = new ListTag();
+        var plain = new it.unimi.dsi.fastutil.longs.LongArrayList();
+        boolean compact = snapshot.cells().size() > 2048;
         long retainedBytes = 128;
         for (var source : snapshot.cells()) {
             if (source.state.isAir()) continue;
+            if (compact && !source.hasTile()) {
+                if (!bounded(source.pos)) throw new IllegalArgumentException("Vehicle appearance offset");
+                long offset = (source.pos.getX() + 63) | (source.pos.getY() + 63) << 7 | (source.pos.getZ() + 63) << 14;
+                plain.add(((long)Block.getId(source.state) << 21) | offset);
+                retainedBytes += Long.BYTES;
+                continue;
+            }
             var row = new CompoundTag();
             row.putLong("Offset", source.pos.asLong());
             row.putInt("State", Block.getId(source.state));
@@ -102,20 +111,33 @@ public final class NativeVehicleVisual {
         }
         var tag = new CompoundTag();
         tag.put("Cells", rows);
+        if (!plain.isEmpty()) tag.putLongArray("Plain", plain.toLongArray());
+        if (tag.sizeInBytes() > MAX_BYTES) throw new IllegalArgumentException("Vehicle appearance limit");
         return tag;
     }
 
     static NativeVehicleVisual read(CompoundTag tag, HolderLookup.Provider registries) {
-        if (!tag.getAllKeys().equals(tag.contains(NativeVehicleArticulation.LAYOUT)
-                ? Set.of("Cells", NativeVehicleArticulation.LAYOUT) : Set.of("Cells"))
+        if (!Set.of("Cells", "Plain", NativeVehicleArticulation.LAYOUT).containsAll(tag.getAllKeys())
+                || tag.contains("Plain") && !tag.contains("Plain", Tag.TAG_LONG_ARRAY)
                 || tag.contains(NativeVehicleArticulation.LAYOUT) && !tag.contains(NativeVehicleArticulation.LAYOUT, Tag.TAG_COMPOUND)
                 || tag.sizeInBytes() > MAX_BYTES
-                || !(tag.get("Cells") instanceof ListTag rows) || rows.isEmpty()
-                || rows.size() > MAX_CELLS || rows.getElementType() != Tag.TAG_COMPOUND) {
+                || !(tag.get("Cells") instanceof ListTag rows)
+                || rows.size() > MAX_CELLS || !rows.isEmpty() && rows.getElementType() != Tag.TAG_COMPOUND) {
             throw new IllegalArgumentException("Malformed vehicle appearance");
         }
+        var plain = tag.getLongArray("Plain");
+        int count = rows.size() + plain.length;
+        if (count < 1 || count > MAX_CELLS) throw new IllegalArgumentException("Vehicle appearance cell count");
         var seen = new HashSet<BlockPos>();
-        var cells = new ArrayList<Cell>(rows.size());
+        var cells = new ArrayList<Cell>(count);
+        for (long packed : plain) {
+            var at = new BlockPos((int)(packed & 127) - 63, (int)(packed >> 7 & 127) - 63, (int)(packed >> 14 & 127) - 63);
+            int id = (int)(packed >>> 21);
+            var state = Block.stateById(id);
+            if ((packed >>> 21) != id || Block.getId(state) != id || state.isAir() || state.hasBlockEntity()
+                    || !bounded(at) || !seen.add(at)) throw new IllegalArgumentException("Malformed plain hull cell");
+            cells.add(new Cell(at, state, new CompoundTag()));
+        }
         for (var entry : rows) {
             var row = (CompoundTag) entry;
             boolean tile = row.contains("Appearance");
@@ -145,6 +167,6 @@ public final class NativeVehicleVisual {
 
     static boolean bounded(BlockPos pos) {
         Objects.requireNonNull(pos);
-        return Math.abs(pos.getX()) <= MAX_OFFSET && Math.abs(pos.getY()) <= MAX_OFFSET && Math.abs(pos.getZ()) <= MAX_OFFSET;
+        return NativeVehicleStructure.within(pos);
     }
 }

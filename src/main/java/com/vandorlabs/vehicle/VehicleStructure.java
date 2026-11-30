@@ -11,7 +11,7 @@ import java.util.*;
 
 /** Versioned immutable structure. Local coordinates are independent of its current world position. */
 public final class VehicleStructure {
-    public static final int MAX_BLOCKS=32768, MAX_AXIS=64, MAX_NBT_BYTES=4*1024*1024;
+    public static final int MAX_BLOCKS=VehicleHullLimits.MAX_BLOCKS, MAX_AXIS=VehicleHullLimits.MAX_AXIS, MAX_NBT_BYTES=4*1024*1024;
     public static final int SCHEMA=1;
     private static final Set<String> GEAR_POSE_KEYS=new HashSet<>(Arrays.asList("GearProgress","GearBlocked","GearTargetDeployed","GearSignalKnown","GearLastSignal","GearRevision","SurfaceDepartureActive","GearParkingHold","GearCouplerPassive"));
     private static final Set<String> TAXI_POSE_KEYS=new HashSet<>(Arrays.asList("Level","Expand","Settle"));
