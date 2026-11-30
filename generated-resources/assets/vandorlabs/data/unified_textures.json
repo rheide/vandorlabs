@@ -7800,5 +7800,23 @@
     "label": "Windowed",
     "category": "Doors/Iris",
     "source": "iris_doors/iris_blade_windowed"
+  },
+  {
+    "id": "iris_blade_hazard_shutter",
+    "label": "Hazard Shutter",
+    "category": "Doors/Iris",
+    "source": "iris_doors/iris_blade_hazard_shutter"
+  },
+  {
+    "id": "iris_blade_pressure_seal",
+    "label": "Pressure Seal",
+    "category": "Doors/Iris",
+    "source": "iris_doors/iris_blade_pressure_seal"
+  },
+  {
+    "id": "iris_blade_sensor_interlock",
+    "label": "Sensor Interlock",
+    "category": "Doors/Iris",
+    "source": "iris_doors/iris_blade_sensor_interlock"
   }
 ]

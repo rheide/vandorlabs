@@ -14,8 +14,14 @@ import java.util.List;
 /** The blades share one material and keep their solid geometry throughout the stroke. */
 final class IrisDoorArtwork {
     private static final ResourceLocation FRAME=texture("shutter_frame");
-    private static final String[] STYLES={"plain","windowed","industrial"};
+    private static final String[] STYLES={"plain","windowed","industrial","hazard_shutter","pressure_seal","sensor_interlock"};
     private static final ResourceLocation[] SKINS={texture("blade_plain"),texture("blade_windowed"),texture("blade_industrial")};
+    private static final ResourceLocation[][] LEAF_SKINS=new ResourceLocation[STYLES.length][5];
+    static {
+        for(int style=SKINS.length;style<STYLES.length;style++)
+            for(int count=4;count<=8;count++)
+                LEAF_SKINS[style][count-4]=texture("blade_"+STYLES[style]+"_"+count);
+    }
     private static final Face[] RAIL=housing(false),WALL=housing(true);
     private static final java.util.Map<Integer,Face[]> BLADES=new java.util.HashMap<>();
     private static final Writer WRITER=new Writer();
@@ -44,7 +50,8 @@ final class IrisDoorArtwork {
         // Only split the two draws at their shared seam; moving tips can pass the frame.
         WRITER.left=paired&&right?0:Double.NEGATIVE_INFINITY;WRITER.right=paired&&!right?0:Double.POSITIVE_INFINITY;
         boolean doorArt=!ScreenHousingTextures.irisArtwork(choice);
-        WRITER.begin(doorArt?net.minecraft.client.renderer.texture.TextureMap.LOCATION_BLOCKS_TEXTURE:SKINS[style]);
+        boolean template=style>=SKINS.length;
+        WRITER.begin(doorArt?net.minecraft.client.renderer.texture.TextureMap.LOCATION_BLOCKS_TEXTURE:template?LEAF_SKINS[style][count-4]:SKINS[style]);
         if(doorArt){
             boolean missingFile=choice>=com.vandorlabs.tiles.FilesystemTextures.ID_BASE&&ScreenHousingTextures.localIndex(choice)==0;
             int base=choice<0||missingFile?ScreenHousingTextures.doorIndex(tile.getDesign(),tile.getDetail()):choice;
@@ -61,9 +68,9 @@ final class IrisDoorArtwork {
             double a=leaf*2*Math.PI/count,ca=Math.cos(a),sa=Math.sin(a);
             double px=16*Math.cos(pin),py=16*Math.sin(pin);
             double dx=px*(1-c)+py*s,dy=py*(1-c)-px*s;
-            int key=count*64+(doorArt?32+leaf:0)+(style==1?16:0);
+            int key=count*64+(doorArt?32+leaf:0)+(style==1?16:template?17:0);
             Face[] mesh=BLADES.get(key);
-            if(mesh==null){mesh=blade(style==1,count,a,doorArt);BLADES.put(key,mesh);}
+            if(mesh==null){mesh=blade(style==1,count,a,doorArt,template);BLADES.put(key,mesh);}
             WRITER.mesh(mesh,ca*c-sa*s,sa*c+ca*s,ca*dx-sa*dy,sa*dx+ca*dy,
                     .42+leaf*.022);
         }
@@ -85,21 +92,23 @@ final class IrisDoorArtwork {
             nx=len==0?0:x/len;ny=len==0?0:y/len;nz=len==0?1:z/len;
         }
     }
-    private static double[] surface(int col,int row,double z,int count,double yaw,boolean doorArt){
+    private static double[] surface(int col,int row,double z,int count,double yaw,boolean doorArt,boolean template){
         double x=IrisShutter.leafX(col,row,count),y=IrisShutter.leafY(col,row,count);
+        // The 1024px leaf sheets use the same physical pivot and scale for every blade count.
+        if(template)return point(x,y,z,(316.5+x*(100.0/3))/1024,(458.5-y*(100.0/3))/1024);
         if(doorArt)return point(x,y,z,.5+(x*Math.cos(yaw)-y*Math.sin(yaw))/32,.5-(x*Math.sin(yaw)+y*Math.cos(yaw))/32);
         return point(x,y,z,col/16D,1-row/8D);
     }
     private static boolean metal(int col,int row,boolean window){
         return col>=0&&col<16&&row>=0&&row<8&&!(window&&((col>=2&&col<6)||(col>=10&&col<14))&&row>=3&&row<6);
     }
-    private static Face[] blade(boolean window,int count,double yaw,boolean doorArt){
+    private static Face[] blade(boolean window,int count,double yaw,boolean doorArt,boolean template){
         List<Face> faces=new ArrayList<>();
         for(int row=0;row<8;row++)for(int col=0;col<16;col++){
             if(!metal(col,row,window))continue;
             double[][] lo=new double[4][],hi=new double[4][];
             int[] cols={col,col,col+1,col+1},rows={row,row+1,row+1,row};
-            for(int i=0;i<4;i++){lo[i]=surface(cols[i],rows[i],-.009,count,yaw,doorArt);hi[i]=surface(cols[i],rows[i],.009,count,yaw,doorArt);}
+            for(int i=0;i<4;i++){lo[i]=surface(cols[i],rows[i],-.009,count,yaw,doorArt,template);hi[i]=surface(cols[i],rows[i],.009,count,yaw,doorArt,template);}
             faces.add(new Face(hi[0],hi[1],hi[2],hi[3]));
             faces.add(new Face(lo[3],lo[2],lo[1],lo[0]));
             boolean[] edge={!metal(col-1,row,window),!metal(col,row+1,window),!metal(col+1,row,window),!metal(col,row-1,window)};

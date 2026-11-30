@@ -36,6 +36,7 @@ final class LargeDoorIrisChecks {
     private static BufferedImage closed;
     private static double movingDifference;
     private static BufferedImage squareOpening;
+    private static final String[] BLADE_SKINS={"hazard_shutter","pressure_seal","sensor_interlock"};
 
     private LargeDoorIrisChecks(){}
 
@@ -158,6 +159,21 @@ final class LargeDoorIrisChecks {
             BufferedImage custom=shot(mc,output,"diagonal-silver-frame");
             require(difference(squareOpening,custom)>.3,"custom silver diagonal frame is visible");
         }
+        if(stage>=9&&stage<12){
+            if(ticks<40)return false;
+            if(stage>9)shot(mc,output,"skin-"+BLADE_SKINS[stage-10]);
+            final int style=stage-9;
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                WorldServer world=player(mc).getServerWorld();
+                com.vandorlabs.tiles.TileEntitySpaceDoor door=(com.vandorlabs.tiles.TileEntitySpaceDoor)world.getTileEntity(RESTING);
+                door.configure(2,1,true,SpaceDoorData.IRIS,true,true,false,0,false);
+                door.setIrisBlades(4+2*style);
+                door.setFaceTexture(com.vandorlabs.tiles.ScreenHousingTextures.screenIndex("iris_doors/iris_blade_"+BLADE_SKINS[style]));
+                ((com.vandorlabs.blocks.BlockVandorDoor)world.getBlockState(RESTING).getBlock()).toggleDoor(world,RESTING,false);
+            });
+            stage++;return false;
+        }
+        if(stage==12){if(ticks<40)return false;shot(mc,output,"skin-"+BLADE_SKINS[2]);}
         System.out.println("[vandorlabs] large-door-iris PASS closed blocks, blades turn and retract, open blades park outside the opening");
         return true;
     }

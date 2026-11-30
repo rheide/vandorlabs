@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Choose Hazard Shutter, Pressure Seal or Sensor Interlock under **Doors → Iris**. Each finish has its own artwork for four through eight blades.
+
 - Choose Navigation on Programmable Glass or Programmable Diagonal Glass to view and control a surveyed map through the pane.
 
 - Move a Display Arm up to 12 pixels per axis. In Alignifier Position mode, vertical mouse movement sets height and walking adjusts depth.
