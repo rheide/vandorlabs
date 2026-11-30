@@ -108,6 +108,10 @@ public final class NativeDialogParityChecks {
             var tabs=new ArrayList<NativeDialogGallery.Tab>();
             for(var rect:fills){
                 if(rect.color!=DialogStyle.TAB_IDLE && rect.color!=DialogStyle.TAB_HOVER && rect.color!=DialogStyle.TAB_SELECTED)continue;
+                boolean underline=fills.stream().anyMatch(line->line.left==rect.left&&line.right==rect.right
+                        &&line.top==rect.bottom-2&&line.bottom==rect.bottom
+                        &&(line.color==DialogStyle.TAB_LINE||line.color==DialogStyle.TAB_SELECTED_LINE));
+                if(!underline)continue;
                 for(var label:captions)if(label.x==(rect.left+rect.right)/2 && label.y>=rect.top && label.y<rect.bottom){
                     tabs.add(new NativeDialogGallery.Tab(label.label,rect.left,rect.top,rect.color!=DialogStyle.TAB_SELECTED));break;
                 }

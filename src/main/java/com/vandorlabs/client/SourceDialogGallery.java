@@ -102,6 +102,7 @@ final class SourceDialogGallery {
                     if (gui==null) continue;
                     String family=gui.getClass().getSimpleName();
                     String key=family+(name.matches(".*(cockpit|longburn|maxwell|display_arm|vehicle_controller|battery_block|half_console).*")?"-"+name:"");
+                    if(family.equals("GuiAutopilot"))key=family+"-"+name;
                     if(family.equals("GuiProgrammableWall")&&!name.equals("programmable_block"))key=family+"-"+name;
                     if(visited.contains(key))continue;
                     try {
