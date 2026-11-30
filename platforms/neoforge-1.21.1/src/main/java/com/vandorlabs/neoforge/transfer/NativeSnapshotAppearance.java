@@ -3,6 +3,7 @@ package com.vandorlabs.neoforge.transfer;
 import com.vandorlabs.neoforge.ModernFinishCatalog;
 import com.vandorlabs.neoforge.ModernHousingTags;
 import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
+import com.vandorlabs.neoforge.glass.NativeGlassNavigation;
 import com.vandorlabs.neoforge.glass.NativeGlassSettings;
 import com.vandorlabs.neoforge.storage.NativeStorageSettings;
 import com.vandorlabs.neoforge.builders.NativeBuilderCoreBlock;
@@ -76,6 +77,7 @@ public final class NativeSnapshotAppearance {
                     ModernFinishCatalog::validChoice).write(output);
             com.vandorlabs.neoforge.shape.PanelPlayback.read(raw).write(result);
             NativeGlassDisplay.writeChoice(result,raw.getInt(com.vandorlabs.screen.GlassVehicleDisplay.TAG));
+            NativeGlassNavigation.writeChannels(result,NativeGlassNavigation.readChannels(raw,true));
         }else if(com.vandorlabs.neoforge.vehicle.NativeVehicleStatus.supports(state)){
             return com.vandorlabs.neoforge.vehicle.NativeVehicleStatus.appearance(state,raw);
         }else if(state.getBlock() instanceof SignBlock){

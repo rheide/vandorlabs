@@ -25,7 +25,7 @@ public final class NativeCopifierGlassEdit {
    if(copied.contains(GlassPlaybackData.MODE,Tag.TAG_BYTE))playback=new PanelPlayback(copied.getByte(GlassPlaybackData.MODE),copied.contains(GlassPlaybackData.SPEED,Tag.TAG_BYTE)?copied.getByte(GlassPlaybackData.SPEED):1);applicable=true;
   }
   if(values.contains("FrameAppearance",Tag.TAG_COMPOUND)){frames=FrameSettings.read(new ModernHousingTags(values.getCompound("FrameAppearance")),NativeWallEntity::validFrame,NativeWallEntity::validSurface,ModernFinishCatalog::validChoice);applicable=true;}
-  var next=new NativeGlassSettings(new ProgrammableGlassSettings(shade,material,layout,stretch,tint,framed,size,join,g.panelFacing,g.legacySize),frames,playback,current.vehicleDisplay());
+  var next=new NativeGlassSettings(new ProgrammableGlassSettings(shade,material,layout,stretch,tint,framed,size,join,g.panelFacing,g.legacySize),frames,playback,current.vehicleDisplay(),current.navigationChannels());
   return new Plan(next,applicable);
  }
  private NativeCopifierGlassEdit(){}

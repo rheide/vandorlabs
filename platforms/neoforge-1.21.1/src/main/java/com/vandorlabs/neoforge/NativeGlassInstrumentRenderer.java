@@ -2,6 +2,8 @@ package com.vandorlabs.neoforge;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
+import com.vandorlabs.neoforge.glass.NativeGlassNavigation;
+import net.minecraft.core.BlockPos;
 import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
 import com.vandorlabs.render.GlassRenderPolicy;
 import com.vandorlabs.render.ScreenSurface;
@@ -33,16 +35,16 @@ public final class NativeGlassInstrumentRenderer {
         reserves = new NativeReservesRenderer(font);
     }
 
-    public static void render(BlockEntity owner, NativeGroundVehicle craft, PoseStack poses,
+    public static void render(BlockEntity owner, NativeGroundVehicle craft, BlockPos local, PoseStack poses,
                               MultiBufferSource buffers, RenderType paneLayer) {
         var panel = NativeGlassDisplay.live(owner);
         if (panel == null) return;
         if (instance == null) instance = new NativeGlassInstrumentRenderer();
         if (buffers instanceof MultiBufferSource.BufferSource source) source.endBatch(paneLayer);
-        instance.draw(owner, panel, craft, poses, buffers);
+        instance.draw(owner, panel, craft, local, poses, buffers);
     }
 
-    private void draw(BlockEntity owner, NativeGlassDisplay.Panel panel, NativeGroundVehicle craft,
+    private void draw(BlockEntity owner, NativeGlassDisplay.Panel panel, NativeGroundVehicle craft, BlockPos local,
                       PoseStack poses, MultiBufferSource buffers) {
         var cached = faces.get(owner);
         if (cached == null || !cached.panel().equals(panel)) {
@@ -51,16 +53,21 @@ public final class NativeGlassInstrumentRenderer {
             faces.put(owner, cached);
         }
         float alpha = GlassRenderPolicy.opacity(0, panel.tint());
+        boolean navigation = panel.choice() == NativeGlassNavigation.CHOICE;
+        var canvas = navigation ? NativeGlassNavigation.canvas(panel) : null;
         VehicleInstrument instrument = VehicleInstrument.forChoice(panel.choice());
         face.set(poses.last().pose()).translate(.5f, 0, .5f)
                 .rotateY((float) Math.toRadians(180 - panel.facing().toYRot())).translate(-.5f, 0, -.5f)
                 .translate(0, 0, panel.depth() / 16f);
         for (int side = 0; side < 2; side++) {
             if (side == 1) face.translate(.5f, 0, .5f).rotateY((float) Math.PI).translate(-.5f, 0, -.5f);
-            if (alpha < 1 && !visible(cached.extents()[side])) continue;
-            NativeOverlayCanvas.uiMatrix(cached.surfaces()[side], 128, GlassVehicleDisplay.HEIGHT, ui);
+            if ((navigation || alpha < 1) && !visible(cached.extents()[side])) continue;
+            NativeOverlayCanvas.uiMatrix(cached.surfaces()[side], navigation ? canvas.width : 128,
+                    navigation ? canvas.height : GlassVehicleDisplay.HEIGHT, ui);
             surface.set(face).mul(ui);
-            if (instrument == VehicleInstrument.STATUS) status.renderGlass(owner, reserves, craft, surface, buffers, alpha);
+            if (navigation) NativeNavigationClient.draw(craft == null ? 0 : craft.getId(),
+                    craft == null ? owner.getBlockPos() : local, 0, canvas, surface, buffers, alpha);
+            else if (instrument == VehicleInstrument.STATUS) status.renderGlass(owner, reserves, craft, surface, buffers, alpha);
             else if (instrument == VehicleInstrument.AUTOPILOT) speedAutopilot.draw(craft, GlassVehicleDisplay.HEIGHT, surface, buffers, alpha);
             else if (instrument == VehicleInstrument.RESERVES) reserves.draw(
                     craft == null ? reserves.parked(owner) : reserves.carried(craft), GlassVehicleDisplay.HEIGHT, surface, buffers, alpha);

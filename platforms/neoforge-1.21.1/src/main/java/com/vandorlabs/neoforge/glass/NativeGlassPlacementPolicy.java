@@ -18,7 +18,7 @@ public final class NativeGlassPlacementPolicy {
   boolean framed=outer==null||!outer.contains("Framed")||outer.getBoolean("Framed"),join=outer==null||!outer.contains("Join")||outer.getBoolean("Join"),sameLayout=old.textureLayout()==layout;
   var glass=new ProgrammableGlassSettings(GlassTextures.valid(shade)?shade:old.shade,material==-1||ModernFinishCatalog.validChoice(material)?material:old.material,sameLayout?old.layout:layout,sameLayout?old.stretch:layout!=1,GlassTextures.validTint(tint)?tint:old.tint,GlassTextures.validTint(tint)?framed:old.framed,size>=0&&size<=2?Math.min(size,1):old.size,join,placerOppositeHorizontal,false);
   var auxiliary=outer==null?base:NativeGlassSettings.read(outer);
-  return new Result(new NativeGlassSettings(glass,auxiliary.frames(),auxiliary.playback(),auxiliary.vehicleDisplay()),depth==0&&size>=0&&size<=2?size:stateSize);
+  return new Result(new NativeGlassSettings(glass,auxiliary.frames(),auxiliary.playback(),auxiliary.vehicleDisplay(),auxiliary.navigationChannels()),depth==0&&size>=0&&size<=2?size:stateSize);
  }
  private NativeGlassPlacementPolicy(){}
 }

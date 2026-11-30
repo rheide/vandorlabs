@@ -12,6 +12,8 @@ import com.vandorlabs.neoforge.builders.NativeDriveDesign;
 import com.vandorlabs.neoforge.builders.NativeBuilderCoreBlock;
 import com.vandorlabs.neoforge.VandorLabsBootstrap;
 import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
+import com.vandorlabs.neoforge.glass.NativeGlassNavigation;
+import com.vandorlabs.neoforge.navigation.NativeNavigationRuntime;
 import com.vandorlabs.neoforge.gear.NativeGearBlock;
 import com.vandorlabs.neoforge.gear.NativeGearEntity;
 import com.vandorlabs.neoforge.gear.NativeGearPayloadTrace;
@@ -153,7 +155,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private Set<BlockPos> clientApuCells = Set.of();
     private final Map<Integer, Integer> clientApuFlags = new HashMap<>();
     private int clientBatteryCharge = -1;
-    private Map<BlockPos,NativeGlassDisplay.Panel> glassStatus=Map.of();
+    private Map<BlockPos,NativeGlassDisplay.Panel> glassPanels=Map.of();
+    private Map<BlockPos,com.vandorlabs.redstone.ChannelList> glassNavigationChannels=Map.of();
     private Set<BlockPos> clientEngineCells = Set.of();
     private Map<BlockPos, Integer> clientEngineCapacities = Map.of();
     private CompoundTag visualTag;
@@ -442,11 +445,18 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var states = new LinkedHashMap<BlockPos, BlockState>();
         var customCollision=new HashMap<BlockPos,List<AABB>>();
         var glassPanels=new HashMap<BlockPos,NativeGlassDisplay.Panel>();
+        var glassChannels=new HashMap<BlockPos,com.vandorlabs.redstone.ChannelList>();
         var seatSettings = new HashMap<BlockPos, CompoundTag>();
         for (var cell : blocks.cells()) {
             states.put(cell.pos, cell.state);
             if (NativeCarriedSeat.root(cell.state)) seatSettings.put(cell.pos, cell.tile());
-            if(NativeGlassDisplay.block(cell.state))addGlass(cell.pos,cell.state,cell.tile(),customCollision,glassPanels);
+            if(NativeGlassDisplay.block(cell.state)) {
+                var raw=cell.tile();
+                addGlass(cell.pos,cell.state,raw,customCollision,glassPanels);
+                var panel=glassPanels.get(cell.pos);
+                if(panel!=null&&panel.choice()==NativeGlassNavigation.CHOICE)
+                    glassChannels.put(cell.pos,NativeGlassNavigation.readChannels(raw,panel.diagonal()));
+            }
         }
         var seats = NativeVehicleSeats.build(states, seatSettings, customCollision);
         var appearance = NativeVehicleVisual.project(blocks, level().registryAccess());
@@ -482,7 +492,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         meters = controls;
         entityData.set(METER_LEVELS, controls.publicData());
         status = NativeVehicleStatus.panels(blocks);
-        glassStatus=Map.copyOf(glassPanels);
+        this.glassPanels=Map.copyOf(glassPanels);
+        glassNavigationChannels=Map.copyOf(glassChannels);
         visualTag = appearance;
         pilot = localPilot.immutable();
         this.seats = seats;
@@ -805,6 +816,12 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
         var targetRay = ray.inBody(bodyTransform(bodyAt(target), 1F));
+        int navigation = navigationAction(actor, targetRay, target);
+        if (navigation != 0) {
+            if (actor instanceof ServerPlayer rider) NativeNavigationRuntime.glassAction(rider, this, target, navigation);
+            else NativeGlassNavigation.CLIENT.pan(this, target, navigation);
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         int action = statusAction(actor, targetRay, target);
         if (action == VehicleStatusLayout.EMERGENCY) {
             if (actor instanceof ServerPlayer rider) requestEmergencyPark(rider);
@@ -933,9 +950,10 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if (cockpitHit(actor, ray, traced.distance()) != null) return true;
         BlockPos target = traced.pos();
         if (target == null) return false;
+        var targetRay = ray.inBody(bodyTransform(bodyAt(target), 1F));
+        if (navigationAction(actor, targetRay, target) != 0) return true;
         if (walkingInCabin(actor)) return seats.clicked(target) != null && actor.getMainHandItem().isEmpty();
         if (isEngineCell(target) || canUseApu(actor, target) || controllerHit(actor, target)) return true;
-        var targetRay = ray.inBody(bodyTransform(bodyAt(target), 1F));
         return statusAction(actor, targetRay, target) >= 0 || meterHit(actor, targetRay, target) != null;
     }
 
@@ -1003,10 +1021,42 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         return ray == null ? null : trace(ray, actor).pos();
     }
 
+    public NativeGlassDisplay.Panel navigationGlass(BlockPos local) {
+        var panel = glassPanels.get(local);
+        return panel != null && panel.choice() == NativeGlassNavigation.CHOICE ? panel : null;
+    }
+
+    public com.vandorlabs.redstone.ChannelList navigationGlassChannels(BlockPos local) {
+        return glassNavigationChannels.getOrDefault(local, com.vandorlabs.redstone.ChannelList.EMPTY);
+    }
+
+    public BlockPos navigationGlassPosition(BlockPos local) {
+        return BlockPos.containing(NativeVehicleObservers.worldPoint(this, local));
+    }
+
+    public boolean canReadNavigationGlass(Player actor, BlockPos local) {
+        return admitted() && isAlive() && actor.isAlive() && !actor.isSpectator() && actor.level() == level()
+                && navigationGlass(local) != null && (level().isClientSide || !NativeVehicleTransfer.escrowed(this))
+                && actor.getEyePosition().distanceToSqr(toWorld(local)) <= 64;
+    }
+
+    public boolean canUseNavigationGlass(Player actor, BlockPos local) {
+        if (!canReadNavigationGlass(actor, local)) return false;
+        var pos = BlockPos.containing(toWorld(local));
+        return level().mayInteract(actor, pos) && actor.mayUseItemAt(pos, Direction.UP, actor.getMainHandItem());
+    }
+
+    private int navigationAction(Player actor, Ray ray, BlockPos target) {
+        var pane = navigationGlass(target);
+        return pane != null && !actor.isShiftKeyDown() && actor.getMainHandItem().isEmpty()
+                && canUseNavigationGlass(actor, target)
+                ? pane.navigationAction(ray.start.add(.5,0,.5),ray.end.add(.5,0,.5)) : 0;
+    }
+
     private int statusAction(Player actor, Ray ray, BlockPos target) {
         boolean emergency = showsEmergencyPark(actor);
         boolean mounted = isPilot(actor);
-        var glass=glassStatus.get(target);
+        var glass=glassPanels.get(target);
         if(glass!=null){
             int requested=glass.action(ray.start.add(.5,0,.5),ray.end.add(.5,0,.5));
             return availableStatus(actor,requested,mounted,emergency);
@@ -1035,7 +1085,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             Map<BlockPos,List<AABB>> collision,Map<BlockPos,NativeGlassDisplay.Panel> panels){
         if(NativeGlassDisplay.isDiagonal(state))collision.put(pos,NativeGlassDisplay.diagonalGeometry(state,raw).boxes());
         var panel=NativeGlassDisplay.fromSnapshot(pos,state,raw);
-        if(panel!=null&&VehicleInstrument.interactive(panel.choice()))panels.put(pos,panel);
+        if(panel!=null&&(VehicleInstrument.interactive(panel.choice())||panel.choice()==NativeGlassNavigation.CHOICE))panels.put(pos,panel);
     }
 
     void input(ServerPlayer actor, int mask) {
@@ -1769,7 +1819,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             var panels = new java.util.ArrayList<NativeVehicleStatus.Panel>();
             for (var cell : appearance.cells()) panels.addAll(NativeVehicleStatus.panels(cell.pos(), cell.state(), cell.appearance()));
             status = List.copyOf(panels);
-            glassStatus=Map.copyOf(glassPanels);
+            this.glassPanels=Map.copyOf(glassPanels);
             visualArms = Map.copyOf(arms);
             visualPayloadRoots = Set.copyOf(payloads);
             visual = appearance;

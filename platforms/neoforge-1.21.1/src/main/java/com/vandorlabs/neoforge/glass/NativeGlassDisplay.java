@@ -38,7 +38,9 @@ public final class NativeGlassDisplay {
     public record Panel(BlockPos pos, int choice, int tint, Direction facing, int depth, boolean diagonal,
                         boolean inverted, int span, boolean framed) {
         public double[][] faces() {
-            return diagonal ? GlassVehicleDisplay.diagonalFaces(inverted, span, framed) : GlassVehicleDisplay.flatFaces(framed);
+            if (!diagonal) return GlassVehicleDisplay.flatFaces(framed);
+            return span == 0 ? GlassVehicleDisplay.wideHalfFaces(inverted, framed)
+                    : GlassVehicleDisplay.diagonalFaces(inverted, span, framed);
         }
 
         public double[] frame(Vec3 point) {
@@ -55,15 +57,25 @@ public final class NativeGlassDisplay {
 
         public int action(Vec3 start, Vec3 end) {
             if (!VehicleInstrument.interactive(choice)) return -1;
-            double[][] faces = faces();
-            double[] a = frame(start), b = frame(end);
-            var front = GlassVehicleDisplay.hit(faces[0], a, b);
-            var back = GlassVehicleDisplay.hit(faces[1], GlassVehicleDisplay.turned(a), GlassVehicleDisplay.turned(b));
-            var hit = front == null ? back : back == null || front[2] <= back[2] ? front : back;
+            var hit = hit(start, end);
             if (hit == null) return -1;
             return choice == VehicleInstrument.AUTOPILOT.choice
                     ? SpeedAutopilotPanel.action(GlassVehicleDisplay.HEIGHT, hit[0], hit[1])
                     : VehicleStatusLayout.forHeight(GlassVehicleDisplay.HEIGHT).target(hit[0], hit[1]);
+        }
+
+        public int navigationAction(Vec3 start, Vec3 end) {
+            if (choice != NativeGlassNavigation.CHOICE) return 0;
+            var hit = hit(start, end);
+            return hit == null ? 0 : NativeGlassNavigation.canvas(this).action(hit[0] / 128, hit[1] / GlassVehicleDisplay.HEIGHT);
+        }
+
+        private double[] hit(Vec3 start, Vec3 end) {
+            double[][] faces = faces();
+            double[] a = frame(start), b = frame(end);
+            var front = GlassVehicleDisplay.hit(faces[0], a, b);
+            var back = GlassVehicleDisplay.hit(faces[1], GlassVehicleDisplay.turned(a), GlassVehicleDisplay.turned(b));
+            return front == null ? back : back == null || front[2] <= back[2] ? front : back;
         }
     }
 
@@ -92,7 +104,7 @@ public final class NativeGlassDisplay {
                     && !glass.containedFluids().occupied(1);
         }
         return owner instanceof NativeWallEntity wall && isDiagonal(wall.getBlockState())
-                && !wall.isRemoved() && diagonalSupported(wall.wallAppearance().geometry())
+                && !wall.isRemoved() && diagonalSupported(wall.wallAppearance().geometry(), 0)
                 && !wall.containedFluids().occupied(0) && !wall.containedFluids().occupied(1);
     }
 
@@ -143,10 +155,10 @@ public final class NativeGlassDisplay {
         return state.setValue(NativeGlassBlock.ROTATED, x).setValue(NativeGlassBlock.DEPTH, depth);
     }
 
-    public static boolean diagonalSupported(NativeWallGeometry geometry) {
+    public static boolean diagonalSupported(NativeWallGeometry geometry, int choice) {
         if (!(geometry instanceof NativeDiagonalWallGeometry.Geometry diagonal)) return false;
         var pose = diagonal.pose();
-        return pose.mode() != 2 && pose.fill() == 0 && pose.join() == null;
+        return (pose.mode() != 2 || choice == NativeGlassNavigation.CHOICE) && pose.fill() == 0 && pose.join() == null;
     }
 
     public static Panel live(BlockEntity tile) {
@@ -158,21 +170,27 @@ public final class NativeGlassDisplay {
                     PanelDepthPolicy.offset(visual.pose().depth), false, false, 0, settings.glass().framed);
         }
         if (tile instanceof NativeWallEntity wall && wall.vehicleDisplay() != 0 && isDiagonal(wall.getBlockState())
-                && wall.wallAppearance().geometry() instanceof NativeDiagonalWallGeometry.Geometry diagonal && diagonalSupported(diagonal)) {
+                && wall.wallAppearance().geometry() instanceof NativeDiagonalWallGeometry.Geometry diagonal && diagonalSupported(diagonal, wall.vehicleDisplay())) {
             var pose = diagonal.pose();
             var glass = wall.panelGlassSettings();
             return new Panel(wall.getBlockPos(), wall.vehicleDisplay(), glass.tint, pose.facing(), 0,
-                    true, pose.inverted(), pose.mode() == 1 ? 16 : 8, glass.framed);
+                    true, pose.inverted(), pose.mode() == 2 ? 0 : pose.mode() == 1 ? 16 : 8, glass.framed);
         }
         return null;
     }
 
     public static boolean use(Level world, BlockPos pos, Player actor) {
         if (actor.isShiftKeyDown()) return false;
-        var panel = live(world.getBlockEntity(pos));
-        if (panel == null || panel.choice() != VehicleInstrument.STATUS.choice) return false;
+        var owner = world.getBlockEntity(pos);
+        var panel = live(owner);
+        if (panel == null) return false;
         Vec3 start = actor.getEyePosition();
         Vec3 end = start.add(actor.getLookAngle().scale(Math.min(8, actor.blockInteractionRange())));
+        if (panel.choice() == NativeGlassNavigation.CHOICE) {
+            int action = panel.navigationAction(start, end);
+            return action != 0 && NativeGlassNavigation.use(actor, owner, action);
+        }
+        if (panel.choice() != VehicleInstrument.STATUS.choice) return false;
         int mode = panel.action(start, end);
         if (mode < 0) return false;
         if (mode == VehicleStatusLayout.TAXI && actor instanceof ServerPlayer player && world.mayInteract(actor, pos)) {

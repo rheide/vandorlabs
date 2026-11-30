@@ -24,8 +24,9 @@ public final class NativeGlassScreen extends AbstractContainerScreen<NativeGlass
  private com.vandorlabs.surface.TextureJoinSettings textureJoin;
  private GlassDialog.State state;private FrameSettings frames,draft;private PanelPlayback playback;private NativeMaterialPicker picker;private ProgrammableDialogLayout panel;
  private int vehicleDisplay;
+ private final NativeGlassNavigationField navigation;
  public NativeGlassScreen(NativeGlassMenu menu,Inventory inventory,Component title){this(menu,inventory,title,PacketDistributor::sendToServer,PacketDistributor::sendToServer);}
- public NativeGlassScreen(NativeGlassMenu menu,Inventory inventory,Component title,Consumer<GlassSettingsPayload> send,Consumer<GlassFramePayload> sendFrames){super(menu,inventory,title);this.send=Objects.requireNonNull(send);this.sendFrames=Objects.requireNonNull(sendFrames);textureJoin=menu.tile.textureJoin();var old=menu.tile.settings();var g=old.glass();state=new GlassDialog.State(g.shade,g.tint,g.material,g.textureLayout(),g.join,g.framed,g.stretch);frames=old.frames();playback=old.playback();vehicleDisplay=old.vehicleDisplay();}
+ public NativeGlassScreen(NativeGlassMenu menu,Inventory inventory,Component title,Consumer<GlassSettingsPayload> send,Consumer<GlassFramePayload> sendFrames){super(menu,inventory,title);this.send=Objects.requireNonNull(send);this.sendFrames=Objects.requireNonNull(sendFrames);textureJoin=menu.tile.textureJoin();var old=menu.tile.settings();var g=old.glass();state=new GlassDialog.State(g.shade,g.tint,g.material,g.textureLayout(),g.join,g.framed,g.stretch);frames=old.frames();playback=old.playback();vehicleDisplay=old.vehicleDisplay();navigation=new NativeGlassNavigationField(menu.tile.getBlockPos(),menu.containerId,old.navigationChannels());}
  public ProgrammableDialogLayout panel(){return panel;}public NativeMaterialPicker activePicker(){return picker;}public GlassDialog.State state(){return state;}public FrameSettings frames(){return frames;}public PanelPlayback playback(){return playback;}public Button button(int id){return buttons.get(id);}
  @Override protected void init(){super.init();panel=new ProgrammableDialogLayout(width,height);imageWidth=panel.width;imageHeight=panel.height;leftPos=panel.left;topPos=panel.top;readCorner();rebuild(true);}
  static final int CORNER_SIZE=270,CORNER_SLOPE=271;
@@ -42,7 +43,9 @@ public final class NativeGlassScreen extends AbstractContainerScreen<NativeGlass
  private void option(DialogControl c){option(c.id,c.x,c.y,c.width,c.height,c.label,c.enabled);}
  private void option(int id,int x,int y,int width,int height,String text,boolean enabled){Button b=(id>=GlassDialog.FIRST_PAGE&&id<GlassDialog.FIRST_PAGE+GlassDialog.PAGE_COUNT)?new com.vandorlabs.neoforge.client.NativeDialogTabButton(x,y,width,height,Component.literal(text),ignored->action(id,1)):com.vandorlabs.neoforge.client.NativeDialogButton.builder(Component.literal(text),ignored->action(id,1)).bounds(x,y,width,height).build();b.active=enabled;buttons.put(id,b);addRenderableWidget(b);}
  private int selected(){return state.page==0?vehicleDisplay!=0?vehicleDisplay:state.material<0?PortholeDialog.shadeChoice(state.shade):state.material:state.page==1?draft.front:state.page==2?draft.interior:draft.exterior;}
+ private boolean showNavigation(){return state.page==0&&vehicleDisplay==NativeGlassNavigation.CHOICE;}
  static void addInstruments(NativeMaterialPicker picker){
+  NativeGlassNavigationField.addChoice(picker);
   for(var instrument:com.vandorlabs.screen.VehicleInstrument.values())if(NativeGlassDisplay.sanitize(instrument.choice)!=0)
    picker.specialMaterial(instrument.choice,instrument.label,"Vehicle Status","vandorlabs:glass-palette/"+GlassTextures.IDS[0]);
  }
@@ -62,7 +65,8 @@ public final class NativeGlassScreen extends AbstractContainerScreen<NativeGlass
    int playbackY=lowest+24;
    if(state.material>=0&&ModernFinishCatalog.option(state.material).playback()!=null){int width=(ProgrammableDialogLayout.CONTROLS_WIDTH+2)/3;String[] modes={"off","static","animated"},speeds={"slow","normal","fast"};for(int i=0;i<3;i++){option(700+i,panel.controlsX+i*width,playbackY,width-2,18,Component.translatable("gui.vandorlabs.selector."+modes[i]).getString(),playback.mode()!=i);option(710+i,panel.controlsX+i*width,playbackY+24,width-2,18,Component.translatable("gui.vandorlabs.selector."+speeds[i]).getString(),playback.speed()!=i);}}}
   else{option(3003,panel.controlsX,panel.top+54,154,20,"Texture: "+(draft.tile?"Tile":"Fit (Aspect)"),true);option(3008,panel.controlsX,panel.top+78,154,20,state.framed?"Framed":"Bare",true);}
-  option(GlassDialog.done(panel,Component.translatable("gui.done").getString()));picker=pickers.computeIfAbsent(state.page,this::createPicker);picker.select(selected(),false);picker.layout(panel.listX,GlassDialog.listY(panel),GlassDialog.listWidth(panel),state.framePage()?Math.max(2,(panel.height-88)/ProgrammableDialogLayout.ROW_HEIGHT):GlassDialog.listRows(panel),center);addRenderableWidget(picker.searchField());
+  option(GlassDialog.done(panel,Component.translatable("gui.done").getString()));picker=pickers.computeIfAbsent(state.page,this::createPicker);picker.select(selected(),false);picker.layout(panel.listX,GlassDialog.listY(panel),GlassDialog.listWidth(panel),state.framePage()?Math.max(2,(panel.height-88)/ProgrammableDialogLayout.ROW_HEIGHT):Math.max(2,GlassDialog.listRows(panel)-(showNavigation()?2:0)),center);addRenderableWidget(picker.searchField());
+  if(showNavigation())addRenderableWidget(navigation.create(font,panel));
  }
  private void primary(){send.accept(new GlassSettingsPayload(menu.tile.getBlockPos(),menu.containerId,state.size,state.shade,state.tint,state.material,state.layout,state.join,state.framed,playback.mode(),playback.speed()));}
  private void frame(){frames=draft;sendFrames.accept(new GlassFramePayload(menu.tile.getBlockPos(),menu.containerId,frames));}
@@ -77,6 +81,6 @@ public final class NativeGlassScreen extends AbstractContainerScreen<NativeGlass
  @Override public boolean mouseReleased(double x,double y,int button){picker.release();return super.mouseReleased(x,y,button);}
  @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){return picker.wheel(x,y,vertical)||super.mouseScrolled(x,y,horizontal,vertical);}
  @Override public void renderBackground(GuiGraphics g,int x,int y,float partial){g.fillGradient(0,0,width,height,0xC0101010,0xD0101010);renderBg(g,partial,x,y);}
- @Override protected void renderBg(GuiGraphics g,float partial,int x,int y){com.vandorlabs.neoforge.client.NativeDialogVisuals.panel(g,font,Component.literal(GlassDialog.TITLE),panel.left,panel.top,panel.width,panel.height,com.vandorlabs.ui.DialogStyle.DARK);picker.render(g,x,y);}
+ @Override protected void renderBg(GuiGraphics g,float partial,int x,int y){com.vandorlabs.neoforge.client.NativeDialogVisuals.panel(g,font,Component.literal(GlassDialog.TITLE),panel.left,panel.top,panel.width,panel.height,com.vandorlabs.ui.DialogStyle.DARK);picker.render(g,x,y);if(showNavigation())navigation.label(g,font,panel);}
  @Override protected void renderLabels(GuiGraphics g,int x,int y){}@Override public boolean isPauseScreen(){return false;}
 }

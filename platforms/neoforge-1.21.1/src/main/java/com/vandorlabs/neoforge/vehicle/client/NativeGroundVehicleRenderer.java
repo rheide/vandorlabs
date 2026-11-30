@@ -262,10 +262,10 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
                             } else if (tile instanceof NativeScreenEntity screen) {
                                 status.renderScreen(craft, cell.pos, screen, poses, buffers, cellLight, OverlayTexture.NO_OVERLAY);
                             } else if (tile instanceof com.vandorlabs.neoforge.glass.NativeGlassEntity glass) {
-                                com.vandorlabs.neoforge.client.NativeGlassBlockEntityRenderer.renderGlass(glass,craft,poses,buffers,cellLight,
+                                com.vandorlabs.neoforge.client.NativeGlassBlockEntityRenderer.renderGlass(glass,craft,cell.pos,poses,buffers,cellLight,
                                         OverlayTexture.NO_OVERLAY);
                             } else if (tile instanceof com.vandorlabs.neoforge.shape.NativeWallEntity wall && wall.isGlass()) {
-                                com.vandorlabs.neoforge.NativePanelPlaybackRenderer.renderWall(wall,craft,poses,buffers,cellLight,
+                                com.vandorlabs.neoforge.NativePanelPlaybackRenderer.renderWall(wall,craft,cell.pos,poses,buffers,cellLight,
                                         OverlayTexture.NO_OVERLAY);
                             } else if (tile instanceof com.vandorlabs.neoforge.seating.NativeChairEntity seat
                                     && seat.kind() == com.vandorlabs.neoforge.seating.NativeSeatKind.COCKPIT

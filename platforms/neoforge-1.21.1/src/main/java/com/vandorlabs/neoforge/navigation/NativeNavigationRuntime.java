@@ -3,6 +3,13 @@ import net.minecraft.world.item.component.CustomData;
 
 import com.vandorlabs.navigation.*;
 import com.vandorlabs.neoforge.navigation.observer.NativeNavigationSources;
+import com.vandorlabs.neoforge.NativeConfigurationAccess;
+import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
+import com.vandorlabs.neoforge.glass.NativeGlassNavigation;
+import com.vandorlabs.neoforge.screen.NativeScreenEntity;
+import com.vandorlabs.neoforge.screen.NativeScreenNavigation;
+import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
+import com.vandorlabs.redstone.ChannelList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.*;
 import net.minecraft.world.entity.player.Player;
@@ -16,8 +23,9 @@ import java.util.*;
 /** Bounded cooperative seed work, always on the authoritative server thread. No chunk requests. */
 @EventBusSubscriber(modid="vandorlabs")
 public final class NativeNavigationRuntime {
- public static final class View {public int x,z,zoom=4;boolean initialized,pin;ItemStack module=ItemStack.EMPTY;int pinX,pinZ;long lastAction=-100;CustomData surfaceTag;NavigationSurface.Snapshot surfaceChip;}
+ public static final class View {public int x,z,zoom=4;boolean initialized,pin,follow=true;ItemStack module=ItemStack.EMPTY;int pinX,pinZ;long lastAction=-100;CustomData surfaceTag;NavigationSurface.Snapshot surfaceChip;}
  private static final Map<BlockEntity,View> VIEWS=new WeakHashMap<>();
+ private static final Map<NativeGroundVehicle,Map<BlockPos,View>> CARRIED_VIEWS=new WeakHashMap<>();
  private static final Map<ServerLevel,TerrainState> TERRAIN_WORLDS=new IdentityHashMap<>();
  private static final NavigationTerrainCache TERRAIN=new NavigationTerrainCache(32*1024*1024);
  private static final LinkedHashMap<String,Job> JOBS=new LinkedHashMap<>();
@@ -37,21 +45,65 @@ public final class NativeNavigationRuntime {
  public static long sampledPixels,rasterHits;public static long terrainSamples(){return TERRAIN.samples;}public static long terrainHits(){return TERRAIN.hits;}
  public static void install(){com.vandorlabs.neoforge.screen.NativeScreenNavigation.SERVER=(player,screen,slot,action)->player instanceof ServerPlayer p&&action(p,host(screen,slot),action);NativeNavigationTableHooks.TABLE=new NativeNavigationTableHooks.Table(){public boolean action(Player p,NativeNavigationTableEntity t,int a){if(p instanceof ServerPlayer actor)return NativeNavigationRuntime.action(actor,t,a);return false;}public void changed(NativeNavigationTableEntity t){}public void reparent(NativeNavigationTableEntity from,NativeNavigationTableEntity to){if(from!=to){var view=VIEWS.remove(from);if(view!=null)VIEWS.put(to,view);}}public void recordSources(NativeNavigationTableEntity t){NativeNavigationRuntime.recordSources(t);}public boolean moduleItem(ItemStack s){return NativeNavigationModuleData.item(s);}public ItemStack moduleSummary(ItemStack s){return NativeNavigationModuleData.summary(s);}public boolean chipItem(ItemStack s){return NativeNavigationChip.item(s);}};}
  private static final class Host {
- final BlockEntity tile;final int slot;Host(BlockEntity tile,int slot){this.tile=tile;this.slot=slot;}
- net.minecraft.world.level.Level getLevel(){return tile.getLevel();}BlockPos getBlockPos(){return tile.getBlockPos();}
- NavigationCanvas canvas(){return tile instanceof NativeNavigationTableEntity t?t.canvas():com.vandorlabs.neoforge.screen.NativeScreenNavigation.canvas((com.vandorlabs.neoforge.screen.NativeScreenEntity)tile,slot);}
- ItemStack chipStack(){return tile instanceof NativeNavigationTableEntity t?t.chipStack():com.vandorlabs.neoforge.screen.NativeScreenNavigation.chipStack((com.vandorlabs.neoforge.screen.NativeScreenEntity)tile);}
- com.vandorlabs.redstone.ChannelList rxChannels(){return tile instanceof NativeNavigationTableEntity t?t.rxChannels():com.vandorlabs.neoforge.screen.NativeScreenNavigation.channels((com.vandorlabs.neoforge.screen.NativeScreenEntity)tile);}
- ItemStack moduleStack(){return tile instanceof NativeNavigationTableEntity t?t.moduleStack():ItemStack.EMPTY;}
- boolean setChip(ItemStack stack){return tile instanceof NativeNavigationTableEntity t&&t.setChip(stack);}
+  final BlockEntity tile;
+  final int slot;
+  final NativeGroundVehicle craft;
+  final BlockPos local;
+
+  Host(BlockEntity tile,int slot) {
+   this.tile=tile;this.slot=slot;craft=null;local=null;
+  }
+  Host(NativeGroundVehicle craft,BlockPos local) {
+   tile=null;slot=0;this.craft=craft;this.local=local;
+  }
+  net.minecraft.world.level.Level getLevel(){return craft==null?tile.getLevel():craft.level();}
+  BlockPos getBlockPos(){return craft==null?tile.getBlockPos():craft.navigationGlassPosition(local);}
+  boolean glass(){return craft!=null||NativeGlassDisplay.block(tile.getBlockState());}
+  NativeGlassDisplay.Panel pane(){return craft==null?NativeGlassNavigation.selected(tile):craft.navigationGlass(local);}
+  NavigationCanvas canvas(){
+   if(glass())return NativeGlassNavigation.canvas(pane());
+   if(tile instanceof NativeNavigationTableEntity table)return table.canvas();
+   return NativeScreenNavigation.canvas((NativeScreenEntity)tile,slot);
+  }
+  ItemStack chipStack(){
+   if(tile instanceof NativeNavigationTableEntity table)return table.chipStack();
+   return tile instanceof NativeScreenEntity screen?NativeScreenNavigation.chipStack(screen):ItemStack.EMPTY;
+  }
+  ChannelList rxChannels(){
+   if(craft!=null)return craft.navigationGlassChannels(local);
+   if(tile instanceof NativeNavigationTableEntity table)return table.rxChannels();
+   if(tile instanceof NativeScreenEntity screen)return NativeScreenNavigation.channels(screen);
+   return NativeGlassNavigation.channels(tile);
+  }
+  ItemStack moduleStack(){return tile instanceof NativeNavigationTableEntity t?t.moduleStack():ItemStack.EMPTY;}
+  boolean setChip(ItemStack stack){return tile instanceof NativeNavigationTableEntity t&&t.setChip(stack);}
+  View view(){
+   if(craft==null)return VIEWS.computeIfAbsent(tile,ignored->new View());
+   return CARRIED_VIEWS.computeIfAbsent(craft,ignored->new HashMap<>()).computeIfAbsent(local,ignored->new View());
+  }
  }
- private static Host host(BlockEntity tile,int slot){if(tile instanceof NativeNavigationTableEntity t){var reader=t.reader();return new Host(reader==null?t:reader,slot);}if(tile instanceof com.vandorlabs.neoforge.screen.NativeScreenEntity t){var owner=com.vandorlabs.neoforge.screen.NativeScreenNavigation.owner(t);return owner==null?null:new Host(owner,slot);}return null;}
+ private static Host host(BlockEntity tile,int slot){
+  if(tile instanceof NativeNavigationTableEntity t){var reader=t.reader();return new Host(reader==null?t:reader,slot);}
+  if(tile instanceof NativeScreenEntity t){var owner=NativeScreenNavigation.owner(t);return owner==null?null:new Host(owner,slot);}
+  return tile!=null&&slot==0&&NativeGlassDisplay.block(tile.getBlockState())?new Host(tile,0):null;
+ }
  public static NativeNavigationTableEntity owner(NativeNavigationTableEntity t){var r=t.reader();return r==null?t:r;}
- private static boolean selected(Host h){return h!=null&&(h.tile instanceof NativeNavigationTableEntity t?selected(t):com.vandorlabs.neoforge.screen.NativeScreenNavigation.selected((com.vandorlabs.neoforge.screen.NativeScreenEntity)h.tile,h.slot));}
- private static boolean usable(ServerPlayer p,Host h){return h!=null&&(h.tile instanceof NativeNavigationTableEntity t?usable(p,t):com.vandorlabs.neoforge.screen.NativeScreenNavigation.usable(p,(com.vandorlabs.neoforge.screen.NativeScreenEntity)h.tile));}
+ private static boolean selected(Host h){
+  if(h==null)return false;
+  if(h.glass())return h.pane()!=null;
+  if(h.tile instanceof NativeNavigationTableEntity table)return selected(table);
+  return NativeScreenNavigation.selected((NativeScreenEntity)h.tile,h.slot);
+ }
+ private static boolean usable(ServerPlayer p,Host h){
+  if(h==null)return false;
+  if(h.craft!=null)return h.craft.canReadNavigationGlass(p,h.local);
+  if(h.glass())return NativeConfigurationAccess.canEditDialog(p,h.tile);
+  if(h.tile instanceof NativeNavigationTableEntity table)return usable(p,table);
+  return NativeScreenNavigation.usable(p,(NativeScreenEntity)h.tile);
+ }
  public static boolean selected(NativeNavigationTableEntity t){return t!=null&&!t.isRemoved()&&t.formed()&&t.selectedNavigation();}
  public static boolean usable(ServerPlayer p,NativeNavigationTableEntity t){if(t==null||p.level()!=t.getLevel()||!p.isAlive()||p.isSpectator()||!p.serverLevel().hasChunkAt(t.getBlockPos())||p.serverLevel().getBlockEntity(t.getBlockPos())!=t)return false;var plane=t.plane();double minX=Math.min(plane.topLeft.x,plane.bottomRight.x),maxX=Math.max(plane.topLeft.x,plane.bottomRight.x),minY=Math.min(plane.topLeft.y,plane.bottomRight.y),maxY=Math.max(plane.topLeft.y,plane.bottomRight.y),minZ=Math.min(plane.topLeft.z,plane.bottomRight.z),maxZ=Math.max(plane.topLeft.z,plane.bottomRight.z);double x=Math.clamp(p.getX(),minX,maxX),y=Math.clamp(p.getY(),minY,maxY),z=Math.clamp(p.getZ(),minZ,maxZ);return p.distanceToSqr(x,y,z)<=64;}
- private static boolean authorized(ServerPlayer p,Host h){if(h.tile instanceof com.vandorlabs.neoforge.screen.NativeScreenEntity screen)return com.vandorlabs.neoforge.screen.NativeScreenNavigation.usable(p,screen);if(!(h.tile instanceof NativeNavigationTableEntity table))return false;for(var at:BlockPos.betweenClosed(new BlockPos(p.blockPosition().getX()-8,table.getBlockPos().getY(),p.blockPosition().getZ()-8),new BlockPos(p.blockPosition().getX()+8,table.getBlockPos().getY(),p.blockPosition().getZ()+8))){if(!h.getLevel().hasChunkAt(at))continue;if(h.getLevel().getBlockEntity(at) instanceof NativeNavigationTableEntity member&&owner(member)==table&&com.vandorlabs.neoforge.NativeConfigurationAccess.canEditDialog(p,member))return true;}return false;}
+ private static boolean authorized(ServerPlayer p,Host h){if(h.glass())return h.craft==null||h.craft.canUseNavigationGlass(p,h.local);if(h.tile instanceof com.vandorlabs.neoforge.screen.NativeScreenEntity screen)return com.vandorlabs.neoforge.screen.NativeScreenNavigation.usable(p,screen);if(!(h.tile instanceof NativeNavigationTableEntity table))return false;for(var at:BlockPos.betweenClosed(new BlockPos(p.blockPosition().getX()-8,table.getBlockPos().getY(),p.blockPosition().getZ()-8),new BlockPos(p.blockPosition().getX()+8,table.getBlockPos().getY(),p.blockPosition().getZ()+8))){if(!h.getLevel().hasChunkAt(at))continue;if(h.getLevel().getBlockEntity(at) instanceof NativeNavigationTableEntity member&&owner(member)==table&&com.vandorlabs.neoforge.NativeConfigurationAccess.canEditDialog(p,member))return true;}return false;}
  public static boolean recordSources(NativeNavigationTableEntity t){if(!(t.getLevel() instanceof ServerLevel level)||com.vandorlabs.neoforge.gear.NativeGearHolds.reserved(t.getLevel(),t.getBlockPos())||com.vandorlabs.neoforge.transfer.NativeTransferHolds.reserved(t.getLevel(),t.getBlockPos()))return false;var storage=t.moduleStorage();if(storage==null||!NativeNavigationModuleData.item(storage.storedModule())||com.vandorlabs.neoforge.gear.NativeGearHolds.reserved(storage.getLevel(),storage.getBlockPos())||com.vandorlabs.neoforge.transfer.NativeTransferHolds.reserved(storage.getLevel(),storage.getBlockPos()))return false;
   var h=host(t,0);
   var linked=NativeNavigationSources.matching(level,h.getBlockPos(),h.rxChannels());
@@ -62,8 +114,9 @@ public final class NativeNavigationRuntime {
            NativeNavigationSurfaceData.get(level).atlas);
   }
   if(changed)storage.changed();return changed;}
- public static SavedMapPixels overrideMapSnapshot(BlockEntity tile,int slot){var t=host(tile,slot);if(t==null)return null;var map=NativeNavigationChip.savedMap(t.chipStack());return map!=null&&map.dimension().equals(NativeNavigationChip.dimension(t.getLevel()))?map:null;}
- private static boolean snapshotContains(Host t,int x,int z){var map=overrideMapSnapshot(t.tile,t.slot);return map!=null&&map.contains(x,z);}
+ public static SavedMapPixels overrideMapSnapshot(BlockEntity tile,int slot){return overrideMapSnapshot(host(tile,slot));}
+ private static SavedMapPixels overrideMapSnapshot(Host t){if(t==null||t.glass())return null;var map=NativeNavigationChip.savedMap(t.chipStack());return map!=null&&map.dimension().equals(NativeNavigationChip.dimension(t.getLevel()))?map:null;}
+ private static boolean snapshotContains(Host t,int x,int z){var map=overrideMapSnapshot(t);return map!=null&&map.contains(x,z);}
 
  private static List<NativeNavigationModuleData.Area> toCoverage(List<NativeNavigationSources.Area> linked){
   return linked.stream().map(a->new NativeNavigationModuleData.Area(a.x(),a.z(),a.radius())).toList();
@@ -110,28 +163,56 @@ public final class NativeNavigationRuntime {
  private static List<NativeNavigationModuleData.Area> coverage(Host t){return coverage(t,NativeNavigationSources.matching(t.getLevel(),t.getBlockPos(),t.rxChannels()));}
  private static List<NativeNavigationModuleData.Area> coverage(Host t,List<NativeNavigationSources.Area> linked){var result=new ArrayList<>(toCoverage(linked));var chip=t.chipStack();if(NativeNavigationChip.inDimension(chip,t.getLevel())){var point=NativeNavigationChip.location(chip);result.add(new NativeNavigationModuleData.Area(point.getInt("X"),point.getInt("Z"),1000));}result.addAll(NativeNavigationModuleData.areas(t.moduleStack(),t.getLevel()));return result.stream().distinct().sorted(Comparator.comparingInt(NativeNavigationModuleData.Area::x).thenComparingInt(NativeNavigationModuleData.Area::z).thenComparingInt(NativeNavigationModuleData.Area::radius)).toList();}
  public static View view(NativeNavigationTableEntity raw){return view(host(raw,0));}
- private static View view(Host t){var v=VIEWS.computeIfAbsent(t.tile,k->new View());if(!(t.tile instanceof NativeNavigationTableEntity table)||table.moduleStorage()!=null){var module=t.moduleStack();if(module!=v.module){if(!ItemStack.isSameItemSameComponents(module,v.module))v.initialized=false;v.module=module;}}var currentChip=t.chipStack();boolean pin=NativeNavigationChip.inDimension(currentChip,t.getLevel());var point=NativeNavigationChip.location(currentChip);int pinX=point.getInt("X"),pinZ=point.getInt("Z");if(pin&&(!v.pin||v.pinX!=pinX||v.pinZ!=pinZ)){v.initialized=false;v.zoom=4;}v.pin=pin;v.pinX=pinX;v.pinZ=pinZ;if(!v.initialized){var chip=currentChip;var areas=coverage(t);if(NativeNavigationChip.inDimension(chip,t.getLevel())){var p=NativeNavigationChip.location(chip);v.x=p.getInt("X");v.z=p.getInt("Z");}else if(!areas.isEmpty()){v.x=areas.getFirst().x();v.z=areas.getFirst().z();v.zoom=NavigationMap.initialZoomForRadius(areas.getFirst().radius());}else{v.x=t.getBlockPos().getX();v.z=t.getBlockPos().getZ();}v.initialized=!areas.isEmpty();}return v;}
+ private static View view(Host t){var v=t.view();if(!(t.tile instanceof NativeNavigationTableEntity table)||table.moduleStorage()!=null){var module=t.moduleStack();if(module!=v.module){if(!ItemStack.isSameItemSameComponents(module,v.module))v.initialized=false;v.module=module;}}var currentChip=t.chipStack();boolean pin=NativeNavigationChip.inDimension(currentChip,t.getLevel());var point=NativeNavigationChip.location(currentChip);int pinX=point.getInt("X"),pinZ=point.getInt("Z");if(pin&&(!v.pin||v.pinX!=pinX||v.pinZ!=pinZ)){v.initialized=false;v.zoom=4;}v.pin=pin;v.pinX=pinX;v.pinZ=pinZ;if(!v.initialized){var chip=currentChip;var areas=coverage(t);if(NativeNavigationChip.inDimension(chip,t.getLevel())){var p=NativeNavigationChip.location(chip);v.x=p.getInt("X");v.z=p.getInt("Z");}else if(!areas.isEmpty()){v.x=areas.getFirst().x();v.z=areas.getFirst().z();v.zoom=NavigationMap.initialZoomForRadius(areas.getFirst().radius());}else{v.x=t.getBlockPos().getX();v.z=t.getBlockPos().getZ();}v.initialized=!areas.isEmpty();}return v;}
+ public static boolean glassAction(ServerPlayer p,BlockEntity pane,int action){return action(p,host(pane,0),action);}
+ public static boolean glassAction(ServerPlayer p,NativeGroundVehicle craft,BlockPos local,int action){return action(p,new Host(craft,local),action);}
  public static boolean action(ServerPlayer p,NativeNavigationTableEntity raw,int action){return action(p,host(raw,0),action);}
- private static boolean action(ServerPlayer p,Host raw,int action){if(action<1||action>8||!selected(raw)||!usable(p,raw)||!authorized(p,raw)||com.vandorlabs.neoforge.gear.NativeGearHolds.reserved(raw.getLevel(),raw.getBlockPos())||com.vandorlabs.neoforge.transfer.NativeTransferHolds.reserved(raw.getLevel(),raw.getBlockPos())||com.vandorlabs.neoforge.ramp.NativeRampHeldOwners.blocked(raw.getLevel(),raw.getBlockPos()))return false;var t=raw;var v=view(t);long now=t.getLevel().getGameTime();if(now-v.lastAction<2)return false;v.lastAction=now;var c=t.canvas();int dx=Math.max(1,(int)Math.round(c.width*c.scale(v.zoom)/4)),dz=Math.max(1,(int)Math.round((c.mapBottom-c.mapTop)*c.scale(v.zoom)/4));switch(action){case 1->v.x=NavigationMap.bound((long)v.x-dx);case 2->v.x=NavigationMap.bound((long)v.x+dx);case 3->v.z=NavigationMap.bound((long)v.z-dz);case 4->v.z=NavigationMap.bound((long)v.z+dz);case 5->v.zoom=Math.max(0,v.zoom-1);case 6->v.zoom=Math.min(NavigationMap.SPANS.length-1,v.zoom+1);case 7->{if(!(t.tile instanceof NativeNavigationTableEntity)||t.chipStack().isEmpty()||!snapshotContains(t,v.x,v.z)&&coverage(t).stream().noneMatch(a->NavigationMap.covers(v.x,v.z,a.x(),a.z(),a.radius())))return false;var chip=t.chipStack().copy();NativeNavigationChip.write(chip,t.getLevel(),v.x,v.z);NativeNavigationChip.writeSurface(chip,captureSurface(t,v.x,v.z));if(!t.setChip(chip))return false;v.pin=true;v.pinX=v.x;v.pinZ=v.z;}case 8->{var chip=t.chipStack();if(NativeNavigationChip.inDimension(chip,t.getLevel())){var point=NativeNavigationChip.location(chip);v.x=point.getInt("X");v.z=point.getInt("Z");}else{v.x=NavigationMap.bound(Math.round(p.getX()));v.z=NavigationMap.bound(Math.round(p.getZ()));}}}return true;}
+ private static boolean action(ServerPlayer p,Host raw,int action){if(action<1||action>8||!selected(raw)||!usable(p,raw)||!authorized(p,raw)||raw.craft==null&&held(raw))return false;var t=raw;var v=view(t);long now=t.getLevel().getGameTime();if(now-v.lastAction<2)return false;v.lastAction=now;var c=t.canvas();int dx=Math.max(1,(int)Math.round(c.width*c.scale(v.zoom)/4)),dz=Math.max(1,(int)Math.round((c.mapBottom-c.mapTop)*c.scale(v.zoom)/4));if(t.glass())v.initialized=true;
+  if(t.craft!=null){
+   follow(t,v);
+   if(action>=1&&action<=4)v.follow=false;
+   if(action==8){v.follow=true;follow(t,v);return true;}
+  }
+  switch(action){case 1->v.x=NavigationMap.bound((long)v.x-dx);case 2->v.x=NavigationMap.bound((long)v.x+dx);case 3->v.z=NavigationMap.bound((long)v.z-dz);case 4->v.z=NavigationMap.bound((long)v.z+dz);case 5->v.zoom=Math.max(0,v.zoom-1);case 6->v.zoom=Math.min(NavigationMap.SPANS.length-1,v.zoom+1);case 7->{if(!(t.tile instanceof NativeNavigationTableEntity)||t.chipStack().isEmpty()||!snapshotContains(t,v.x,v.z)&&coverage(t).stream().noneMatch(a->NavigationMap.covers(v.x,v.z,a.x(),a.z(),a.radius())))return false;var chip=t.chipStack().copy();NativeNavigationChip.write(chip,t.getLevel(),v.x,v.z);NativeNavigationChip.writeSurface(chip,captureSurface(t,v.x,v.z));if(!t.setChip(chip))return false;v.pin=true;v.pinX=v.x;v.pinZ=v.z;}case 8->{var chip=t.chipStack();if(NativeNavigationChip.inDimension(chip,t.getLevel())){var point=NativeNavigationChip.location(chip);v.x=point.getInt("X");v.z=point.getInt("Z");}else{v.x=NavigationMap.bound(Math.round(p.getX()));v.z=NavigationMap.bound(Math.round(p.getZ()));}}}return true;}
+ private static void follow(Host host,View view){
+  var craft=host.craft;
+  if(craft==null||!view.follow)return;
+  view.x=NavigationMap.bound(Math.round(craft.routeX()));
+  view.z=NavigationMap.bound(Math.round(craft.routeZ()));
+ }
+ private static boolean held(Host host){
+  var level=host.getLevel();var pos=host.getBlockPos();
+  return com.vandorlabs.neoforge.gear.NativeGearHolds.reserved(level,pos)
+      ||com.vandorlabs.neoforge.transfer.NativeTransferHolds.reserved(level,pos)
+      ||com.vandorlabs.neoforge.ramp.NativeRampHeldOwners.blocked(level,pos);
+ }
  public static void request(ServerPlayer player,NativeNavigationPayload p){
   var level=player.serverLevel();
-  if(!level.getServer().isSameThread()||!level.hasChunkAt(p.pos()))return;
-  var raw=host(level.getBlockEntity(p.pos()),p.slot());
+  if(!level.getServer().isSameThread())return;
+  Host raw;
+  if(p.craftId()!=0){
+   if(!(level.getEntity(p.craftId()) instanceof NativeGroundVehicle craft))return;
+   raw=new Host(craft,p.pos());
+  }else{
+   if(!level.hasChunkAt(p.pos()))return;
+   raw=host(level.getBlockEntity(p.pos()),p.slot());
+  }
   if(!selected(raw)||!usable(player,raw))return;
   var t=raw;
   long now=level.getGameTime();
   var rate=RATES.computeIfAbsent(player.getUUID(),k->new long[]{now,0});
   if(now-rate[0]>=20){rate[0]=now;rate[1]=0;}
   if(rate[1]++>=8)return;
-  if(p.action()!=0)action(player,raw,p.action());
+  if(p.action()!=0&&!raw.glass())action(player,raw,p.action());
   if(t.tile instanceof NativeNavigationTableEntity table)recordSources(table);
   var v=view(t);
+  follow(t,v);
   var c=t.canvas();
   var linked=NativeNavigationSources.matching(level,t.getBlockPos(),t.rxChannels());
   var key=new RasterKey(level,terrain(level),v.x,v.z,v.zoom,c.width,c.height,c.mapBottom,c.progressive,
-          coverage(t,linked),overrideMapSnapshot(t.tile,p.slot()),surface(t,linked,v,true));
+          coverage(t,linked),overrideMapSnapshot(t),surface(t,linked,v,true));
   var raster=RASTERS.get(key);
-  String id=player.getUUID()+":"+p.pos().asLong()+":"+p.slot();
+  String id=player.getUUID()+":"+p.craftId()+":"+p.pos().asLong()+":"+p.slot();
   var pending=JOBS.get(id);
   boolean refined=false,background=false;
   if(raster!=null&&(!raster.errors||now-raster.tick<20)){
@@ -159,7 +240,7 @@ public final class NativeNavigationRuntime {
   PacketDistributor.sendToPlayer(player,new NativeNavigationImage(p.pos(),p.slot(),p.serial(),key.x,key.z,key.zoom,
           c.width,c.height,c.mapTop,c.mapBottom,r.columns,r.rows,r.revision,key.areas.isEmpty()&&key.snapshot==null,
           t.rxChannels().isEmpty(),c.count==8,pin,point.getInt("X"),point.getInt("Z"),
-          p.known()==r.revision?null:r.pixels,overlay(player,t,key,c),NativeNavigationSources.noPower(t.getLevel(),t.getBlockPos(),t.rxChannels())));
+          p.known()==r.revision?null:r.pixels,overlay(player,t,key,c),NativeNavigationSources.noPower(t.getLevel(),t.getBlockPos(),t.rxChannels()),p.craftId()));
  }
  private static NavigationOverlay overlay(ServerPlayer viewer,Host t,RasterKey key,NavigationCanvas canvas){
   if(!(t.tile instanceof NativeNavigationTableEntity))return NavigationOverlay.EMPTY;
@@ -209,6 +290,7 @@ public final class NativeNavigationRuntime {
   final NavigationCanvas canvas;
   final NavigationCanvas.RasterGrid grid;
   final NavigationCoverage coverage;
+  final ChannelList channels;
   final int[] pixels;
   final boolean refined,background,refresh,hasSurface;
   final long surfaceRevision;
@@ -216,7 +298,7 @@ public final class NativeNavigationRuntime {
   int at;
   boolean errors;
   Job(ServerPlayer player,Host t,NativeNavigationPayload p,RasterKey key,NavigationCanvas canvas,boolean refined,boolean background,int[] previous){
-   this.player=player;this.t=t;this.p=p;this.key=key;this.canvas=canvas;this.refined=refined;this.background=background;surfaceRevision=key.surface.revision();
+   this.player=player;this.t=t;this.p=p;this.key=key;this.canvas=canvas;this.refined=refined;this.background=background;channels=t.rxChannels();surfaceRevision=key.surface.revision();
    grid=canvas.raster(key.x,key.z,key.zoom,refined);
    terrainStep=Math.max(4,grid.terrainStep); // This biome source already quantizes its inputs to quart coordinates.
    hasSurface=key.surface.hasSurface();
@@ -232,7 +314,13 @@ public final class NativeNavigationRuntime {
    if(!usable(player,t)||!selected(t)||!key.terrain.current())return false;
    if(!background)return true;
    var v=view(t);
-   return v.x==key.x&&v.z==key.z&&v.zoom==key.zoom;
+   return sameCenter(v)&&v.zoom==key.zoom;
+  }
+  boolean sameCenter(View view){return t.craft!=null&&view.follow||view.x==key.x&&view.z==key.z;}
+  boolean sameCoverage(List<NativeNavigationSources.Area> linked){
+   var current=coverage(t,linked);
+   // A moving craft may cross map coordinates while its bounded preview is being sampled.
+   return t.craft==null?current.equals(key.areas):channels.equals(t.rxChannels())&&current.isEmpty()==key.areas.isEmpty();
   }
   void sample(){
    int width=grid.xs.length,x=grid.xs[at%width],z=grid.zs[at/width];
@@ -248,9 +336,9 @@ public final class NativeNavigationRuntime {
    var v=view(t);
    var current=t.canvas();
    var linked=NativeNavigationSources.matching(key.level,t.getBlockPos(),t.rxChannels());
-   if(!key.terrain.current()||v.x!=key.x||v.z!=key.z||v.zoom!=key.zoom
+   if(!key.terrain.current()||!sameCenter(v)||v.zoom!=key.zoom
            ||current.width!=key.width||current.height!=key.height||current.mapBottom!=key.mapBottom
-           ||!coverage(t,linked).equals(key.areas)||!Objects.equals(key.snapshot,overrideMapSnapshot(t.tile,p.slot()))
+           ||!sameCoverage(linked)||!Objects.equals(key.snapshot,overrideMapSnapshot(t))
            ||!key.surface.equals(surface(t,linked,v,false)))return;
    if(background&&errors){
     RASTERS.computeIfPresent(key,(k,preview)->preview.delayRefinement(key.level.getGameTime()+100));

@@ -4,6 +4,8 @@ import com.vandorlabs.neoforge.ModernFinishCatalog;
 import com.vandorlabs.neoforge.ModernHousingTags;
 import com.vandorlabs.neoforge.fluid.*;
 import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
+import com.vandorlabs.neoforge.glass.NativeGlassNavigation;
+import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.screen.GlassVehicleDisplay;
 import com.vandorlabs.persistence.*;
 import java.util.List;
@@ -40,6 +42,7 @@ public class NativeWallEntity extends ProgrammableShapeEntity {
     private PanelGlassSettings glass=PanelGlassSettings.fresh();
     private PanelPlayback playback=PanelPlayback.DEFAULT;
     private int vehicleDisplay;
+    private ChannelList navigationChannels=ChannelList.EMPTY;
     private boolean glassTerrainReady;
     private NativeWallGeometry geometry;
     private NativeFluidVolume.Side partition;
@@ -71,10 +74,16 @@ public class NativeWallEntity extends ProgrammableShapeEntity {
     public final PanelGlassSettings panelGlassSettings(){return glass;}
     public final PanelPlayback panelPlayback(){return playback;}
     public final int vehicleDisplay(){return vehicleDisplay;}
+    public final ChannelList navigationChannels(){return navigationChannels;}
+    public boolean configureNavigationChannels(ChannelList channels){
+        if(vehicleDisplay!=NativeGlassNavigation.CHOICE||!configureVehicleDisplay(vehicleDisplay))return false;
+        if(!navigationChannels.equals(channels)){navigationChannels=channels;publishShapeChange();}
+        return true;
+    }
     public boolean configureVehicleDisplay(int choice){
         if(!(level instanceof ServerLevel server)||!server.getServer().isSameThread()||isRemoved()
                 ||!isGlass()||!NativeGlassDisplay.isDiagonal(getBlockState())||NativeGlassDisplay.sanitize(choice)!=choice
-                ||level.getBlockEntity(worldPosition)!=this||choice!=0&&!NativeGlassDisplay.diagonalSupported(geometry))return false;
+                ||level.getBlockEntity(worldPosition)!=this||choice!=0&&!NativeGlassDisplay.diagonalSupported(geometry,choice))return false;
         if(vehicleDisplay!=choice){vehicleDisplay=choice;publishShapeChange();}
         return true;
     }
@@ -205,6 +214,7 @@ public class NativeWallEntity extends ProgrammableShapeEntity {
         NativeWallLayouts.invalidate(this);
         playback=PanelPlayback.read(tag);
         vehicleDisplay=isGlass()?NativeGlassDisplay.sanitize(tag.getInt(GlassVehicleDisplay.TAG)):GlassVehicleDisplay.NONE;
+        navigationChannels=isGlass()?NativeGlassNavigation.readChannels(tag,true):ChannelList.EMPTY;
         glass=PanelGlassSettings.read(new ModernHousingTags(tag),NativeWallEntity::panelMaterial);
         walls=WallSettings.read(new ModernHousingTags(tag));frames=FrameSettings.read(new ModernHousingTags(tag),NativeWallEntity::validFrame,NativeWallEntity::validSurface,ModernFinishCatalog::validChoice);
         super.loadAdditional(tag,registries);
@@ -212,7 +222,7 @@ public class NativeWallEntity extends ProgrammableShapeEntity {
         if(level!=null&&getBlockState().getBlock() instanceof NativeCornerWallBlock)NativeFluidWorld.queue(this);
     }
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registries){
-        super.saveAdditional(tag,registries);var data=new ModernHousingTags(tag);WallSettings.write(data,walls.fullWidth,walls.halfHeight,walls.fill,walls.join,walls.joinPortholes,walls.portholeShape);frames.write(data);glass.write(data);playback.write(tag);NativeGlassDisplay.writeChoice(tag,vehicleDisplay);
+        super.saveAdditional(tag,registries);var data=new ModernHousingTags(tag);WallSettings.write(data,walls.fullWidth,walls.halfHeight,walls.fill,walls.join,walls.joinPortholes,walls.portholeShape);frames.write(data);glass.write(data);playback.write(tag);NativeGlassDisplay.writeChoice(tag,vehicleDisplay);if(isGlass())NativeGlassNavigation.writeChannels(tag,navigationChannels);
     }
     @Override public void setRemoved(){NativeWallLayouts.invalidate(this);super.setRemoved();}
     @Override public void onChunkUnloaded(){NativeWallLayouts.invalidate(this);super.onChunkUnloaded();}
