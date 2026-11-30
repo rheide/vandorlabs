@@ -27,9 +27,13 @@ public final class NativeTurntableBindings {
     static BlockEntityType<NativeTurntableEntity> entity;
     static MenuType<NativeTurntableMenu> menu;
 
+    private static boolean enabled() {
+        return Boolean.parseBoolean(System.getProperty("vandorlabs.turntableControllers", "true"));
+    }
+
     @SubscribeEvent
     public static void register(RegisterEvent event) {
-        if (!Boolean.getBoolean("vandorlabs.turntableControllers")) return;
+        if (!enabled()) return;
         event.register(Registries.BLOCK, entries -> {
             block = new NativeTurntableBlock(BlockBehaviour.Properties.of().strength(5, 6)
                     .sound(SoundType.METAL).requiresCorrectToolForDrops());
@@ -55,7 +59,7 @@ public final class NativeTurntableBindings {
     }
 
     @SubscribeEvent public static void packets(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent event) {
-        if (!Boolean.getBoolean("vandorlabs.turntableControllers")) return;
+        if (!enabled()) return;
         NativeTurntableAnglePayload.register(event);
         NativeTurntableSignalsPayload.register(event);
         NativeTurntableRiderPayload.register(event);

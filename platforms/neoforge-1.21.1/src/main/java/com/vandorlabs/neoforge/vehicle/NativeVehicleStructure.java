@@ -262,9 +262,7 @@ public final class NativeVehicleStructure {
         if (tile.getClass() == ProgrammableBlockEntity.class) {
             return programmable(tile.getBlockState()) && supportedBuilding(tile);
         }
-        if (tile instanceof RandomizableContainerBlockEntity random && random.getLootTable() != null) return false;
-        return tile.getClass() == ChestBlockEntity.class || tile.getClass() == TrappedChestBlockEntity.class
-            || tile.getClass() == BarrelBlockEntity.class || tile.getClass() == SignBlockEntity.class
+        return com.vandorlabs.neoforge.transfer.NativeVanillaStorage.supported(tile) || tile.getClass() == SignBlockEntity.class
             || tile.getClass() == HangingSignBlockEntity.class;
     }
 

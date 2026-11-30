@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise opt-in Turntable placement bindings, menus, and actual client restore."""
+"""Exercise default Turntable placement bindings, menus, and actual client restore."""
 import argparse
 import os
 
@@ -15,7 +15,7 @@ def main():
     if options.xvfb and os.name == 'nt':
         parser.error('--xvfb requires Linux')
     out = run_connected_player('turntable', options.xvfb,
-                               ('vandorlabs.turntableControllers=true', 'vandorlabs.turntablePlayerChecks=true'))
+                               ('vandorlabs.turntablePlayerChecks=true',))
     print('Native Turntable player PASS: ' + str(out), flush=True)
 
 

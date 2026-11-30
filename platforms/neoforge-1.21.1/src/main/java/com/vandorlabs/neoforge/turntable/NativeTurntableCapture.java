@@ -192,6 +192,11 @@ public record NativeTurntableCapture(NativeSurfaceLayout surface, NativeSurfaceP
                 default -> Rotation.NONE;
             });
         }
+        if(state.is(net.minecraft.world.level.block.Blocks.BARREL)){
+            var facing=state.getValue(net.minecraft.world.level.block.BarrelBlock.FACING);
+            var turned=TurntableGeometry.rotate(facing.getStepX(),facing.getStepY(),facing.getStepZ(),surface.geometry.face,heading*90);
+            return state.setValue(net.minecraft.world.level.block.BarrelBlock.FACING,Direction.getNearest(turned[0],turned[1],turned[2]));
+        }
         if (state.getBlock() instanceof RotatedPillarBlock) {
             var axis = state.getValue(RotatedPillarBlock.AXIS);
             double[] vector = TurntableGeometry.rotate(axis == Direction.Axis.X ? 1 : 0,
@@ -205,13 +210,19 @@ public record NativeTurntableCapture(NativeSurfaceLayout surface, NativeSurfaceP
     }
 
     static boolean supportsTile(BlockEntity candidate) {
-        return candidate.getClass() == ProgrammableBlockEntity.class || candidate.getClass() == SignBlockEntity.class || candidate.getClass() == HangingSignBlockEntity.class;
+        return candidate instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity && com.vandorlabs.neoforge.transfer.NativeVanillaStorage.supported(candidate)
+            || candidate.getClass() == ProgrammableBlockEntity.class || candidate.getClass() == SignBlockEntity.class || candidate.getClass() == HangingSignBlockEntity.class;
     }
 
     static void requireSupported(BlockState state, Direction normal) {
         if (state.is(VandorLabsBootstrap.PROGRAMMABLE_BLOCK.get()) && normal.getAxis() == Direction.Axis.Y) return;
         var block = state.getBlock();
         var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block);
+        if (state.is(net.minecraft.world.level.block.Blocks.BARREL)) {
+            if(state.getValue(net.minecraft.world.level.block.BarrelBlock.OPEN))
+                throw new IllegalArgumentException("Close the barrel before scanning it");
+            return;
+        }
         if (optionalBuilding(state)) {
             if (normal.getAxis() == Direction.Axis.Y || block instanceof RotatedPillarBlock || statelessFullBlock(state)) return;
             throw new IllegalArgumentException("No native sideways orientation for " + id);

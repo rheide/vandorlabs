@@ -6,6 +6,7 @@
 - Restore walking depth adjustments in Alignifier Position mode and open the Display Arm dialog on Displays.
 - Apply glass tint to Vehicle Status instruments and omit the panel background on translucent glass. Reduce both Long Canopy HUD sizes and simplify their flight readouts.
 - Carry Industrial Renewal structural blocks on Forge vehicles and Turntables, preserving catwalk rail openings and gate and hatch positions. The mod compatibility chart now lists Turntable support separately.
+- Enable the Turntable Controller by default on NeoForge, with its Survival recipe, Creative item, scan, rotation, Redstone controls and restore. Closed barrels retain their inventory through rotation and cold recovery.
 - Carry reviewed tile-free Industrial Renewal Neoforged, Mekanism, SCP Foundation Requisites and SecurityCraft decorations on NeoForge vehicles and Turntables, including Industrial Renewal catwalks, gates and hatches.
 - Teach the Forge Synthesis Tower selected Thermal, Mekanism and Galacticraft block items, preserving their material, colour, frame or factory tier on reproduction.
 

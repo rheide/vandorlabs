@@ -267,8 +267,9 @@ public final class NativeTurntableTransfers {
                                      NativeRawCell before, NativeRawCell after, BlockEntity staged,
                                      NativeTransferHolds.Lease lease, Receipt recipe) {
             if (world.getBlockState(after.pos) != after.state) {
+                if (before.state.is(net.minecraft.world.level.block.Blocks.BARREL)) world.removeBlockEntity(after.pos);
                 try (var write = lease.allowOnce(after.pos)) {
-                    if (!world.setBlock(after.pos, after.state, Block.UPDATE_KNOWN_SHAPE)) {
+                    if (!world.setBlock(after.pos, after.state, Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_MOVE_BY_PISTON)) {
                         throw new IllegalStateException("Turntable block publication refused");
                     }
                 }

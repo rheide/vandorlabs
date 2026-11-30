@@ -1,15 +1,13 @@
 # Native Turntable ownership
 
-The development property `vandorlabs.turntableControllers` enables the
-canonical controller and the block-only capture/restore journal in 1.21.1.
+The Turntable Controller is available by default in Vandor Labs 3.1 for Minecraft 1.21.1.
 Empty-hand use and the Configurizer open the same native controller panel.
 Set the scan height and select Scan. Set the speed in RPM and use Turn to
 rotate the captured blocks by a quarter turn, then use Restore to place them
 back in the world. The captured payload stays in the controller until Restore
 completes. Loading a moving controller resumes its saved angle and target.
 Interaction with captured blocks remains open.
-With the property enabled, the controller appears in the Vandor Labs Creative
-tab. In Survival, craft it with Redstone Dust surrounded by eight Programmable
+Find the controller in the Vandor Labs Creative tab. In Survival, craft it with Redstone Dust surrounded by eight Programmable
 Matter Ingots. Programmable Surfaces are available in normal registration.
 
 Open Redstone to set the scan and rotation modes, the initial direction and
@@ -30,8 +28,7 @@ Use Restore after riders clear the placement volume.
 The scan finds a complete loaded square from the controller's horizontal
 front and extends the prism out of the Surface's textured face. Both
 versions use the same prism, grid quarter-turn and rotated collision geometry. Capture admits
-ordinary vanilla solid blocks, selected shaped blocks and supported native
-Signs. Upward- and downward-facing pads also accept configured full
+ordinary vanilla solid blocks, selected shaped blocks, Signs and closed vanilla Barrels. A Barrel retains each stack in its original slot through rotation and restore. Open a barrel with ungenerated loot before scanning it. Upward- and downward-facing pads also accept configured full
 Programmable Blocks, with their exact saved settings and rotated facing. Unsubstantiated tile layouts and occupied volumes are refused before
 mutation. Sideways quarter turns currently accept plain blocks and pillar
 axes. Sign text and other admitted tile fields stay in the exact raw

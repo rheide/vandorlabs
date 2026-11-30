@@ -67,6 +67,7 @@ public final class NativeTurntableTransferChecks {
         if (PHASE.equals("read")) {
             need(owner().capture() == null && sign(SOURCE).getFrontText().getMessage(0, false).getString().equals("Turntable owner"),
                     "partial controller save restored the one equipped source");
+            checkCargo(SOURCE.above());
             need(cube(CUBE).getPersistentData().getString("TurntablePrivate").equals("retained"),
                     "cold recovery retained configured block and private tile field");
             need(world.getBlockState(TARGET).isAir() && !NativeTransferHolds.active(world), "cold lease retired");
@@ -85,7 +86,11 @@ public final class NativeTurntableTransferChecks {
         var surface = NativeSurfaceBindings.BLOCK.defaultBlockState().setValue(NativeSurfaceBlock.FACING, Direction.UP);
         for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) world.setBlock(SEED.offset(x, 0, z), surface, Block.UPDATE_ALL);
         world.setBlock(SOURCE, Blocks.OAK_SIGN.defaultBlockState(), Block.UPDATE_ALL);
-        world.setBlock(SOURCE.above(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+        world.setBlock(SOURCE.above(), Blocks.BARREL.defaultBlockState(), Block.UPDATE_ALL);
+        var barrel=(net.minecraft.world.level.block.entity.BarrelBlockEntity)world.getBlockEntity(SOURCE.above());
+        var cargo=new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.AMETHYST_SHARD,19);
+        cargo.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,Component.literal("Survey crystals"));
+        barrel.setItem(7,cargo);
         world.setBlockAndUpdate(CUBE, VandorLabsBootstrap.PROGRAMMABLE_BLOCK.get().defaultBlockState()
                 .setValue(ProgrammableBlock.FACING, Direction.NORTH));
         var cube = cube(CUBE);
@@ -222,8 +227,9 @@ public final class NativeTurntableTransferChecks {
                     && world.getBlockState(TARGET) == Blocks.OAK_SIGN.defaultBlockState().rotate(Rotation.CLOCKWISE_90),
                     "rotated restore published the exact sign once");
             need(world.getBlockState(SOURCE).isAir() && world.getBlockState(SOURCE.above()).isAir()
-                    && world.getBlockState(TARGET.above()).is(Blocks.STONE) && !NativeTransferHolds.active(world)
+                    && world.getBlockState(TARGET.above()).is(Blocks.BARREL) && !NativeTransferHolds.active(world)
                     && owner().positionAngle() == 0, "final rotated payload and leases retired");
+            checkCargo(TARGET.above());
             var expectedCube = originalCube.copy();
             expectedCube.putInt("x", ROTATED_CUBE.getX());
             expectedCube.putInt("y", ROTATED_CUBE.getY());
@@ -329,6 +335,13 @@ public final class NativeTurntableTransferChecks {
             need(owner().capture() != null && world.getBlockState(SOURCE).isAir(), "caught fault followed physical owner handoff");
             throw new IllegalStateException("Expected caught Turntable transfer fault");
         }
+    }
+
+    private static void checkCargo(BlockPos pos){
+        var barrel=(net.minecraft.world.level.block.entity.BarrelBlockEntity) world.getBlockEntity(pos);
+        var cargo=barrel.getItem(7);
+        need(cargo.is(net.minecraft.world.item.Items.AMETHYST_SHARD) && cargo.getCount()==19
+                && cargo.getHoverName().getString().equals("Survey crystals"),"barrel keeps exact named stack");
     }
 
     private static SignBlockEntity sign(BlockPos pos) { return (SignBlockEntity) world.getBlockEntity(pos); }

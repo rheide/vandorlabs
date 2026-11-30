@@ -53,7 +53,7 @@ public final class NativeTurntablePlayerFixture {
         if (!enabled()) return;
         var world = event.getServer().overworld();
         if (world.getRecipeManager().byKey(NativeTurntableBindings.ID).isEmpty()) {
-            throw new AssertionError("Experimental Turntable recipe unavailable");
+            throw new AssertionError("Turntable recipe unavailable");
         }
         world.getChunkAt(ROOT);
         world.getChunkAt(SOURCE);
@@ -63,7 +63,9 @@ public final class NativeTurntablePlayerFixture {
         var pad = NativeSurfaceBindings.BLOCK.defaultBlockState().setValue(NativeSurfaceBlock.FACING, Direction.UP);
         for (int x = 1; x <= 2; x++) for (int z = 0; z < 2; z++) world.setBlock(ROOT.offset(x, 0, z), pad, Block.UPDATE_ALL);
         world.setBlockAndUpdate(SOURCE, Blocks.OAK_SIGN.defaultBlockState());
-        world.setBlockAndUpdate(SOURCE.above(), Blocks.STONE.defaultBlockState());
+        world.setBlockAndUpdate(SOURCE.above(), Blocks.BARREL.defaultBlockState());
+        var barrel=(net.minecraft.world.level.block.entity.BarrelBlockEntity)world.getBlockEntity(SOURCE.above());
+        barrel.setItem(12,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT,23));
         world.setBlockAndUpdate(CUBE, VandorLabsBootstrap.PROGRAMMABLE_BLOCK.get().defaultBlockState()
                 .setValue(ProgrammableBlock.FACING, Direction.NORTH));
         ((ProgrammableBlockEntity)world.getBlockEntity(CUBE)).apply(
@@ -151,6 +153,9 @@ public final class NativeTurntablePlayerFixture {
                 if (!(world.getBlockEntity(TARGET) instanceof SignBlockEntity moved)
                         || !moved.getFrontText().getMessage(0, false).getString().equals("Turntable player sign")
                         || !world.getBlockState(SOURCE).isAir()) throw new AssertionError("Signal Restore changed or duplicated Sign");
+                var barrel=(net.minecraft.world.level.block.entity.BarrelBlockEntity)world.getBlockEntity(TARGET.above());
+                if(barrel==null||!barrel.getItem(12).is(net.minecraft.world.item.Items.IRON_INGOT)
+                        ||barrel.getItem(12).getCount()!=23)throw new AssertionError("Rotated barrel lost cargo");
                 reported = true;
                 System.out.println("[vandorlabs][turntable-player] server PASS exact owners, channel banks, scan, rotation, reversal and restore");
             }

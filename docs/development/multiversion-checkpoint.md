@@ -8,7 +8,7 @@ The native platform includes the Synthesis Tower, Assembly Press, Enclosed Gantr
 Matter Infuser, observers, Printer, Scanner and both Navigation Computers. Maxwell
 Drives use all five frame sizes and accept fuel through their front and side inlets.
 The Cockpit has seven programmable touch surfaces and single or dual throttles.
-The opt-in Turntable supports scanning, rotation, restoration, redstone and upward-facing riders.
+The Turntable supports scanning, rotation, restoration, redstone and upward-facing riders.
 
 The 3.0 [Vehicle Controller](../vehicles-1.21.md) captures a Pilot Seat and a connected hull.
 The vehicle supports Taxi, Hover, Maxwell Flight and parking. Its own resource adapters
@@ -32,7 +32,7 @@ For current Maxwell, APU, Display Arm, instrument, Synthesis Tower, Large Door a
 - Cockpit. The stationary unit supports seven configurable surfaces and one or
   two physical throttles. The sliding seat, its rear clearance and importing
   the older multipart footprint remain open.
-- Turntable. The controller is still opt-in. Capture interaction, broader
+- Turntable. Capture interaction, broader
   payload types and orientations, more rider profiles, and import of active
   Forge Turntable snapshots remain open.
 - Copy and Extenders. Broaden support for owned Screen media and outgoing
