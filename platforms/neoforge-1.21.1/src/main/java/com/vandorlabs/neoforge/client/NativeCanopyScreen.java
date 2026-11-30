@@ -38,7 +38,7 @@ public final class NativeCanopyScreen extends AbstractContainerScreen<NativeCano
     public NativeCanopyScreen(NativeCanopyMenu menu,Inventory inventory,Component title,Consumer<CanopySettingsPayload> send){
         super(menu,inventory,title);this.send=Objects.requireNonNull(send);draft=menu.tile.settings();sent=tag(draft);
         picker=new NativeMaterialPicker(selected(),id->{var e=ModernFinishCatalog.option(id);return e.general()||e.displaySelectable();},this::choose).presentation(NativeDoorAssets::preview);
-        if(menu.tile.kind().equals("long_canopy")){
+        if(NativeCanopySettings.supportsHud(menu.tile.kind())){
             for(var view:new com.vandorlabs.screen.VehicleInstrument[]{com.vandorlabs.screen.VehicleInstrument.HUD,com.vandorlabs.screen.VehicleInstrument.HUD_LARGE})
                 picker.specialMaterial(view.choice,view.label,"Vehicle Status","vandorlabs:glass-palette/clear");
         }
@@ -87,7 +87,7 @@ public final class NativeCanopyScreen extends AbstractContainerScreen<NativeCano
         sliderDirty=false;var next=tag(draft);if(next.equals(sent))return true;sent=next;
         send.accept(new CanopySettingsPayload(new NativeCanopyEdit(menu.tile.getBlockPos(),menu.containerId,++request,draft)));return true;
     }
-    public void choose(int choice){var next=tag(draft);if(choice<=SHADE_BASE&&choice>SHADE_BASE-GlassTextures.IDS.length){next.putInt("CanopyShade",SHADE_BASE-choice);next.putInt("CanopyMaterial",-1);}else{if(!(menu.tile.kind().equals("long_canopy")&&NativeCanopySettings.hud(choice))&&!ModernFinishCatalog.validChoice(choice))throw new IllegalArgumentException("Invalid Canopy material");next.putInt("CanopyMaterial",choice);}draft=NativeCanopySettings.read(next);picker.select(choice,false);apply();}
+    public void choose(int choice){var next=tag(draft);if(choice<=SHADE_BASE&&choice>SHADE_BASE-GlassTextures.IDS.length){next.putInt("CanopyShade",SHADE_BASE-choice);next.putInt("CanopyMaterial",-1);}else{if(!(NativeCanopySettings.supportsHud(menu.tile.kind())&&NativeCanopySettings.hud(choice))&&!ModernFinishCatalog.validChoice(choice))throw new IllegalArgumentException("Invalid Canopy material");next.putInt("CanopyMaterial",choice);}draft=NativeCanopySettings.read(next);picker.select(choice,false);apply();}
     private static int cycle(int value,int count,int direction){return Math.floorMod(value+(direction<0?-1:1),count);}
     public void action(int id,int direction){
         if(id==8){onClose();return;}if(id==90||id==91){apply();page=id-90;picker.closeInventory();rebuild(true);return;}

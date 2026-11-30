@@ -4,11 +4,26 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** One continuous set of display coordinates across the sloping front glass of an opening canopy. */
+/** One continuous set of display coordinates across the main glazing. */
 public final class CanopyHudSurface {
     private CanopyHudSurface() {}
 
     public static List<CanopyFace> project(List<CanopyFace> source,boolean separateRoof) {
+        return project(source,separateRoof,false,0);
+    }
+
+    public static List<CanopyFace> projectFront(List<CanopyFace> source) {
+        double minY=Double.POSITIVE_INFINITY,maxY=Double.NEGATIVE_INFINITY;
+        for(CanopyFace face:source)if(face.baseMaterial.equals("glass")){
+            for(int i=0;i<face.points();i++){
+                double y=face.vertex(i).y;
+                minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+            }
+        }
+        return project(source,false,true,(minY+maxY)/2);
+    }
+
+    private static List<CanopyFace> project(List<CanopyFace> source,boolean separateRoof,boolean front,double centerY) {
         double minX=Double.POSITIVE_INFINITY,maxX=Double.NEGATIVE_INFINITY;
         double minV=minX,maxV=maxX;
         List<CanopyFace> panes=new ArrayList<>();
@@ -18,7 +33,8 @@ public final class CanopyHudSurface {
             for(int i=0;i<face.points();i++){
                 CanopyPoint p=face.vertex(i);
                 minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);
-                minV=Math.min(minV,p.y+p.z);maxV=Math.max(maxV,p.y+p.z);
+                double v=vertical(p.y,p.z,front,centerY);
+                minV=Math.min(minV,v);maxV=Math.max(maxV,v);
             }
         }
         if(maxX-minX<1e-8||maxV-minV<1e-8)return Collections.emptyList();
@@ -28,11 +44,15 @@ public final class CanopyHudSurface {
             for(int i=0;i<face.points();i++){
                 CanopyPoint p=face.vertex(i);
                 uv[i][0]=(p.x-minX)/(maxX-minX);
-                uv[i][1]=(p.y+p.z-minV)/(maxV-minV);
+                uv[i][1]=(vertical(p.y,p.z,front,centerY)-minV)/(maxV-minV);
             }
             projected.add(face.geometryOwned(face.vertices,uv,false));
         }
         return projected;
+    }
+
+    public static double vertical(double y,double z,boolean front,double centerY){
+        return front?y+(y-centerY)*z*.12:z+y;
     }
 
     private static boolean mainPane(CanopyFace face,boolean separateRoof){

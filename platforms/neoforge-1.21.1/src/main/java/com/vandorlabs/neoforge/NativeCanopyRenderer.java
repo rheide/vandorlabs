@@ -93,8 +93,9 @@ public final class NativeCanopyRenderer {
                 boolean chunk=visual.kind().equals("regular_canopy_glass");Mesh a=new Mesh(body.stream().mapToInt(CanopyEmission.Prepared::vertexCount).sum(),chunk),b=new Mesh(pane.stream().mapToInt(CanopyEmission.Prepared::vertexCount).sum(),chunk);
                 for(var face:body){var material=surface(face.source,s.material);a.sprite=material.sprite();CanopyEmission.emit(face,sprite(material),chunk,a);}for(var face:pane){var material=surface(face.source,s.material);b.sprite=material.sprite();CanopyEmission.emit(face,sprite(material),chunk,b);}
                 List<NativeCanopyHud.Triangle> hud=List.of();
-                if(visual.kind().equals("long_canopy")&&NativeCanopySettings.hud(s.material)){
-                    var projected=CanopyHudSurface.project(base,s.angle==2);
+                if(NativeCanopySettings.supportsHud(visual.kind())&&NativeCanopySettings.hud(s.material)){
+                    var projected=visual.kind().equals("front_canopy_glass")?CanopyHudSurface.projectFront(base):
+                        CanopyHudSurface.project(base,visual.kind().equals("long_canopy")&&s.angle==2);
                     hud=NativeCanopyHud.triangles(new CanopyDrawingGeometry(projected,visual.kind(),visual.width(),s).posed(progress,visual.centered()),visual.facing());
                 }
                 draw=new Draw(a,b,hud);builds++;if(draw.bytes()+128<=LIMIT){draws.put(key,draw);bytes+=draw.bytes()+128;}

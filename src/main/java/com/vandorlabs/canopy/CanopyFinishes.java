@@ -166,9 +166,8 @@ public final class CanopyFinishes {
         private static double u(Vec3d point,boolean side){return side?-point.z:point.x;}
         private double v(Vec3d point,boolean side){
             if(side)return point.y;
-            if(front)return point.y+(point.y-centerY)*point.z*.12;
             // An overhead panel is read from beneath it by a pilot facing the nose.
-            return point.z+point.y;
+            return CanopyHudSurface.vertical(point.y,point.z,front,centerY);
         }
     }
     private static final class Pane {

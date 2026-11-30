@@ -31,7 +31,8 @@ import net.minecraft.util.Mth;
 public final class NativeCanopyHud {
     private static final int SIZE=512;
     private static final LinkedHashMap<Reading,ResourceLocation> textures=new LinkedHashMap<>(16,.75f,true);
-    private record Reading(VehicleInstrument view,boolean slope,int pitch,int bank,int heading,int altitude,int speed){}
+    private record Reading(VehicleInstrument view,boolean front,boolean slope,boolean longCanopy,
+                           int pitch,int bank,int heading,int altitude,int speed){}
     private record FlightSample(long tick,int pitch,int bank,int heading,int altitude,int speed){}
     private static final java.util.Map<NativeGroundVehicle,FlightSample> flights=new java.util.WeakHashMap<>();
     private static FlightSample sample(NativeGroundVehicle craft,float partial){
@@ -53,7 +54,9 @@ public final class NativeCanopyHud {
         var view=VehicleInstrument.forChoice(canopy.settings().data().material);
         var flight=craft==null?null:sample(craft,partial);
         int heading=flight==null?Math.round((net.minecraft.core.Direction.from3DDataValue(canopy.facing()).toYRot()+180)%360):flight.heading;
-        var reading=new Reading(view,canopy.settings().data().angle>=2,flight==null?0:flight.pitch,
+        boolean longCanopy=canopy.kind().equals("long_canopy");
+        var reading=new Reading(view,canopy.kind().equals("front_canopy_glass"),longCanopy&&canopy.settings().data().angle>=2,
+                longCanopy,flight==null?0:flight.pitch,
                 flight==null?0:flight.bank,heading,flight==null?origin.getY():flight.altitude,flight==null?0:flight.speed);
         var texture=textures.get(reading);
         if(texture==null)texture=texture(reading);
@@ -102,7 +105,7 @@ public final class NativeCanopyHud {
             graphics.setComposite(AlphaComposite.SrcOver);
             graphics.scale(SIZE/128.,SIZE/128.);
             FlightInstrumentFace.draw(new Canvas(graphics),reading.view,128,reading.pitch,reading.bank,reading.heading,
-                    reading.altitude,reading.speed,0,false,reading.slope,true);
+                    reading.altitude,reading.speed,0,reading.front,reading.slope,reading.longCanopy);
         }finally{graphics.dispose();}
         var manager=Minecraft.getInstance().getTextureManager();
         // Slots are released and reused, so neither the texture manager nor the render-layer cache grows on a long flight.
