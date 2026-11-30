@@ -208,6 +208,7 @@ public class BlockConfigurableSpaceDoor extends BlockSpaceDoor {
             BlockPos mate=tile.mate();
             if (mate!=null && world.isBlockLoaded(mate) && world.getTileEntity(mate) instanceof TileEntitySpaceDoor) {
                 TileEntitySpaceDoor other=(TileEntitySpaceDoor)world.getTileEntity(mate);
+                tile.setIrisBlades(other.irisBlades());
                 tile.configure(other.getDesign(),other.getDetail(),other.isFramed(),other.getSlideDirection(),
                         other.isMiddle(),other.isSliding(),other.hasHinges(),other.getTrigger(),other.hasPanel());
             } else if (isSlidingModel()) {

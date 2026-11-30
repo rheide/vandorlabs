@@ -16,7 +16,7 @@ public enum DoorPanelSplit {
     DoorPanelSplit(double[][][] planes) { this.planes=planes; }
 
     public static DoorPanelSplit forDirection(int direction) {
-        return direction==SpaceDoorData.VERTICAL_SPLIT?VERTICAL:direction==SpaceDoorData.X_SPLIT?DIAGONAL:direction==SpaceDoorData.IRIS?IRIS:null;
+        return direction==SpaceDoorData.VERTICAL_SPLIT?VERTICAL:direction==SpaceDoorData.X_SPLIT?DIAGONAL:(direction==SpaceDoorData.IRIS||direction==SpaceDoorData.IRIS_FULL)?IRIS:null;
     }
 
     public int panelCount() { return planes.length; }

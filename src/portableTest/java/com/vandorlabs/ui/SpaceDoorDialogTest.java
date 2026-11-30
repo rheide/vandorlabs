@@ -6,10 +6,10 @@ import java.util.Arrays;
 public final class SpaceDoorDialogTest {
     /** Forge's Large Door list ends with Iris; the shared list (NeoForge) does not offer it. */
     static void iris(){
-        need(SpaceDoorDialog.nextMotion(SpaceDoorMotion.X_SPLIT,true,1,true)==SpaceDoorMotion.IRIS&&SpaceDoorDialog.nextMotion(SpaceDoorMotion.IRIS,true,1,true)==SpaceDoorMotion.ROTATING
-                &&SpaceDoorDialog.nextMotion(SpaceDoorMotion.ROTATING,true,-1,true)==SpaceDoorMotion.IRIS,"Iris both directions on Forge Large Doors");
+        need(SpaceDoorDialog.nextMotion(SpaceDoorMotion.X_SPLIT,true,1,true)==SpaceDoorMotion.IRIS&&SpaceDoorDialog.nextMotion(SpaceDoorMotion.IRIS,true,1,true)==SpaceDoorMotion.IRIS_FULL
+                &&SpaceDoorDialog.nextMotion(SpaceDoorMotion.ROTATING,true,-1,true)==SpaceDoorMotion.IRIS_FULL,"Iris both directions on Forge Large Doors");
         need(SpaceDoorDialog.nextMotion(SpaceDoorMotion.X_SPLIT,true,1)==SpaceDoorMotion.ROTATING&&SpaceDoorDialog.nextMotion(SpaceDoorMotion.SIDEWAYS,false,1,false)==SpaceDoorMotion.UP,"the shared list has no Iris");
-        need(SpaceDoorDialog.nextMotion(SpaceDoorMotion.DOWN,false,1,true)==SpaceDoorMotion.IRIS&&SpaceDoorDialog.nextMotion(SpaceDoorMotion.IRIS,false,1,true)==SpaceDoorMotion.ROTATING,"Forge regular doors offer Iris after Sliding Down");
+        need(SpaceDoorDialog.nextMotion(SpaceDoorMotion.DOWN,false,1,true)==SpaceDoorMotion.IRIS&&SpaceDoorDialog.nextMotion(SpaceDoorMotion.IRIS_FULL,false,1,true)==SpaceDoorMotion.ROTATING,"Forge regular doors offer Iris after Sliding Down");
     }
     private static void need(boolean value,String why){if(!value)throw new AssertionError(why);}
     public static void main(String[] args){int cases=0;SpaceDoorMotion[] motions=SpaceDoorMotion.values();

@@ -28,6 +28,8 @@ public class MessageSpaceDoor implements IMessage {
     private static final int JOIN_PRESENT=64,JOIN_VALUE=128;
     private int joinFlags;
     public MessageSpaceDoor withJoin(boolean join){joinFlags=JOIN_PRESENT|(join?JOIN_VALUE:0);return this;}
+    private int blades=-1;
+    public MessageSpaceDoor withIrisBlades(int count){blades=count;return this;}
     private int layout=0;
     public MessageSpaceDoor withTextureLayout(int mode){layout=mode;tileTexture=mode==1;return this;}
     private BlockPos pos;
@@ -57,7 +59,9 @@ public class MessageSpaceDoor implements IMessage {
 
         int options=b.readUnsignedByte();
         panelMode=options&~(JOIN_PRESENT|JOIN_VALUE);joinFlags=options&(JOIN_PRESENT|JOIN_VALUE);
-        securityMode=b.readUnsignedByte();securityAllowed=b.readUnsignedByte();layout=b.readUnsignedByte();channels=ChannelData.read(b,channel);invalidChannels=channels==null;
+        securityMode=b.readUnsignedByte();securityAllowed=b.readUnsignedByte();layout=b.readUnsignedByte();channels=ChannelData.readField(b,channel);
+        blades=b.isReadable()?b.readUnsignedByte():-1;
+        invalidChannels=channels==null||b.isReadable()||blades!=-1&&(blades<4||blades>8);
     }
     @Override public void toBytes(ByteBuf b) {
         b.writeLong(pos.toLong()); b.writeInt(design); b.writeInt(detail); b.writeBoolean(framed); b.writeInt(channel);
@@ -69,6 +73,7 @@ public class MessageSpaceDoor implements IMessage {
         b.writeBoolean(panel);b.writeInt(faceTexture);b.writeBoolean(tileTexture);
 
         b.writeByte((panelMode<0?(panel?1:0):panelMode)|joinFlags);b.writeByte(securityMode);b.writeByte(securityAllowed);b.writeByte(layout<0?(tileTexture?1:0):layout);ChannelData.write(b,channels!=null?channels:ChannelList.of(Math.max(0,channel)));
+        if(blades!=-1)b.writeByte(blades);
     }
     public static class Handler implements IMessageHandler<MessageSpaceDoor,IMessage> {
         @Override public IMessage onMessage(MessageSpaceDoor m,MessageContext context) {
@@ -104,7 +109,7 @@ public class MessageSpaceDoor implements IMessage {
                 if(tile instanceof com.vandorlabs.tiles.TileEntityLargeProgrammableDoor)
                     for(com.vandorlabs.tiles.TileEntityLargeProgrammableDoor member:((com.vandorlabs.tiles.TileEntityLargeProgrammableDoor)tile).joinedGroup().members)
                         if(member!=tile&&member.usable(player))joined.add(member);
-                tile.setFaceTexture(m.faceTexture);tile.setTextureLayout(m.layout);
+                tile.setIrisBlades(m.blades);tile.setFaceTexture(m.faceTexture);tile.setTextureLayout(m.layout);
                 tile.configure(m.design,m.detail,m.framed,m.slideDirection,m.depth==0,m.sliding,m.hinges,m.trigger,m.panel);
                 tile.setPlacementDepth(m.depth);
                 tile.setPanelMode(m.panelMode);tile.configureSecurity(m.securityMode,m.securityAllowed);tile.setRedstoneChannels(m.getRedstoneChannels());
@@ -114,14 +119,14 @@ public class MessageSpaceDoor implements IMessage {
                     ((com.vandorlabs.blocks.BlockLargeProgrammableDoor)tile.getBlockType()).joinChanged(tile.getWorld(),large);
                 }
                 for(TileEntitySpaceDoor member:joined){
-                    member.setFaceTexture(m.faceTexture);member.setTextureLayout(m.layout);
+                    member.setIrisBlades(m.blades);member.setFaceTexture(m.faceTexture);member.setTextureLayout(m.layout);
                     member.configure(m.design,m.detail,m.framed,m.slideDirection,m.depth==0,m.sliding,m.hinges,m.trigger,m.panel);
                     member.setPlacementDepth(m.depth);
                     member.setPanelMode(m.panelMode);member.configureSecurity(m.securityMode,m.securityAllowed);member.setRedstoneChannels(m.getRedstoneChannels());
                     if((m.joinFlags&JOIN_PRESENT)!=0)((com.vandorlabs.tiles.TileEntityLargeProgrammableDoor)member).setJoin((m.joinFlags&JOIN_VALUE)!=0);
                 }
                 if (other!=null) {
-                    other.setFaceTexture(m.faceTexture);other.setTextureLayout(m.layout);
+                    other.setIrisBlades(m.blades);other.setFaceTexture(m.faceTexture);other.setTextureLayout(m.layout);
                     other.configure(m.design,m.detail,m.framed,m.slideDirection,m.depth==0,m.sliding,m.hinges,m.trigger,m.panel);
                     other.setPlacementDepth(m.depth);
                     other.setPanelMode(m.panelMode);other.configureSecurity(m.securityMode,m.securityAllowed);other.setRedstoneChannels(m.getRedstoneChannels());

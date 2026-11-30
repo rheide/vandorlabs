@@ -10,12 +10,12 @@ public final class SpaceDoorDialog {
     private static final SpaceDoorMotion[] ORDINARY_MOTIONS={SpaceDoorMotion.ROTATING,
             SpaceDoorMotion.SIDEWAYS,SpaceDoorMotion.UP,SpaceDoorMotion.DOWN};
     private static final SpaceDoorMotion[] ORDINARY_IRIS_MOTIONS={SpaceDoorMotion.ROTATING,
-            SpaceDoorMotion.SIDEWAYS,SpaceDoorMotion.UP,SpaceDoorMotion.DOWN,SpaceDoorMotion.IRIS};
+            SpaceDoorMotion.SIDEWAYS,SpaceDoorMotion.UP,SpaceDoorMotion.DOWN,SpaceDoorMotion.IRIS,SpaceDoorMotion.IRIS_FULL};
     private static final SpaceDoorMotion[] LARGE_MOTIONS={SpaceDoorMotion.ROTATING,
             SpaceDoorMotion.SIDEWAYS,SpaceDoorMotion.UP,SpaceDoorMotion.DOWN,SpaceDoorMotion.VERTICAL_SPLIT,SpaceDoorMotion.X_SPLIT};
     /** Forge 1.12.2 also offers Iris on Large Doors; its blades turn in the door plane, which only that renderer draws. */
     private static final SpaceDoorMotion[] LARGE_IRIS_MOTIONS={SpaceDoorMotion.ROTATING,
-            SpaceDoorMotion.SIDEWAYS,SpaceDoorMotion.UP,SpaceDoorMotion.DOWN,SpaceDoorMotion.VERTICAL_SPLIT,SpaceDoorMotion.X_SPLIT,SpaceDoorMotion.IRIS};
+            SpaceDoorMotion.SIDEWAYS,SpaceDoorMotion.UP,SpaceDoorMotion.DOWN,SpaceDoorMotion.VERTICAL_SPLIT,SpaceDoorMotion.X_SPLIT,SpaceDoorMotion.IRIS,SpaceDoorMotion.IRIS_FULL};
     private static final int[] SECURITY_ORDER={0,2,3,4,1};
     private SpaceDoorDialog(){}
     /** This editor's historical subset is narrower than the renderer's hasGlassDesign policy. */

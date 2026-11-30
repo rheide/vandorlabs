@@ -170,7 +170,7 @@ public class TileEntityLargeProgrammableDoor extends TileEntitySpaceDoor {
                 |(getPlacementDepth()<<6)|(hasHinges()?1<<8:0)|(hasPanel()?1<<9:0)|(face.getHorizontalIndex()<<10)|(panelMode()<<12)|(securityMode()<<14)|(horizontal?1<<17:0);
         boolean iris=panelSplit()==com.vandorlabs.render.DoorPanelSplit.IRIS;
         int step=iris?irisStep(open):0;
-        key|=step<<18;
+        key|=step<<18|irisBlades()<<23;
         if(collisionBoxes!=null && collisionKey==key && collisionArtwork==getFaceTexture() && pos.equals(collisionPos)&&collisionColumns==columns&&collisionRows==rows)return collisionBoxes;
         java.util.List<AxisAlignedBB> boxes=new java.util.ArrayList<>();
         for(com.vandorlabs.render.LargeDoorGeometry.Box b:com.vandorlabs.render.LargeDoorGeometry.boxes(isFramed(),sliding,getSlideDirection(),iris||open,positionOffset(),face.getHorizontalIndex(),hasPanel(),getPlacementDepth()==2))
@@ -261,11 +261,18 @@ public class TileEntityLargeProgrammableDoor extends TileEntitySpaceDoor {
     private BlockPos renderBoundsPos;
     private AxisAlignedBB renderBounds;
     private boolean renderJoin;
+    private int renderIrisExtent;
     @Override public AxisAlignedBB getRenderBoundingBox(){
-        if(renderBounds==null||!pos.equals(renderBoundsPos)||renderJoin!=join){
+        int extent=0;
+        if(panelSplit()==com.vandorlabs.render.DoorPanelSplit.IRIS){
+            LargeDoorJoin.Group<TileEntityLargeProgrammableDoor> group=joinedGroup();
+            extent=6*Math.max(group.columns,group.rows);
+        }
+        if(renderBounds==null||extent!=renderIrisExtent||!pos.equals(renderBoundsPos)||renderJoin!=join){
+            renderIrisExtent=extent;
             renderJoin=join;
             renderBoundsPos=pos.toImmutable();
-            int extra=join?6:0;
+            int extra=Math.max(extent,join?6:0);
             renderBounds=new AxisAlignedBB(pos.getX()-4-extra,pos.getY()-3-extra,pos.getZ()-4-extra,
                     pos.getX()+5+extra,pos.getY()+7+extra,pos.getZ()+5+extra);
         }

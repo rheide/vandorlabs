@@ -57,7 +57,7 @@ public final class SpaceDoorDataTest {
                     "middle door model moved");
         }
         com.vandorlabs.render.SpaceDoorMotion motion=com.vandorlabs.render.SpaceDoorMotion.ROTATING;
-        for (int i=0;i<7;i++) {
+        for (int i=0;i<8;i++) {
             check(motion.sliding==(i>0) && motion.direction==Math.max(0,i-1),"motion choices append without changing old IDs");
             check(com.vandorlabs.render.SpaceDoorMotion.fromSettings(motion.sliding,motion.direction)==motion,
                     "dialog motion matches saved settings");
@@ -79,20 +79,13 @@ public final class SpaceDoorDataTest {
     }
     private static void iris(){
         check(com.vandorlabs.render.DoorPanelSplit.forDirection(SpaceDoorData.IRIS)==com.vandorlabs.render.DoorPanelSplit.IRIS,"mechanical shutter selected");
-        double pitch=com.vandorlabs.render.IrisShutter.PITCH;
-        double px=com.vandorlabs.render.IrisShutter.PIN_X,py=com.vandorlabs.render.IrisShutter.PIN_Y;
-        double sweep=com.vandorlabs.render.IrisShutter.SWEEP;
-        for(int row=0;row<=16;row++){
-            double r=row/16D;
-            double leading=com.vandorlabs.render.IrisShutter.angle(0,r);
-            double trailing=com.vandorlabs.render.IrisShutter.angle(1,r);
-            check(trailing-leading>pitch,"neighbouring blades overlap when closed");
-            for(int col=0;col<=8;col++){
-                double angle=leading+(trailing-leading)*col/8;
-                double x=18*r*Math.cos(angle)-px,y=18*r*Math.sin(angle)-py;
-                double ox=px+Math.cos(sweep)*x-Math.sin(sweep)*y;
-                double oy=py+Math.sin(sweep)*x+Math.cos(sweep)*y;
-                check(Math.hypot(ox,oy)>15.35,"open blade clears the bore");
+        for(int count=4;count<=8;count++)for(boolean full:new boolean[]{false,true}){
+            int[] closed=com.vandorlabs.render.IrisShutter.rows(full,count,0);
+            int[] opened=com.vandorlabs.render.IrisShutter.rows(full,count,16);
+            for(int y=0;y<32;y++)for(int x=0;x<32;x++){
+                check((closed[y]&(1<<x))!=0,"closed aperture "+count+"/"+full);
+                boolean framePixel=!full&&com.vandorlabs.render.IrisShutter.framePixel(x,y);
+                check(((opened[y]&(1<<x))!=0)==framePixel,"open aperture "+count+"/"+full+" at "+x+","+y);
             }
         }
         int frame=4;

@@ -265,6 +265,8 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
         int light=tile.getWorld().getCombinedLight(tile.getPos(),0);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,light%65536,light/65536);
         for (int part=glass?2:0;part<=(glass?2:tile.hasGlass()&&tile.opaqueGlass()?2:1);part++) {
+            // The inset casting supplies the complete casing, including its rim and outer walls.
+            if(part==0&&tile.panelSplit()==com.vandorlabs.render.DoorPanelSplit.IRIS&&!tile.fullIris())continue;
             if(tile.panelSplit()!=null && part!=0) {
                 renderSplitPanels(tile.panelSplit(),tile,state,facing,progress,x,y,z,size,across,up,right,part,light,glass);
                 continue;
@@ -360,7 +362,7 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
             if(part!=1)return;
             GlStateManager.pushMatrix();GlStateManager.translate(x,y,z);orientDetailedDoor(facing);
             GlStateManager.translate(0,0,tile.positionOffset());GlStateManager.scale(size*across,size,1);
-            IrisDoorArtwork.draw(tile.getFaceTexture(),progress,right,size>1||state.getValue(BlockConnectingDetailedDoor.PAIRED),light,size*across,size*up);
+            IrisDoorArtwork.draw(tile,progress,right,size>1||state.getValue(BlockConnectingDetailedDoor.PAIRED),light,size*across,size*up);
             GlStateManager.popMatrix();return;
         }
         if(glass&&tile.hasCompanyGlass()&&!CompanyDoorGlazing.enabled)return;

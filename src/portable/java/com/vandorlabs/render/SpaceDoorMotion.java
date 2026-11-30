@@ -10,7 +10,8 @@ public enum SpaceDoorMotion {
     DOWN("Sliding Down", true, 2),
     X_SPLIT("Sliding X", true, SpaceDoorData.X_SPLIT),
     VERTICAL_SPLIT("Sliding Split", true, SpaceDoorData.VERTICAL_SPLIT),
-    IRIS("Iris", true, SpaceDoorData.IRIS);
+    IRIS("Iris (Inset)", true, SpaceDoorData.IRIS),
+    IRIS_FULL("Iris (Full)", true, SpaceDoorData.IRIS_FULL);
 
     public final String label;
     public final boolean sliding;
@@ -20,6 +21,6 @@ public enum SpaceDoorMotion {
     }
     public SpaceDoorMotion next() { return values()[(ordinal()+1)%values().length]; }
     public static SpaceDoorMotion fromSettings(boolean sliding,int direction) {
-        return !sliding?ROTATING:direction==1?UP:direction==2?DOWN:direction==SpaceDoorData.X_SPLIT?X_SPLIT:direction==SpaceDoorData.VERTICAL_SPLIT?VERTICAL_SPLIT:direction==SpaceDoorData.IRIS?IRIS:SIDEWAYS;
+        return !sliding?ROTATING:direction==1?UP:direction==2?DOWN:direction==SpaceDoorData.X_SPLIT?X_SPLIT:direction==SpaceDoorData.VERTICAL_SPLIT?VERTICAL_SPLIT:direction==SpaceDoorData.IRIS?IRIS:direction==SpaceDoorData.IRIS_FULL?IRIS_FULL:SIDEWAYS;
     }
 }

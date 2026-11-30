@@ -97,7 +97,7 @@ final class LargeDoorIrisChecks {
             });
             stage=4;return false;
         }
-        System.out.println("[vandorlabs] large-door-iris PASS closed blocks, blades turn and retract, open leaves the frame only");
+        System.out.println("[vandorlabs] large-door-iris PASS closed blocks, blades turn and retract, open blades park outside the opening");
         return true;
     }
 
@@ -117,6 +117,25 @@ final class LargeDoorIrisChecks {
         p.setHeldItem(EnumHand.MAIN_HAND,ItemStack.EMPTY);
         TileEntityLargeProgrammableDoor root=door.root(w,FLOOR.up());
         require(root!=null,"Large Door root");anchor=root.getPos();
+        // Previous builds used schema 2 and numeric finishes. A Reactor door in this format
+        // retains its exact selection, and an old explicit Full shutter keeps its opening.
+        net.minecraft.nbt.NBTTagCompound saved=root.itemSettings();
+        saved.setInteger("SpaceDoorSchema",2);saved.setInteger("SpaceSlideDirection",SpaceDoorData.IRIS);
+        saved.setBoolean("SpaceDoorSliding",true);saved.setInteger("DoorFaceTexture",902);
+        TileEntityLargeProgrammableDoor legacy=new TileEntityLargeProgrammableDoor();
+        legacy.applyItemSettings(saved);
+        require(legacy.getFaceTexture()==902&&legacy.irisBlades()==5&&!legacy.fullIris(),"legacy Reactor choice and default blade count");
+        saved.setInteger("SpaceSlideDirection",0);
+        saved.setInteger("DoorFaceTexture",com.vandorlabs.tiles.FilesystemTextures.ID_BASE+123);
+        legacy.applyItemSettings(saved);
+        require(legacy.panelSplit()==null&&legacy.itemSettings().getInteger("DoorFaceTexture")==saved.getInteger("DoorFaceTexture"),
+                "missing external artwork keeps its saved ID and sideways motion");
+        saved.setInteger("SpaceSlideDirection",SpaceDoorData.IRIS);
+        int oldFull=java.util.Arrays.asList(com.vandorlabs.tiles.ScreenHousingTextures.IDS).indexOf("iris_door_industrial_full");
+        require(oldFull>=0,"original Full shutter slot");
+        saved.setInteger("DoorFaceTexture",oldFull);legacy.applyItemSettings(saved);
+        require(legacy.fullIris(),"old Full shutter opens through the corners");
+        root.setIrisBlades(6);
         root.configure(23,1,true,SpaceDoorData.IRIS,true,true,false,0,false);
         root.setFaceTexture(java.util.Arrays.asList(com.vandorlabs.tiles.ScreenHousingTextures.IDS).indexOf("iris_blade_industrial"));
         require(root.getFaceTexture()>=0,"inset Iris artwork installed");
@@ -135,7 +154,8 @@ final class LargeDoorIrisChecks {
         for(int x=0;x<2;x++){
             net.minecraft.tileentity.TileEntity raw=w.getTileEntity(FLOOR.east(4+x).up());
             require(raw instanceof com.vandorlabs.tiles.TileEntitySpaceDoor,"regular door tile "+x);
-            ((com.vandorlabs.tiles.TileEntitySpaceDoor)raw).configure(2,1,true,SpaceDoorData.IRIS,true,true,false,0,false);
+            ((com.vandorlabs.tiles.TileEntitySpaceDoor)raw).setIrisBlades(8);
+            ((com.vandorlabs.tiles.TileEntitySpaceDoor)raw).configure(2,1,true,SpaceDoorData.IRIS_FULL,true,true,false,0,false);
             ((com.vandorlabs.tiles.TileEntitySpaceDoor)raw).setFaceTexture(java.util.Arrays.asList(com.vandorlabs.tiles.ScreenHousingTextures.IDS).indexOf("iris_blade_windowed"));
             require(((com.vandorlabs.tiles.TileEntitySpaceDoor)raw).panelSplit()==com.vandorlabs.render.DoorPanelSplit.IRIS,"regular door "+x+" uses the iris");
         }

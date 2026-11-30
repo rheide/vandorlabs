@@ -50,6 +50,26 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
     public void setFaceTexture(int choice){faceTexture=choice<0?-1:ScreenHousingTextures.clamp(choice);markDirty();if(world!=null){IBlockState state=world.getBlockState(pos);world.notifyBlockUpdate(pos,state,state,2);}}
 
     private int slideDirection;
+    private int irisBlades=5;
+    public int irisBlades(){return irisBlades;}
+    public boolean fullIris(){return slideDirection==com.vandorlabs.persistence.SpaceDoorData.IRIS_FULL;}
+    public void setIrisBlades(int count){
+        if(count<4||count>8||count==irisBlades)return;
+        irisBlades=count;markDirty();
+        if(world!=null){IBlockState state=world.getBlockState(pos);world.notifyBlockUpdate(pos,state,state,2);}
+    }
+    private int savedDirection(NBTTagCompound tag,int direction){
+        if(direction==com.vandorlabs.persistence.SpaceDoorData.IRIS&&tag.getInteger("SpaceDoorSchema")<4&&tag.hasKey("DoorFaceTexture",3)){
+            int choice=tag.getInteger("DoorFaceTexture");
+            if(ScreenHousingTextures.irisArtwork(choice)&&ScreenHousingTextures.IDS[choice].endsWith("_full"))
+                return com.vandorlabs.persistence.SpaceDoorData.IRIS_FULL;
+        }
+        return direction;
+    }
+    private void readIrisBlades(NBTTagCompound tag){
+        int saved=tag.getInteger("IrisBlades");
+        irisBlades=saved>=4&&saved<=8?saved:5;
+    }
     private boolean framed=true, sliding;
     private boolean middle, hinges=true, panel=true;
     /** 0 centre, 1 near edge, 2 far edge. */
@@ -150,21 +170,22 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
     public java.util.List<com.vandorlabs.render.LargeDoorGeometry.Box> irisCollision(EnumFacing face,int width,int height,int column,int row,int columns,int rows,int step){
         java.util.List<com.vandorlabs.render.LargeDoorGeometry.Box> boxes=new java.util.ArrayList<>();
         int w=width*columns,h=height*rows,d=Math.min(w,h);
+        int[] occupied=com.vandorlabs.render.IrisShutter.rows(fullIris(),irisBlades,step);
         for(int y=0;y<32;y++)for(int x=0;x<32;){
             int start=x++;
-            if(!com.vandorlabs.render.IrisShutter.occupied(step,start,y))continue;
-            while(x<32&&com.vandorlabs.render.IrisShutter.occupied(step,x,y))x++;
-            double x0=com.vandorlabs.render.IrisShutter.coordinate(start,w,d)/columns-column;
-            double x1=com.vandorlabs.render.IrisShutter.coordinate(x,w,d)/columns-column;
-            double y0=com.vandorlabs.render.IrisShutter.coordinate(y,h,d)/rows-row;
-            double y1=com.vandorlabs.render.IrisShutter.coordinate(y+1,h,d)/rows-row;
+            if((occupied[y]&(1<<start))==0)continue;
+            while(x<32&&(occupied[y]&(1<<x))!=0)x++;
+            double x0=com.vandorlabs.render.IrisShutter.coordinate(start,w,fullIris()?w:d)/columns-column;
+            double x1=com.vandorlabs.render.IrisShutter.coordinate(x,w,fullIris()?w:d)/columns-column;
+            double y0=com.vandorlabs.render.IrisShutter.coordinate(y,h,fullIris()?h:d)/rows-row;
+            double y1=com.vandorlabs.render.IrisShutter.coordinate(y+1,h,fullIris()?h:d)/rows-row;
             if(width<3){x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(1,x1);y1=Math.min(1,y1);}
             if(x0<x1&&y0<y1)com.vandorlabs.render.LargeDoorGeometry.irisStrip(boxes,x0,y0,x1,y1,positionOffset(),face.getHorizontalIndex());
         }
         return boxes;
     }
     public boolean isXSplit(){return panelSplit()==DoorPanelSplit.DIAGONAL;}
-    public DoorPanelSplit panelSplit(){return isSliding()&&(this instanceof TileEntityLargeProgrammableDoor||slideDirection==com.vandorlabs.persistence.SpaceDoorData.IRIS)?DoorPanelSplit.forDirection(slideDirection):null;}
+    public DoorPanelSplit panelSplit(){return isSliding()&&(this instanceof TileEntityLargeProgrammableDoor||slideDirection==com.vandorlabs.persistence.SpaceDoorData.IRIS||fullIris())?DoorPanelSplit.forDirection(slideDirection):null;}
     public boolean acceptsSlideDirection(int direction){return com.vandorlabs.persistence.SpaceDoorData.validDirection(direction,this instanceof TileEntityLargeProgrammableDoor);}
     public double verticalTravel() {
         return com.vandorlabs.persistence.SpaceDoorData.verticalTravel(framed,slideDirection);
@@ -252,7 +273,7 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
         super.writeToNBT(tag);frameAppearance.write(tag);glassAppearance.write(tag);
         new com.vandorlabs.persistence.SpaceDoorData(design,detail,framed,slideDirection,middle,sliding,hinges,trigger,panel)
                 .write(new com.vandorlabs.persistence.NbtPrimitiveData(tag));
-        tag.setInteger("DoorFaceTexture",faceTexture);tag.setBoolean("DoorTileTexture",tileTexture);tag.setInteger("DoorTextureLayout",getTextureLayout());
+        tag.setInteger("IrisBlades",irisBlades);tag.setInteger("DoorFaceTexture",faceTexture);tag.setBoolean("DoorTileTexture",tileTexture);tag.setInteger("DoorTextureLayout",getTextureLayout());
         tag.setInteger("SpaceDoorPlacementDepth", placementDepth);
         writeSecurity(tag,true);fluids.write(tag);tag.setInteger("DoorWaterOutlets",waterOutlets);return tag;
     }
@@ -262,17 +283,17 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
         NBTTagCompound tag=new NBTTagCompound();frameAppearance.write(tag);glassAppearance.write(tag);
         new com.vandorlabs.persistence.SpaceDoorData(design,detail,framed,slideDirection,middle,sliding,hinges,trigger,panel)
                 .write(new com.vandorlabs.persistence.NbtPrimitiveData(tag));
-        tag.setInteger("DoorFaceTexture",faceTexture);tag.setBoolean("DoorTileTexture",tileTexture);tag.setInteger("DoorTextureLayout",getTextureLayout());
+        tag.setInteger("IrisBlades",irisBlades);tag.setInteger("DoorFaceTexture",faceTexture);tag.setBoolean("DoorTileTexture",tileTexture);tag.setInteger("DoorTextureLayout",getTextureLayout());
         tag.setInteger("SpaceDoorChannel",getRedstoneChannel());
         com.vandorlabs.redstone.ChannelData.write(tag,getRedstoneChannels());
         tag.setInteger("SpaceDoorPlacementDepth",placementDepth);writeSecurity(tag,false);return tag;
     }
-    public void applyItemSettings(NBTTagCompound tag) {frameAppearance.read(tag);glassAppearance=DoorGlassAppearance.read(tag);
+    public void applyItemSettings(NBTTagCompound tag) {readIrisBlades(tag);frameAppearance.read(tag);glassAppearance=DoorGlassAppearance.read(tag);
         setTextureLayout(tag.hasKey("DoorTextureLayout",3)?tag.getInteger("DoorTextureLayout"):tag.getBoolean("DoorTileTexture")?1:0);
         setFaceTexture(tag.hasKey("DoorFaceTexture",3)?tag.getInteger("DoorFaceTexture"):-1);
         com.vandorlabs.persistence.SpaceDoorData data=com.vandorlabs.persistence.SpaceDoorData.read(
                 new com.vandorlabs.persistence.NbtPrimitiveData(tag));
-        configure(data.design,data.detail,data.framed,data.direction,data.middle,data.sliding,data.hinges,data.trigger,data.panel);
+        configure(data.design,data.detail,data.framed,savedDirection(tag,data.direction),data.middle,data.sliding,data.hinges,data.trigger,data.panel);
         setRedstoneChannels(com.vandorlabs.redstone.ChannelData.read(tag,tag.getInteger("SpaceDoorChannel")));
         if(tag.hasKey("SpaceDoorPlacementDepth",3))setPlacementDepth(tag.getInteger("SpaceDoorPlacementDepth"));readSecurity(tag);
     }
@@ -283,13 +304,13 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
         if(world!=null&&world.isRemote)world.markBlockRangeForRenderUpdate(pos,pos);
     }
     @Override public void readFromNBT(NBTTagCompound tag) {
-        super.readFromNBT(tag);dropChunkState();frameAppearance.read(tag);glassAppearance=DoorGlassAppearance.read(tag);fluids.read(tag);waterOutlets=tag.getInteger("DoorWaterOutlets")&255;
+        super.readFromNBT(tag);readIrisBlades(tag);dropChunkState();frameAppearance.read(tag);glassAppearance=DoorGlassAppearance.read(tag);fluids.read(tag);waterOutlets=tag.getInteger("DoorWaterOutlets")&255;
         tileTexture=tag.getBoolean("DoorTileTexture");
         textureLayout=tag.hasKey("DoorTextureLayout",3) && com.vandorlabs.render.TextureLayoutMode.valid(tag.getInteger("DoorTextureLayout"))?tag.getInteger("DoorTextureLayout"):-1;
         faceTexture=tag.hasKey("DoorFaceTexture",3) && tag.getInteger("DoorFaceTexture")>=0?ScreenHousingTextures.clamp(tag.getInteger("DoorFaceTexture")):-1;
         com.vandorlabs.persistence.SpaceDoorData data=com.vandorlabs.persistence.SpaceDoorData.read(
                 new com.vandorlabs.persistence.NbtPrimitiveData(tag));
-        design=data.design; detail=data.detail; framed=data.framed; slideDirection=!acceptsSlideDirection(data.direction)?0:data.direction;
+        design=data.design; detail=data.detail; framed=data.framed; slideDirection=!acceptsSlideDirection(data.direction)?0:savedDirection(tag,data.direction);
         middle=data.middle; sliding=data.sliding;
         placementDepth = tag.hasKey("SpaceDoorPlacementDepth", 3)
                 ? Math.max(0, Math.min(2, tag.getInteger("SpaceDoorPlacementDepth")))
@@ -354,14 +375,16 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
     /** Keep frames and moving leaves visible throughout the loaded chunk render distance. */
     @Override public double getMaxRenderDistanceSquared(){return Double.MAX_VALUE;}
     private BlockPos renderBoundsPos;
-    private boolean renderBoundsVertical;
+    private boolean renderBoundsVertical,renderBoundsIris;
     private net.minecraft.util.math.AxisAlignedBB renderBounds;
     @Override public net.minecraft.util.math.AxisAlignedBB getRenderBoundingBox() {
         boolean vertical=slideDirection!=0;
-        if(renderBounds==null||vertical!=renderBoundsVertical||!pos.equals(renderBoundsPos)){
-            renderBoundsPos=pos.toImmutable();renderBoundsVertical=vertical;
+        boolean iris=panelSplit()==DoorPanelSplit.IRIS;
+        if(renderBounds==null||iris!=renderBoundsIris||vertical!=renderBoundsVertical||!pos.equals(renderBoundsPos)){
+            renderBoundsPos=pos.toImmutable();renderBoundsVertical=vertical;renderBoundsIris=iris;
             renderBounds=new net.minecraft.util.math.AxisAlignedBB(pos.getX()-1,pos.getY()+(vertical?-2:0),pos.getZ()-1,
                     pos.getX()+2,pos.getY()+(vertical?4:2),pos.getZ()+2);
+            if(iris)renderBounds=renderBounds.grow(3);
         }
         return renderBounds;
     }
