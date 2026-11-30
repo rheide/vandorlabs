@@ -8,7 +8,7 @@ Plan a build with the [flight calculator](https://htmlpreview.github.io/?https:/
 
 Choose **Fuel and Battery** in the Vehicle Status folder on a full or half display to see the combined Maxwell fuel and rack battery readings. [Display guide](../redstone-screen-controls.md#vehicle-fuel-and-battery)
 
-The [Forge mod compatibility chart](../mod-compatibility.md) lists which decorative blocks can be installed on a vehicle, rotated when parking and digitized in the Tower.
+The [Forge mod compatibility chart](../mod-compatibility.md) lists which decorative blocks can be installed on a vehicle, rotated on a Turntable and digitized in the Tower. Industrial Renewal catwalks retain their configured rail openings, and their gates and hatches retain their position when the structure rotates.
 
 ## Synthesis Tower
 

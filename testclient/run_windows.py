@@ -172,7 +172,7 @@ def main():
     classpath += [str(base/'versions/1.12.2/1.12.2.jar'), str(jar)]
     compat = args.compat_mods or Path(os.environ.get('VANDOR_LABS_COMPAT_MODS', str(root/'build/tooling/compat-mods')))
     (game/'mods').mkdir(exist_ok=resume_world)
-    if args.focus in ('optional-decor', 'synthesis-tower') and os.environ.get('VANDOR_LABS_DECOR_MODS'):
+    if args.focus in ('optional-decor', 'synthesis-tower', 'foreign-buildings') and os.environ.get('VANDOR_LABS_DECOR_MODS'):
         for mod in Path(os.environ['VANDOR_LABS_DECOR_MODS']).glob('*.jar'):
             shutil.copy2(mod, game/'mods')
     if os.environ.get('VANDOR_LABS_TEST_JEI'):

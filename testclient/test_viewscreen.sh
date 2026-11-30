@@ -590,7 +590,7 @@ if [ "${TARGET:-}" = arm-foreign ] || [ "${TARGET:-}" = arm-duct-flow ] || [ "${
         cp "$COMPAT_MODS/$arm_mod" "$TEST_RUNTIME_GAME/mods/"
     done
 fi
-if { [ "${TARGET:-}" = optional-decor ] || [ "${TARGET:-}" = synthesis-tower ]; } && [ -n "${VANDOR_LABS_DECOR_MODS:-}" ]; then
+if { [ "${TARGET:-}" = optional-decor ] || [ "${TARGET:-}" = synthesis-tower ] || [ "${TARGET:-}" = foreign-buildings ]; } && [ -n "${VANDOR_LABS_DECOR_MODS:-}" ]; then
     cp "$VANDOR_LABS_DECOR_MODS"/*.jar "$TEST_RUNTIME_GAME/mods/"
 fi
 if [ "${TARGET:-}" = copy-thermal ]; then

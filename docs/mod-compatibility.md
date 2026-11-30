@@ -1,10 +1,12 @@
 # Mod compatibility
 
-[Open the full-width Forge 1.12.2 compatibility chart](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.html). The chart shows vehicle blocks, copy handling, Synthesis Tower chips, transfer and onboard operation. Each row names the covered block families. Separate columns identify supported doors and hatches and full-cube-only chip rules. You can also open [the HTML file](mod-compatibility.html) in a browser offline.
+[Open the full-width Forge 1.12.2 compatibility chart](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.html). The chart shows vehicle blocks, Turntables, copy handling, Synthesis Tower chips, transfer and onboard operation. Each row names the covered block families. Separate columns identify supported doors and hatches and full-cube-only chip rules. You can also open [the HTML file](mod-compatibility.html) in a browser offline.
 
 **Chest cargo.** Any registered mod item that the onboard chest accepts can travel as cargo, including blocks from mods without a vehicle adapter. The chest carries the item stack and its saved data. The chest itself must support vehicle movement, and the craft must fit the normal snapshot size limit. The same rule applies to all mods.
 
 **Installed blocks.** A door placed in the hull needs a compatible rotation and restoration path. Keep both halves and any required linked parts together. A machine may travel idle and resume when parked. Fixed-coordinate links, remote inventories and incomplete multiblocks can prevent capture.
+
+**Turntables.** A floor-mounted Turntable uses the same rotation adapters as vehicle parking for supported building blocks, including Industrial Renewal catwalks, gates and hatches. The scan must include the whole assembly. Captured machinery pauses, and transfer networks that require a complete vehicle cannot be scanned. Wall-mounted Turntables also require a valid sideways orientation when restoring. [Turntable guide](turntables.md)
 
 The [moving machines guide](moving-optional-machines.md) lists supported machines and constraints. See [resource ports](resource-ports.md) for routing on a moving craft. On NeoForge, native vehicles also support unlinked RFTools Dimensional Cells.
 

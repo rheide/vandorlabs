@@ -2,6 +2,7 @@
 
 ## 3.1.0 (in development)
 
+- Carry Industrial Renewal structural blocks on Forge vehicles and Turntables, preserving catwalk rail openings and gate and hatch positions. The mod compatibility chart now lists Turntable support separately.
 - Teach the Forge Synthesis Tower selected Thermal, Mekanism and Galacticraft block items, preserving their material, colour, frame or factory tier on reproduction.
 
 - Add full- and half-height Fuel and Battery vehicle screens for Maxwell tanks and rack-mounted Battery Modules.
