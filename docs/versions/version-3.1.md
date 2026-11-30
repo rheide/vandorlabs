@@ -80,7 +80,7 @@ On Forge and NeoForge, Programmable Glass and straight, full-height Programmable
 
 On NeoForge, stationary Diagonal Glass with static atlas artwork renders with the terrain when the entire pane and frame fit inside their render section.
 
-The Long Canopy HUD keeps a horizon and aiming mark with three readings: speed on the left, altitude on the right and heading below. The small projection is half the width and height of the large one. On NeoForge, the HUD shows live readings on carried Long Canopies. Joined canopies keep their settled pose through assembly and parking. See [Canopies](../canopies.md).
+The Long Canopy HUD keeps a horizon and aiming mark with three readings: speed on the left, altitude on the right and heading below. The small projection is half the width and height of the large one. On NeoForge, both HUD sizes work on the main glazing of a Canopy, Long Canopy or standard Front Canopy. A carried canopy reads its vehicle’s flight instruments. Joined canopies keep their settled pose through assembly and parking. See [Canopies](../canopies.md).
 
 ## NeoForge Vehicle Chip writing
 

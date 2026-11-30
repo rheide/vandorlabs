@@ -57,7 +57,7 @@ Remaining parity work:
 | Programmable viewscreens | partial (seven roles enabled; focused runtime checks pass) | partial | non-vehicle first |
 | Console, input and diagonal screen variants | partial (seven roles enabled; focused runtime checks pass) | partial | non-vehicle first |
 | Ordinary programmable Glass | partial (public Glass, dedicated editor and source-matched rendering enabled) | unimplemented | non-vehicle first |
-| Canopy and cockpit glass | standalone Canopies and carried open/closed Long Canopy HUD in both sizes | canonical standalone family | Flight and parking |
+| Canopy and cockpit glass | standalone Canopies and both HUD sizes on the main glazing of carried Canopies, Long Canopies and standard Front Canopies | canonical standalone family | Flight and parking |
 | Programmable and large doors (Segmented Doors tracked separately) | partial (ordinary and Large Doors enabled) | unimplemented | non-vehicle first |
 | Trapdoors and diagonal trapdoors | partial (both enabled) | unimplemented | non-vehicle first |
 | Programmable lights and propulsion | partial (Lights and standalone propulsion enabled) | unimplemented | non-vehicle first |
