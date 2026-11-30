@@ -62,6 +62,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
     private final String[] titles;
     private final ChannelList[] throttleChannels = new ChannelList[2];
     private final int[] low = new int[2], high = new int[2];
+    private final int[] armrestKinds=new int[2];
     private final Map<Integer, Button> buttons = new LinkedHashMap<>();
     private final Map<Integer, NativeMaterialPicker> pickers = new LinkedHashMap<>();
     private NativeCockpitOptions options;
@@ -106,6 +107,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
         for (int i = 0; i < 2; i++) {
             low[i] = owner.armrestMin(i + 3);
             high[i] = owner.armrestMax(i + 3);
+            armrestKinds[i]=owner.armrestKind(i+3);
             throttleChannels[i] = owner.armrestChannels(i + 3);
         }
     }
@@ -211,7 +213,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
         var labels = new ArrayList<DialogControl>();
         String label=side==0?options.leftLabel():options.rightLabel(),channels=channelText(throttleChannels[side]);
         var page=cockpit?layout.throttle(label,channels,low[side],high[side],LEVELS[step]+": "+level+" (operate)",EDITABLE)
-            :layout.armrest(label,channels,1,low[side],high[side],level,false);
+            :layout.armrest(label,channels,armrestKinds[side],low[side],high[side],level,true);
         for (var option : page.controls()) {
             if (option.kind == DialogControl.Kind.FIELD) {
                 if (option.id == 0) this.label = field(option.x, option.y, option.width, option.label, 64);
@@ -336,8 +338,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
         if (category == THROTTLE) {
             throttleChannels[side] = bank;
             publishOptions(options.label(side, label.getValue()));
-            PacketDistributor.sendToServer(new NativeChairArmrestPayload(menu.hostPos(), menu.containerId,
-                side + 3, low[side], high[side], bank));
+            publishArmrest();
         } else if (subpage == RECEIVE) {
             var old = surfaces[slot];
             surface(new NativeCockpitSurfaceEdit(old.artwork(), old.playback(), old.speed(), old.activation(), bank));
@@ -358,6 +359,11 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
         if (next.equals(pilot)) return;
         pilot = next;
         PacketDistributor.sendToServer(new NativeCockpitPilotPayload(menu.hostPos(),menu.containerId,next));
+    }
+
+    private void publishArmrest(){
+        PacketDistributor.sendToServer(new NativeChairArmrestPayload(menu.hostPos(),menu.containerId,
+            side+3,low[side],high[side],throttleChannels[side],cockpit?-1:armrestKinds[side]));
     }
 
     public void action(int id, int direction) {
@@ -419,6 +425,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
                     slot = slot == monitor ? NativeCockpitTouch.bottomSurface(monitor) : monitor;
                     row = rowScroll = 0;
                 }
+                case 40 -> armrestKinds[side]=DialogInput.cycle(armrestKinds[side],3,direction);
                 case 41 -> clickMenu(NativeChairEntity.COCKPIT_OPERATE + side + (direction < 0 ? 2 : 0));
                 case 42 -> low[side] = DialogInput.cycle(low[side], high[side] - 1, direction);
                 case 43 -> high[side] = low[side] + 2 + DialogInput.cycle(high[side] - low[side] - 2, 14 - low[side], direction);
@@ -451,9 +458,7 @@ public final class NativeCockpitScreen extends AbstractContainerScreen<NativeScr
                 default -> { return; }
             }
         }
-        if (category == THROTTLE && (id == 42 || id == 43))
-            PacketDistributor.sendToServer(new NativeChairArmrestPayload(menu.hostPos(), menu.containerId,
-                side + 3, low[side], high[side], throttleChannels[side]));
+        if(category==THROTTLE&&(id==40||id==42||id==43))publishArmrest();
         rebuild(id >= CATEGORY && id < SURFACE + 3);
     }
 

@@ -150,6 +150,8 @@ public final class NativeCarriedSeat {
                     : !id.equals("slider_left")&&!id.equals("slider_right")) continue;
             var visible = new CompoundTag();
             visible.putString("Id", id);
+            if(row.contains("Kind",Tag.TAG_INT))visible.putInt("Kind",row.getInt("Kind"));
+            if(row.contains("Until",Tag.TAG_LONG))visible.putLong("Until",row.getLong("Until"));
             visible.putInt("Level",Math.clamp(row.getInt("Level"),0,15));
             int low=Math.clamp(row.contains("Min",Tag.TAG_INT)?row.getInt("Min"):5,0,13);
             visible.putInt("Min",low);

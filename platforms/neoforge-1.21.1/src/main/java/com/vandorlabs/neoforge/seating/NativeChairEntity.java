@@ -124,6 +124,13 @@ public final class NativeChairEntity extends BlockEntity {
     }
     public int armrestMin(int index){return armrest(index).min();}
     public int armrestMax(int index){return armrest(index).max();}
+    public int armrestKind(int index){return armrest(index).kind();}
+    boolean hasArmrestPulse(){return left.pendingPulse()||right.pendingPulse();}
+    boolean tickArmrestPulses(long now){
+        if(heldForTransfer())return hasArmrestPulse();
+        left.expirePulse(now);right.expirePulse(now);
+        return hasArmrestPulse();
+    }
     public ChannelList armrestChannels(int index){return armrest(index).selectedChannels();}
     void armrestsChanged(){
         setChanged();publish();
@@ -144,6 +151,7 @@ public final class NativeChairEntity extends BlockEntity {
         if(!usesArmrests()||NativeSeatBlock.proxy(getBlockState())||inert||heldForTransfer())return;
         com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.queueRegistration(left);
         if(armrestEnabled(right))com.vandorlabs.neoforge.redstone.NativeRedstoneChannels.queueRegistration(right);
+        NativeSeatUpdates.trackArmrests(this);
     }
     private void unregisterArmrests(){
         if(!usesArmrests()||NativeSeatBlock.proxy(getBlockState()))return;

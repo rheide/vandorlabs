@@ -10,6 +10,7 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 public final class NativeSeatUpdates {
     private static final Map<ServerLevel,LinkedHashSet<NativeChairEntity>> PENDING=new IdentityHashMap<>();
     private static final Map<ServerLevel,Set<NativeChairEntity>> RETURNING=new IdentityHashMap<>();
+    private static final Map<ServerLevel,Set<NativeChairEntity>> ARMREST_PULSES=new IdentityHashMap<>();
     private static final Map<ServerLevel,LinkedHashSet<NativeChairEntity>> WAITING_REAR_ROOT=new IdentityHashMap<>();
 
     static void awaitRearRoot(NativeChairEntity tile){
@@ -26,9 +27,22 @@ public final class NativeSeatUpdates {
             }
         }
     }
+    static void trackArmrests(NativeChairEntity tile){
+        if(!(tile.getLevel() instanceof ServerLevel world))return;
+        if(tile.hasArmrestPulse())ARMREST_PULSES.computeIfAbsent(world,unused->Collections.newSetFromMap(new IdentityHashMap<>())).add(tile);
+        else{
+            var active=ARMREST_PULSES.get(world);
+            if(active!=null&&active.remove(tile)&&active.isEmpty())ARMREST_PULSES.remove(world);
+        }
+    }
     public static void queue(NativeChairEntity tile){if(tile.getLevel() instanceof ServerLevel world&&(!NativeSeatBlock.proxy(tile.getBlockState())||tile.getBlockState().getBlock() instanceof NativeAdvancedChairBlock)){if(!world.getServer().isSameThread())throw new IllegalStateException("Seat update thread");PENDING.computeIfAbsent(world,unused->new LinkedHashSet<>()).add(tile);}}
     @SubscribeEvent public static void tick(LevelTickEvent.Post event){
         if(!(event.getLevel() instanceof ServerLevel world))return;
+        var pulses=ARMREST_PULSES.get(world);
+        if(pulses!=null){
+            pulses.removeIf(owner->!installed(world,owner)||owner.inert()||!owner.tickArmrestPulses(world.getGameTime()));
+            if(pulses.isEmpty())ARMREST_PULSES.remove(world);
+        }
         var waiting=WAITING_REAR_ROOT.get(world);
         if(waiting!=null&&world.getGameTime()%20==0){
             for(int budget=Math.min(32,waiting.size());budget>0;budget--){
@@ -64,7 +78,7 @@ public final class NativeSeatUpdates {
         return !owner.isRemoved()&&NativeSeatBlock.loaded(world,owner.getBlockPos())&&world.getBlockEntity(owner.getBlockPos())==owner;
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload event){
-        if(event.getLevel() instanceof ServerLevel world){PENDING.remove(world);RETURNING.remove(world);WAITING_REAR_ROOT.remove(world);}
+        if(event.getLevel() instanceof ServerLevel world){PENDING.remove(world);RETURNING.remove(world);WAITING_REAR_ROOT.remove(world);ARMREST_PULSES.remove(world);}
     }
     private NativeSeatUpdates(){}
 }

@@ -39,6 +39,8 @@ public final class NativeAdvancedChairClientCheck {
             + " mode=" + game.gameMode.getPlayerMode());
         var block = NativeSeatBindings.BLOCKS.get(NativeSeatKind.ADVANCED);
         var owner = NativeSeatBlock.owner(game.level, ROOT);
+        game.getToasts().clear();
+        game.gui.getChat().clearMessages(true);
         switch (stage) {
             case 0 -> {
                 if (game.gameMode.getPlayerMode() != GameType.SURVIVAL || player.getInventory().selected != 0
@@ -177,27 +179,73 @@ public final class NativeAdvancedChairClientCheck {
             }
             case 24 -> {
                 if(screenshot!=null)return;
-                var face=owner.cockpitTouch().surface(Direction.NORTH,0,0);
-                aimAt(game,Vec3.atLowerCornerOf(ROOT).add(face.topLeft()).add(face.right().scale(.45)).add(face.down().scale(.5)));
+                aimAtTouch(game,owner);
                 wait=ticks;
                 stage=33;
             }
             case 33 -> {
                 if(ticks<wait+8)return;
-                var eye=player.getEyePosition();
-                var end=eye.add(player.getViewVector(1).scale(player.blockInteractionRange()));
-                var hit=game.level.clip(new net.minecraft.world.level.ClipContext(eye,end,
-                    net.minecraft.world.level.ClipContext.Block.OUTLINE,net.minecraft.world.level.ClipContext.Fluid.NONE,player));
-                var input=owner.cockpitTouch().pick(hit.getBlockPos(),eye,end);
-                require(input!=null&&input.slot()==0&&input.row()==-1,"ordinary ray reaches the unassigned advanced touch surface");
-                game.gameMode.useItemOn(player,InteractionHand.MAIN_HAND,hit);
+                openTouch(game,owner);
                 stage=34;
             }
             case 34 -> {
                 if(!(game.screen instanceof NativeCockpitScreen editor))return;
                 require(editor.getMenu().hostPos().equals(ROOT)&&!editor.button(201).active,
                     "ordinary Touch click and Configurizer use the same editor on the same owner");
-                editor.onClose();
+                click(editor,202,0);click(editor,301,0);
+                editor.channelField().setValue(Integer.toString(MODE_CHANNEL));
+                click(editor,40,1);
+                require(editor.button(40).getMessage().getString().equals("Control: Toggle")&&!editor.button(42).active,
+                    "real reverse mode selection activates Toggle and disables limits");
+                click(editor,NativeCockpitScreen.DONE,0);
+                stage=41;
+            }
+            case 41 -> {
+                if(game.screen!=null||owner.armrestKind(4)!=NativeChairArmrest.TOGGLE
+                    ||!owner.armrestChannels(4).contains(MODE_CHANNEL)||owner.armrestLevel(4)!=0)return;
+                aimAtGrip(game,owner,4);wait=ticks;stage=42;
+            }
+            case 42 -> {
+                if(ticks<wait+8)return;
+                game.gameMode.useItemOn(player,InteractionHand.MAIN_HAND,actualGrip(game,owner,4));
+                stage=43;
+            }
+            case 43 -> {
+                if(owner.armrestLevel(4)!=15)return;
+                wait=ticks;stage=44;
+            }
+            case 44 -> {
+                if(ticks<wait+26)return;
+                require(owner.armrestLevel(4)==15,"Toggle remains latched beyond a pulse interval");
+                aimAtTouch(game,owner);wait=ticks;stage=45;
+            }
+            case 45 -> {
+                if(ticks<wait+8)return;
+                openTouch(game,owner);stage=46;
+            }
+            case 46 -> {
+                if(!(game.screen instanceof NativeCockpitScreen editor))return;
+                click(editor,202,0);click(editor,301,0);click(editor,40,1);
+                require(editor.button(40).getMessage().getString().equals("Control: Pulse (1 second)"),
+                    "reverse direction wraps from Toggle to Pulse");
+                click(editor,NativeCockpitScreen.DONE,0);
+                stage=47;
+            }
+            case 47 -> {
+                if(game.screen!=null||owner.armrestKind(4)!=NativeChairArmrest.PULSE||owner.armrestLevel(4)!=0)return;
+                aimAtGrip(game,owner,4);wait=ticks;stage=48;
+            }
+            case 48 -> {
+                if(ticks<wait+8)return;
+                game.gameMode.useItemOn(player,InteractionHand.MAIN_HAND,actualGrip(game,owner,4));
+                stage=49;
+            }
+            case 49 -> {
+                if(owner.armrestLevel(4)!=15)return;
+                stage=50;
+            }
+            case 50 -> {
+                if(owner.armrestLevel(4)!=0)return;
                 game.options.keyShift.setDown(true);
                 wait=ticks;
                 stage=9;
@@ -240,6 +288,20 @@ public final class NativeAdvancedChairClientCheck {
     private static void aimAtGrip(Minecraft game,NativeChairEntity owner,int index) {
         Vec3 pivot=NativeAdvancedChairGeometry.gripPivot(index,owner.armrestLevel(index));
         aimAt(game,Vec3.atLowerCornerOf(ROOT).add(pivot).add(0,.09,0));
+    }
+    private static void aimAtTouch(Minecraft game,NativeChairEntity owner){
+        var face=owner.cockpitTouch().surface(Direction.NORTH,0,0);
+        aimAt(game,Vec3.atLowerCornerOf(ROOT).add(face.topLeft()).add(face.right().scale(.45)).add(face.down().scale(.5)));
+    }
+    private static void openTouch(Minecraft game,NativeChairEntity owner){
+        var player=game.player;
+        var eye=player.getEyePosition();
+        var end=eye.add(player.getViewVector(1).scale(player.blockInteractionRange()));
+        var hit=game.level.clip(new net.minecraft.world.level.ClipContext(eye,end,
+            net.minecraft.world.level.ClipContext.Block.OUTLINE,net.minecraft.world.level.ClipContext.Fluid.NONE,player));
+        var input=owner.cockpitTouch().pick(hit.getBlockPos(),eye,end);
+        require(input!=null&&input.slot()==0&&input.row()==-1,"ordinary ray reaches the unassigned advanced touch surface");
+        game.gameMode.useItemOn(player,InteractionHand.MAIN_HAND,hit);
     }
     private static void aimAt(Minecraft game,Vec3 aim){
         Vec3 delta=aim.subtract(game.player.getEyePosition());
