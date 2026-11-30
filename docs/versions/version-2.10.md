@@ -32,7 +32,7 @@ Vandor Labs 2.10 also expands directional artwork joining and brings more
 building, furniture and mechanism families to Minecraft 1.21.1.
 
 Forge 1.12.2 is the release target. The [compatibility and performance
-review](../release-compatibility-2.10.md) records the release checks and their
+review](../../engineering/release-compatibility-2.10.md) records the release checks and their
 limits. NeoForge 1.21.1 remains experimental, and its converted standalone
 features do not include Vehicle Mode.
 
@@ -195,7 +195,7 @@ geometry. Other stationary panes, partially transparent emissive frames and
 Porthole geometry reuse retained render groups, with separate ownership for
 frames and panes. Joined holes remain holes, and each surface retains its
 artwork, lighting and opacity. Moving, animated and fluid cases retain their
-appropriate fallbacks. See [stationary Glass and Porthole rendering](../stationary-glass-rendering.md)
+appropriate fallbacks. See [stationary Glass and Porthole rendering](../../engineering/stationary-glass-rendering.md)
 for the supported paths and diagnostic command.
 
 ## Coupler ownership recovery
@@ -224,5 +224,5 @@ energy and side configuration are retained. Taxi assembly accepts unchanged
 Coupler-equipped craft while still refusing actual edits during preparation.
 
 For detailed changes, read the [2.10 changelog](../../CHANGELOG.md#2100).
-Use the [1.21.1 coverage inventory](../development/feature-coverage.md) for the
+Use the [1.21.1 coverage inventory](../../engineering/notes/feature-coverage.md) for the
 current conversion boundaries.

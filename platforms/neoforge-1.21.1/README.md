@@ -4,7 +4,7 @@ This independent Java 21 build includes the Matter Infuser, Synthesis Tower,
 Assembly Press and Enclosed Gantry, standalone navigation and appliances,
 programmable building families and controls, armor, Copy Controllers and
 standalone arm and Ramp mechanisms. Current limits and ongoing work are in
-the [feature inventory](../../docs/development/feature-coverage.md). Use a
+the [feature inventory](../../engineering/notes/feature-coverage.md). Use a
 new NeoForge world. Version 3.0 adds a Vehicle Controller, Pilot Seat driving,
 Hover, Maxwell Flight and durable parking. See the [native Vehicle guide](../../docs/vehicles-1.21.md)
 for construction, controls and supported cargo. Whole-world 1.12.2 migration remains experimental.
@@ -63,7 +63,7 @@ Run `python3 platforms/neoforge-1.21.1/test_filesystem.py --client --xvfb` for t
 
 Open a cube with the main-hand Configurizer, scroll to **Custom...** at the end of the texture list, then choose a block from the inline inventory grid. Sampling does not consume or move the item. The same picker works for the main material and individual face overrides. Door thumbnails show upper and lower halves; cube faces use the lower artwork, matching the legacy cube. The header returns to the catalog, and compact grids scroll with the wheel.
 
-Original vanilla saved IDs retain their legacy state interpretation. New samples use current named blocks and default properties with a fixed `flattened-block:` CRC preimage. Known ID collisions are refused; this is domain separation, not a collision-proof mathematical partition. An unavailable raw legacy integer cannot establish its original modded name. It is retained, and unresolved artwork falls back; explicit named provenance and optional component texture providers remain separate work. See [the identity and alias contract](../../docs/development/custom-material-aliases.md).
+Original vanilla saved IDs retain their legacy state interpretation. New samples use current named blocks and default properties with a fixed `flattened-block:` CRC preimage. Known ID collisions are refused; this is domain separation, not a collision-proof mathematical partition. An unavailable raw legacy integer cannot establish its original modded name. It is retained, and unresolved artwork falls back; explicit named provenance and optional component texture providers remain separate work. See [the identity and alias contract](../../engineering/notes/custom-material-aliases.md).
 
 Run `python3 platforms/neoforge-1.21.1/test_sampled_materials.py --client --xvfb --reference <reference.json>` for dedicated save/restart, configured chest items, survival Configurizer inventory clicks, nested item data, custom face and dormant overrides, resize/back/wheel behavior and missing-source/restore reloads. It checks unchanged old model snapshots independently of the published GUI catalog and can run the independent current-Forge cube/item oracle. The worlds, resource-pack overrides and screenshots are disposable under `build/test-artifacts/`. These are development-classpath/software checks, not an exact-JAR release gate.
 

@@ -264,9 +264,9 @@ with resource reloads. Optional shader/OptiFine paths still use their compatible
 rendering route. Slim Glass adds opaque reveal faces around its two cutouts,
 so it has more leaf geometry than White/Dark Glass.
 
-Measurement data: [lookup before](performance/door-materials/lookup-before.csv),
-[lookup after](performance/door-materials/lookup-after.csv),
-[per-leaf geometry](performance/door-materials/geometry.csv).
+Measurement data: [lookup before](../engineering/performance/door-materials/lookup-before.csv),
+[lookup after](../engineering/performance/door-materials/lookup-after.csv),
+[per-leaf geometry](../engineering/performance/door-materials/geometry.csv).
 
 Custom block artwork mirrors horizontally across opposite leaves of double Programmable Doors and Large Programmable Doors, including tiled layouts and X-split panels. Single doors keep their existing texture orientation.
 

@@ -113,7 +113,7 @@ limited by loaded chunks and the camera view.
   members, while retaining event-driven, loaded-chunk-only operation.
 - Release world-specific light and porthole caches when leaving a world.
 
-See the [performance measurements](../performance/1.4/README.md) and
-[diagonal rendering notes](../performance/1.4/diagonal-chunks.md) for methods,
+See the [performance measurements](../../engineering/performance/1.4/README.md) and
+[diagonal rendering notes](../../engineering/performance/1.4/diagonal-chunks.md) for methods,
 results and validation limits. CPU and software-renderer measurements do not
 predict hardware FPS or establish shader compatibility.

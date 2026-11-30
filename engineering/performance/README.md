@@ -224,7 +224,7 @@ clients sequential so they do not compete for CPU/GPU time.
 - Replicate 1: `render-benchmark.RcZ4PR` / `render-run.PDnsaa`; 94 cases before
   adding the vanilla iron-door control. Replicate 2: `render-benchmark.jnj40L` /
   `render-benchmark.6ygnqo`; 96 cases. Both pairs omit allocation counters. CSVs
-  are retained in [replicates](replicates/). Baseline and optimized harnesses
+  are retained in [replicates](replicates). Baseline and optimized harnesses
   match within each pair. Solid and round-porthole gains repeat across pairs: cubes improve 46–48%,
   slabs 44–48%, triggers 38–47%, lights 46–47%, joined lights 52–54%, and joined
   round portholes 46–51%.

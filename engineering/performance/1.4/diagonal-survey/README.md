@@ -9,8 +9,8 @@ not frame-time measurements or a validated replacement mesh.
 With Java 8 selected:
 
 ```sh
-./gradlew --no-daemon -I docs/performance/1.4/diagonal-survey/probe.gradle diagonalMeshSurvey
-python3 docs/performance/1.4/diagonal-survey/analyze.py \
+./gradlew --no-daemon -I engineering/performance/1.4/diagonal-survey/probe.gradle diagonalMeshSurvey
+python3 engineering/performance/1.4/diagonal-survey/analyze.py \
     build/diagonal-mesh-survey/meshes.jsonl build/diagonal-mesh-survey/survey.csv
 ```
 

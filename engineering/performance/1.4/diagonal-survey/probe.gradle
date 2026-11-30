@@ -2,7 +2,7 @@ allprojects {
     afterEvaluate {
         task compileDiagonalMeshSurvey(type: JavaCompile) {
             dependsOn compileNonRenderingChecks
-            source = project.files(project.file('docs/performance/1.4/diagonal-survey/DiagonalMeshSurvey.java'))
+            source = project.files(project.file('engineering/performance/1.4/diagonal-survey/DiagonalMeshSurvey.java'))
             classpath = sourceSets.main.runtimeClasspath + files(compileNonRenderingChecks.destinationDir)
             destinationDir = file("$buildDir/diagonal-mesh-survey/classes")
             sourceCompatibility = '1.8'

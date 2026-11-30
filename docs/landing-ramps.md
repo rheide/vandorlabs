@@ -90,7 +90,7 @@ recovery support. Move other actor roles off the platform before capture or
 return. An unsupported action leaves its original owner intact and can be
 retried after clearing the obstruction.
 
-See [native saved-state recovery](native-ramp-recovery.md) for the bounded cold
+See [native saved-state recovery](../engineering/native-ramp-recovery.md) for the bounded cold
 repair protocol, independent platform/actor saves and the distinction between
 native saves and importing active Source 1.12 platforms.
 

@@ -68,7 +68,7 @@ joins across matching faces, including chunk borders. Device renderers reuse
 stationary gear transforms and constructor orientations, and the standard JAR
 shares duplicate artwork and losslessly compresses PNGs.
 
-[Device rendering and package-size measurements](../performance/2.2-devices.md).
+[Device rendering and package-size measurements](../../engineering/performance/2.2-devices.md).
 
 The Configurizer can open controllers through generated ramp cells and captured
 turntable blocks, and handles Taxi/Hover entity clicks. Command-driven controller

@@ -50,4 +50,4 @@ Crafting recipes are listed in the in-game recipe book and in the main
 Run `bash testclient/generate_gallery.sh --focus storage` from the repository root. This builds
 the current jar, starts the software-rendered client, checks live behavior, and
 exports the selected screenshots to `docs/images/gallery`. See the
-[gallery maintenance guide](CONTRIBUTING.md) for details.
+[gallery maintenance guide](../../engineering/gallery.md) for details.

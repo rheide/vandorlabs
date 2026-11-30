@@ -106,7 +106,7 @@ Opening a Programmable Door with water stored on only one side continuously supp
 
 Contained water meets native still and flowing water at matching heights, including stacked diagonal panels. Rendering fixes remove duplicate water sheets against solid blocks, panes and submerged door leaves, preserve visible water through glass and portholes from either side, and keep water in view when its containing pane leaves the camera view. Water lighting now uses vanilla lightmap ordering. Release regressions cover solid contacts, submerged doors, diagonal slivers and viewpoints above, below and across the waterline, including forward and grazing-angle views.
 
-The shared fluid renderer uses fewer draw calls and allocations; see the [rendering measurements and regression coverage](../performance/waterlogged-2.3.md).
+The shared fluid renderer uses fewer draw calls and allocations; see the [rendering measurements and regression coverage](../../engineering/performance/waterlogged-2.3.md).
 
 Underwater fog and eye immersion follow the occupied fluid compartment, including the center of an open door. Looking out through a dry compartment restores the normal air view.
 

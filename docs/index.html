@@ -1,1 +1,106 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=texture-browser/"><title>Vandor Labs documentation</title><p><a href="texture-browser/">Open the Vandor Labs texture browser</a></p></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+<title>Player handbook · Vandor Labs</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark;scroll-behavior:smooth}body{margin:0;background:#10191e;color:#edf5ef;font:16px/1.5 'Trebuchet MS',system-ui,sans-serif}a{color:inherit;text-underline-offset:.23em}a:hover{color:#8ce8cc}a:focus-visible,input:focus-visible{outline:3px solid #f0c483;outline-offset:4px}header,main,footer{width:min(1160px,92%);margin:auto}header{display:flex;align-items:center;justify-content:space-between;padding:1.1rem 0;border-bottom:1px solid #34454b}header strong{font-size:1.12rem;letter-spacing:.12em;text-transform:uppercase}header a,nav a{text-decoration:none}nav{display:flex;gap:1.3rem;color:#bfd2d1}.hero{margin:2.2rem 0;display:grid;grid-template-columns:1fr 1.1fr;align-items:center;gap:3rem}.hero figure{margin:0;overflow:hidden;border:1px solid #425258;background:#1a262c;border-radius:6px}.hero img{display:block;width:100%;height:clamp(195px,23vw,300px);object-fit:cover;object-position:50% 36%}.eyebrow{color:#89dec2;text-transform:uppercase;letter-spacing:.12em;font-size:.76rem;font-weight:bold}.hero h1{font-size:clamp(3rem,5.4vw,5rem);line-height:.99;letter-spacing:-.055em;margin:.65rem 0 1rem}.hero p{font-size:1.06rem;color:#bfd0d0;max-width:36em}.hero a{font-weight:bold}.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem}.tool{display:block;background:#203235;border:1px solid #3b5354;border-radius:5px;padding:1.05rem 1.15rem;text-decoration:none}.tool b{display:block;color:#a2efd6;font-size:1.13rem}.tool span{display:block;color:#d0deda;margin-top:.25rem;font-size:.9rem}.tool:hover,.topic a:hover{background:#2b4143}.directory{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin:3rem 0 1.25rem}h2{font-size:2rem;letter-spacing:-.03em;margin:0}input{font:inherit;padding:.6rem .9rem;border:1px solid #506269;border-radius:4px;background:#19282e;width:min(19rem,100%);color:#edf5ef}input::placeholder{color:#a9bcbf}.topics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.7rem 2rem}.topic{border-top:2px solid #597a7a;padding:.75rem 0}.topic h3{color:#f4cf94;margin:.2rem 0 .7rem;font-size:1.16rem}.topic ul{list-style:none;padding:0;margin:0}.topic a{display:block;text-decoration:none;padding:.32rem 0;color:#d0deda}.topic a:hover{text-decoration:underline}.topic li[hidden],.topic[hidden],[hidden]{display:none}footer{margin:2.5rem auto 0;padding:1.25rem 0 1.75rem;border-top:1px solid #34454b;color:#acbfbe}footer a{margin-right:1rem}@media(max-width:800px){.topics{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{gap:1.3rem}}@media(max-width:620px){header{align-items:flex-start}nav{gap:.7rem;font-size:.87rem}.hero,.topics,.tools{grid-template-columns:1fr}.hero{margin:1.5rem 0}.hero img{height:180px}.directory{align-items:stretch;flex-direction:column;margin-top:2rem}.topics{gap:.7rem}input{width:100%}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body><header><strong>Vandor Labs</strong><nav aria-label="Main"><a href="#guides">Guides</a><a href="https://github.com/rheide/vandorlabs/blob/master/docs/versions/version-3.1.md">Version 3.1</a></nav></header>
+<main><section class="hero"><div><span class="eyebrow">Minecraft · Forge &amp; NeoForge</span><h1>Player handbook</h1><p>Build a hull, fit out the bridge, and take your ship from the workshop to its first flight.</p><a href="https://github.com/rheide/vandorlabs/blob/master/docs/pilot-seat-taxi.md">Start driving on 1.12.2</a> &nbsp;·&nbsp; <a href="https://github.com/rheide/vandorlabs/blob/master/docs/vehicles-1.21.md">Build a taxi on 1.21.1</a></div><figure><img src="images/demo-preview.jpg" alt="Inside a Vandor Labs ship facing a mechanical doorway" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/rheide/vandorlabs/master/docs/images/demo-preview.jpg'"></figure></section>
+<div class="tools" aria-label="Player tools"><a class="tool" href="https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/flight-calculator.html" data-local="flight-calculator.html"><b>Flight calculator ↗</b><span>Plan takeoff, fuel use and range for your build.</span></a><a class="tool" href="https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.html" data-local="mod-compatibility.html"><b>Mod compatibility ↗</b><span>Check cargo, moving blocks and Tower designs.</span></a><a class="tool" href="https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/texture-browser/index.html" data-local="texture-browser/index.html"><b>Texture browser ↗</b><span>Find hull finishes, screen artwork and door designs.</span></a></div>
+<div class="directory" id="guides"><h2>Guides by topic</h2><input type="search" id="filter" placeholder="Find a guide…" aria-label="Find a guide" hidden></div><p id="empty" hidden>No guides match your search.</p><div class="topics"><section class="topic"><h3>Vehicles &amp; flight</h3><ul>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/vehicles-1.21.md">Build a vehicle on NeoForge 1.21.1</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/pilot-seat-taxi.md">Pilot Seat, Taxi and Hover modes</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/couplers.md">Vehicle Couplers</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/cockpits.md">Cockpits and peripheral controls</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/vehicle-autopilot.md">Autonavigation and waypoints</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/canopies.md">Canopies</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/modular-landing-gear.md">Modular landing gear</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/landing-gear-covers.md">Landing gear alignment and covers</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/native-tracks-and-wheels.md">Tracks and side wheels on NeoForge 1.21.1</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/native-seating.md">Chairs and Seats on Minecraft 1.21.1</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/propulsion-shapes.md">Thruster shapes and joined assemblies</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/apu.md">APU (Auxiliary Power Unit)</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/module-rack.md">Module Rack</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/vehicle-compatibility.md">Vehicle block compatibility</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/vanilla-vehicle-weights.md">Vanilla vehicle block weights</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/moving-optional-machines.md">Moving optional machines</a></li>
+</ul></section>
+<section class="topic"><h3>Doors &amp; mechanisms</h3><ul>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/space-doors.md">Space doors and glass</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/segmented-doors.md">Segmented doors</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/gallery/doors.md">Door gallery</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/gallery/programmable-trapdoor.md">Programmable trapdoors</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/gallery/programmable-diagonal-trapdoor.md">Diagonal hatches</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/joined-arm-platforms.md">Joined arm platforms</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/native-joined-arm-platforms.md">Joined arm platforms in Minecraft 1.21.1</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/landing-ramps.md">Ramp Controller</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/turntables.md">Turntables</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/programmable-surfaces.md">Programmable Surfaces</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/animated-documentation.md">Moving parts in action</a></li>
+</ul></section>
+<section class="topic"><h3>Displays &amp; controls</h3><ul>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/display-arm.md">Programmable Display Arm</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/frames-and-displays.md">Frame finishes and programmable displays</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/redstone-screen-controls.md">Redstone screen controls</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/navigation-displays.md">Navigation display settings</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/machine-displays.md">Machine display settings</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/company-controls.md">Company controls</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/company-screen-layers.md">Company screen layers</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/redstone-displays.md">Redstone display artwork</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/redstone-transmitters.md">Redstone transmitters and channel range</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/redstone-ports.md">Redstone Transmitter and Receiver</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/programmable-pressure-plate.md">Programmable Pressure Plate</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/screen-chip-readers.md">Screen chip readers</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/control-matrix.md">Control texture matrix</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/display-matrix.md">Display texture matrix</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/partial-block-placement.md">Screens and partial blocks</a></li>
+</ul></section>
+<section class="topic"><h3>Power &amp; fabrication</h3><ul>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/multiblocks/README.md">Multiblock construction guides</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/universal-constructors.md">Universal Constructors</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/builders-1.21.md">Builder machines on Minecraft 1.21.1</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/matter-and-storage.md">Programmable matter and utility storage</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/programmable-storage.md">Programmable Storage</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/resource-ports.md">Resource Ports</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/card-chip-programmer.md">Card / Chip Programmer</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/card-chip-programmer-neoforge.md">Card / Chip Programmer on NeoForge</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/data-chips.md">Data Chips</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/data-mounts.md">Access Card and Data Chip Mounts</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/appliances.md">Devices</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/industrial-tables.md">Industrial Tables</a></li>
+</ul></section>
+<section class="topic"><h3>Building &amp; finishes</h3><ul>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/gallery/building.md">Hull panels, glass and building shapes</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/unified-materials.md">Unified materials and Custom textures</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/texture-joining.md">Texture layout and joining</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/filesystem-textures.md">Filesystem textures</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/texture-browser.md">Texture browser</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/texture-overview.md">Texture overview</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/CONFIGURIZER.md">Configurizer</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/DUPLIFIER.md">Duplifier settings</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/copy-controller.md">Copy Controller</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/copy-compatibility.md">World-copy compatibility</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/programmable-armor.md">Programmable armor</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/block-categories.md">Block category settings</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/shader-materials.md">Shader material maps</a></li>
+</ul></section>
+<section class="topic"><h3>Galleries &amp; releases</h3><ul>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/gallery/README.md">Screenshot gallery</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/versions/version-3.1.md">Version 3.1 showcase</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/versions/README.md">All version guides</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/gallery/chairs.md">Chairs</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/gallery/armor.md">Programmable armor</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/gallery/lights.md">Lights</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/gallery/propulsion.md">Propulsion and hover systems</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/gallery/controls.md">Buttons, switches, and levers</a></li>
+<li><a href="https://github.com/rheide/vandorlabs/blob/master/docs/gallery/programmable.md">Programmable displays and consoles</a></li>
+</ul></section>
+</div></main>
+<footer><a href="https://github.com/rheide/vandorlabs/blob/master/docs/versions/README.md">Release archive</a><a href="https://github.com/rheide/vandorlabs/blob/master/docs/gallery/README.md">Screenshot gallery</a><a href="https://www.curseforge.com/minecraft/mc-mods/vandor-labs">Download the mod</a></footer>
+<script>
+const filter=document.querySelector('#filter');filter.hidden=false;
+filter.addEventListener('input',()=>{const query=filter.value.trim().toLowerCase();let matches=0;
+ for(const topic of document.querySelectorAll('.topic')){const heading=topic.querySelector('h3').textContent.toLowerCase();let count=0;
+ for(const row of topic.querySelectorAll('li')){row.hidden=!(heading+' '+row.textContent.toLowerCase()).includes(query);if(!row.hidden)count++}
+ topic.hidden=!count;matches+=count}document.querySelector('#empty').hidden=matches>0});
+if(location.hostname!=='htmlpreview.github.io'){for(const a of document.querySelectorAll('[data-local]'))a.href=a.dataset.local}
+</script></body></html>

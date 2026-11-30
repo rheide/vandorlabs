@@ -153,24 +153,7 @@ The final registry IDs are `canopy`, `front_canopy_glass` (3 × 3) and `large_fr
 
 Owned-cell offsets are saved explicitly. Resizing replaces that footprint only after validation, and removing a canopy uses its recorded cells. Loaded follower cells whose owner no longer includes them clean themselves up without deleting foreign blocks. These safeguards also cover translated and rotated vehicle snapshots.
 
-## Rendering and validation
-
-Rendering, collision, picking and Taxi Mode use one posed mesh. Settled shells reuse prepared vertices and sprite lookups; animation rebuilds only the moving pose. Ordinary four-vertex faces submit a quad directly instead of two triangle-shaped quads, halving vertex submission for those faces. Transparent glazing remains sorted separately from opaque frames. Large-window collision uses glazing triangles and thin rails along their edges, avoiding thousands of boxes for decorative frame bevels during rotation. Detailed face picking still follows the complete mesh. Captured selection tests each canopy owner once per ray instead of repeating the same mesh for every owned cell. These are CPU and submission reductions; they are not a measured frame-rate guarantee.
-
-Dynmap uses the mounted closed overview geometry. Item models fit after GUI rotation so every configured variant retains inventory padding.
-
-Run the standard Java 8 build, then the live suites:
-
-```text
-python testclient/run_windows.py --focus canopies
-python testclient/run_windows.py --focus large-canopy
-python testclient/run_windows.py --focus vehicle-taxi
-python testclient/run_windows.py --focus canopy-animations
-```
-
-The canopy release checks exercise six-face large-window placement, mounted hinges, closed-glazing placement protection and floor/ceiling frame clearance, exact ownership, removal, ceiling joins, all front/opening combinations, channel operation, finish copying, floor-button dust output and armrest masking. Animation capture records the actual client renderer; encode and validate it with `testclient/encode_animations.py`.
-
-Cockpit release checks include plain Canopy Glass over every raised cockpit cell and both rear wall columns in all four facings. Pilot Seat checks cover all four heights and facings, clicks on the lower seat, upper backrest and rear wall, glass-first placement, retained collision and reservation restoration. Placement checks exercise both client eligibility and server item use.
+## Fitting a canopy over a cockpit
 
 When placing a Canopy or Long Canopy against the rear face of a Cockpit, its rear edge aligns with the clicked cockpit cell and the canopy extends forward. A solid block immediately behind the cockpit does not require additional placement clearance.
 

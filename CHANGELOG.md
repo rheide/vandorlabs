@@ -330,7 +330,7 @@ See the [2.11 showcase](docs/versions/version-2.11.md) for the three builders in
 - Invalidate cached vehicle joint render transforms when loading a replacement pose.
 - Finish tall Segmented Door terrain handoffs when lower sections are outside the camera view, using bounded asynchronous upload scheduling.
 - Use consistent vertex placement for individual and batched static material Glass panes, avoiding artwork-edge rounding differences while preserving their normals, lighting and UVs.
-- See the [saved-data and performance review](docs/release-compatibility-2.10.md) for findings, validation boundaries and compatibility details.
+- See the [saved-data and performance review](engineering/release-compatibility-2.10.md) for findings, validation boundaries and compatibility details.
 
 ### Module Rack (Forge 1.12.2 and NeoForge 1.21.1)
 
@@ -455,14 +455,14 @@ See the [2.11 showcase](docs/versions/version-2.11.md) for the three builders in
 - Retain grouped fallback VBOs for stationary flat panes, including faint palette artwork and static custom atlas inserts. Share each coplanar section/material group across main and shadow passes, preserve holes and per-cell light/UV data, and remove nonanchor pane-only tiles from renderer admission.
 - Withdraw native pane snapshots through a completed replacement-build fence when an extension cannot expose installed vertex records, then hand ownership to retained groups. Keep explicit frame-only shadows on an optimized retained main-view path.
 - Retain stationary Porthole housing and pane geometry in independent groups, covering flat, full-depth, diagonal, bent and T-bar apertures. Preserve authored material, opacity, glimmer, per-owner light and moving/fluid/animated fallbacks; retire buffers when their owner, format, resources or world changes.
-- Add actual chunk-builder/publication, emissive-frame, retained-buffer and framebuffer regressions. `/vandorglassprofile` records frame intervals, optional asynchronous GPU timings and ownership/rejection counters without changing the camera or graphics settings. See [stationary glass rendering](docs/stationary-glass-rendering.md) for behavior, settings and validation limits.
+- Add actual chunk-builder/publication, emissive-frame, retained-buffer and framebuffer regressions. `/vandorglassprofile` records frame intervals, optional asynchronous GPU timings and ownership/rejection counters without changing the camera or graphics settings. See [stationary glass rendering](engineering/stationary-glass-rendering.md) for behavior, settings and validation limits.
 
 ### Rendering and client-server performance (Forge 1.12.2)
 
 - Retain joined Programmable Light layouts across ticks and world switches, and cache their hidden-face masks. Invalidate affected layouts on nearby edits, settings, chunk changes and carried-world replacement; preserve exact artwork coordinates, face visibility and live lighting within bounded cache storage.
 - Keep unchanged virtual-redstone source publications in their existing spatial and strength indexes. Repeated neighbor notifications no longer rescan receivers, while analog changes, movement, channel edits, source lifetime and transfer settlement retain their existing behavior.
 - Deliver vehicle motion, carried Door/Canopy/gear and control updates once to each tracked rider. Retain the fallback for passengers whose tracking has not started, with unchanged packet formats and update frequency.
-- Add focused layout, visibility, cache-lifetime, source-publication and packet-delivery regressions with before/after work and payload measurements; see the [performance notes](docs/performance/light-and-channel-caches.md).
+- Add focused layout, visibility, cache-lifetime, source-publication and packet-delivery regressions with before/after work and payload measurements; see the [performance notes](engineering/performance/light-and-channel-caches.md).
 
 ### Appearance and mod compatibility (Forge 1.12.2)
 
@@ -1367,7 +1367,7 @@ See the [2.2 release highlights](docs/versions/version-2.2.md), [matter and stor
 - Fix corrupted triangles on chunk-rendered Diagonal Walls when using the vanilla block renderer. Use the standard baked-quad vertex layout and retain the existing surfaces, normals and lighting.
 - Validate the actual vanilla output buffer as well as the Forge rendering path.
 
-- Render static Programmable Diagonal Walls through cached chunk geometry. Preserve existing surfaces, material coordinates, two-sided faces and uniform lighting. Keep the existing tile renderer for section overhangs and portholes; see the [diagonal rendering notes](docs/performance/1.4/diagonal-chunks.md).
+- Render static Programmable Diagonal Walls through cached chunk geometry. Preserve existing surfaces, material coordinates, two-sided faces and uniform lighting. Keep the existing tile renderer for section overhangs and portholes; see the [diagonal rendering notes](engineering/performance/1.4/diagonal-chunks.md).
 - Refresh nearby diagonal-wall chunk meshes when geometry settings arrive in a tile update packet.
 
 - Reuse bounded Static/Off screen texture identifiers and the existing loaded-neighbor lighting sampler, reducing render-loop allocation while preserving texture paths, resource-pack resolution and light values.
@@ -1398,7 +1398,7 @@ See the [2.2 release highlights](docs/versions/version-2.2.md), [matter and stor
 
 - Skip physical power scans when a screen's display mode is independent of power or its virtual channel is already powered. Joined lights stop reading inputs after the first powered source while still synchronizing the entire group.
 
-- Reduce Block, Slab, Storage and Stairs chunk-mesh allocation with single-pass extended states, reused neighbor positions and bounded caches of common housing face lists. Preserve exact quads, face overrides, storage artwork and Forge property behavior. See the [performance measurements](docs/performance/1.4/README.md).
+- Reduce Block, Slab, Storage and Stairs chunk-mesh allocation with single-pass extended states, reused neighbor positions and bounded caches of common housing face lists. Preserve exact quads, face overrides, storage artwork and Forge property behavior. See the [performance measurements](engineering/performance/1.4/README.md).
 
 - Reduce loaded redstone channel work by revalidating a known powered source before searching other members. Preserve immediate OR propagation and coalesced input handling.
 - Share immutable trapdoor assembly membership after validation, reuse each draw's group snapshot, and avoid redundant corner/edge allocations and opposing-cover lookups.
@@ -1412,7 +1412,7 @@ See the [animated 1.3 highlights](docs/versions/version-1.3.md), [illustrated pr
 
 - Streamline developer documentation and make external test-mod locations configurable.
 
-- Correct shader inputs across programmable wall/porthole frames, screen/control housings, shaped lights, glass panes, moving ramp cells, landing-gear arms and optional door panels: outward faces, geometric normals and explicit vertex lighting. Preserve existing brightness, emission and transparency rules. Cache ordinary wall and porthole geometry alongside diagonal walls to reduce allocation; see the [lighting and performance report](docs/performance/SHADER_LIGHTING_FIXES.md).
+- Correct shader inputs across programmable wall/porthole frames, screen/control housings, shaped lights, glass panes, moving ramp cells, landing-gear arms and optional door panels: outward faces, geometric normals and explicit vertex lighting. Preserve existing brightness, emission and transparency rules. Cache ordinary wall and porthole geometry alongside diagonal walls to reduce allocation; see the [lighting and performance report](engineering/performance/SHADER_LIGHTING_FIXES.md).
 - Correct ramp vertex attribute ordering after the lighting-format change, preventing disappearing deployed cells and corrupt black/blue texture strips. Regression checks exercise production color, opacity, UV, normal and lightmap packing for thin and full-height moving slices.
 - Exclude all 16 retired picker textures from the standard JAR and atlas. Preserve saved choice numbers with default-material fallback, and retarget 180 legacy configured-item models and Dynmap texture aliases so removed artwork produces no missing-texture references. Keep source archives for validation.
 

@@ -71,7 +71,7 @@ It also adds:
 - the Paladyne and Seyr Navigation Computers;
 - the Advanced Pilot Chair and Cockpit.
 
-The Turntable Controller is experimental; enable it with `-Dvandorlabs.turntableControllers=true`. [NeoForge coverage](../development/feature-coverage.md)
+The Turntable Controller is experimental; enable it with `-Dvandorlabs.turntableControllers=true`. [NeoForge coverage](../../engineering/notes/feature-coverage.md)
 
 These 2.12 features remain Forge 1.12.2 only:
 - Everything involving vehicles, which are not yet ported to NeoForge.

@@ -138,4 +138,4 @@ NeoForge Autonavigation Modules follow marked Taxi routes and stop at Waypoint B
 
 ![The native Autopilot Module dialog with a non-consuming route-marker sample](images/module-rack/native-autopilot-general.png)
 
-See the [native adapter notes](development/native-module-rack.md) for its terrain publication and saved-ownership boundaries.
+See the [native adapter notes](../engineering/notes/native-module-rack.md) for its terrain publication and saved-ownership boundaries.

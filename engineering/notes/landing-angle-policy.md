@@ -89,4 +89,4 @@ policy as admission. It does not wait for a later chunk error update or require
 terrain to exist when choosing angles. Completion refreshes the dialog's target
 from the physical tile after the adjustment ends.
 
-![Native landing-angle controls after a completed Start adjustment](../images/modular-gear/native-landing-angle-dialog.png)
+![Native landing-angle controls after a completed Start adjustment](../../docs/images/modular-gear/native-landing-angle-dialog.png)

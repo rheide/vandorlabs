@@ -4,7 +4,7 @@ Version 2.9 expands Segmented Doors with authored gates, panel finishes and fine
 
 ## 2.9.1 rendering update
 
-Programmable Block, Slab and Storage use smooth ambient lighting with corrected face corners after rotation. Static selected glass materials and static Screen artwork share transparent-pane batches, and stationary custom Programmable Glass frames use chunk geometry. Moving vehicle frames retain tile rendering. See the [glass rendering notes](../performance/programmable-glass.md) for scope and baseline measurements.
+Programmable Block, Slab and Storage use smooth ambient lighting with corrected face corners after rotation. Static selected glass materials and static Screen artwork share transparent-pane batches, and stationary custom Programmable Glass frames use chunk geometry. Moving vehicle frames retain tile rendering. See the [glass rendering notes](../../engineering/performance/programmable-glass.md) for scope and baseline measurements.
 
 ## Sliding gates and Segmented Doors
 
@@ -68,7 +68,7 @@ Equivalent blocks share more prepared geometry while retaining individual lighti
 - **Native rendering:** ordinary and diagonal Glass/Porthole projections share prepared values across equivalent owners; Lights prepare facing and atlas coordinates once per mesh. Mounted-control hovering uses one enclosing outline without rebuilding detailed collision geometry.
 - **Shared kernels:** stair collision, mounted-control transforms and panel/fluid helpers reuse scalar geometry and cached results while preserving existing UVs, lighting and saved defaults.
 
-These are allocation, geometry and focused-render measurements; they do not establish a hardware FPS gain. See the [Glass](../development/glass-render-caches.md), [Light](../development/light-render-caches.md) and [Segmented Door](../development/segmented-render-caches.md) cache notes.
+These are allocation, geometry and focused-render measurements; they do not establish a hardware FPS gain. See the [Glass](../../engineering/notes/glass-render-caches.md), [Light](../../engineering/notes/light-render-caches.md) and [Segmented Door](../../engineering/notes/segmented-render-caches.md) cache notes.
 
 The ramp renderer also avoids a Java 8u51 C2 compiler failure encountered when entering a world, while preserving its rendered geometry and artwork mapping.
 
@@ -80,6 +80,6 @@ Converted public families include programmable cubes and building-shape foundati
 
 Native saved-data and ownership work retains failed snapshots, prevents opaque recovery items from ordinary placement, and preserves physical reader/programmer inventories. Native credential, canopy and programmer construction guides accompany their accepted families.
 
-Remaining standalone mechanisms, Ramp/Copifier integration, Copy Controllers, Turntables and other unconverted families still need acceptance. Vehicle driving, articulation and carried/cockpit integration remain deferred. Focused native acceptance is separate from full non-vehicle parity and installer or hardware acceptance. Consult the current [coverage inventory](../development/feature-coverage.md), [multiversion checkpoint](../development/multiversion-checkpoint.md) and [architecture](../development/multiversion.md) for exact boundaries.
+Remaining standalone mechanisms, Ramp/Copifier integration, Copy Controllers, Turntables and other unconverted families still need acceptance. Vehicle driving, articulation and carried/cockpit integration remain deferred. Focused native acceptance is separate from full non-vehicle parity and installer or hardware acceptance. Consult the current [coverage inventory](../../engineering/notes/feature-coverage.md), [multiversion checkpoint](../../engineering/notes/multiversion-checkpoint.md) and [architecture](../../engineering/notes/multiversion.md) for exact boundaries.
 
 Previous highlights: [Vandor Labs 2.8](version-2.8.md). Detailed changes: [changelog](../../CHANGELOG.md).

@@ -163,7 +163,7 @@ and pick-block. Dynmap shows the default retracted model.
 
 Full Programmable Blocks and Slabs already use terrain meshes. Diagonals and
 some other programmable shapes still use a renderer with a 64-block cutoff.
-The [render-distance report](../performance/render-distance-1.1.md) describes
+The [render-distance report](../../engineering/performance/render-distance-1.1.md) describes
 moving static geometry into terrain meshes and the cost of increasing the
 current renderer's range. This release leaves that broader change for later.
 
