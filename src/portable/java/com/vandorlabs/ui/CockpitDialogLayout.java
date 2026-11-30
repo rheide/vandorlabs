@@ -10,7 +10,17 @@ public final class CockpitDialogLayout {
     public static final int HEADER = 28, TAB_HEIGHT = 20, CHILD_Y = 50, CHILD_HEIGHT = 18;
     public static final int SURFACE_TAB_Y = 74, CONTENT_Y = 100, DONE_WIDTH = 84, DONE_Y = 26;
     public static final int DISPLAYS = 0, TOUCH = 1, THROTTLE = 2, PILOT = 3, CASING = 4, REDSTONE = 5;
-    public static final int ARTWORK = 0, RECEIVE = 1, CONTROLS = 2;
+    public static final int ARTWORK = 0, RECEIVE = 1, ROWS = 2, CONTROLS = 3;
+    private static final int[] SURFACE_ORDER = {ARTWORK, CONTROLS, ROWS, RECEIVE};
+    private static final String[] SURFACE_LABEL = {"Displays", "Redstone", "Rows", "Controls"};
+
+    public static boolean isArtworkPage(int page) {
+        return page == ARTWORK || page == CONTROLS;
+    }
+
+    public static boolean inputArtwork(int page, boolean touch) {
+        return page == CONTROLS || touch;
+    }
     public static final String DEFAULT_CHANNELS_LABEL = "Default channels";
     public static int buttonOutline(boolean hovered) { return hovered ? 0xff64879d : 0xff3c5363; }
     public static int buttonBody(boolean hovered) { return hovered ? 0xff344e60 : 0xff243642; }
@@ -51,11 +61,13 @@ public final class CockpitDialogLayout {
 
     public DialogPage surfaceTabs(int selected) {
         DialogPage.Builder result = new DialogPage.Builder();
-        int[] ids = {ARTWORK, CONTROLS, RECEIVE};
-        String[] labels = {"Displays", "Controls", "Redstone"};
         int x = left + 12;
-        for (int i = 0; i < ids.length; i++) result.add(400 + ids[i], Kind.TAB,
-            x + i * 80, top + SURFACE_TAB_Y, i == 2 ? 84 : 76, 18, labels[i], ids[i] != selected);
+        int step = Math.min(80, (width - 24) / SURFACE_ORDER.length);
+        for (int page : SURFACE_ORDER) {
+            result.add(400 + page, Kind.TAB, x, top + SURFACE_TAB_Y, step - 2, 18,
+                SURFACE_LABEL[page], page != selected);
+            x += step;
+        }
         return result.build();
     }
 
