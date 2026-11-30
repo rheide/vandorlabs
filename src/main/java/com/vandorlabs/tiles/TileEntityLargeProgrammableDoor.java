@@ -41,6 +41,7 @@ public class TileEntityLargeProgrammableDoor extends TileEntitySpaceDoor {
         return other.join&&other.securityMode()==0&&panelMode()==other.panelMode()&&horizontal==other.horizontal
                 &&isSliding()==other.isSliding()&&getSlideDirection()==other.getSlideDirection()
                 &&getPlacementDepth()==other.getPlacementDepth()&&isFramed()==other.isFramed()
+                &&diagonalFrame()==other.diagonalFrame()
                 &&getTrigger()==other.getTrigger();
     }
     public LargeDoorJoin.Group<TileEntityLargeProgrammableDoor> joinedGroup(){

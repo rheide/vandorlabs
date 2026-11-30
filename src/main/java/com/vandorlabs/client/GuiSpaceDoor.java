@@ -29,7 +29,7 @@ public class GuiSpaceDoor extends GuiMaterialPicker {
     private int trigger,panelMode,securityMode,securityAllowed;
     private SpaceDoorMotion motion;
     private int irisBlades;
-    private boolean framed,hinges,panel,tileTexture,join;
+    private boolean framed,hinges,panel,tileTexture,join,diagonalFrame;
     private GuiTextField channelField;
     private GuiButton done,motionButton,hingeButton;
 
@@ -38,6 +38,7 @@ public class GuiSpaceDoor extends GuiMaterialPicker {
         this.tile=tile;glassAppearance=tile.glassAppearance();
         faceTexture=tile.getFaceTexture();tileTexture=tile.isTileTexture();textureLayout=tile.getTextureLayout();
         design=tile.getDesign(); detail=0; framed=tile.isFramed();
+        diagonalFrame=tile.diagonalFrameCorners();
         faceTexture=HousingTextureList.doorSizeChoice(faceTexture,0);
         irisBlades=tile.irisBlades();
         motion=SpaceDoorMotion.fromSettings(tile.isSliding(),tile.getSlideDirection());
@@ -78,7 +79,17 @@ public class GuiSpaceDoor extends GuiMaterialPicker {
             GuiButton repeat=layout.control(21,78,"Texture: "+com.vandorlabs.render.TextureLayoutMode.label(glassAppearance.layout));repeat.visible=glassAppearance.material>=0;buttonList.add(repeat);
             GuiButton original=layout.control(22,102,"Original glass");original.enabled=glassAppearance.material!=com.vandorlabs.tiles.DoorGlassAppearance.ORIGINAL;buttonList.add(original);
         }
-        done=layout.done(1);if(ySize<246){done.y=guiTop+ySize-18;done.height=16;}buttonList.add(done);updateChannelValidity();refreshPages();if(settingsPage==1){if(framePane==null)framePane=new FrameAppearancePane(this,tile,()->{framed=!framed;sendUpdate();},()->framed);framePane.init(54,buttonList);}
+        done=layout.done(1);if(ySize<246){done.y=guiTop+ySize-18;done.height=16;}buttonList.add(done);updateChannelValidity();refreshPages();
+        if (settingsPage == 1) {
+            if (framePane == null) {
+                framePane = new FrameAppearancePane(this,tile,()->{framed=!framed;sendUpdate();},()->framed)
+                        .corners(()->!irisMotion(), ()->diagonalFrame, ()->{
+                            diagonalFrame=!diagonalFrame;
+                            sendUpdate(true);
+                        });
+            }
+            framePane.init(54,buttonList);
+        }
     }
     private boolean irisMotion(){return motion==SpaceDoorMotion.IRIS||motion==SpaceDoorMotion.IRIS_FULL;}
     private void refreshPages(){for(GuiButton b:buttonList){if(b.id>=190&&b.id<=194){b.enabled=b.id-190!=settingsPage;continue;}if(b.id==1)continue;if(b.id>=20&&b.id<=22)continue;b.visible=settingsPage==0&&(b.id==10||b.id==13||b.id==15&&!irisMotion()||b.id==24&&irisMotion()||b.id==18||b.id==23)||settingsPage==2&&(b.id==16||b.id==198)||settingsPage==3&&(b.id==17||b.id==19);}channelField.setVisible(settingsPage==2);if(!channelField.getVisible())channelField.setFocused(false);}
@@ -104,11 +115,16 @@ public class GuiSpaceDoor extends GuiMaterialPicker {
         channelField.setTextColor(done.enabled?0xE0E0E0:0xFF7777);
     }
     private ChannelList lastValidChannels;
-    private void sendUpdate() {
+    private void sendUpdate() { sendUpdate(false); }
+    private void sendUpdate(boolean updateCorners) {
         if (channel()>=0) {lastValidChannels=ChannelFields.parse(channelField);lastValidChannel=lastValidChannels.first();}
         // An incomplete channel edit must not prevent previewing appearance.
-        PacketHandler.INSTANCE.sendToServer(new MessageSpaceDoor(tile.getPos(),design,detail,framed,
-                lastValidChannel,motion.direction,depth,motion.sliding,hinges,trigger,panel,faceTexture,tileTexture).withChannels(lastValidChannels).withTextureLayout(textureLayout).withSecurity(panelMode,securityMode,securityAllowed).withJoin(join).withIrisBlades(irisBlades));
+        MessageSpaceDoor message = new MessageSpaceDoor(tile.getPos(),design,detail,framed,
+                lastValidChannel,motion.direction,depth,motion.sliding,hinges,trigger,panel,faceTexture,tileTexture)
+                .withChannels(lastValidChannels).withTextureLayout(textureLayout).withSecurity(panelMode,securityMode,securityAllowed)
+                .withJoin(join).withIrisBlades(irisBlades);
+        if (updateCorners) message.withFrameCorners(diagonalFrame);
+        PacketHandler.INSTANCE.sendToServer(message);
     }
     @Override protected void actionPerformed(GuiButton button) {
         if(button.id>=20&&button.id<=22){

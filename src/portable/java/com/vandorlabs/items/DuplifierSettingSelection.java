@@ -13,6 +13,7 @@ public final class DuplifierSettingSelection {
         {"slab_tile_sides","texture_layout"},
         {"light_face_texture","light_off_face_texture"},
         {"door_tile_texture","door_texture_layout"},
+        {"framed","door_diagonal_frame"},
         {"trapdoor_tile_texture","trapdoor_texture_layout"},
         {"glass_material","glass_layout"},
         {"ramp_start","ramp_start_half"},

@@ -13,6 +13,15 @@ import java.util.function.BooleanSupplier;
 public final class FrameAppearancePane {
     private final GuiContainer host;private final TileEntity owner;private final FrameAppearance appearance;private final Runnable bareToggle;private final BooleanSupplier framed;
     private java.util.function.IntConsumer splitRedstone;
+    private BooleanSupplier showCorners, diagonalCorners;
+    private Runnable cornersToggle;
+
+    FrameAppearancePane corners(BooleanSupplier show, BooleanSupplier diagonal, Runnable toggle) {
+        showCorners = show;
+        diagonalCorners = diagonal;
+        cornersToggle = toggle;
+        return this;
+    }
     private boolean displayPage,standalone;private HousingTextureList textures;private int page,contentTop;private List<GuiButton> buttons;
     public FrameAppearancePane(GuiContainer host,TileEntity owner){this(host,owner,null,null);}
     public FrameAppearancePane(GuiContainer host,TileEntity owner,Runnable bareToggle,BooleanSupplier framed){this.host=host;this.owner=owner;this.bareToggle=bareToggle;this.framed=framed;appearance=new FrameAppearance();net.minecraft.nbt.NBTTagCompound draft=new net.minecraft.nbt.NBTTagCompound();FrameAppearance.of(owner).write(draft);appearance.read(draft);appearance.exterior=appearance.exteriorChoice();if(FrameAppearance.usesMainFront(owner.getBlockType()))appearance.front=-1;if(appearance.splitTop==-1)appearance.splitTop=defaultScreen();if(appearance.splitBottom==-1)appearance.splitBottom=defaultScreen();if(BlockAnimatedScreenSelector.usesDeviceHousing(owner.getBlockType()))appearance.artworkVersion=1;if(!front())page=1;}
@@ -23,7 +32,7 @@ public final class FrameAppearancePane {
     private boolean front(){return !FrameAppearance.usesMainFront(owner.getBlockType())&&(!(owner.getBlockType() instanceof BlockProgrammableWall)||owner.getBlockType() instanceof BlockProgrammableDiagonalGlass);}
     private boolean interior(){return owner instanceof TileEntityProgrammableGlass||owner instanceof TileEntitySpaceDoor||owner.getBlockType() instanceof BlockProgrammableWall;}
     private boolean display(){return BlockAnimatedScreenSelector.usesDeviceHousing(owner.getBlockType());}
-    public void init(int relativeContentTop,List<GuiButton> hostButtons){displayPage=false;if(page>1&&!standalone)page=0;contentTop=relativeContentTop;buttons=hostButtons;buttons.removeIf(b->b.id>=3000&&b.id<=3008);int left=host.getGuiLeft(),top=host.getGuiTop(),width=host.getXSize(),height=host.getYSize(),controls=left+width-166;
+    public void init(int relativeContentTop,List<GuiButton> hostButtons){displayPage=false;if(page>1&&!standalone)page=0;contentTop=relativeContentTop;buttons=hostButtons;buttons.removeIf(b->b.id>=3000&&b.id<=3009);int left=host.getGuiLeft(),top=host.getGuiTop(),width=host.getXSize(),height=host.getYSize(),controls=left+width-166;
         int count=(front()?1:0)+(interior()?1:0),index=0,span=(width-24)/count;
         if(standalone)count=1;
         if(count>1){if(front())tab(3000,index++,span,"Front");if(interior())tab(3001,index++,span,"Interior");}
@@ -37,7 +46,16 @@ public final class FrameAppearancePane {
         int controlY=body;
         if(tiledFrame){buttons.add(new GuiButton(3003,controls,controlY,154,20,"Texture: "+(appearance.tile?"Tile":"Fit (Aspect)")));controlY+=24;}
 
-        if(bare)buttons.add(new GuiButton(3008,controls,controlY,154,20,(display()?appearance.hasFront():framed.getAsBoolean())?"Framed":"Bare"));
+        if(bare){
+            buttons.add(new GuiButton(3008,controls,controlY,154,20,(display()?appearance.hasFront():framed.getAsBoolean())?"Framed":"Bare"));
+            controlY += 24;
+        }
+        if (showCorners != null && showCorners.getAsBoolean()) {
+            GuiButton corners = new GuiButton(3009, controls, controlY, 154, 20,
+                    diagonalCorners.getAsBoolean() ? "Corners: Diagonal" : "Corners: Square");
+            corners.enabled = framed.getAsBoolean();
+            buttons.add(corners);
+        }
 
     }
     public void initGlassFace(int face,int relativeContentTop,List<GuiButton> hostButtons){standalone=true;page=face==2?4:face;init(relativeContentTop,hostButtons);}
@@ -45,7 +63,7 @@ public final class FrameAppearancePane {
     FrameAppearancePane splitRedstone(java.util.function.IntConsumer action){splitRedstone=action;return this;}
     public void initDisplay(List<GuiButton> hostButtons){
         displayPage=true;buttons=hostButtons;contentTop=54;if(page<2)page=2;
-        buttons.removeIf(b->b.id>=3000&&b.id<=3008);
+        buttons.removeIf(b->b.id>=3000&&b.id<=3009);
         int left=host.getGuiLeft(),top=host.getGuiTop(),controls=left+host.getXSize()-166;
         buttons.add(new GuiButton(3004,controls,top+124,154,20,"Texture: "+(appearance.displayFit?"Fit (Aspect)":"Tile")));
         buttons.add(new GuiButton(3007,controls,top+148,154,20,"Split display: "+(appearance.split?"On":"Off")));
@@ -68,16 +86,16 @@ public final class FrameAppearancePane {
     private void refresh(){
         // GuiScreen iterates this list by index while dispatching a click. Moving
         // the replacement button past Done can dispatch that same click twice.
-        int first=buttons.size();for(int i=0;i<buttons.size();i++)if(buttons.get(i).id>=3000&&buttons.get(i).id<=3008){first=i;break;}
+        int first=buttons.size();for(int i=0;i<buttons.size();i++)if(buttons.get(i).id>=3000&&buttons.get(i).id<=3009){first=i;break;}
         if(displayPage)initDisplay(buttons);else init(contentTop,buttons);
-        java.util.List<GuiButton> pane=new java.util.ArrayList<>();for(GuiButton b:buttons)if(b.id>=3000&&b.id<=3008)pane.add(b);
+        java.util.List<GuiButton> pane=new java.util.ArrayList<>();for(GuiButton b:buttons)if(b.id>=3000&&b.id<=3009)pane.add(b);
         buttons.removeAll(pane);buttons.addAll(Math.min(first,buttons.size()),pane);
     }
     private void tab(int id,int index,int span,String label){buttons.add(new DialogTabButton(id,host.getGuiLeft()+12+index*span,host.getGuiTop()+contentTop,span-2,18,label));}
     public HousingTextureList picker(){return textures;}
     public void draw(int mouseX,int mouseY){if(textures!=null)textures.draw(net.minecraft.client.Minecraft.getMinecraft().fontRenderer,mouseX,mouseY);}
-    public boolean action(GuiButton button){int id=button.id-3000;if(id<0||id>8||id==2)return false;if(id<2||id==5||id==6){page=id<2?id:id-3;refresh();return true;}if(id==3)appearance.tile=!appearance.tile;else if(id==4)appearance.displayFit=!appearance.displayFit;else if(id==7)appearance.split=!appearance.split;else if(id==8){if(display()){if(appearance.front<0){appearance.front=ScreenHousingTextures.screenIndex("frames/frames-screen-full/frame_bolted_1254");appearance.bare=false;}else appearance.bare=!appearance.bare;}else if(bareToggle!=null)bareToggle.run();else return false;}else return false;if(id!=8||display())send();refresh();return true;}
-    public boolean click(int x,int y,int button)throws java.io.IOException{if(GuiOptionCycle.rightClick(net.minecraft.client.Minecraft.getMinecraft(),buttons,x,y,button,this::action,3003,3004,3007,3008))return true;if(textures!=null&&textures.click(x,y,button)){if(textures.picked()){if(page==0)appearance.front=textures.selected();else if(page==1)appearance.interior=textures.selected();else if(page==4)appearance.exterior=textures.selected();else if(page==2)appearance.splitTop=textures.selected();else appearance.splitBottom=textures.selected();send();}return true;}return false;}
+    public boolean action(GuiButton button){int id=button.id-3000;if(id<0||id>9||id==2)return false;if(id==9){if(cornersToggle!=null&&button.enabled){cornersToggle.run();refresh();}return true;}if(id<2||id==5||id==6){page=id<2?id:id-3;refresh();return true;}if(id==3)appearance.tile=!appearance.tile;else if(id==4)appearance.displayFit=!appearance.displayFit;else if(id==7)appearance.split=!appearance.split;else if(id==8){if(display()){if(appearance.front<0){appearance.front=ScreenHousingTextures.screenIndex("frames/frames-screen-full/frame_bolted_1254");appearance.bare=false;}else appearance.bare=!appearance.bare;}else if(bareToggle!=null)bareToggle.run();else return false;}else return false;if(id!=8||display())send();refresh();return true;}
+    public boolean click(int x,int y,int button)throws java.io.IOException{if(GuiOptionCycle.rightClick(net.minecraft.client.Minecraft.getMinecraft(),buttons,x,y,button,this::action,3003,3004,3007,3008,3009))return true;if(textures!=null&&textures.click(x,y,button)){if(textures.picked()){if(page==0)appearance.front=textures.selected();else if(page==1)appearance.interior=textures.selected();else if(page==4)appearance.exterior=textures.selected();else if(page==2)appearance.splitTop=textures.selected();else appearance.splitBottom=textures.selected();send();}return true;}return false;}
     public boolean wheel(int x,int y,int delta){return textures!=null&&textures.wheel(x,y,delta);}
     public boolean drag(int y){return textures!=null&&textures.drag(y);}
     public void release(){if(textures!=null)textures.release();}

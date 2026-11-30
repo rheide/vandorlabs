@@ -70,7 +70,9 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
         int saved=tag.getInteger("IrisBlades");
         irisBlades=saved>=4&&saved<=8?saved:5;
     }
+    private static final String FRAME_CORNERS_TAG = "DoorDiagonalFrame";
     private boolean framed=true, sliding;
+    private boolean diagonalFrameCorners;
     private boolean middle, hinges=true, panel=true;
     /** 0 centre, 1 near edge, 2 far edge. */
     private int placementDepth = 1;
@@ -156,6 +158,33 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
     public int getDesign() { return design; }
     public int getDetail() { return detail; }
     public boolean isFramed() { return framed; }
+    public boolean diagonalFrame() {
+        return diagonalFrameCorners && acceptsDiagonalFrame(framed, isSliding(), slideDirection);
+    }
+    public boolean diagonalFrameCorners() { return diagonalFrameCorners; }
+    public static boolean acceptsDiagonalFrame(boolean framed, boolean sliding, int direction) {
+        return framed && (!sliding || DoorPanelSplit.forDirection(direction) != DoorPanelSplit.IRIS);
+    }
+    public void setDiagonalFrame(boolean diagonal) {
+        if (diagonalFrameCorners == diagonal) return;
+        diagonalFrameCorners = diagonal;
+        if (this instanceof TileEntityLargeProgrammableDoor)
+            ((TileEntityLargeProgrammableDoor)this).invalidateJoin();
+        dropChunkState();
+        markDirty();
+        if (world != null) {
+            IBlockState state = world.getBlockState(pos);
+            world.notifyBlockUpdate(pos, state, state, 3);
+        }
+    }
+
+    private void writeFrameCorners(NBTTagCompound tag) {
+        if (diagonalFrameCorners) tag.setBoolean(FRAME_CORNERS_TAG, true);
+        else tag.removeTag(FRAME_CORNERS_TAG);
+    }
+    private static boolean readFrameCorners(NBTTagCompound tag) {
+        return tag.hasKey(FRAME_CORNERS_TAG, 1) && tag.getByte(FRAME_CORNERS_TAG) == 1;
+    }
     public boolean isSliding() { migrateLegacyMotion(); return sliding; }
     public int getSlideDirection() { return slideDirection; }
     public static boolean validSlideDirection(int value) { return com.vandorlabs.persistence.SpaceDoorData.validDirection(value,true); }
@@ -275,6 +304,7 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
         super.writeToNBT(tag);frameAppearance.write(tag);glassAppearance.write(tag);
         new com.vandorlabs.persistence.SpaceDoorData(design,detail,framed,slideDirection,middle,sliding,hinges,trigger,panel)
                 .write(new com.vandorlabs.persistence.NbtPrimitiveData(tag));
+        writeFrameCorners(tag);
         tag.setInteger("IrisBlades",irisBlades);tag.setInteger("DoorFaceTexture",faceTexture);tag.setBoolean("DoorTileTexture",tileTexture);tag.setInteger("DoorTextureLayout",getTextureLayout());
         tag.setInteger("SpaceDoorPlacementDepth", placementDepth);
         writeSecurity(tag,true);fluids.write(tag);tag.setInteger("DoorWaterOutlets",waterOutlets);return tag;
@@ -285,12 +315,13 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
         NBTTagCompound tag=new NBTTagCompound();frameAppearance.write(tag);glassAppearance.write(tag);
         new com.vandorlabs.persistence.SpaceDoorData(design,detail,framed,slideDirection,middle,sliding,hinges,trigger,panel)
                 .write(new com.vandorlabs.persistence.NbtPrimitiveData(tag));
+        writeFrameCorners(tag);
         tag.setInteger("IrisBlades",irisBlades);tag.setInteger("DoorFaceTexture",faceTexture);tag.setBoolean("DoorTileTexture",tileTexture);tag.setInteger("DoorTextureLayout",getTextureLayout());
         tag.setInteger("SpaceDoorChannel",getRedstoneChannel());
         com.vandorlabs.redstone.ChannelData.write(tag,getRedstoneChannels());
         tag.setInteger("SpaceDoorPlacementDepth",placementDepth);writeSecurity(tag,false);return tag;
     }
-    public void applyItemSettings(NBTTagCompound tag) {readIrisBlades(tag);frameAppearance.read(tag);glassAppearance=DoorGlassAppearance.read(tag);
+    public void applyItemSettings(NBTTagCompound tag) {readIrisBlades(tag);setDiagonalFrame(readFrameCorners(tag));frameAppearance.read(tag);glassAppearance=DoorGlassAppearance.read(tag);
         setTextureLayout(tag.hasKey("DoorTextureLayout",3)?tag.getInteger("DoorTextureLayout"):tag.getBoolean("DoorTileTexture")?1:0);
         setFaceTexture(tag.hasKey("DoorFaceTexture",3)?tag.getInteger("DoorFaceTexture"):-1);
         com.vandorlabs.persistence.SpaceDoorData data=com.vandorlabs.persistence.SpaceDoorData.read(
@@ -306,7 +337,7 @@ public class TileEntitySpaceDoor extends TileEntitySlidingDoor {
         if(world!=null&&world.isRemote)world.markBlockRangeForRenderUpdate(pos,pos);
     }
     @Override public void readFromNBT(NBTTagCompound tag) {
-        super.readFromNBT(tag);readIrisBlades(tag);dropChunkState();frameAppearance.read(tag);glassAppearance=DoorGlassAppearance.read(tag);fluids.read(tag);waterOutlets=tag.getInteger("DoorWaterOutlets")&255;
+        super.readFromNBT(tag);readIrisBlades(tag);diagonalFrameCorners=readFrameCorners(tag);dropChunkState();frameAppearance.read(tag);glassAppearance=DoorGlassAppearance.read(tag);fluids.read(tag);waterOutlets=tag.getInteger("DoorWaterOutlets")&255;
         tileTexture=tag.getBoolean("DoorTileTexture");
         textureLayout=tag.hasKey("DoorTextureLayout",3) && com.vandorlabs.render.TextureLayoutMode.valid(tag.getInteger("DoorTextureLayout"))?tag.getInteger("DoorTextureLayout"):-1;
         faceTexture=tag.hasKey("DoorFaceTexture",3) && tag.getInteger("DoorFaceTexture")>=0?ScreenHousingTextures.clamp(tag.getInteger("DoorFaceTexture")):-1;

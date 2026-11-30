@@ -83,6 +83,7 @@ public final class ProgrammableSettings {
     public static final String DOOR_TILE_TEXTURE="door_tile_texture";
     public static final String DOOR_FACE_TEXTURE="door_face_texture";
     public static final String DOOR_DESIGN = "door_design";
+    public static final String DOOR_DIAGONAL_FRAME = "door_diagonal_frame";
     public static final String DOOR_DETAIL = "door_detail";
     public static final String DOOR_SLIDE_DIRECTION = "door_slide_direction";
     public static final String DOOR_MIDDLE = "door_middle";
@@ -296,6 +297,7 @@ public final class ProgrammableSettings {
             out.setBoolean(DOOR_TILE_TEXTURE,door.isTileTexture());out.setInteger(DOOR_TEXTURE_LAYOUT,door.getTextureLayout());out.setInteger(DOOR_DESIGN, door.getDesign());out.setInteger(DOOR_FACE_TEXTURE,door.getFaceTexture());
             out.setInteger(DOOR_DETAIL, door.getDetail());
             out.setBoolean(FRAMED, door.isFramed());
+            out.setBoolean(DOOR_DIAGONAL_FRAME, door.diagonalFrameCorners());
             out.setInteger(DOOR_SLIDE_DIRECTION, door.getSlideDirection());
             out.setBoolean(DOOR_MIDDLE, door.isMiddle());
             out.setBoolean(DOOR_SLIDING, door.isSliding());
@@ -708,6 +710,10 @@ public final class ProgrammableSettings {
                 if (values.hasKey(DOOR_DEPTH, 3))
                     door.setPlacementDepth(values.getInteger(DOOR_DEPTH));
                 if(values.hasKey(DOOR_PANEL,3))door.setPanelMode(values.getInteger(DOOR_PANEL));
+                applicable = true;
+            }
+            if (values.hasKey(DOOR_DIAGONAL_FRAME, 1)) {
+                door.setDiagonalFrame(values.getBoolean(DOOR_DIAGONAL_FRAME));
                 applicable = true;
             }
         } else if (tile instanceof TileEntityProgrammableChair) {
