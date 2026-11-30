@@ -128,8 +128,8 @@ public final class NativeVehicleControllerScreen extends AbstractContainerScreen
         if(page==VEHICLE) {
             if(name!=null) {
                 text(graphics,NAME_LABEL_Y,NAME_LABEL);
-                if(count<=0) graphics.drawWordWrap(font,Component.literal("Scan the parked craft before writing vehicle data."),
-                        TEXT_X+content/2,CHIP_HELP_Y,content/2,0xffaabbcc);
+                String chipHelp=count<=0?"Scan the parked craft before writing vehicle data.":CHIP_HELP;
+                graphics.drawWordWrap(font,Component.literal(chipHelp),TEXT_X+content/2,CHIP_HELP_Y,content/2,0xffaabbcc);
             }
             text(graphics,MODE_Y,"Mode: "+modeLabel(menu.craft==null?0:menu.craft.mode()+1));
             if(count>0) text(graphics,COUNT_Y,(menu.craft==null?"Scanned blocks: ":"Carried blocks: ")+count);
