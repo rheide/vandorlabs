@@ -4,22 +4,32 @@ import com.vandorlabs.blocks.BlockConstructorCore;
 import com.vandorlabs.blocks.BlockVandorDirectional;
 import com.vandorlabs.blocks.BlockVandorSwitch;
 import com.vandorlabs.blocks.BlockWheel;
+import com.vandorlabs.blocks.DiagonalScreenShape;
 import com.vandorlabs.blocks.ModBlocks;
+import com.vandorlabs.blocks.RedstoneScreenInteractions;
 import com.vandorlabs.gear.GearRegistry;
 import com.vandorlabs.gear.GearTileEntity;
 import com.vandorlabs.gear.core.ArmResource;
+import com.vandorlabs.items.ModItems;
 import com.vandorlabs.machines.CoreLayout;
+import com.vandorlabs.navigation.NavigationScreenSettings;
 import com.vandorlabs.ports.PowerPortTile;
 import com.vandorlabs.ports.ResourcePorts;
 import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.redstone.RedstoneChannels;
 import com.vandorlabs.redstone.RedstoneFixtureTransmitters;
+import com.vandorlabs.rack.ModuleBatteryData;
+import com.vandorlabs.render.ScreenSurface;
 import com.vandorlabs.tiles.DeferredTileLoad;
+import com.vandorlabs.tiles.TileEntityAnimatedScreenSelector;
 import com.vandorlabs.tiles.TileEntityConstructor;
+import com.vandorlabs.tiles.TileEntityModuleRack;
 import com.vandorlabs.tiles.TileEntityRedstoneChannel;
 import java.lang.reflect.Method;
+import java.util.Collections;
 import java.util.concurrent.Future;
 import net.minecraft.block.Block;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -49,16 +59,19 @@ public final class VehicleArmObserverLiveChecks {
     private static final BlockPos ROOT=new BlockPos(149,130,149);
     private static final BlockPos ARM=ROOT.add(3,1,3), ARM_DISH=ARM.up(2).north().west();
     private static final BlockPos HULL_DISH=ROOT.add(6,1,2), POWER=ROOT.add(2,0,0), MOTION=ROOT.add(4,0,0);
-    private static final int POWER_CHANNEL=781, MOTION_CHANNEL=782;
+    private static final BlockPos TRIGGER=ROOT.add(6,0,0), RACK=ROOT.add(8,0,0);
+    private static final int POWER_CHANNEL=781, MOTION_CHANNEL=782, TRIGGER_CHANNEL=783;
     private static final Method RIGHT_CLICK=ReflectionHelper.findMethod(Minecraft.class,"rightClickMouse","func_147121_ag");
     private static volatile EntityGroundVehicle craft;
     private static volatile BlockPos origin, target;
     private static volatile Vec3d feet;
     private static volatile boolean ready, clientArm, clientHull, clientCaptured, clicked;
+    private static volatile boolean clientArmTriggered,clientHullTriggered,clientArmPowered,clientHullPowered;
     private static volatile GearTileEntity clientArmTile, clickedArm;
     private static volatile VehicleWorld clientArmView, clickedArmView;
     private static Future<Boolean> pending;
     private static int stage, ticks;
+    private static int settledOff,rackCharge;
     private static String state="";
     private static Exception failure;
 
@@ -87,8 +100,12 @@ public final class VehicleArmObserverLiveChecks {
         clientArmView=clientCaptured?arm.payload().view(arm):null;
         TileEntityConstructor monitor=dish(copy,true);
         clientArm=monitor!=null&&monitor.observerScanning();
+        clientArmTriggered=monitor!=null&&monitor.screenOn();
+        clientArmPowered=monitor!=null&&monitor.observerPowered();
         TileEntityConstructor hull=dish(copy,false);
         clientHull=hull!=null&&hull.observerScanning();
+        clientHullTriggered=hull!=null&&hull.screenOn();
+        clientHullPowered=hull!=null&&hull.observerPowered();
         if(!ready||clicked||mc.playerController.getCurrentGameType()!=GameType.CREATIVE
                 ||mc.player.inventory.currentItem!=0||!mc.player.getHeldItemMainhand().isEmpty()
                 ||mc.player.getDistanceSq(feet.x,feet.y,feet.z)>.02)return;
@@ -122,12 +139,14 @@ public final class VehicleArmObserverLiveChecks {
         TileEntityConstructor attached=dish(craft,true), hull=dish(craft,false);
         boolean power=RedstoneChannels.level(world,new BlockPos(craft),POWER_CHANNEL)>0;
         boolean motion=RedstoneChannels.level(world,new BlockPos(craft),MOTION_CHANNEL)>0;
+        boolean trigger=RedstoneChannels.level(world,new BlockPos(craft),TRIGGER_CHANNEL)>0;
         boolean scan=attached!=null&&attached.observerScanning(), hullScan=hull!=null&&hull.observerScanning();
         boolean captured=arm.payload()!=null&&!arm.payload().materialized();
         if(attached!=null){
-            state="stage="+stage+" power="+power+" motion="+motion+" arm="+arm.progress()+"/"+arm.target()
-                +" captured="+captured+" dish="+attached.observerScanEnabled()+"/"+attached.observerPowered()+"/"+scan
-                +" hull="+hullScan+" client="+clientCaptured+"/"+clientArm+"/"+clientHull+" target="+target+" clicked="+clicked
+            state="stage="+stage+" wiredPower="+power+" motion="+motion+" trigger="+trigger+" arm="+arm.progress()+"/"+arm.target()
+                +" captured="+captured+" dish="+attached.screenOn()+"/"+attached.observerPowered()+"/"+scan
+                +" hull="+hull.screenOn()+"/"+hull.observerPowered()+"/"+hullScan+" client="+clientCaptured+"/"+clientArm+"/"+clientHull
+                +" rack="+rack().batteryEnergy()+" target="+target+" clicked="+clicked
                 +" mode="+player.interactionManager.getGameType()+" slot="+player.inventory.currentItem+" hand="+player.getHeldItemMainhand();
         }
         if(stage==2){
@@ -163,10 +182,6 @@ public final class VehicleArmObserverLiveChecks {
             if(scan&&clientArm){
                 if(stage==8)need(clientArmTile==clickedArm&&clientArmView==clickedArmView,
                     "steady-state observer telemetry updates the existing client Arm and nested view");
-                if(stage==10){
-                    System.out.println("[vandorlabs] vehicle-arm-observer PASS wired hull/Arm ownership/real switch cycles/live client/reload");
-                    return true;
-                }
                 next();
             }
             return false;
@@ -186,6 +201,39 @@ public final class VehicleArmObserverLiveChecks {
                 craft=restored;
             }
             next();
+            return false;
+        }
+        if(stage==15){
+            click(player,POWER);
+            if(clicked&&!power&&!scan&&!hullScan&&!clientArm&&!clientHull)next();
+            return false;
+        }
+        if(stage>=11){
+            boolean wired=stage<15,on=(stage%2==0)==wired;
+            need(power==wired,"wired supply cannot change during the diagonal Dish row checks");
+            click(player,TRIGGER);
+            if(!clicked||trigger!=on||!captured||!clientCaptured)return false;
+            if(attached.screenOn()!=on||hull.screenOn()!=on||clientArmTriggered!=on||clientHullTriggered!=on)return false;
+            if(scan!=on||hullScan!=on||clientArm!=on||clientHull!=on)return false;
+            if(attached.observerPowered()!=on||hull.observerPowered()!=on||clientArmPowered!=on||clientHullPowered!=on)return false;
+            need(clientArmTile==clickedArm&&clientArmView==clickedArmView,
+                "trigger updates the existing client Arm and nested view");
+            if(stage==16){
+                need(rack().receiveCarriedBatteryEnergy(ModuleBatteryData.CAPACITY,false)==ModuleBatteryData.CAPACITY,
+                    "charge the Rack's installed Battery Module once before the reserve scenario");
+                rackCharge=rack().batteryEnergy();
+            }
+            if(stage==17||stage==19)need(rack().batteryEnergy()<rackCharge,"both Dishes draw from the vehicle reserve with wired supply off");
+            if(stage==18){
+                if(settledOff++==0)rackCharge=rack().batteryEnergy();
+                need(rack().batteryEnergy()==rackCharge,"disabled Dishes leave the RF reserve unchanged");
+                if(settledOff<10)return false;
+            }
+            if(stage==19){
+                System.out.println("[vandorlabs] vehicle-arm-observer PASS hull/Arm ownership, real diagonal Dish row on/off/on with wired RF and with only onboard Battery Module reserve, stable client view, reload");
+                return true;
+            }
+            next();
         }
         return false;
     }
@@ -193,7 +241,7 @@ public final class VehicleArmObserverLiveChecks {
     private static void click(EntityPlayerMP player,BlockPos at){
         if(ready||clicked)return;
         target=at.subtract(origin);
-        Vec3d point=craft.toWorld(new Vec3d(target).addVector(.5,.03,.5),target);
+        Vec3d point=craft.toWorld(at.equals(TRIGGER)?triggerPoint():new Vec3d(target).addVector(.5,.03,.5),target);
         for(EnumFacing side:EnumFacing.HORIZONTALS){
             Vec3d eye=point.add(new Vec3d(side.getDirectionVec()).scale(2.7)).addVector(0,1.25,0);
             Vec3d pos=eye.subtract(0,player.getEyeHeight(),0), ray=point.subtract(eye);
@@ -203,11 +251,31 @@ public final class VehicleArmObserverLiveChecks {
             player.connection.setPlayerLocation(pos.x,pos.y,pos.z,yaw,pitch);
             player.rotationYaw=yaw;player.rotationPitch=pitch;
             VehicleInteraction.Target found=VehicleInteraction.pointed(player);
-            if(found!=null&&found.craft==craft&&found.hit.cell.pos.equals(target)){
+            if(found!=null&&found.craft==craft&&found.hit.cell.pos.equals(target)&&(!at.equals(TRIGGER)||hitsTriggerRow(player))){
                 feet=pos;ready=true;return;
             }
         }
-        need(false,"reachable ordinary switch at "+at);
+        need(false,"reachable control at "+at);
+    }
+
+    private static Vec3d triggerPoint(){
+        IBlockState state=craft.view.getBlockState(target);
+        TileEntityAnimatedScreenSelector screen=(TileEntityAnimatedScreenSelector)craft.view.getTileEntity(target);
+        ScreenSurface.Quad face=RedstoneScreenInteractions.surface(state,screen,0);
+        double u=109/128D,v=(RedstoneScreenInteractions.rowTop(state.getBlock(),0)+5D)
+            /RedstoneScreenInteractions.displayHeight(state.getBlock(),0);
+        double x=(face.topRight.x+(face.topLeft.x-face.topRight.x)*u)/16;
+        double y=(face.topRight.y+(face.bottomRight.y-face.topRight.y)*v)/16;
+        double z=(face.topRight.z+(face.bottomRight.z-face.topRight.z)*v)/16;
+        return DiagonalScreenShape.world(x,y,z,RedstoneScreenInteractions.facing(state)).add(new Vec3d(target));
+    }
+
+    private static boolean hitsTriggerRow(EntityPlayerMP player){
+        Vec3d eye=player.getPositionEyes(1),base=new Vec3d(target);
+        Vec3d start=craft.toLocal(eye,target).subtract(base);
+        Vec3d end=craft.toLocal(eye.add(player.getLook(1).scale(6)),target).subtract(base);
+        return RedstoneScreenInteractions.hitRow(craft.view.getBlockState(target),
+            (TileEntityAnimatedScreenSelector)craft.view.getTileEntity(target),0,start,end,1)==0;
     }
 
     private static void build(WorldServer world,EntityPlayerMP player){
@@ -227,6 +295,15 @@ public final class VehicleArmObserverLiveChecks {
         world.setBlockState(ROOT.east(),ModBlocks.VEHICLE_CONTROLLER.getDefaultState(),2);
         placeSwitch(world,POWER,POWER_CHANNEL,false);
         placeSwitch(world,MOTION,MOTION_CHANNEL,true);
+        world.setBlockState(TRIGGER,ModBlocks.PROGRAMMABLE_DIAGONAL_SCREEN.getDefaultState(),2);
+        TileEntityAnimatedScreenSelector screen=(TileEntityAnimatedScreenSelector)world.getTileEntity(TRIGGER);
+        need(screen.redstoneScreen(0).configureRows(Collections.singletonList("Dish"),
+            Collections.singletonList(ChannelList.of(TRIGGER_CHANNEL)),0),"configure a diagonal Dish toggle row");
+        RedstoneFixtureTransmitters.equip(screen,ChannelList.of(TRIGGER_CHANNEL));
+        screen.redstoneScreen(0).toggleRow(0);
+        world.setBlockState(RACK,Block.getBlockFromName("vandorlabs:module_rack").getDefaultState(),2);
+        need(((TileEntityModuleRack)world.getTileEntity(RACK)).insertModule(0,new ItemStack(ModItems.BATTERY_MODULE),true),
+            "fit the initially empty Battery Module");
         placePort(world,ARM.down());
         player.setHeldItem(EnumHand.MAIN_HAND,new ItemStack(GearRegistry.GEAR_EXTENDER,2));
         for(BlockPos support:new BlockPos[]{ARM.down(),ARM})need(player.getHeldItemMainhand().onItemUse(player,world,support,
@@ -259,6 +336,7 @@ public final class VehicleArmObserverLiveChecks {
         TileEntityConstructor dish=(TileEntityConstructor)world.getTileEntity(at);
         need(block.onBlockActivated(world,at,world.getBlockState(at),player,EnumHand.MAIN_HAND,EnumFacing.NORTH,.5F,.5F,.5F)
             &&dish.formed(),"Survey Dish formed through ordinary activation");
+        dish.configureDisplay(new NavigationScreenSettings(-1,true,1,true,false),true,127,0,ChannelList.of(TRIGGER_CHANNEL));
         return dish;
     }
 
@@ -282,6 +360,7 @@ public final class VehicleArmObserverLiveChecks {
     }
 
     private static GearTileEntity arm(EntityGroundVehicle vehicle){return (GearTileEntity)vehicle.view.getTileEntity(ARM.subtract(origin));}
+    private static TileEntityModuleRack rack(){return (TileEntityModuleRack)craft.view.getTileEntity(RACK.subtract(origin));}
     private static TileEntityConstructor dish(EntityGroundVehicle vehicle,boolean attached){
         if(attached){
             GearTileEntity arm=arm(vehicle);
