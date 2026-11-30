@@ -65,7 +65,7 @@ public final class NativeVehicleFlightFixture {
     private static boolean reachedTarget;
     private static final String ARRIVAL = System.getProperty("vandorlabs.vehicleFlightArrival", "");
     private static Vec3 arrivalStart, lastArrival;
-    private static int movingArrivalTicks;
+    private static int movingArrivalTicks, physicalArrivalTicks;
     private static final java.util.Set<ChunkPos> WARM_ARRIVAL_CHUNKS = new java.util.HashSet<>();
     private static boolean aheadReady;
     private static float priorPitch, priorBank;
@@ -82,12 +82,14 @@ public final class NativeVehicleFlightFixture {
     private static double lastWheelZ;
     private static boolean landed, sawRunway;
 
-    private enum Stage { FORM, ASSEMBLE, BOARD, LOW, TRANSIT, BURN, REENTRY, TOUCHDOWN, COLD, WHEEL_CONTACT, IMPACT }
+    private enum Stage { FORM, ASSEMBLE, BOARD, LOW, TRANSIT, BURN, REENTRY, ARRIVAL_VIEW, TOUCHDOWN, COLD, WHEEL_CONTACT, IMPACT }
 
     public static boolean enabled() { return Boolean.getBoolean("vandorlabs.vehicleFlightChecks"); }
     public static String restartPhase() { return System.getProperty("vandorlabs.vehicleFlightRestart", ""); }
     public static String impact() { return System.getProperty("vandorlabs.vehicleFlightImpact", ""); }
     public static boolean normalTerrain() { return Boolean.getBoolean("vandorlabs.vehicleFlightNormalTerrain"); }
+
+    public static boolean visualArrival() { return Boolean.getBoolean("vandorlabs.vehicleFlightVisualArrival"); }
 
     public static boolean speedAutopilot() { return Boolean.getBoolean("vandorlabs.vehicleSpeedAutopilot"); }
 
@@ -252,7 +254,8 @@ public final class NativeVehicleFlightFixture {
         if (actor == null || craft == null || departure == null || craft.level() != event.getLevel()
                 || stage != Stage.TRANSIT && stage != Stage.BURN) return;
         var pos = event.getChunk().getPos();
-        if (Math.abs(pos.x - departure.x) > 12 || Math.abs(pos.z - departure.z) > 12) unexpectedLoads++;
+        int departureRadius = visualArrival() ? 22 : 12;
+        if (Math.abs(pos.x - departure.x) > departureRadius || Math.abs(pos.z - departure.z) > departureRadius) unexpectedLoads++;
     }
 
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
@@ -418,11 +421,12 @@ public final class NativeVehicleFlightFixture {
                 if (craft.highFlight()) return;
                 require(!craft.chunkPosition().equals(departure) && actor.getVehicle() == craft
                         && craft.getY() >= world.getMaxBuildHeight(), "bounded destination reentry relocates the actual mounted pilot");
-                double ground = world.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
-                        craft.getBlockX(), craft.getBlockZ());
-                craft.setPos(craft.getX(), ground + 4, craft.getZ());
-                craft.setOldPosAndRot();
-                stage = Stage.TOUCHDOWN;
+                if (visualArrival()) stage = Stage.ARRIVAL_VIEW;
+                else prepareTouchdown(world);
+            }
+            case ARRIVAL_VIEW -> {
+                require(actor.getVehicle() == craft && !craft.highFlight(), "pilot remains aboard during the client's terrain handoff");
+                if (++physicalArrivalTicks >= 75) prepareTouchdown(world);
             }
             case WHEEL_CONTACT -> {
                 require(craft.mode() == NativeGroundVehicle.FLIGHT && actor.getVehicle() == craft,
@@ -463,6 +467,14 @@ public final class NativeVehicleFlightFixture {
                 System.out.println("[vandorlabs][vehicle-flight-player] server PASS formed Maxwell runway high transit no route chunk loads reentry fuel-loss landing");
             }
         }
+    }
+
+    private static void prepareTouchdown(ServerLevel world) {
+        double ground = world.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
+                craft.getBlockX(), craft.getBlockZ());
+        craft.setPos(craft.getX(), ground + 4, craft.getZ());
+        craft.setOldPosAndRot();
+        stage = Stage.TOUCHDOWN;
     }
 
     private static void prepareArrivalProbe(ServerLevel world) {

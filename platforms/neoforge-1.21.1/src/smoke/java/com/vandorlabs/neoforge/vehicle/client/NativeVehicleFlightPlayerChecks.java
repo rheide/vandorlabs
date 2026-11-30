@@ -1,5 +1,6 @@
 package com.vandorlabs.neoforge.vehicle.client;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.vandorlabs.neoforge.glass.NativeGlassDisplay;
 import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
 import com.vandorlabs.neoforge.vehicle.NativeVehicleFlightFixture;
@@ -35,6 +36,8 @@ public final class NativeVehicleFlightPlayerChecks {
     private static boolean speedClickPending;
     private static NativeGroundVehicle craft;
     private static boolean captured, becameHigh, assembled;
+    private static int arrivalFrame;
+    private static boolean arrivalRetired;
     private static final java.lang.reflect.Method USE_ITEM = useItem();
 
     private static java.lang.reflect.Method useItem() {
@@ -204,18 +207,7 @@ public final class NativeVehicleFlightPlayerChecks {
                         player.setXRot(38);
                         if (++cameraTicks < 8 || cameraTicks % 8 != 0 || !NativeCruiseSky.ready(craft)) return;
                         try (var image = net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
-                            int[] terrainPixels = new int[TERRAIN_COLORS.length];
-                            for (int y = image.getHeight() / 3; y < image.getHeight(); y += 3) {
-                                for (int x = 0; x < image.getWidth(); x += 3) {
-                                    int color = image.getPixelRGBA(x, y);
-                                    for (int index = 0; index < TERRAIN_COLORS.length; index++) {
-                                        if (matchesColor(color, TERRAIN_COLORS[index])) {
-                                            terrainPixels[index]++;
-                                            break;
-                                        }
-                                    }
-                                }
-                            }
+                            int[] terrainPixels = terrainPixels(image);
                             int bandCount = 0;
                             for (int count : terrainPixels) if (count >= 64) bandCount++;
                             boolean terrainVisible = NativeVehicleFlightFixture.normalTerrain() ? bandCount >= 2 : terrainPixels[0] >= 64;
@@ -229,12 +221,40 @@ public final class NativeVehicleFlightPlayerChecks {
                             throw new IllegalStateException("Native high-flight capture", error);
                         }
                         captured = true;
-                        mc.options.setCameraType(CameraType.FIRST_PERSON);
-                        mc.options.hideGui = false;
+                        if (NativeVehicleFlightFixture.visualArrival()) player.setXRot(60);
+                        else {
+                            mc.options.setCameraType(CameraType.FIRST_PERSON);
+                            mc.options.hideGui = false;
+                        }
                     }
                     return;
                 }
+                if (NativeVehicleFlightFixture.visualArrival() && becameHigh && !arrivalRetired) {
+                    player.setXRot(70);
+                    if (arrivalFrame == 0 && NativeCruiseSky.arrivalRendered(craft)) {
+                        try (var image = net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+                            for (int count : terrainPixels(image)) {
+                                if (count < 64) continue;
+                                arrivalFrame = ticks;
+                                image.writeToFile(mc.gameDirectory.toPath().toAbsolutePath().getParent().resolve("maxwell-arrival-seed.png"));
+                                break;
+                            }
+                        } catch (java.io.IOException failure) {
+                            throw new IllegalStateException("Native arrival seed capture", failure);
+                        }
+                    } else if (arrivalFrame != 0 && !NativeCruiseSky.ready(craft)) {
+                        NativeVehicleFlightFixture.require(ticks - arrivalFrame < 54 && player.getVehicle() == craft,
+                                "compiled destination retires the seed view while the pilot remains aboard, elapsed="
+                                        + (ticks - arrivalFrame) + " mounted=" + (player.getVehicle() == craft));
+                        snapshot(mc, "maxwell-arrival-terrain.png");
+                        arrivalRetired = true;
+                        System.out.println("[vandorlabs][vehicle-flight-player] client arrived terrain compiled and seed projection retired in "
+                                + (ticks - arrivalFrame) + " ticks");
+                    }
+                }
                 if (!becameHigh || craft.mode() != NativeGroundVehicle.TAXI) return;
+                NativeVehicleFlightFixture.require(!NativeVehicleFlightFixture.visualArrival() || arrivalRetired,
+                        "the rendered seed view was replaced by compiled terrain, seed frame=" + arrivalFrame);
                 NativeVehicleFlightFixture.require(player.getVehicle() == craft && captured
                         && craft.flightReadout().fuel() == 0, "client observed terrain projection and mounted safe landing");
                 System.out.println("[vandorlabs][vehicle-flight-player] client PASS actual Flight controls, carried afterburner and seeded horizon with mounted landing");
@@ -246,6 +266,22 @@ public final class NativeVehicleFlightPlayerChecks {
     }
 
     static boolean assemblyConfirmed() { return assembled; }
+
+    private static int[] terrainPixels(NativeImage image) {
+        int[] counts = new int[TERRAIN_COLORS.length];
+        for (int y = image.getHeight() / 3; y < image.getHeight(); y += 3) {
+            for (int x = 0; x < image.getWidth(); x += 3) {
+                int color = image.getPixelRGBA(x, y);
+                for (int index = 0; index < TERRAIN_COLORS.length; index++) {
+                    if (matchesColor(color, TERRAIN_COLORS[index])) {
+                        counts[index]++;
+                        break;
+                    }
+                }
+            }
+        }
+        return counts;
+    }
 
     private static void snapshot(Minecraft mc, String name) {
         try (var image = net.minecraft.client.Screenshot.takeScreenshot(mc.getMainRenderTarget())) {

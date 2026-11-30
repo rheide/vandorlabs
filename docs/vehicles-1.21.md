@@ -53,8 +53,10 @@ to raise the nose. **W** lowers it and **A/D** steer. Above Y=256 the pilot sees
 seed map of the Overworld and the instruments follow the aircraft’s geographic
 coordinates. The departure area stays loaded while occupied. The aircraft keeps
 moving as the server prepares the terrain around it and ahead of its heading for
-reentry. Terrain along the high-altitude route can stay unloaded. An aircraft with
-sufficient thrust reaches Y=10,000 and up to 15 blocks per tick (300 m/s).
+reentry. The pilot's seed view can stay visible while the destination meshes load,
+then fades as nearby terrain becomes ready. Terrain along the high-altitude route
+can stay unloaded. An aircraft with sufficient thrust reaches Y=10,000 and up to
+15 blocks per tick (300 m/s).
 Airspeed increases gradually above Y=256. At the same altitude, a larger thrust reserve
 relative to the loaded craft’s effective weight allows a higher cruise speed. If thrust
 falls below takeoff requirements in high cruise, a hover-capable craft levels

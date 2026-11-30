@@ -14,6 +14,7 @@ def main():
     modes.add_argument('--restart', action='store_true')
     modes.add_argument('--impact', choices=('all', 'hover', 'runway'), nargs='?', const='all')
     modes.add_argument('--arrival', choices=('cold', 'warm'), help='keep the mounted geographic route moving during descent')
+    modes.add_argument('--visual-arrival', action='store_true', help='check the seed view through physical terrain mesh upload')
     modes.add_argument('--normal-terrain', action='store_true')
     modes.add_argument('--engine-menu', action='store_true')
     modes.add_argument('--dual-maxwell', action='store_true')
@@ -47,11 +48,14 @@ def main():
             output = run_connected_player('vehicle-flight-impact-' + variant, args.xvfb,
                                           properties + ['vandorlabs.vehicleFlightImpact=' + variant])
             print('Native Flight hull impact (' + variant + ') passed: ' + str(output), flush=True)
-    elif args.arrival:
-        output = run_connected_player('vehicle-flight', args.xvfb, properties + ['vandorlabs.vehicleFlightArrival=' + args.arrival,
-                                                    'vandorlabs.vehicleFlightNormalTerrain=true'],
-                                      world_seed=20261122)
-        print(f'Native Maxwell {args.arrival} arrival passed: {output}', flush=True)
+    elif args.arrival or args.visual_arrival:
+        arrival = args.arrival or 'cold'
+        properties += ['vandorlabs.vehicleFlightArrival=' + arrival, 'vandorlabs.vehicleFlightNormalTerrain=true']
+        if args.visual_arrival:
+            properties.append('vandorlabs.vehicleFlightVisualArrival=true')
+        output = run_connected_player('vehicle-flight', args.xvfb, properties, world_seed=20261122,
+                                      render_distance=18 if args.visual_arrival else 2)
+        print(f'Native Maxwell {arrival} arrival passed: {output}', flush=True)
     elif args.normal_terrain:
         output = run_connected_player('vehicle-flight', args.xvfb, properties + ['vandorlabs.vehicleFlightNormalTerrain=true'],
                                       world_seed=20261122)
