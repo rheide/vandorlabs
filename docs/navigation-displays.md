@@ -27,14 +27,14 @@ by default. Existing saved artwork remains selected. Choose Navigation at the
 bottom of a supported display's texture list to use the map. Programmable
 Screens, Diagonal Screens and the Console/Half Console variants use their
 existing chip readers; a plain Programmable Screen can use an attached Data Chip
-Mount. Programmable Glass and Programmable Diagonal Glass offer **Navigation** in their display settings. Select receive channels that match your observer. The map follows the pane’s shape and tint, including Wide and Half Height panes.
+Mount. Programmable Glass and Programmable Diagonal Glass offer **Navigation** in their display settings. Select receive channels that match your observer. The map follows the pane’s shape and tint, including Wide and Half Height panes. To use a chip with Forge glass, place a Data Chip Slot beside the pane on its own support.
 
 1. Assemble a Sentinel Array or Survey Dish. Only the standalone models remain.
    Connect an RF source that supplies at least 20 RF per tick to a downward-facing
    input on the bottom layer. The Power Port In artwork marks the underside.
    For a Dish or Array carried above an Arm, set the Arm’s **Transfer** option
    to **RF Power** and feed the mounting side. Power resumes when the Arm
-   reaches a stationary, whole-block-aligned endpoint.
+   reaches a stationary, whole-block-aligned endpoint. In Vehicle Mode an onboard APU or charged Battery Modules can also power the dish from the vehicle’s reserve.
 2. Right-click the formed Dish or Array, or use the Configurizer, to open its configuration. The dialog shows RF connection status; a missing-power haiku tells you to connect beneath the base. Select **Scanning** to operate or **Idle** to stop RF use. With Redstone activation enabled, the signal selects Scanning or Idle while power is connected. In **Redstone**, Enter its **Transmit channels**
    and choose a connection range of 4, 8, 16, 32, 64, 128 or 256 blocks
    (default 16).

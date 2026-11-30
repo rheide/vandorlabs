@@ -316,9 +316,8 @@ public final class GlassNavigationPlayerChecks {
         for(int y=blank.getHeight()*42/100;y<blank.getHeight()*52/100;y++){
             for(int x=blank.getWidth()*45/100;x<blank.getWidth()*55/100;x++){
                 int inner=blank.getRGB(x,y),outer=blank.getRGB(x-distance,y);
-                if(!red(inner)||red(outer))continue;
                 int original=(outer&255)-(inner&255);
-                if(original<35)continue;
+                if(original<75)continue;
                 edges++;
                 int through=(map.getRGB(x-distance,y)&255)-(map.getRGB(x,y)&255);
                 if(through>original/12)visible++;
@@ -326,7 +325,7 @@ public final class GlassNavigationPlayerChecks {
         }
         return edges>20&&visible>edges/2;
     }
-    private static boolean red(int rgb){int r=rgb>>16&255;return r>(rgb>>8&255)+20&&r>(rgb&255)+20;}
+
     private static EntityPlayerMP player(Minecraft mc){return mc.getIntegratedServer().getPlayerList().getPlayers().get(0);}
     private static void enqueue(Minecraft mc,Runnable work){pending=mc.getIntegratedServer().addScheduledTask(work);}
     private static void next(int value){stage=value;ticks=0;}

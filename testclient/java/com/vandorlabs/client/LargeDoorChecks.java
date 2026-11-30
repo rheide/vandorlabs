@@ -85,8 +85,8 @@ final class LargeDoorChecks {
         System.out.println("PASS: Large Door four-facing placement, "+cells+" cell roles/NBT, one renderer, 240 open/closed passage configurations, shared picking, atomic removal/obstruction/edit denial and unloaded chunk guards");
     }
     private static void timingAndPanel(){
-        double regularTicks=TESlidingDoor.animationTicks(new TileEntitySpaceDoor());
-        double largeTicks=TESlidingDoor.animationTicks(new TileEntityLargeProgrammableDoor());
+        double regularTicks=new TileEntitySpaceDoor().openingTicks();
+        double largeTicks=new TileEntityLargeProgrammableDoor().openingTicks();
         require(regularTicks==9 && largeTicks==12,"animation durations");
         com.vandorlabs.animation.DoorAnimation regular=new com.vandorlabs.animation.DoorAnimation(regularTicks),large=new com.vandorlabs.animation.DoorAnimation(largeTicks);
         regular.sample(false,0);large.sample(false,0);regular.sample(true,0);large.sample(true,0);
