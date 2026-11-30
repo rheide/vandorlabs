@@ -8,6 +8,7 @@ import com.vandorlabs.neoforge.seating.NativeCockpitTouch;
 import com.vandorlabs.neoforge.seating.NativeSeatBlock;
 import com.vandorlabs.persistence.SignalControlData;
 import com.vandorlabs.redstone.ChannelList;
+import com.vandorlabs.screen.VehicleInstrument;
 import java.util.HashMap;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -21,6 +22,7 @@ final class NativeVehicleCockpit {
     static final int FIRST_THROTTLE = NativeCockpitTouch.MAX_SURFACES;
     private final Direction facing;
     private final double bank, seat;
+    private final VehicleInstrument[] instruments = new VehicleInstrument[NativeCockpitTouch.MAX_SURFACES];
     final int splits;
     final int throttleCount;
 
@@ -30,6 +32,11 @@ final class NativeVehicleCockpit {
         seat = NativeCarriedSeat.withdrawn(tag) ? 1 : 0;
         throttleCount = tag.getInt("CockpitThrottles") == 1 ? 1 : 2;
         splits = NativeCockpitTouch.splitFlags(tag);
+        for(int slot=0;slot<instruments.length;slot++){
+            if(!NativeCockpitTouch.present(splits,slot))continue;
+            var surface=NativeCockpitTouch.cockpitSurfaceData(tag,slot);
+            if(surface.getInt("Playback")!=0)instruments[slot]=NativeCockpitSurfaceEdit.instrument(surface.getInt("Artwork"));
+        }
     }
 
     static boolean throttle(int slot) { return slot >= FIRST_THROTTLE; }
@@ -52,6 +59,18 @@ final class NativeVehicleCockpit {
         if (sample == null) return null;
         return new NativeVehicleMeters.CockpitClick(new NativeVehicleMeters.Click(slot, sample.row(), sample.sliderStep()),
                 start.distanceToSqr(start.lerp(end, sample.time())));
+    }
+
+    NativeVehicleMeters.CockpitClick instrument(int slot,Vec3 start,Vec3 end){
+        var instrument=instruments[slot];
+        if(instrument==null)return null;
+        var face=NativeCockpitTouch.cockpitFace(facing,slot,bank,seat,splits);
+        var sample=NativeCockpitTouch.cockpitSample(face,slot,start,end,1);
+        if(sample==null)return null;
+        int base=NativeCockpitTouch.baseSurface(slot);
+        boolean touch=base<1||base>3;
+        int action=NativeCockpitTouch.instrumentAction(instrument,NativeCockpitTouch.monitorSplit(splits,slot),touch,face,sample);
+        return new NativeVehicleMeters.CockpitClick(null,action,start.distanceToSqr(start.lerp(end,sample.time())));
     }
 
     NativeVehicleMeters.CockpitClick grip(int slot, NativeScreenControls.Row row, int level, Vec3 start, Vec3 end) {

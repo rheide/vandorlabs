@@ -35,7 +35,9 @@ final class NativeVehicleMeters {
     private static final int PULSE_TICKS = 20;
     static final int COCKPIT_VISIBLE = 1 << 28;
     record Click(int surface, int row, int segment) {}
-    record CockpitClick(Click click, double distance) {}
+    record CockpitClick(Click click, int instrumentAction, double distance) {
+        CockpitClick(Click click,double distance){this(click,-1,distance);}
+    }
     private record Receiver(Panel panel, int slot, ChannelList channels, int activation,
                             boolean capturedActive) {}
 
@@ -291,17 +293,20 @@ final class NativeVehicleMeters {
         CockpitClick closest = null;
         for (int slot = 0; slot < panel.surfaces.length; slot++) {
             var surface = panel.surfaces[slot];
-            if (surface == null) continue;
             CockpitClick picked;
             if (NativeVehicleCockpit.throttle(slot)) {
                 var row = surface.controls.getFirst().row;
                 picked = panel.cockpit.grip(slot, row, levels[panel.offset + slot] & 15, start, end);
             } else {
                 if ((levels[panel.offset + slot] & COCKPIT_VISIBLE) == 0) continue;
-                picked = panel.cockpit.touch(slot, surface.controls.size(), start, end);
-                if (picked != null) {
-                    var row = surface.controls.get(picked.click.row).row;
-                    if (row.status() || row.slider() && picked.click.segment < 0) continue;
+                if (surface == null) {
+                    picked = panel.cockpit.instrument(slot, start, end);
+                } else {
+                    picked = panel.cockpit.touch(slot, surface.controls.size(), start, end);
+                    if (picked != null) {
+                        var row = surface.controls.get(picked.click.row).row;
+                        if (row.status() || row.slider() && picked.click.segment < 0) continue;
+                    }
                 }
             }
             if (picked != null && picked.distance < obstruction) {

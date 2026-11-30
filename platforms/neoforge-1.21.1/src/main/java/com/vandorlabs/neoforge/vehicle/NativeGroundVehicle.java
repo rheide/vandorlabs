@@ -836,8 +836,14 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if (cockpit != null) {
             if (actor instanceof ServerPlayer rider && isPilot(rider)) {
                 var seat = assignedSeat(rider).root();
-                if (level().mayInteract(rider, BlockPos.containing(toWorld(seat)))) {
-                    meters.activate(seat, cockpit.click(), level().getGameTime());
+                var at = BlockPos.containing(toWorld(seat));
+                if (level().mayInteract(rider, at)) {
+                    if (cockpit.click() != null) {
+                        meters.activate(seat, cockpit.click(), level().getGameTime());
+                    } else if (rider.mayUseItemAt(at, Direction.UP, rider.getMainHandItem())) {
+                        int action = availableStatus(rider, cockpit.instrumentAction(), true, showsEmergencyPark(rider));
+                        if (action >= 0) applyStatusAction(rider, seat, action);
+                    }
                 }
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
@@ -861,12 +867,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
         int action = statusAction(actor, targetRay, target);
-        if (action == VehicleStatusLayout.EMERGENCY) {
-            if (actor instanceof ServerPlayer rider) requestEmergencyPark(rider);
-            return InteractionResult.sidedSuccess(level().isClientSide);
-        }
-        if (action == VehicleStatusLayout.PARK) {
-            if (actor instanceof ServerPlayer rider) NativeVehicleTransfer.park(rider, this);
+        if (action == VehicleStatusLayout.EMERGENCY || action == VehicleStatusLayout.PARK) {
+            if (actor instanceof ServerPlayer rider) applyStatusAction(rider, target, action);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
         if (canUseApu(actor, target)) {
@@ -886,19 +888,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             return NativeVehicleBindings.open(actor, this) ? InteractionResult.sidedSuccess(level().isClientSide) : InteractionResult.PASS;
         }
         if (action >= 0) {
-            if (actor instanceof ServerPlayer rider) {
-                if (action == VehicleStatusLayout.AUTOPILOT || action == VehicleStatusLayout.NEXT) {
-                    if (rider == pilot() && level().mayInteract(rider, BlockPos.containing(toWorld(target)))) {
-                        if (action == VehicleStatusLayout.AUTOPILOT) autonavigation.toggle();
-                        else autonavigation.next();
-                        publishAutonavigation();
-                    }
-                } else if (SpeedAutopilotPanel.control(action)) {
-                    if (rider == pilot() && !NativeVehicleTransfer.escrowed(this)
-                            && level().mayInteract(rider, BlockPos.containing(toWorld(target))))
-                        entityData.set(SPEED_HOLD, FlightSpeedHold.change(speedHoldSetting(), action, speed));
-                } else requestMode(rider, action - 1);
-            }
+            if (actor instanceof ServerPlayer rider) applyStatusAction(rider, target, action);
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
         var row = meterHit(actor, targetRay, target);
@@ -921,6 +911,25 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
         return InteractionResult.PASS;
+    }
+
+    private void applyStatusAction(ServerPlayer rider, BlockPos target, int action) {
+        if (action == VehicleStatusLayout.EMERGENCY) {
+            requestEmergencyPark(rider);
+        } else if (action == VehicleStatusLayout.PARK) {
+            NativeVehicleTransfer.park(rider, this);
+        } else if (action == VehicleStatusLayout.AUTOPILOT || action == VehicleStatusLayout.NEXT) {
+            if (rider == pilot() && level().mayInteract(rider, BlockPos.containing(toWorld(target)))) {
+                if (action == VehicleStatusLayout.AUTOPILOT) autonavigation.toggle();
+                else autonavigation.next();
+                publishAutonavigation();
+            }
+        } else if (SpeedAutopilotPanel.control(action)) {
+            if (rider == pilot() && !NativeVehicleTransfer.escrowed(this)
+                    && level().mayInteract(rider, BlockPos.containing(toWorld(target)))) {
+                entityData.set(SPEED_HOLD, FlightSpeedHold.change(speedHoldSetting(), action, speed));
+            }
+        } else requestMode(rider, action - 1);
     }
 
     @Override public InteractionResult interactAt(Player actor, Vec3 hit, InteractionHand hand) {

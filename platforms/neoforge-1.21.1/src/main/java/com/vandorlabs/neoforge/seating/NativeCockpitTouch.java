@@ -10,6 +10,9 @@ import com.vandorlabs.neoforge.screen.NativeScreenPickerPolicy;
 import com.vandorlabs.neoforge.screen.NativeScreenRowEdit;
 import com.vandorlabs.neoforge.screen.NativeYokeGeometry;
 import com.vandorlabs.redstone.ChannelList;
+import com.vandorlabs.screen.SpeedAutopilotPanel;
+import com.vandorlabs.screen.VehicleInstrument;
+import com.vandorlabs.screen.VehicleStatusLayout;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.EnumMap;
@@ -480,19 +483,29 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
 
     public int visibleHeight(NativeYokeGeometry.Face face,int slot){return surfaces==COCKPIT?visiblePixels(face,slot):face.height();}
 
-    record Pick(BlockHitResult hit,int slot,int row,int segment){}
+    public static int instrumentAction(VehicleInstrument instrument,boolean split,boolean touch,
+                                       NativeYokeGeometry.Face face,NativeYokeGeometry.Face.Sample sample){
+        if(instrument==null||sample==null)return -1;
+        int height=instrument.cockpitHeight(split,touch,face.height());
+        double column=sample.column()*VehicleStatusLayout.WIDTH,line=sample.line()*height;
+        if(instrument==VehicleInstrument.STATUS)return VehicleStatusLayout.forHeight(height).target(column,line);
+        return instrument==VehicleInstrument.AUTOPILOT?SpeedAutopilotPanel.action(height,column,line):-1;
+    }
+
+    record Pick(BlockHitResult hit,int slot,int row,int segment,VehicleInstrument instrument,int action){}
     static Pick pick(BlockPos root,Direction facing,BlockPos clicked,Vec3 start,Vec3 end,int rows){
-        return pick(root,clicked,start,end,face(facing),TOUCH,rows,false);
+        return pick(root,clicked,start,end,face(facing),TOUCH,rows,false,false,null);
     }
     private static Pick pick(BlockPos root,BlockPos clicked,Vec3 start,Vec3 end,NativeYokeGeometry.Face face,
-                             int slot,int rows,boolean monitor){
+                             int slot,int rows,boolean monitor,boolean split,VehicleInstrument instrument){
         if(face==null)return null;
         Vec3 origin=Vec3.atLowerCornerOf(root);
         var sample=face.sample(start.subtract(origin),end.subtract(origin),Math.max(1,rows));
         if(sample==null)return null;
         var point=start.lerp(end,sample.time());
         if(!BlockPos.containing(point).equals(clicked)||monitor&&point.y-root.getY()<APRON)return null;
-        return new Pick(new BlockHitResult(point,Direction.UP,clicked,false),slot,rows==0?-1:sample.row(),sample.sliderStep());
+        int action=instrumentAction(instrument,split,!monitor,face,sample);
+        return new Pick(new BlockHitResult(point,Direction.UP,clicked,false),slot,rows==0?-1:sample.row(),sample.sliderStep(),instrument,action);
     }
 
     Pick pick(BlockPos clicked,Vec3 start,Vec3 end){
@@ -501,7 +514,9 @@ public final class NativeCockpitTouch implements NativeScreenControlService.Host
         double lift=surfaces==COCKPIT?owner.liftPosition():0;
         Pick nearest=null;
         for(int slot=0;slot<surfaces.length;slot++){
-            var hit=pick(root,clicked,start,end,surface(facing,slot,lift,owner.seatPosition()),slot,Math.min(data[slot].rows().size(),editorCapacity(slot)),monitor(slot));
+            var instrument=active(slot)&&settings[slot].playback()!=0?settings[slot].instrument():null;
+            var hit=pick(root,clicked,start,end,surface(facing,slot,lift,owner.seatPosition()),slot,
+                    Math.min(data[slot].rows().size(),editorCapacity(slot)),monitor(slot),splitsSurface(slot),instrument);
             if(hit!=null&&(nearest==null||hit.hit().getLocation().distanceToSqr(start)<nearest.hit().getLocation().distanceToSqr(start)))
                 nearest=hit;
         }

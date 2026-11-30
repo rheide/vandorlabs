@@ -22,7 +22,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public record NativeYokeGeometry(VoxelShape outline, VoxelShape collision, List<Face> surfaces) {
     private static final Map<Direction, NativeYokeGeometry> GEOMETRY = load();
     public record Face(Vec3 topLeft, Vec3 right, Vec3 down, Vec3 normal, int height) {
-        public record Sample(double time, int row, int sliderStep) {}
+        public record Sample(double time, int row, int sliderStep, double column, double line) {}
 
         public Sample sample(Vec3 start, Vec3 end, int rows) {
             if (rows == 0) return null;
@@ -37,7 +37,7 @@ public record NativeYokeGeometry(VoxelShape outline, VoxelShape collision, List<
             if (column < 0 || column >= 1 || line < 0 || line >= 1) return null;
             int sliderStep = Math.max(0, Math.min(3, (int)((column * 128 - ScreenControlLayout.SLIDER_LEFT) * 4
                 / (ScreenControlLayout.SLIDER_RIGHT - ScreenControlLayout.SLIDER_LEFT))));
-            return new Sample(time, (int)(line * rows), sliderStep);
+            return new Sample(time, (int)(line * rows), sliderStep, column, line);
         }
     }
 

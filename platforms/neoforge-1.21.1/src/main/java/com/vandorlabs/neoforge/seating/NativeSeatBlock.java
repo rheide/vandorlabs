@@ -114,6 +114,17 @@ public class NativeSeatBlock extends HorizontalDirectionalBlock implements Entit
             var end=start.add(actor.getViewVector(1).scale(Math.min(8,actor.blockInteractionRange())));
             var panel=touch.pick(pos,start,end);
             if(panel!=null){
+                if(panel.instrument()!=null){
+                    if(world instanceof ServerLevel&&panel.action()==com.vandorlabs.screen.VehicleStatusLayout.TAXI
+                            &&actor instanceof net.minecraft.server.level.ServerPlayer player){
+                        if(!matchesAuthoredHit(world,actor,pos,panel.hit())||!world.mayInteract(actor,pos)
+                                ||!actor.mayUseItemAt(pos,panel.hit().getDirection(),actor.getMainHandItem()))
+                            return InteractionResult.FAIL;
+                        com.vandorlabs.neoforge.vehicle.NativeVehicleTransfer.cockpitMode(player,owner,
+                                com.vandorlabs.screen.VehicleStatusLayout.TAXI,false);
+                    }
+                    return InteractionResult.sidedSuccess(world.isClientSide);
+                }
                 if(touch.statusRow(panel.slot(),panel.row()))return InteractionResult.sidedSuccess(world.isClientSide);
                 if(!touch.usesRow(panel.slot(),panel.row()))
                     return NativeSeatBindings.openSurface(actor,owner,pos,panel)?InteractionResult.sidedSuccess(world.isClientSide):InteractionResult.FAIL;
