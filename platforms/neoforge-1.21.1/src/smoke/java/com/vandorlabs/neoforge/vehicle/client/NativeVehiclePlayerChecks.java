@@ -99,12 +99,12 @@ public final class NativeVehiclePlayerChecks {
             case 5 -> {
                 if(frames<5||!p.getMainHandItem().isEmpty())return;
                 var seat=craft.pilotSeat();
-                aim(mc,craft.position().add(seat.getX(),seat.getY()+.55,seat.getZ()));
                 if(NativeVehiclePlayerFixture.advancedSeat()){
-                    var owner=craft.visual().cells().stream().filter(cell->cell.pos().equals(seat)).findFirst().orElseThrow();
-                    var target=craft.hit(p);
-                    if(target==null||!com.vandorlabs.neoforge.seating.NativeCarriedSeat.cells(seat,owner.state()).contains(target))return;
-                }else if(!seat.equals(craft.hit(p))&&!seat.above().equals(craft.hit(p)))return;
+                    if(!aimAtAuthoredSeat(mc,seat))return;
+                }else{
+                    aim(mc,craft.position().add(seat.getX(),seat.getY()+.55,seat.getZ()));
+                    if(!seat.equals(craft.hit(p))&&!seat.above().equals(craft.hit(p)))return;
+                }
                 mc.gameMode.interact(p,craft,InteractionHand.MAIN_HAND);next();
             }
             case 6 -> {
@@ -147,7 +147,8 @@ public final class NativeVehiclePlayerChecks {
                     stage = 41;
                     return;
                 }
-                snap(mc, NativeVehiclePlayerFixture.canopies() ? "carried-canopy.png" : "taxi-vehicle.png");
+                snap(mc, NativeVehiclePlayerFixture.canopies() ? "carried-canopy.png"
+                        : NativeVehiclePlayerFixture.advancedSeat() ? "carried-pilot-chair.png" : "taxi-vehicle.png");
                 mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
                 if (NativeVehiclePlayerFixture.canopies()) {
                     var canopy = craft.canopy(NativeVehiclePlayerFixture.CANOPY);
@@ -249,11 +250,28 @@ public final class NativeVehiclePlayerChecks {
         var target=Vec3.atCenterOf(pos).add(0,0,-.5);
         aim(mc,target);mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new BlockHitResult(target,Direction.NORTH,pos,false));
     }
-    private static void aim(Minecraft mc,Vec3 target){
+    private static boolean aimAtAuthoredSeat(Minecraft mc,BlockPos seat){
+        var owner=craft.visual().cells().stream().filter(cell->cell.pos().equals(seat)).findFirst().orElseThrow();
+        var parts=com.vandorlabs.neoforge.seating.NativeCarriedSeat.cells(seat,owner.state());
+        for(var cell:craft.visual().cells()){
+            if(!parts.contains(cell.pos()))continue;
+            var boxes=com.vandorlabs.neoforge.seating.NativeCarriedSeat.collision(cell.state(),owner.appearance());
+            for(var box:boxes){
+                var local=box.getCenter().add(Vec3.atLowerCornerOf(cell.pos())).add(-.5,0,-.5);
+                var target=craft.position().add(craft.rotateLocalDirection(local,craft.getYRot(),craft.hullPitch()));
+                aim(mc,target,false);
+                var hit=craft.hit(mc.player);
+                if(hit!=null&&parts.contains(hit)){aim(mc,target);return true;}
+            }
+        }
+        return false;
+    }
+    private static void aim(Minecraft mc,Vec3 target){aim(mc,target,true);}
+    private static void aim(Minecraft mc,Vec3 target,boolean send){
         var player=mc.player;var d=target.subtract(player.getEyePosition());
         player.setYRot((float)(Math.atan2(-d.x,d.z)*Mth.RAD_TO_DEG));
         player.setXRot((float)(-Math.atan2(d.y,d.horizontalDistance())*Mth.RAD_TO_DEG));
-        player.connection.send(new ServerboundMovePlayerPacket.Rot(player.getYRot(),player.getXRot(),player.onGround()));
+        if(send)player.connection.send(new ServerboundMovePlayerPacket.Rot(player.getYRot(),player.getXRot(),player.onGround()));
     }
     private static void click(NativeVehicleControllerScreen screen){
         press(screen,screen.actionButton());
