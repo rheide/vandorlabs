@@ -61,6 +61,11 @@ def main():
         bounds=mask.getbbox()
         if pixels<2000 or not bounds or bounds[2]-bounds[0]<200 or bounds[3]-bounds[1]<200:
             raise AssertionError(f'Joined Large Door did not draw the full aperture: {pixels} pixels in {bounds}')
+        stretched=Image.open(client/'screenshots/joined-art-stretch.png').convert('RGB')
+        tiled=Image.open(client/'screenshots/joined-art-tiled.png').convert('RGB')
+        changed=sum(max(pixel)>16 for pixel in ImageChops.difference(stretched,tiled).getdata())
+        if changed<2000:
+            raise AssertionError(f'Joined 2x2 native leaf artwork did not repeat: {changed} changed pixels')
         diff.save(output/'joined-large-difference.png')
         print(f'Joined Large Door actual renderer PASS {pixels} changed pixels in {bounds}: {output}',flush=True)
         return

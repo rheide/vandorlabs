@@ -9,6 +9,7 @@ import java.util.*;
 import java.util.function.Function;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.texture.*;
 import net.minecraft.client.resources.model.*;
@@ -51,12 +52,33 @@ public final class NativeDoorRenderer implements BlockEntityRenderer<NativeProgr
   private static String model(NativeDoorSettings settings,boolean paired,boolean right,int part){var d=settings.door();return "vandorlabs:item/detailed_doors/low/"+SpaceDoorModels.modelId(d.design,d.sliding,d.framed)+(paired?"_paired":"")+(right?"_right_":"_left_")+(part==0?"fixed":part==1?"leaf":"glass")+(!d.sliding&&!d.hinges&&part!=2?"_no_hinges":"");}
   private Part part(NativeDoorSettings settings,boolean paired,boolean right,int part,double scale,int columns,int rows){
    var g=settings.glass();boolean reactor=settings.faceTexture()>=0&&ModernFinishCatalog.option(settings.faceTexture()).id().equals("utility_door_reactor");boolean company=settings.faceTexture()>=0&&NativeDoorArtworkPolicy.artwork(settings.faceTexture()).light();String id=model(settings,paired,right,part==2&&(company||reactor)?1:part);boolean mirror=(part==1||reactor&&part==2)&&settings.faceTexture()>=0&&NativeDoorArtworkPolicy.mirror(settings.faceTexture(),right&&(paired||scale>1),com.vandorlabs.neoforge.client.NativeBlockMaterials.material(settings.faceTexture())!=null);
-   var key=new PartKey(id,part==1||reactor&&part==2?settings.faceTexture():-1,settings.textureLayout(),part==0?settings.frames().front:-1,part<2?settings.frames().interior:-1,part==2?g.material:NativeDoorGlass.ORIGINAL,part==2?g.shade:0,part==2?g.tint:1,part==2?g.layout:0,scale*columns,scale*rows,scale>1&&settings.door().sliding&&part!=0?DoorPanelSplit.forDirection(settings.door().direction):null,mirror);var found=parts.getIfPresent(key);if(found!=null)return found;var source=base(id);var quads=source.quads;boolean opaque=true;
-   if(reactor&&part!=0){ProgrammableModel.MaterialSnapshot target;if(part==1)target=material(settings.faceTexture(),true);else if(g.material>=0)target=material(g.material,false);else{String name=com.vandorlabs.tiles.GlassTextures.texture(g.shade,1,g.tint).substring("vandorlabs:blocks/programmable_glass/low/".length());target=new ProgrammableModel.MaterialSnapshot(sprite("vandorlabs:glass-palette/"+name),1,1);}quads=NativeDoorMaterials.reactor(quads,part==2,target,materials.originalMetal.surface(),g,mirror,scale);opaque=part!=2||GlassRenderPolicy.opaque(g.tint);}
-   else if(part==2){opaque=!company&&g.material!=NativeDoorGlass.ORIGINAL&&GlassRenderPolicy.opaque(g.tint);if(company)quads=NativeDoorMaterials.companyGlass(quads,new ProgrammableModel.MaterialSnapshot(sprite("vandorlabs:door-artwork/blocks/space_doors/low/glass_tile"),1,1));else if(g.material!=NativeDoorGlass.ORIGINAL){ProgrammableModel.MaterialSnapshot target;if(g.material<0){String name=com.vandorlabs.tiles.GlassTextures.texture(g.shade,1,g.tint).substring("vandorlabs:blocks/programmable_glass/low/".length());target=new ProgrammableModel.MaterialSnapshot(sprite("vandorlabs:glass-palette/"+name),1,1);}else target=material(g.material,false);quads=NativeDoorMaterials.glass(quads,settings,scale*columns,scale*rows,target);if(scale>1)lastGlassScale=new double[]{scale*columns,scale*rows};}}
+   var key=new PartKey(id,part==1||reactor&&part==2?settings.faceTexture():-1,settings.textureLayout(),part==0?settings.frames().front:-1,part<2?settings.frames().interior:-1,part==2?g.material:NativeDoorGlass.ORIGINAL,part==2?g.shade:0,part==2?g.tint:1,part==2?g.layout:0,scale*columns,scale*rows,scale>1&&settings.door().sliding&&part!=0?DoorPanelSplit.forDirection(settings.door().direction):null,mirror);var found=parts.getIfPresent(key);if(found!=null)return found;boolean opaque=part!=2||!company&&(reactor||g.material!=NativeDoorGlass.ORIGINAL)&&GlassRenderPolicy.opaque(g.tint);
+   List<BakedQuad> quads;
+   if(part!=0&&settings.textureLayout()==TextureLayoutMode.TILE&&(columns>1||rows>1)){
+    var destination=leafBounds(settings,paired,right);
+    var tiled=new ArrayList<BakedQuad>();
+    for(int hand=0;hand<2;hand++){
+     boolean artworkRight=hand==1;
+     var artwork=mapped(settings,paired,artworkRight,part,scale,1,1);
+     var source=leafBounds(settings,paired,artworkRight);
+     for(int column=0;column<columns;column++)if(JoinedDoorTiles.rightArtwork(right,columns,column)==artworkRight)
+      for(int row=0;row<rows;row++)NativeDoorMaterials.appendTile(tiled,artwork,source,destination,column,row,columns,rows);
+    }
+    quads=tiled;
+   }else quads=mapped(settings,paired,right,part,scale,columns,rows);
+   NativeDoorMesh[] panels=null;NativeDoorMesh mesh=null;if(key.split!=null){var clipped=NativeDoorXPanels.build(quads,right,part==1,key.split);panels=new NativeDoorMesh[clipped.length];for(int i=0;i<clipped.length;i++)panels[i]=NativeDoorMesh.prepareMappedQuads(clipped[i],false);}else mesh=NativeDoorMesh.prepareMappedQuads(quads,false);var result=new Part(mesh,opaque,part==2,panels);parts.put(key,result);meshesBuilt++;return result;
+  }
+  private double[] leafBounds(NativeDoorSettings settings,boolean paired,boolean right){
+   return NativeDoorMaterials.bounds(base(model(settings,paired,right,1)).quads,q->true);
+  }
+  private List<BakedQuad> mapped(NativeDoorSettings settings,boolean paired,boolean right,int part,double scale,int columns,int rows){
+   var g=settings.glass();boolean reactor=settings.faceTexture()>=0&&ModernFinishCatalog.option(settings.faceTexture()).id().equals("utility_door_reactor");boolean company=settings.faceTexture()>=0&&NativeDoorArtworkPolicy.artwork(settings.faceTexture()).light();String id=model(settings,paired,right,part==2&&(company||reactor)?1:part);boolean mirror=(part==1||reactor&&part==2)&&settings.faceTexture()>=0&&NativeDoorArtworkPolicy.mirror(settings.faceTexture(),right&&(paired||scale>1),com.vandorlabs.neoforge.client.NativeBlockMaterials.material(settings.faceTexture())!=null);
+   var source=base(id);var quads=source.quads;
+   if(reactor&&part!=0){ProgrammableModel.MaterialSnapshot target;if(part==1)target=material(settings.faceTexture(),true);else if(g.material>=0)target=material(g.material,false);else{String name=com.vandorlabs.tiles.GlassTextures.texture(g.shade,1,g.tint).substring("vandorlabs:blocks/programmable_glass/low/".length());target=new ProgrammableModel.MaterialSnapshot(sprite("vandorlabs:glass-palette/"+name),1,1);}quads=NativeDoorMaterials.reactor(quads,part==2,target,materials.originalMetal.surface(),g,mirror,scale);}
+   else if(part==2){if(company)quads=NativeDoorMaterials.companyGlass(quads,new ProgrammableModel.MaterialSnapshot(sprite("vandorlabs:door-artwork/blocks/space_doors/low/glass_tile"),1,1));else if(g.material!=NativeDoorGlass.ORIGINAL){ProgrammableModel.MaterialSnapshot target;if(g.material<0){String name=com.vandorlabs.tiles.GlassTextures.texture(g.shade,1,g.tint).substring("vandorlabs:blocks/programmable_glass/low/".length());target=new ProgrammableModel.MaterialSnapshot(sprite("vandorlabs:glass-palette/"+name),1,1);}else target=material(g.material,false);quads=NativeDoorMaterials.glass(quads,settings,scale*columns,scale*rows,target);if(scale>1)lastGlassScale=new double[]{scale*columns,scale*rows};}}
    else if(part==1&&settings.faceTexture()>=0)quads=NativeDoorMaterials.face(quads,settings,material(settings.faceTexture(),true),mirror,scale*columns,scale*rows);
    else quads=NativeDoorMaterials.frame(quads,source.particle,settings,part,scale,materials);
-   NativeDoorMesh[] panels=null;NativeDoorMesh mesh=null;if(key.split!=null){var clipped=NativeDoorXPanels.build(quads,right,part==1,key.split);panels=new NativeDoorMesh[clipped.length];for(int i=0;i<clipped.length;i++)panels[i]=NativeDoorMesh.prepareMappedQuads(clipped[i],false);}else mesh=NativeDoorMesh.prepareMappedQuads(quads,false);var result=new Part(mesh,opaque,part==2,panels);parts.put(key,result);meshesBuilt++;return result;
+   return quads;
   }
   private Draw build(NativeDoorSettings cfg,boolean paired,boolean right,SpaceDoorControlPanel.Side side,double scale,int columns,int rows){Part fixed=part(cfg,paired,right,0,scale,columns,rows),leaf=part(cfg,paired,right,1,scale,columns,rows),pane=null;boolean glass=cfg.faceTexture()<0&&(cfg.door().design==0||cfg.door().design==5||cfg.door().design==6||cfg.door().design==11||cfg.door().design==15||cfg.door().design==16||cfg.door().design==29);if(glass||cfg.faceTexture()>=0&&(ModernFinishCatalog.option(cfg.faceTexture()).id().equals("utility_door_reactor")||NativeDoorArtworkPolicy.artwork(cfg.faceTexture()).light()))pane=part(cfg,paired,right,2,scale,columns,rows);NativeDoorMesh pad=side==SpaceDoorControlPanel.Side.NONE?null:pads[cfg.door().sliding?1:0][cfg.depth()==2?1:0][side==SpaceDoorControlPanel.Side.LEFT?0:1];int cost=1024+fixed.bytes()+leaf.bytes()+(pane==null?0:pane.bytes());return new Draw(fixed,leaf,pane,pad,cost);}
   private Draw draw(NativeProgrammableDoorEntity.Visual visual){return draw(visual,false);}

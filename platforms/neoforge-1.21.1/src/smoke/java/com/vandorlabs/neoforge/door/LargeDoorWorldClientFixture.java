@@ -99,6 +99,15 @@ public final class LargeDoorWorldClientFixture {
      need(member.settings().door().design==15&&member.settings().glass().material==material&&member.settings().glass().layout==com.vandorlabs.render.TextureLayoutMode.TILE,"joined member has the glass design and Tile glass");}
     System.out.println("[vandorlabs][large-door-world-client] joined glass tile");
    }
+   case 20,21->{
+    int layout=operation==20?0:1;
+    for(var member:NativeLargeDoorJoins.group(tile).members){
+     var d=member.settings();var door=d.door();
+     var edit=new NativeDoorEdit(23,door.detail,false,0,d.depth(),true,door.hinges,door.trigger,false,0,0,0,-1,layout);
+     if(member.stage(edit,member.getRedstoneChannels()))member.publish();
+    }
+    pose(player,3.5,POS.getY()+1,8.5,new Vec3(3,POS.getY()+3,.5));
+   }
    default->throw new IllegalArgumentException("Canonical Large client fixture operation");
   }
  }

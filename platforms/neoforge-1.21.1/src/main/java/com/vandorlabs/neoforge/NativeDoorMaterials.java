@@ -17,6 +17,21 @@ final class NativeDoorMaterials {
  static BakedQuad copy(BakedQuad q,int[] data,TextureAtlasSprite sprite){return new BakedQuad(data,q.getTintIndex(),q.getDirection(),sprite,q.isShade(),q.hasAmbientOcclusion());}
  static boolean hinge(BakedQuad q){return q.getSprite().contents().name().getPath().endsWith("/hinge");}
  static double[] bounds(List<BakedQuad> source,java.util.function.Predicate<BakedQuad> accept){double[] b={Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY};for(var q:source)if(accept.test(q))for(int v=0;v<4;v++)for(int a=0;a<3;a++){double p=Float.intBitsToFloat(q.getVertices()[v*8+a]);b[a]=Math.min(b[a],p);b[a+3]=Math.max(b[a+3],p);}return b;}
+ static void appendTile(List<BakedQuad> output,List<BakedQuad> artwork,double[] source,double[] destination,
+                        int column,int row,int columns,int rows){
+  double width=JoinedDoorTiles.span(destination[0],destination[3],columns);
+  double height=JoinedDoorTiles.span(destination[1],destination[4],rows);
+  double scaleX=width/(source[3]-source[0]), scaleY=height/(source[4]-source[1]);
+  for(var quad:artwork){
+   int[] data=quad.getVertices().clone();
+   for(int i=0;i<data.length;i+=8){
+    double x=Float.intBitsToFloat(data[i]),y=Float.intBitsToFloat(data[i+1]);
+    data[i]=Float.floatToRawIntBits((float)(destination[0]+column*width+(x-source[0])*scaleX));
+    data[i+1]=Float.floatToRawIntBits((float)(destination[1]+row*height+(y-source[1])*scaleY));
+   }
+   output.add(copy(quad,data,quad.getSprite()));
+  }
+ }
  private static float u(ProgrammableModel.MaterialSnapshot m,double value){return m.sprite().getU((float)(value*m.usedU()));}
  private static float v(ProgrammableModel.MaterialSnapshot m,double value){return m.sprite().getV((float)(value*m.usedV()));}
  private record Point(int[] data,double u,double v){}

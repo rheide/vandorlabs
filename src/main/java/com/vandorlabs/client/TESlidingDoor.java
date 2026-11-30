@@ -292,13 +292,13 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
             for(int row=0;row<rows;row++)for(int column=0;column<columns;column++){
                 GlStateManager.pushMatrix();
 
-                boolean artworkRight=repeat?((column+(right?columns:0))%2==1):right;
+                boolean artworkRight=repeat?com.vandorlabs.render.JoinedDoorTiles.rightArtwork(right,columns,column):right;
                 if(repeat){
                     // Tile inside the continuous moving leaf. Authored jamb clearance
                     // belongs at its outside perimeter, never between adjacent modules.
                     double[] target=DoorRenderModels.get(state.getBlock(),tile.metadata(paired,right,1)).selected().bounds;
                     double[] source=DoorRenderModels.get(state.getBlock(),tile.metadata(paired,artworkRight,1)).selected().bounds;
-                    double width=(target[3]-target[0])/columns,height=(target[4]-target[1])/rows;
+                    double width=com.vandorlabs.render.JoinedDoorTiles.span(target[0],target[3],columns),height=com.vandorlabs.render.JoinedDoorTiles.span(target[1],target[4],rows);
                     GlStateManager.translate(target[0]+column*width,target[1]+row*height,0);
                     GlStateManager.scale(width/(source[3]-source[0]),height/(source[4]-source[1]),1);
                     GlStateManager.translate(-source[0],-source[1],0);

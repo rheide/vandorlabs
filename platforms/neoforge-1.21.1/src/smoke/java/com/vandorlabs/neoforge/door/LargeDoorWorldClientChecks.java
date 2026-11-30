@@ -129,8 +129,15 @@ public final class LargeDoorWorldClientChecks {
     if(scale==null)return;
     need(Math.abs(scale[0]-3)<1e-9&&Math.abs(scale[1]-3)<1e-9,"Tile glass is laid out for the joined 2x2 leaf (3x3), not one module: "+scale[0]+"x"+scale[1]);
     System.out.println("[vandorlabs][large-door-world-client] joined render PASS global anchor, full-width rotating leaves, group-sized Tile glass");
-    mc.level.disconnect();mc.disconnect();stage=30;
+    mode(20);stage=60;
    }
+   case 60,62->{
+    int layout=stage==60?0:1;
+    if(tile.settings().door().design!=23||tile.settings().textureLayout()!=layout||ticks<wait+35)return;
+    capture(layout==0?"joined-art-stretch.png":"joined-art-tiled.png");stage++;
+   }
+   case 61->{if(!captured)return;mode(21);stage=62;}
+   case 63->{if(!captured)return;mc.level.disconnect();mc.disconnect();stage=30;}
    case 40->{
     var front=net.minecraft.core.Direction.from2DDataValue(horizontal);
     if(ticks<wait+20||!actor(mc,GameType.SURVIVAL,LargeDoorWorldClientFixture.item()))return;
