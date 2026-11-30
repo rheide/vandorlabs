@@ -32,7 +32,7 @@ The Vehicle Controller’s owner can write a chip after a successful scan. The c
 
 ## Construction limits
 
-Keep the vehicle and its boundary in loaded chunks. The native scanner requires a Vehicle Controller and a complete pilot station. Each separately controlled section attached by a Coupler needs its own pilot station and the same owner. Its limit is 2,048 cells and 32 blocks from the Controller on each axis. A storage block or machine must have a supported transfer adapter before it can move with the hull. Scanning reports an unsupported block before assembly.
+Keep the vehicle and its boundary in loaded chunks. The native scanner requires a Vehicle Controller and a complete pilot station. Each separately controlled section attached by a Coupler needs its own pilot station and the same owner. Both versions allow up to 32,768 blocks per craft and a maximum span of 64 blocks along each axis. Include both halves of a double chest to carry and restore its inventory. A storage block or machine must have a supported transfer adapter before it can move with the hull. Scanning reports an unsupported block before assembly.
 Full vanilla glass can move with the hull in its clear, stained or tinted form.
 
 To carry a parked child craft, give it its own Controller and pilot station. Rest at least three wheels on the carrier’s deck, with clear space between the two hulls. For a level block deck, use Medium or Large Wheels and top slabs for the child’s chassis at wheel height. Assemble from the carrier’s Controller. The child’s propulsion and pilot controls stay inactive while carried, and its blocks and inventory return to the deck when you park. You can then assemble it separately from its own Controller.
