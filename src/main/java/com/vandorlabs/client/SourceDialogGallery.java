@@ -87,13 +87,21 @@ final class SourceDialogGallery {
                 mc.player.setHeldItem(EnumHand.MAIN_HAND,held);
                 mc.player.openContainer=container;
             }
+            capturePages(mc,VehicleControllerDialogChecks.create(true),dir,"GuiVehicleController",manifest,mouse);
             for (Block block : blocks) {
                 String name = block.getRegistryName().getResourcePath();
                 String role = block.getClass().getName();
                 if (name.matches(".*(cockpit|pilot|longburn|maxwell|screen|programmable|console|input|builder|observer|tank|waypoint|rack|slot|coupler).*")
                         && !name.startsWith("screen_") && !name.startsWith("animated_")) role += "/" + name;
+                if (name.equals("gear_extender")||name.equals("push_button")||name.equals("rocket_thruster"))role=name;
                 if (!roles.add(role)) continue;
                 mc.world.setBlockState(at,block.getDefaultState(),2);
+                if(name.equals("gear_extender")&&mc.world.getTileEntity(at) instanceof com.vandorlabs.gear.GearTileEntity){
+                    GuiScreen gear=new GuiModularGear(new com.vandorlabs.container.ContainerModularGear(
+                            (com.vandorlabs.gear.GearTileEntity)mc.world.getTileEntity(at)));
+                    capturePages(mc,gear,dir,"GuiModularGear",manifest,mouse);
+                    visited.add("GuiModularGear");
+                }
                 for (int id = 0; id <= GuiHandler.GUI_APU; id++) {
                     if (id==7 || id==13 || id==29 || id==11 || id==12) continue;
                     GuiScreen gui;
@@ -102,6 +110,9 @@ final class SourceDialogGallery {
                     if (gui==null) continue;
                     String family=gui.getClass().getSimpleName();
                     String key=family+(name.matches(".*(cockpit|longburn|maxwell|display_arm|vehicle_controller|battery_block|half_console).*")?"-"+name:"");
+                    if(family.equals("GuiRedstoneChannel")&&name.equals("rocket_thruster"))key="GuiPropulsion";
+                    if(family.equals("GuiRedstoneChannel")&&name.equals("push_button"))key="GuiMountedButton";
+                    if(family.equals("GuiProgrammableInput"))key=family+"-"+name;
                     if(family.equals("GuiAutopilot"))key=family+"-"+name;
                     if(family.equals("GuiProgrammableWall")&&!name.equals("programmable_block"))key=family+"-"+name;
                     if(visited.contains(key))continue;

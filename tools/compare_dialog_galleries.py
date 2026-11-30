@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageOps
 # Forge families whose native screen has a different name. Each side can have extra pages.
 FAMILIES = {
     'Appliance': 'ChipAppliance', 'Apu': 'APU', 'Armor': 'ProgrammableArmor',
-    'BinaryControl': 'RedstoneChannel', 'Buffer': 'StorageStatus', 'Builder': 'SynthesisTower',
+    'BinaryControl': 'MountedButton', 'Buffer': 'StorageStatus', 'Builder': 'SynthesisTower',
     'Canopy': 'LargeCanopy', 'Copifier': 'Duplifier', 'Copy': 'CopyController',
     'Coupler': 'Coupler', 'CredentialReader': 'TokenSlot', 'Cube': 'ProgrammableWall',
     'Trigger': 'ProgrammableTrigger', 'Door': 'SpaceDoor', 'Drive': 'MaxwellDrive', 'Gear': 'ModularGear',
@@ -67,6 +67,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ('forge', 'neo', 'output'):
         parser.add_argument(arg, type=Path)
+    parser.add_argument('--forge-observer', type=Path, help='Forge observer-power focus screenshots')
     parser.add_argument('--forge-synthesis', type=Path, help='Forge synthesis-tower focus screenshots')
     parser.add_argument('--forge-maxwell', type=Path, help='Forge maxwell-drive focus screenshots')
     parser.add_argument('--cockpit', nargs=2, type=Path, metavar=('FORGE', 'NEO'),
@@ -77,6 +78,11 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     source, native = read(args.forge), read(args.neo)
     grouped = []
+    if args.forge_observer:
+        source['GuiObserver'] = [
+            ('Observer', args.forge_observer / 'observer-powered-dialog.png'),
+            ('Redstone', args.forge_observer / 'observer-redstone-page.png'),
+        ]
     if args.forge_synthesis:
         source['GuiSynthesisTower'] = [
             ('Production', args.forge_synthesis / 'synthesis-dialog-0.png'),

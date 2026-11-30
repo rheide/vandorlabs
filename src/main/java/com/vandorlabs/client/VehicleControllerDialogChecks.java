@@ -37,7 +37,7 @@ final class VehicleControllerDialogChecks {
         }finally{mc.displayGuiScreen(previous);mc.player.openContainer=container;}
         System.out.println("[vandorlabs][reprolab] vehicle-controller-dialog PASS compact320 regular460 centered four-tabs leftmost-open incomplete-mode-guards");
     }
-    private static GuiScreen create(boolean complete)throws Exception{
+    static GuiScreen create(boolean complete)throws Exception{
         VehicleNetwork.Packet packet=new VehicleNetwork.Packet(VehicleNetwork.INSPECTION);packet.forward=1;packet.entity=-1;packet.sequence=complete?1:-1;packet.token=UUID.randomUUID();packet.origin=BlockPos.ORIGIN;packet.text="Connect a Pilot Seat and at least three wheel supports before assembling.";
         Class<?> incoming=Class.forName(VehicleClient.class.getName()+"$Incoming");Constructor<?> make=incoming.getDeclaredConstructor(VehicleNetwork.Packet.class);make.setAccessible(true);Object data=make.newInstance(packet);
         NBTTagCompound tag=new TileEntityVehicleController().writeToNBT(new NBTTagCompound());
