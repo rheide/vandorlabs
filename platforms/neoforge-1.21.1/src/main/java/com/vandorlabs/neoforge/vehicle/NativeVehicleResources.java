@@ -94,7 +94,7 @@ final class NativeVehicleResources {
                     if (++navigationCount > 1) throw new IllegalArgumentException("Use one Autonavigation Module per vehicle");
                     var marker = com.vandorlabs.neoforge.rack.NativeRackData.marker(module, registries);
                     if (marker.getItem() instanceof net.minecraft.world.item.BlockItem item)
-                        navigation = new NativeVehicleAutonavigation.Module(cell.pos, item.getBlock());
+                        navigation = new NativeVehicleAutonavigation.Module(cell.pos, item.getBlock(), module);
                 }
                 if (!pack.empty()) {
                     if (cell.tile().sizeInBytes() + pack.growth > NativeVehicleStructure.LIMITS.tileBytes())

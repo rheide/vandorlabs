@@ -52,6 +52,12 @@ public final class NativeVehiclePlayerChecks {
                         || !mc.level.getBlockState(root).is(NativeVehicleBindings.CONTROLLER) || !p.onGround())return;
                 if (NativeVehiclePlayerFixture.canopies() && !mc.level.getBlockState(NativeVehiclePlayerFixture.CANOPY_READY)
                         .is(net.minecraft.world.level.block.Blocks.LIME_WOOL)) return;
+                if (NativeVehiclePlayerFixture.waypointControls() && !lastMessage.equals("Waypoint editors saved")) {
+                    useBlock(mc, NativeVehiclePlayerFixture.NAV_WAYPOINT);
+                    stage = 70;
+                    frames = 0;
+                    return;
+                }
                 useBlock(mc,root); next();
             }
             case 1 -> {
@@ -113,9 +119,51 @@ public final class NativeVehiclePlayerChecks {
                 mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
                 p.setXRot(17);stage=21;frames=0;
             }
+            case 70 -> {
+                if (!(mc.screen instanceof com.vandorlabs.neoforge.waypoint.NativeWaypointScreen waypoint)) return;
+                var automatic = waypoint.automaticControl();
+                NativeVehiclePlayerFixture.require(waypoint.mouseClicked(automatic.getX()+5,automatic.getY()+5,0)
+                        && automatic.getMessage().getString().endsWith("disabled"), "ordinary empty-hand Waypoint control");
+                NativeVehiclePlayerFixture.require(waypoint.mouseClicked(automatic.getX()+5,automatic.getY()+5,1)
+                        && automatic.getMessage().getString().endsWith("enabled"), "reverse automatic departure click");
+                var direct = waypoint.departureControl();
+                NativeVehiclePlayerFixture.require(waypoint.mouseClicked(direct.getX()+5,direct.getY()+5,0),
+                        "select redstone departure");
+                waypoint.delayField().setValue("42");
+                waypoint.channelsField().setValue("87");
+                snap(mc, "waypoint-redstone-editor.png");
+                p.closeContainer();
+                p.getInventory().selected = 1;
+                next();
+            }
+            case 71 -> {
+                var marker = NativeVehiclePlayerFixture.SECOND_WAYPOINT;
+                if (!lastMessage.equals("Edit direct waypoint") || frames < 5 || mc.screen != null
+                        || !p.getMainHandItem().is(VandorLabsBootstrap.CONFIGURIZER.get())
+                        || p.distanceToSqr(marker.getCenter()) > 12) return;
+                useBlock(mc, marker);
+                next();
+            }
+            case 72 -> {
+                if (!(mc.screen instanceof com.vandorlabs.neoforge.waypoint.NativeWaypointScreen waypoint)) return;
+                waypoint.delayField().setValue("24");
+                waypoint.channelsField().setValue("88");
+                snap(mc, "waypoint-direct-editor.png");
+                p.closeContainer();
+                p.getInventory().selected = 0;
+                next();
+            }
+            case 73 -> {
+                if (!lastMessage.equals("Waypoint editors saved") || frames < 5 || p.distanceToSqr(root.getCenter()) > 12) return;
+                stage = 0;
+                frames = 0;
+            }
             case 60 -> {
                 if (!craft.hasAutonavigation() || frames < 5) return;
-                if (navigationClick(mc, false)) next();
+                if (navigationClick(mc, false)) {
+                    if (NativeVehiclePlayerFixture.waypointControls()) { stage = 64; frames = 0; }
+                    else next();
+                }
             }
             case 61 -> {
                 if (!craft.autonavigationRunning() || craft.driveSpeed() < .05 || frames < 6) return;
@@ -136,7 +184,9 @@ public final class NativeVehiclePlayerChecks {
             case 64 -> {
                 if (!lastMessage.equals("Autonavigation check passed") || craft.autonavigationRunning() || craft.driveSpeed() != 0) return;
                 NativeVehiclePlayerFixture.require(craft.autonavigationStatus().equals("End of route"), "ended route releases controls");
-                System.out.println("[vandorlabs][vehicle-player] client PASS mounted Status toggle, waypoint wait and Next");
+                System.out.println(NativeVehiclePlayerFixture.waypointControls()
+                        ? "[vandorlabs][vehicle-player] client PASS ordinary and Configurizer Waypoint menus and autonomous route"
+                        : "[vandorlabs][vehicle-player] client PASS mounted Status toggle, waypoint wait and Next");
                 mc.stop();
             }
             case 21 -> {

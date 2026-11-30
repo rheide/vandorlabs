@@ -749,8 +749,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         int descentInput = (motion & NativeVehicleInput.DOWN) != 0 ? 1 : 0;
         double mass = propulsion.mass(this);
         double thrust = propulsion.burn(this, flightPhase == RUNWAY || flightPhase == CRUISE, mass);
-        if (autonavigation.active() && braking) autonavigation.stop(NativeVehicleAutonavigation.Status.OFF);
-        if (autonavigation.tick()) return;
+        if (autonavigation.tick(braking)) return;
         if (flightPhase >= CRUISE) {
             entityData.set(STEERING, 0F);
             flight(active, forward, strafe, mass, thrust);

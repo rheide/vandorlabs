@@ -30,7 +30,7 @@ public final class NativeRackBindings {
     @SubscribeEvent public static void register(RegisterEvent event){if(!enabled())return;
         event.register(Registries.BLOCK,helper->{BLOCK=new NativeRackBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(5,6).requiresCorrectToolForDrops().noOcclusion().sound(SoundType.METAL));helper.register(id("module_rack"),BLOCK);});
         event.register(Registries.BLOCK,helper->{
-            WAYPOINT=new Block(BlockBehaviour.Properties.of().strength(3).sound(SoundType.METAL));
+            WAYPOINT=new com.vandorlabs.neoforge.waypoint.NativeWaypointBlock(BlockBehaviour.Properties.of().strength(3).sound(SoundType.METAL));
             helper.register(id("waypoint"),WAYPOINT);
         });
         event.register(Registries.ITEM,helper->{helper.register(id("waypoint"),new BlockItem(WAYPOINT,new Item.Properties()));helper.register(id("module_rack"),new NativeRackItem(BLOCK,new Item.Properties()));BLANK=new Item(new Item.Properties());AUTOPILOT=new Item(new Item.Properties());helper.register(id("blank_module"),BLANK);helper.register(id("autopilot_module"),AUTOPILOT);SPEED=new Item(new Item.Properties());helper.register(id("speed_autopilot_module"),SPEED);BATTERY=new NativeBatteryModule();helper.register(id("battery_module"),BATTERY);});

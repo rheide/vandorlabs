@@ -2,7 +2,7 @@
 
 ## 3.1.0 (in development)
 
-- Follow marked Taxi routes in NeoForge with an Autonavigation Module. The mounted pilot can start or stop from Vehicle Status, wait at Waypoint Blocks or proceed with Next, and resume a saved route.
+- Follow marked Taxi routes in NeoForge with an Autonavigation Module. The mounted pilot can start or stop from Vehicle Status, configure timed and redstone Waypoint departures, proceed with Next, and resume a saved route.
 
 - Port the speed-hold Autopilot Module to NeoForge. The Autopilot display on full screens, half screens and programmable glass lets the mounted pilot lock airspeed, adjust the target and engage or disengage speed hold in powered Flight.
 

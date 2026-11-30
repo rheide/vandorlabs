@@ -1,7 +1,10 @@
 package com.vandorlabs.neoforge.vehicle;
 
 import com.vandorlabs.neoforge.rack.NativeRackBindings;
+import com.vandorlabs.neoforge.waypoint.NativeWaypointEntity;
+import com.vandorlabs.neoforge.waypoint.NativeWaypointSettings;
 import com.vandorlabs.physics.WaypointRoute;
+import com.vandorlabs.rack.AutopilotModuleSettings;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -12,7 +15,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Locally steers a carried rack's ground sensor along the loaded marker line. */
 final class NativeVehicleAutonavigation {
-    record Module(BlockPos rack, Block marker) {}
+    record Module(BlockPos rack, Block marker, AutopilotModuleSettings settings) {}
 
     enum Status {
         OFF("Autonavigation off"), FOLLOWING("Following route"), WAYPOINT("Waiting at waypoint"),
@@ -24,13 +27,13 @@ final class NativeVehicleAutonavigation {
 
     private static final Status[] STATUSES = Status.values();
     private static final Direction[] HEADINGS = {Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST};
-    private static final int WAYPOINT_WAIT = 100;
     private static final double ARRIVAL = .025;
     private final NativeGroundVehicle craft;
     private final Module module;
     private BlockPos previous, target, departed;
     private Direction direction;
     private long arrived = -1;
+    private boolean departurePulsed, previousPower, powerKnown;
     private Status status = Status.OFF;
 
     NativeVehicleAutonavigation(NativeGroundVehicle craft, Module module) {
@@ -58,6 +61,7 @@ final class NativeVehicleAutonavigation {
         if (waiting() || status == Status.FOLLOWING && previous == null) {
             departed = target;
             arrived = -1;
+            departurePulsed = false;
             status = Status.FOLLOWING;
         }
     }
@@ -80,11 +84,26 @@ final class NativeVehicleAutonavigation {
         previous = target = departed = null;
         direction = null;
         arrived = -1;
+        departurePulsed = false;
         status = reason;
         craft.brakeAutonavigation();
     }
 
-    boolean tick() {
+    boolean tick(boolean brake) {
+        if (!installed()) return false;
+        var resources = craft.resources();
+        var config = module.settings;
+        boolean high = resources.localLevel(module.rack) > 0
+                || resources.channelLevel(craft, module.rack, config.channels) > 0;
+        boolean powered = AutopilotModuleSettings.powered(config.activation, high);
+        boolean received = powerKnown && !previousPower && powered;
+        powerKnown = true;
+        previousPower = powered;
+        if (brake) {
+            if (active()) stop(Status.OFF);
+            return false;
+        }
+        if (received && !active()) start();
         if (!active()) return false;
         if (craft.mode() != NativeGroundVehicle.TAXI || !craft.onGround()) {
             stop(Status.OFF);
@@ -105,14 +124,15 @@ final class NativeVehicleAutonavigation {
         if (horizontal(sensor, target) < ARRIVAL) {
             long now = craft.level().getGameTime();
             if (waypoint(target) && !target.equals(departed)) {
+                var tile = craft.level().getBlockEntity(target) instanceof NativeWaypointEntity marker ? marker : null;
+                var settings = tile == null ? NativeWaypointSettings.DEFAULT : tile.settings();
                 if (arrived < 0) arrived = now;
-                if (now - arrived < WAYPOINT_WAIT) {
+                if (!powered && !waypointDeparture(tile, settings, now)) {
                     status = Status.WAYPOINT;
                     craft.brakeAutonavigation();
                     return true;
                 }
-                departed = target;
-                arrived = -1;
+                next();
             }
             if (hasColdNeighbor(target)) {
                 status = Status.COLD;
@@ -133,6 +153,15 @@ final class NativeVehicleAutonavigation {
         var aim = headingTarget(sensor, center);
         status = craft.followAutonavigation(module.rack, center.subtract(sensor), aim.subtract(sensor)) ? Status.FOLLOWING : Status.BLOCKED;
         return true;
+    }
+
+    private boolean waypointDeparture(NativeWaypointEntity tile, NativeWaypointSettings settings, long now) {
+        if (!settings.automatic() || now - arrived < settings.delay()) return false;
+        if (!departurePulsed) {
+            departurePulsed = true;
+            if (tile != null) tile.pulse();
+        }
+        return settings.direct();
     }
 
     private Vec3 headingTarget(Vec3 sensor, Vec3 center) {
@@ -203,7 +232,10 @@ final class NativeVehicleAutonavigation {
         tag.putInt("Direction", direction.get2DDataValue());
         if (previous != null) tag.putLong("Previous", previous.asLong());
         if (departed != null) tag.putLong("Departed", departed.asLong());
-        if (arrived >= 0) tag.putLong("Arrived", arrived);
+        if (arrived >= 0) {
+            tag.putLong("Arrived", arrived);
+            if (departurePulsed) tag.putBoolean("DeparturePulsed", true);
+        }
         return tag;
     }
 
@@ -212,6 +244,7 @@ final class NativeVehicleAutonavigation {
         if (!tag.contains("Target", Tag.TAG_LONG) || !tag.contains("Direction", Tag.TAG_INT)
                 || tag.contains("Previous") && !tag.contains("Previous", Tag.TAG_LONG)
                 || tag.contains("Departed") && !tag.contains("Departed", Tag.TAG_LONG)
+                || tag.contains("DeparturePulsed") && !tag.contains("DeparturePulsed", Tag.TAG_BYTE)
                 || tag.contains("Arrived") && (!tag.contains("Arrived", Tag.TAG_LONG) || tag.getLong("Arrived") < 0))
             throw new IllegalArgumentException("Invalid Autonavigation route");
         int heading = tag.getInt("Direction");
@@ -228,6 +261,7 @@ final class NativeVehicleAutonavigation {
         previous = savedPrevious;
         departed = savedDeparted;
         arrived = tag.contains("Arrived", Tag.TAG_LONG) ? Math.max(0, tag.getLong("Arrived")) : -1;
+        departurePulsed = arrived >= 0 && tag.getBoolean("DeparturePulsed");
         status = arrived >= 0 ? Status.WAYPOINT : Status.FOLLOWING;
     }
 }

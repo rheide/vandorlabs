@@ -5,9 +5,10 @@
 1. Place a Module Rack at the vehicle’s ground sensor and insert one Autonavigation Module. Choose the marker in the rack’s Nav tab. The default is white concrete.
 2. Lay a continuous path of face-adjacent markers on level ground and replace the stopping points with Waypoint Blocks. Keep the road around the markers wide enough for the hull to turn.
 3. Assemble the vehicle, board the Pilot Seat and click the Autonavigation row on a Vehicle Status screen or glass panel. The rack sensor follows the markers through corners. Click the row again or press the Taxi brake to stop.
-4. The vehicle waits five seconds at each Waypoint Block. Click **Next >** to leave early. Saving preserves the current leg and wait. Branches and gaps end the route.
+4. Right-click a Waypoint Block with an empty hand or a Configurizer to set automatic departure, a delay in game ticks, and optional output channels. With **Departure uses timer**, the craft leaves on its own after the delay. With **Departure requires redstone**, connect an output channel to a receiving channel in the rack’s Nav tab and set the module’s activation to **On**.
+5. Turn off automatic departure to wait for redstone or **Next >**. **Next >** also leaves a timed stop early. Saving preserves the current leg and wait. Branches and gaps end the route.
 
-For this NeoForge release, these controls operate on assembled craft in Taxi. Waypoint Block parking, redstone departure and configurable dwell times are available in Forge.
+A waypoint delay defaults to 100 ticks, or five seconds. After that delay the waypoint briefly powers its neighbors and pulses its output channels. The cassette can start an assembled craft when it receives the configured activation signal. These controls currently operate in Taxi.
 
 ## Forge route controls
 

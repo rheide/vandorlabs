@@ -13,6 +13,11 @@ import com.vandorlabs.neoforge.seating.NativeSeatBlock;
 import com.vandorlabs.neoforge.landing.NativeLandingBindings;
 import com.vandorlabs.neoforge.rack.NativeRackBindings;
 import com.vandorlabs.neoforge.rack.NativeRackEntity;
+import com.vandorlabs.neoforge.redstone.NativeRedstoneChannels;
+import com.vandorlabs.neoforge.waypoint.NativeWaypointEntity;
+import com.vandorlabs.neoforge.waypoint.NativeWaypointSettings;
+import com.vandorlabs.rack.AutopilotModuleSettings;
+import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.neoforge.screen.NativeScreenEntity;
 import com.vandorlabs.neoforge.screen.NativeScreenRegistrations;
 import com.vandorlabs.screen.ScreenFamily;
@@ -51,7 +56,12 @@ public final class NativeVehiclePlayerFixture {
     public static final BlockPos NAV_SCREEN = new BlockPos(1,1,1);
     public static final BlockPos NAV_WAYPOINT = ROOT.offset(2,-2,-3);
     public static final BlockPos NAV_DESTINATION = ROOT.offset(8,-2,-5);
-    private static long stoppedAt = -1;
+    public static final BlockPos SECOND_WAYPOINT = ROOT.offset(5,-2,-5);
+    private static final int REDSTONE_DELAY = 42, DIRECT_DELAY = 24;
+    private static final NativeWaypointSettings REDSTONE = new NativeWaypointSettings(true, false, REDSTONE_DELAY, ChannelList.of(87));
+    private static final NativeWaypointSettings DIRECT = new NativeWaypointSettings(true, true, DIRECT_DELAY, ChannelList.of(88));
+    private static int waypointEditors, arrivals, pulses;
+    private static long stoppedAt = -1, pulsedAt = -1;
     private static boolean firstWaypoint, leftWaypointEarly;
     public static final BlockPos CANOPY_READY=ROOT.west(4).above();
     private static int expectedCanopyCells;
@@ -72,6 +82,8 @@ public final class NativeVehiclePlayerFixture {
     public static boolean taxiAxles() { return Boolean.getBoolean("vandorlabs.vehicleTaxiAxles"); }
 
     public static boolean autonavigation() { return Boolean.getBoolean("vandorlabs.vehicleAutonavigation"); }
+
+    public static boolean waypointControls() { return Boolean.getBoolean("vandorlabs.waypointControls"); }
 
     public static boolean canopies() { return System.getProperty("vandorlabs.vehicleCanopies") != null; }
 
@@ -165,7 +177,10 @@ public final class NativeVehiclePlayerFixture {
         require(world.getRecipeManager().byKey(ResourceLocation.parse("vandorlabs:waypoint")).isPresent(), "waypoint crafting recipe is registered");
         place(player, ROOT.offset(NAV_RACK), new ItemStack(NativeRackBindings.BLOCK));
         var rack = (NativeRackEntity)world.getBlockEntity(ROOT.offset(NAV_RACK));
-        require(rack.insert(1, new ItemStack(NativeRackBindings.AUTOPILOT), false), "physical route cassette inserted into the rack");
+        var cassette = new ItemStack(NativeRackBindings.AUTOPILOT);
+        if (waypointControls()) com.vandorlabs.neoforge.rack.NativeRackData.configure(cassette,
+                new AutopilotModuleSettings(ChannelList.of(87), 1, "minecraft:white_concrete", 0));
+        require(rack.insert(1, cassette, false), "physical route cassette inserted into the rack");
         var panelPos = ROOT.offset(NAV_SCREEN);
         world.setBlockAndUpdate(panelPos.below(), Blocks.STONE.defaultBlockState());
         var screen = NativeScreenRegistrations.BLOCKS.get(ScreenFamily.SCREEN).get();
@@ -180,6 +195,11 @@ public final class NativeVehiclePlayerFixture {
         world.setBlockAndUpdate(NAV_WAYPOINT.below(), Blocks.STONE.defaultBlockState());
         world.setBlockAndUpdate(NAV_WAYPOINT, Blocks.AIR.defaultBlockState());
         place(player, NAV_WAYPOINT, new ItemStack(NativeRackBindings.WAYPOINT));
+        if (waypointControls()) {
+            world.setBlockAndUpdate(SECOND_WAYPOINT.below(), Blocks.STONE.defaultBlockState());
+            world.setBlockAndUpdate(SECOND_WAYPOINT, Blocks.AIR.defaultBlockState());
+            place(player, SECOND_WAYPOINT, new ItemStack(NativeRackBindings.WAYPOINT));
+        }
     }
 
     private static void place(ServerPlayer player,BlockPos pos,ItemStack item) {
@@ -210,6 +230,10 @@ public final class NativeVehiclePlayerFixture {
             expectedCanopyCells = (rearPilot() ? 26 : 15) - released;
             require(matchesCells(expectedCanopyCells), "settled canopy footprint count " + expectedCanopyCells);
             world.setBlockAndUpdate(CANOPY_READY, Blocks.LIME_WOOL.defaultBlockState());
+        }
+        if (waypointControls() && waypointEditors < 2) {
+            verifyWaypointEditors(actor);
+            return;
         }
         if (craft==null) {
             var nearby=world.getEntitiesOfClass(NativeGroundVehicle.class,new AABB(ROOT).inflate(12));
@@ -379,8 +403,68 @@ public final class NativeVehiclePlayerFixture {
         System.out.println("[vandorlabs][vehicle-player] joined canopy pose, reservation and entity NBT checks passed");
     }
 
+    private static void verifyWaypointEditors(ServerPlayer player) {
+        if (player.containerMenu != player.inventoryMenu) return;
+        var world = player.serverLevel();
+        BlockPos marker = waypointEditors == 0 ? NAV_WAYPOINT : SECOND_WAYPOINT;
+        var tile = (NativeWaypointEntity)world.getBlockEntity(marker);
+        var expected = waypointEditors == 0 ? REDSTONE : DIRECT;
+        if (!tile.settings().equals(expected)) return;
+        var restored = new NativeWaypointEntity(marker, tile.getBlockState());
+        restored.loadWithComponents(tile.saveWithFullMetadata(world.registryAccess()), world.registryAccess());
+        require(restored.settings().equals(expected), "configured Waypoint settings survive a fresh block entity");
+        waypointEditors++;
+        if (waypointEditors == 1) player.teleportTo(marker.getX() + 3.5, ROOT.getY() - 1, marker.getZ() - 2.5);
+        else player.teleportTo(ROOT.getX() + 1.5, ROOT.getY() - 1, ROOT.getZ() - 1.7);
+        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                waypointEditors == 1 ? "Edit direct waypoint" : "Waypoint editors saved"));
+    }
+
+    private static void verifyWaypointControls(Vec3 rack) {
+        long now = craft.level().getGameTime();
+        boolean waiting = craft.autonavigationStatus().equals("Waiting at waypoint");
+        if (waiting && stoppedAt < 0) {
+            require(arrivals < 2, "exactly two configured waypoint stops");
+            var marker = arrivals == 0 ? NAV_WAYPOINT : SECOND_WAYPOINT;
+            require(Math.hypot(rack.x - marker.getX() - .5, rack.z - marker.getZ() - .5) < .03
+                    && craft.driveSpeed() == 0, "configured waypoint stops at its marker center");
+            stoppedAt = now;
+            pulsedAt = -1;
+        }
+        if (stoppedAt >= 0) {
+            var marker = arrivals == 0 ? NAV_WAYPOINT : SECOND_WAYPOINT;
+            int channel = arrivals == 0 ? 87 : 88;
+            int delay = arrivals == 0 ? REDSTONE_DELAY : DIRECT_DELAY;
+            var world = actor.serverLevel();
+            int wireless = NativeRedstoneChannels.level(world, marker.above(), channel);
+            int local = world.getSignal(marker, Direction.UP);
+            if (wireless > 0 && pulsedAt < 0) {
+                require(local == 15 && now - stoppedAt == delay, "departure emits both channels and local redstone at the configured tick");
+                require(waiting == (arrivals == 0), "indirect departure waits for the cassette to hear the pulse");
+                pulsedAt = now;
+                pulses++;
+            }
+            if (!waiting) {
+                require(pulsedAt >= 0 && now == pulsedAt + (arrivals == 0 ? 1 : 0),
+                        "matching redstone or direct departure resumes travel despite different delays");
+                stoppedAt = -1;
+                arrivals++;
+            }
+        }
+        if (!craft.autonavigationStatus().equals("End of route")) return;
+        require(arrivals == 2 && pulses == 2 && actor.getVehicle() == craft
+                && Math.hypot(rack.x - NAV_DESTINATION.getX() - .5, rack.z - NAV_DESTINATION.getZ() - .5) < .03,
+                "completed the timed and redstone waypoint route with its pilot aboard");
+        require(NativeRedstoneChannels.level(actor.serverLevel(), SECOND_WAYPOINT, 88) == 0,
+                "waypoint wireless pulse shuts off");
+        finished = true;
+        actor.sendSystemMessage(net.minecraft.network.chat.Component.literal("Autonavigation check passed"));
+        System.out.println("[vandorlabs][vehicle-player] server PASS configured and restored Waypoints, timed pulses, matching cassette redstone and direct departure");
+    }
+
     private static void verifyAutonavigation() {
         var rack = craft.position().add(craft.rotateLocalDirection(Vec3.atLowerCornerOf(NAV_RACK), craft.getYRot(), 0));
+        if (waypointControls()) { verifyWaypointControls(rack); return; }
         if (craft.autonavigationStatus().equals("Waiting at waypoint") && !firstWaypoint) {
             require(Math.hypot(rack.x - NAV_WAYPOINT.getX() - .5, rack.z - NAV_WAYPOINT.getZ() - .5) < .03
                     && craft.driveSpeed() == 0, "carried sensor stops exactly on the real waypoint");

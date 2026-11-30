@@ -18,14 +18,17 @@ def main():
     mode.add_argument('--emergency', action='store_true', help='Park from the carried Controller as its Creative owner')
     mode.add_argument('--canopies', choices=['closed', 'open'], help='Carry and park a joined Long Canopy')
     mode.add_argument('--autonavigation', action='store_true', help='Follow marked vehicle waypoints in Taxi')
+    mode.add_argument('--waypoint-controls', action='store_true', help='Configure and drive timed and redstone Waypoint departures')
     args = parser.parse_args()
     properties = ['vandorlabs.vehiclePlayerChecks=true']
     if args.taxi_axles:
         properties.append('vandorlabs.vehicleTaxiAxles=true')
     if args.emergency:
         properties.append('vandorlabs.vehicleEmergencyPark=true')
-    if args.autonavigation:
+    if args.autonavigation or args.waypoint_controls:
         properties.append('vandorlabs.vehicleAutonavigation=true')
+    if args.waypoint_controls:
+        properties.append('vandorlabs.waypointControls=true')
     if args.canopies:
         properties.append('vandorlabs.vehicleCanopies=' + args.canopies)
     if args.advanced_seat:
