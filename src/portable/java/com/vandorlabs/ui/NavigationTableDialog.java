@@ -21,9 +21,7 @@ public final class NavigationTableDialog {
             if(displaySettings)page.add(ACTIVATION,BUTTON,panel.listX,panel.top+DriveDialog.rowY(panel.height,true,0),
                     panel.width-24,DriveDialog.height(panel.height),"",true);
         }else{
-            int rowHeight=ProgrammableDialogLayout.ROW_HEIGHT;
-            int pickerRows=Math.max(2,((panel.height-72)/12)*12/rowHeight);
-            page.add(MATERIAL,PICKER,panel.listX,panel.top+58,panel.listWidth,pickerRows*rowHeight,"",true);
+            page.add(materialPicker(panel));
             if(displaySettings)page.add(ANIMATED,BUTTON,panel.controlsX,panel.top+DriveDialog.rowY(panel.height,false,0),
                         ProgrammableDialogLayout.CONTROLS_WIDTH,DriveDialog.height(panel.height),animated?"Animated":"Static",true)
                 .add(SPEED,BUTTON,panel.controlsX,panel.top+DriveDialog.rowY(panel.height,false,1),
@@ -32,6 +30,16 @@ public final class NavigationTableDialog {
         return page.build();
     }
 
+    static DialogControl materialPicker(ProgrammableDialogLayout panel) {
+        int rowHeight=ProgrammableDialogLayout.ROW_HEIGHT;
+        int pickerRows=Math.max(2,((panel.height-72)/12)*12/rowHeight);
+        return new DialogControl(MATERIAL,PICKER,panel.listX,panel.top+58,panel.listWidth,pickerRows*rowHeight,"",true);
+    }
+
+    public static String activationLabel(boolean enabled) {
+        return "Activation: "+RedstoneActivation.label(RedstoneActivation.mode(enabled,false));
+    }
+    public static String animationLabel(boolean animated){return animated?"Animated":"Static";}
     public static String speedLabel(int speed){return "Speed: "+new String[]{"Slow","Normal","Fast"}[speed];}
     private NavigationTableDialog(){}
 }

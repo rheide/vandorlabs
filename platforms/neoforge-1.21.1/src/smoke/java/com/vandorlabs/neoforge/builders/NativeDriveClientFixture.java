@@ -352,26 +352,26 @@ final class NativeDriveClientFixture {
                 return;
             }
             click(screen, "Animated", 0);
-            click(screen, "Speed Normal", 1);
+            click(screen, "Speed: Normal", 1);
             if(design.computer()){
                 need(screen.children().stream().noneMatch(w->w instanceof AbstractWidget b&&b.getMessage().getString().equals("Keyboard")),
                         "computers provide their single authored Displays surface");
             }
             click(screen, "Redstone", 0);
             for (var child : screen.children()) if (child instanceof EditBox box) box.setValue("317,318");
-            click(screen, "Activation Always", 0);
+            click(screen, "Activation: Manual", 0);
             if(!design.engine()){
                 need(screen.children().stream().noneMatch(w->w instanceof AbstractWidget button&&button.getMessage().getString().startsWith("Engine")),
                         "Vector Fold exposes display and Boolean Redstone controls");
                 return;
             }
-            click(screen, "Engine Redstone On", 1);
-            click(screen, "Brightness On/Off", 0);
-            if (design.exhaust) {
-                click(screen, "Particles at level 8", 1);
-                click(screen, "Engine", 0);
-                click(screen, "Particles Light", 1);
-            }
+            click(screen, "Engine: Redstone ON", 1);
+            click(screen, "Brightness: On/Off", 0);
+            need(screen.children().stream().noneMatch(w->w instanceof AbstractWidget button
+                    &&button.getMessage().getString().contains("Particles")),"decorative Redstone has no exhaust controls");
+            click(screen, "Engine", 0);
+            need(screen.children().stream().noneMatch(w->w instanceof AbstractWidget button
+                    &&button.getMessage().getString().contains("Particles")),"decorative Engine has no exhaust controls");
         }
 
         private static void slider(NativeDriveScreen screen, String label, int value) {

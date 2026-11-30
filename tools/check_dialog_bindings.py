@@ -25,6 +25,7 @@ NativeCubeScreen GuiProgrammableWall DiagonalWallDialog
 NativeCubeScreen GuiProgrammableWall WallVariantDialog
 NativeDoorScreen GuiSpaceDoor SpaceDoorDialog
 NativeDriveScreen GuiNavigationTable DriveDialog
+NativeDriveScreen GuiNavigationTable CoreDialog
 NativeGearScreen GuiModularGear GearDialog
 NativeGlassScreen GuiProgrammableGlass GlassDialog
 NativeInfuserScreen GuiMatterInfuser InfuserDialog
@@ -75,7 +76,7 @@ LEGACY_SITES = {
     'GuiLargeCanopy': 1,
     'GuiModularGear': 6,
     'GuiModuleRack': 2,
-    'GuiNavigationTable': 5,
+    'GuiNavigationTable': 3,
     'GuiPressurePlate': 2,
     'GuiProgrammableChair': 3,
     'GuiProgrammableSurface': 1,
@@ -99,7 +100,6 @@ LEGACY_SITES = {
     'NativeCredentialReaderScreen': 1,
     'NativeCubeScreen': 1,
     'NativeDoorScreen': 2,
-    'NativeDriveScreen': 4,
     'NativeGearScreen': 5,
     'NativeLegacyLandingScreen': 3,
     'NativeLightScreen': 1,
