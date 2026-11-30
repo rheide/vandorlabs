@@ -385,12 +385,29 @@ final class NativeVehicleHull {
         }
 
         private Pose next(Pose from, Vec3 at, float yaw, float pitch, float bank, NativeVehicleArticulation.Frame fitted) {
-            var next = new Pose(at, yaw, pitch, bank, fitted);
-            if (sweeps(from, next)) return next;
-            next = new Pose(at, yaw, pitch, bank, articulation.between(from.frame, fitted, .5));
-            if (sweeps(from, next)) return next;
-            next = new Pose(at, yaw, pitch, bank, from.frame);
-            return sweeps(from, next) ? next : null;
+            var held = new Pose(at, yaw, pitch, bank, from.frame);
+            boolean falling = airborne == 0 && !craft.onGround() && at.y < from.position.y
+                    && at.x == from.position.x && at.z == from.position.z && yaw == from.yaw;
+            if (falling && sweeps(from, held)) return held;
+            var proposed = new Pose(at, yaw, pitch, bank, fitted);
+            if (sweeps(from, proposed)) return proposed;
+            // Trailer pitch is a suspension probe. A terrain hit can still admit the new steering yaw.
+            var supported = articulation.withPitch(fitted, from.frame, false);
+            if (supported != fitted) {
+                var stable = new Pose(at, yaw, pitch, bank, supported);
+                if (sweeps(from, stable)) return stable;
+            }
+            if (at.y < from.position.y && airborne == 0) {
+                // Lift a pitched trailer toward level when its tail would suspend the lead section.
+                var leveled = articulation.withPitch(fitted, base, true);
+                if (leveled != fitted && leveled != supported) {
+                    var recovery = new Pose(at, yaw, pitch, bank, leveled);
+                    if (sweeps(from, recovery)) return recovery;
+                }
+            }
+            var midpoint = new Pose(at, yaw, pitch, bank, articulation.between(from.frame, fitted, .5));
+            if (sweeps(from, midpoint)) return midpoint;
+            return !falling && sweeps(from, held) ? held : null;
         }
 
         Pose settle(Pose pose) {

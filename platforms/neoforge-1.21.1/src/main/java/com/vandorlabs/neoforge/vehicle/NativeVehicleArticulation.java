@@ -246,6 +246,17 @@ final class NativeVehicleArticulation {
         return new Frame(angles, next);
     }
 
+    Frame withPitch(Frame yaw, Frame pitch, boolean level) {
+        double[] angles = yaw.angles.clone();
+        for (int i = 1; i < angles.length; i += 2) {
+            double value = level ? approach(pitch.angles[i], 0) : pitch.angles[i];
+            var limited = RigidTransform.limitedAngles(angles[i - 1], value, MAX_ANGLE);
+            angles[i - 1] = limited[0];
+            angles[i] = limited[1];
+        }
+        return Arrays.equals(angles, yaw.angles) ? yaw : frame(angles);
+    }
+
     private static double approach(double old, double next) {
         return old + Mth.clamp(next - old, -MAX_RATE, MAX_RATE);
     }
@@ -274,6 +285,7 @@ final class NativeVehicleArticulation {
             if (Math.abs(current.angles[2 * i]) > 5 || Math.abs(current.angles[2 * i + 1]) > 3) return false;
         }
         for (int i = 1; i < bounds.length; i++) {
+            if (current.bodies[i].angle() > 7.5) return false;
             var box = bounds[i];
             for (int corner = 0; corner < 8; corner++) {
                 double x = (corner & 1) == 0 ? box.minX : box.maxX;
