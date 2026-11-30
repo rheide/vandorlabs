@@ -39,6 +39,13 @@ public final class VehicleStructure {
         }
 
         /** Shares only already-private frozen children; every exported NBT tree remains a defensive copy. */
+        Cell withArmObserverStatus(NBTTagCompound payload){
+            NBTTagCompound data=tileData();
+            data.setTag("ArmPayload",payload.copy());
+            Cell updated=new Cell(pos,state,data,gearConfigurationIdentity);
+            updated.couplerClaims=couplerClaims;
+            return updated;
+        }
         public Cell withGearPose(com.vandorlabs.gear.GearTileEntity gear){
             if(!(state.getBlock() instanceof com.vandorlabs.gear.GearBlock)||tile==null||!pos.equals(gear.getPos())||!"vandorlabs:modular_gear".equals(tile.getString("id")))throw new IllegalArgumentException("Current gear pose owner changed");
             if(gear.hasFailedArmSnapshot())return new Cell(pos,state,gear.currentData(tileData()));

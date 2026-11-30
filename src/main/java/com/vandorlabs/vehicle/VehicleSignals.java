@@ -394,6 +394,24 @@ public final class VehicleSignals {
         next.inheritEncodedLength(craft.structure);
         if(craft.view.getTileEntity(pos) instanceof TileEntityPilotSeat)craft.updateSettings(next);else craft.updateCanopies(next,geometry);
     }
+    private static boolean applyArmObserverStatus(EntityGroundVehicle craft,VehicleStructure.Cell original,
+            com.vandorlabs.gear.GearTileEntity arm,NBTTagCompound incoming){
+        NBTTagCompound before=original.tileData();
+        if(!before.hasKey("ArmPayload",10)||!incoming.hasKey("ArmPayload",10))return false;
+        NBTTagCompound root=incoming.copy();
+        root.setTag("ArmPayload",before.getTag("ArmPayload").copy());
+        // Pose packets remain independent. Every other root field must still identify this owner.
+        if(!original.sameArmOwnership(root)
+                ||!original.sameGearConfiguration(new VehicleStructure.Cell(original.pos,original.state,root))
+                ||!arm.applyObserverVisualStatus(incoming.getCompoundTag("ArmPayload")))return false;
+        List<VehicleStructure.Cell> cells=new ArrayList<>(craft.structure.cells);
+        cells.set(cells.indexOf(original),original.withArmObserverStatus(arm.payload().write()));
+        VehicleStructure next=new VehicleStructure(cells,craft.structure.seat,craft.structure.facing,craft.structure.gearCount);
+        next.inheritEncodedLength(craft.structure);
+        craft.updateCanopies(next,false);
+        return true;
+    }
+
     public static void apply(EntityGroundVehicle craft,VehicleNetwork.Packet packet){
         TileEntity tile=craft.view.getTileEntity(packet.origin);if(tile==null)return;
         try{NBTTagCompound data=net.minecraft.nbt.CompressedStreamTools.readCompressed(new ByteArrayInputStream(packet.data));
@@ -406,7 +424,11 @@ public final class VehicleSignals {
                 // Native cells and retained payload/sections must change as one source.
                 // This also covers nested Coupler edits: request the current complete recipe
                 // rather than dropping the edit or installing a partial root over old cells.
-                if(!original.sameArmOwnership(data)){craft.requestOwnershipSource();return;}
+                if(!original.sameArmOwnership(data)){
+                    if(original.state==net.minecraft.block.Block.getStateById(packet.sequence)
+                            &&applyArmObserverStatus(craft,original,(com.vandorlabs.gear.GearTileEntity)tile,data))return;
+                    craft.requestOwnershipSource();return;
+                }
             }
             if(tile instanceof TileEntityLandingGear){
                 TileEntityLandingGear gear=(TileEntityLandingGear)tile;float previous=gear.progress;tile.readFromNBT(data);float authoritative=gear.progress;gear.progress=gear.previous=previous;

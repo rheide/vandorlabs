@@ -55,6 +55,8 @@ public final class VehicleArmObserverLiveChecks {
     private static volatile BlockPos origin, target;
     private static volatile Vec3d feet;
     private static volatile boolean ready, clientArm, clientHull, clientCaptured, clicked;
+    private static volatile GearTileEntity clientArmTile, clickedArm;
+    private static volatile VehicleWorld clientArmView, clickedArmView;
     private static Future<Boolean> pending;
     private static int stage, ticks;
     private static String state="";
@@ -81,6 +83,8 @@ public final class VehicleArmObserverLiveChecks {
         EntityGroundVehicle copy=(EntityGroundVehicle)raw;
         GearTileEntity arm=arm(copy);
         clientCaptured=arm.payload()!=null&&!arm.payload().materialized();
+        clientArmTile=arm;
+        clientArmView=clientCaptured?arm.payload().view(arm):null;
         TileEntityConstructor monitor=dish(copy,true);
         clientArm=monitor!=null&&monitor.observerScanning();
         TileEntityConstructor hull=dish(copy,false);
@@ -91,6 +95,7 @@ public final class VehicleArmObserverLiveChecks {
         VehicleInteraction.Target hit=VehicleInteraction.pointed(mc.player);
         if(hit==null||hit.craft!=copy||!hit.hit.cell.pos.equals(target)||!VehicleInteraction.supported(mc.player,hit))return;
         mc.objectMouseOver=new RayTraceResult(RayTraceResult.Type.MISS,mc.player.getPositionEyes(1),EnumFacing.UP,BlockPos.ORIGIN);
+        clickedArm=arm;clickedArmView=clientArmView;
         RIGHT_CLICK.invoke(mc);
         clicked=true;
     }
@@ -156,6 +161,8 @@ public final class VehicleArmObserverLiveChecks {
                     +" rootPublished="+published.getCompoundTag("ArmPayload").equals(arm.payload().write()));
             }
             if(scan&&clientArm){
+                if(stage==8)need(clientArmTile==clickedArm&&clientArmView==clickedArmView,
+                    "steady-state observer telemetry updates the existing client Arm and nested view");
                 if(stage==10){
                     System.out.println("[vandorlabs] vehicle-arm-observer PASS wired hull/Arm ownership/real switch cycles/live client/reload");
                     return true;

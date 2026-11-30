@@ -7,6 +7,7 @@ import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTSizeTracker;
 import net.minecraft.tileentity.TileEntity;
@@ -243,6 +244,14 @@ public final class ArmPayload {
     }
 
     private void persistVehicleChanges(GearTileEntity arm,VehicleWorld current,Collection<BlockPos> changed,boolean observerStatusOnly){
+        ArmPayload next=withVehicleChanges(current,changed,observerStatusOnly);
+        if(next==this)return;
+        arm.installCapturedCoupler(this,next);
+        current.structure=next.blocks;
+        arm.markDirty();
+    }
+
+    private ArmPayload withVehicleChanges(VehicleWorld current,Collection<BlockPos> changed,boolean observerStatusOnly){
         List<VehicleStructure.Cell> rows=new ArrayList<>(blocks.cells);
         List<VehicleStructure.Cell> positioned=placedBlocks==null?null:new ArrayList<>(placedBlocks.cells);
         boolean modified=false;
@@ -265,13 +274,56 @@ public final class ArmPayload {
                 positioned.set(i,new VehicleStructure.Cell(nativeCell.pos,nativeCell.state,mapped));
             }
         }
-        if(modified){
-            ArmPayload next=preserveAlignment(new ArmPayload(VehicleStructure.display(rows),offset,false,placedOffset));
-            if(positioned!=null)next.placedBlocks=VehicleStructure.display(positioned);
-            next.localCollision=localCollision;next.collisionCellEnds=collisionCellEnds;next.view=current;
-            next.navigationObservers=navigationObservers;
-            arm.installCapturedCoupler(this,next);current.structure=next.blocks;arm.markDirty();
+        if(!modified)return this;
+        ArmPayload next=preserveAlignment(new ArmPayload(VehicleStructure.display(rows),offset,false,placedOffset));
+        if(positioned!=null)next.placedBlocks=VehicleStructure.display(positioned);
+        next.localCollision=localCollision;next.collisionCellEnds=collisionCellEnds;next.view=current;
+        next.navigationObservers=navigationObservers;
+        return next;
+    }
+
+    private static final String[] OBSERVER_STATUS={"CarriedObserverPowered","CarriedObserverScanning"};
+
+    /** Prove the incoming payload differs only in observer telemetry before touching the live view. */
+    ArmPayload observerVisualUpdate(GearTileEntity arm,NBTTagCompound incoming){
+        if(materialized||hasOwnershipJournal()||coreEndpointAlignment==null||arm.payload()!=this)return null;
+        NBTTagCompound before=write(),checked=incoming.copy();
+        Map<BlockPos,NBTTagCompound> updates=new LinkedHashMap<>();
+        if(!checkObserverVisuals(before,checked,"Blocks",updates)
+                ||placedBlocks!=null&&!checkObserverVisuals(before,checked,"PlacedBlocks",null)
+                ||updates.isEmpty()||!before.equals(checked))return null;
+        VehicleWorld current=view(arm);
+        for(BlockPos at:updates.keySet()){
+            TileEntity raw=current.getTileEntity(at);
+            if(!(raw instanceof TileEntityConstructor)||!((TileEntityConstructor)raw).observer())return null;
         }
+        for(Map.Entry<BlockPos,NBTTagCompound> update:updates.entrySet())
+            ((TileEntityConstructor)current.getTileEntity(update.getKey())).readCarriedObserverState(update.getValue());
+        ArmPayload next=withVehicleChanges(current,updates.keySet(),true);
+        current.structure=next.blocks;
+        return next;
+    }
+
+    private boolean checkObserverVisuals(NBTTagCompound before,NBTTagCompound checked,String key,Map<BlockPos,NBTTagCompound> updates){
+        NBTTagList old=before.getCompoundTag(key).getTagList("Blocks",10), incoming=checked.getCompoundTag(key).getTagList("Blocks",10);
+        if(old.tagCount()!=blocks.cells.size()||incoming.tagCount()!=old.tagCount())return false;
+        for(int i=0;i<blocks.cells.size();i++){
+            VehicleStructure.Cell cell=blocks.cells.get(i);
+            if(!(cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockConstructorCore)
+                    ||!com.vandorlabs.navigation.ObserverScale.observer(((com.vandorlabs.blocks.BlockConstructorCore)cell.state.getBlock()).design))continue;
+            NBTTagCompound original=old.getCompoundTagAt(i).getCompoundTag("Tile"), next=incoming.getCompoundTagAt(i).getCompoundTag("Tile");
+            if(Objects.equals(original.getTag(OBSERVER_STATUS[0]),next.getTag(OBSERVER_STATUS[0]))
+                    &&Objects.equals(original.getTag(OBSERVER_STATUS[1]),next.getTag(OBSERVER_STATUS[1])))continue;
+            NBTTagCompound status=new NBTTagCompound();
+            for(String flag:OBSERVER_STATUS){
+                if(!next.hasKey(flag,1)||next.getByte(flag)<0||next.getByte(flag)>1)return false;
+                status.setTag(flag,next.getTag(flag).copy());
+                if(original.hasKey(flag))next.setTag(flag,original.getTag(flag).copy());else next.removeTag(flag);
+            }
+            if(status.getBoolean(OBSERVER_STATUS[1])&&!status.getBoolean(OBSERVER_STATUS[0]))return false;
+            if(updates!=null)updates.put(cell.pos,status);
+        }
+        return true;
     }
     private ArmPayload preserveAlignment(ArmPayload next){next.retainedHeader=retainedHeader;next.gridAligned=gridAligned;next.placedBlocks=placedBlocks;next.gridTileBasis=gridTileBasis==null?null:gridTileBasis.clone();next.couplerFrames=couplerFrames;return next;}
     private java.util.List<com.vandorlabs.tiles.TileEntityConstructor> navigationObservers;

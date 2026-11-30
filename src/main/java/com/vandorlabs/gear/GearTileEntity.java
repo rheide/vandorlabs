@@ -159,6 +159,17 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
         if(!(world instanceof com.vandorlabs.vehicle.VehicleWorld)||((com.vandorlabs.vehicle.VehicleWorld)world).parent.isRemote||world.getTileEntity(pos)!=this||payload!=expected||next==null||next.materialized())throw new IllegalArgumentException("Captured arm owner changed");payload=next;
     }
 
+    /** Apply cosmetic telemetry to the currently installed, client-side payload. */
+    public boolean applyObserverVisualStatus(NBTTagCompound incoming){
+        if(!(world instanceof com.vandorlabs.vehicle.VehicleWorld)
+                ||!((com.vandorlabs.vehicle.VehicleWorld)world).parent.isRemote
+                ||world.getTileEntity(pos)!=this||payload==null)return false;
+        ArmPayload next=payload.observerVisualUpdate(this,incoming);
+        if(next==null)return false;
+        payload=next;
+        return true;
+    }
+
     /** Configuration-only publication: the installed physical root retains sole attachment ownership. */
     void installCoreSettings(ArmPayload expected,ArmPayload next){
         if(world==null||world.isRemote||!(world instanceof net.minecraft.world.WorldServer)||!world.getMinecraftServer().isCallingFromMinecraftThread()||world.getTileEntity(pos)!=this||!isOperational()||payload!=expected||expected==null||expected.materialized()||expected.hasOwnershipJournal()||ArmTransactions.locked(world,pos)||next==null||next.materialized())throw new IllegalArgumentException("Carried machine ownership changed");
