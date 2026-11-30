@@ -33,7 +33,6 @@ public class GuiRedstoneChannel extends GuiContainer {
     private boolean redstoneInverted;
     private boolean connected;
     private boolean join;
-    private GuiButton joinButton;
     private final boolean programmableThruster;
     private int shape;
     private boolean shapeSubmitted,otherEdited;
@@ -96,19 +95,18 @@ public class GuiRedstoneChannel extends GuiContainer {
         String draft=channelField==null?ChannelFields.text(member.getRedstoneChannels()):channelField.getText();
         if(thruster){layout=new ProgrammableDialogLayout(width,height);xSize=layout.width;ySize=layout.height;}else {xSize=280;ySize=pilotSeat?(!inspectionStatus.isEmpty()?300:226):adjustableBase?232:230;}
         super.initGui();buttonList.clear();housingList=null;Keyboard.enableRepeatEvents(true);
-        int tx=thruster||pilotSeat?guiLeft+12:guiLeft+116,tw=thruster||pilotSeat?xSize-24:xSize-130;
-        channelField=new GuiTextField(0,fontRenderer,tx,guiTop+(thruster||pilotSeat?68:64),tw,18);ChannelFields.configure(channelField);channelField.setText(draft);channelField.setVisible(page==1&&!transmitterControl());channelField.setFocused(page==1&&!transmitterControl());
-        if(generalPage())buttonList.add(thruster?layout.fullTab(100,0,2,"General"):new DialogTabButton(100,guiLeft+12,guiTop+30,100,20,"General"));
-        buttonList.add(thruster?layout.fullTab(101,1,2,"Redstone"):new DialogTabButton(101,guiLeft+(generalPage()?116:12),guiTop+30,100,20,"Redstone"));
+        if(thruster){bindPropulsion(draft);return;}
+        int tx=pilotSeat?guiLeft+12:guiLeft+116,tw=pilotSeat?xSize-24:xSize-130;
+        channelField=new GuiTextField(0,fontRenderer,tx,guiTop+(pilotSeat?68:64),tw,18);ChannelFields.configure(channelField);channelField.setText(draft);channelField.setVisible(page==1&&!transmitterControl());channelField.setFocused(page==1&&!transmitterControl());
+        if(generalPage())buttonList.add(new DialogTabButton(100,guiLeft+12,guiTop+30,100,20,"General"));
+        buttonList.add(new DialogTabButton(101,guiLeft+(generalPage()?116:12),guiTop+30,100,20,"Redstone"));
         for(GuiButton button:buttonList)button.enabled=button.id!=100+page;
         if(page==1){
             if(transmitterControl())buttonList.add(new GuiButton(90,guiLeft+14,guiTop+62,xSize-28,20,"Transmitter..."));
 
             if(signalControl)for(com.vandorlabs.ui.DialogControl control:MountedControlDialog.limitControls(guiLeft,guiTop,lowLimit,highLimit))buttonList.add(new GuiButton(control.id,control.x,control.y,control.width,control.height,control.label));
-            if(thruster){buttonList.add(new RedstoneActivationButton(16,tx,guiTop+96,tw,redstoneInverted?2:1));buttonList.add(new net.minecraftforge.fml.client.config.GuiButtonExt(5,tx,guiTop+120,tw,20,brightnessLabel()));buttonList.add(new net.minecraftforge.fml.client.config.GuiButtonExt(6,tx,guiTop+144,tw,20,thresholdLabel()));}
             if(pilotSeat)buttonList.add(new RedstoneActivationButton(18,guiLeft+12,guiTop+96,xSize-24,pilotMode));
         }else{
-            if(thruster){housingList=new HousingTextureList(layout.listX,guiTop+64,layout.listWidth,sideTexture).visibleRows(Math.max(2,(ySize-98)/HousingTextureList.ROW_HEIGHT)).custom(value->{sideTexture=value;submit();});particleButton=layout.control(2,64,particleLabel());buttonList.add(particleButton);if(programmableThruster)buttonList.add(layout.control(4,88,shapeLabel()));refreshJoinButton();}
             if(adjustableBase)for(com.vandorlabs.ui.DialogControl control:MountedControlDialog.controls(guiLeft,guiTop,baseHeight,baseTilt,tiltDirection))buttonList.add(new GuiButton(control.id,control.x,control.y,control.width,control.height,control.label));
             if(selectableType){com.vandorlabs.ui.DialogControl control=MountedControlDialog.typeControl(guiLeft,guiTop,controlType);buttonList.add(new GuiButton(control.id,control.x,control.y,control.width,control.height,control.label));}
             if(powerLever){com.vandorlabs.ui.DialogControl control=MountedControlDialog.sizeControl(guiLeft,guiTop,twinPowerLever(),powerLeverSize);buttonList.add(new GuiButton(control.id,control.x,control.y,control.width,control.height,control.label));}
@@ -117,14 +115,28 @@ public class GuiRedstoneChannel extends GuiContainer {
         buttonList.add(new GuiButton(1,guiLeft+xSize-166,guiTop+ySize-26,154,20,pilotSeat?"Close":"Done"));
     }
 
-    private void refreshJoinButton() {
-        if (joinButton != null) buttonList.remove(joinButton);
-        joinButton = null;
-        if (connected) {
-            joinButton=layout.control(3,programmableThruster?112:88,joinLabel());
-            buttonList.add(joinButton);
+    private com.vandorlabs.ui.DialogPage propulsion;
+    private void bindPropulsion(String draft){
+        com.vandorlabs.ui.ProgrammableDialogLayout p=layout.shared();
+        propulsion=com.vandorlabs.ui.PropulsionDialog.page(p,page,particleLevel,programmableThruster,shape,connected,join,
+                redstoneInverted,signalBrightness,threshold,draft,com.vandorlabs.redstone.ChannelList.parse(draft)!=null);
+        channelField=ForgeDialogWidgets.field(com.vandorlabs.ui.PropulsionDialog.channels(p,draft),fontRenderer,com.vandorlabs.redstone.ChannelList.MAX_TEXT_LENGTH);
+        ChannelFields.configure(channelField);channelField.setVisible(page==1);channelField.setFocused(page==1);
+        for(com.vandorlabs.ui.DialogControl c:propulsion.controls()){
+            switch(c.kind){
+                case PICKER:
+                    housingList=new HousingTextureList(c.x,c.y,c.width,sideTexture).visibleRows(c.height/22).custom(value->{sideTexture=value;submit();});break;
+                case FIELD:case LABEL:break;
+                default:
+                    GuiButton b=ForgeDialogWidgets.button(c);
+                    if(c.id==16)b=RedstoneActivationButton.from(b,redstoneInverted?2:1);
+                    if(c.id==2)particleButton=b;
+                    buttonList.add(b);
+            }
         }
     }
+
+
 
     protected int channel() {return ChannelFields.first(channelField);}
 
@@ -172,7 +184,7 @@ public class GuiRedstoneChannel extends GuiContainer {
             shape = GuiOptionCycle.next(shape,3);
             button.displayString = shapeLabel();
             connected = shape != 2;
-            refreshJoinButton();
+            initGui();
             submit();shapeSubmitted=true;
         }
     }
@@ -240,6 +252,8 @@ public class GuiRedstoneChannel extends GuiContainer {
 
     @Override protected void drawGuiContainerForegroundLayer(int mouseX,int mouseY){
         GlStateManager.disableLighting();fontRenderer.drawString(fontRenderer.trimStringToWidth(dialogTitle(),xSize-50),12,8,0xffffff);
+        if(thruster){com.vandorlabs.ui.DialogControl caption=propulsion.control(com.vandorlabs.ui.PropulsionDialog.CAPTION);
+            fontRenderer.drawString(caption.label,caption.x-guiLeft,caption.y-guiTop,0xdae8f0);return;}
         if(page==1){if(!transmitterControl())fontRenderer.drawString("Receive channels",thruster||pilotSeat?12:14,thruster||pilotSeat?54:68,0xdae8f0);if(signalControl){fontRenderer.drawString(MountedControlDialog.detentLabel(lowLimit,highLimit),14,MountedControlDialog.LIMIT_LABEL_Y,0xdae8f0);fontRenderer.drawString(MountedControlDialog.LIMIT_HINT,14,MountedControlDialog.LIMIT_HINT_Y,0xdae8f0);}}
         else {if(thruster)fontRenderer.drawString("Wall texture",12,54,0xdae8f0);if(pilotSeat){fontRenderer.drawString(taxiMode?"Sit: assemble / Exit: park":"Manual Configurizer conversion",14,142,0xdae8f0);if(!inspectionStatus.isEmpty()){java.util.List<String> lines=fontRenderer.listFormattedStringToWidth(inspectionStatus,252);for(int i=0;i<Math.min(8,lines.size());i++)fontRenderer.drawString(lines.get(i),14,158+i*9,0xffbb88);}}}
     }

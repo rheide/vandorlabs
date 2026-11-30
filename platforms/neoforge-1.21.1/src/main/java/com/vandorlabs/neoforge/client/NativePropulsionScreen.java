@@ -21,10 +21,32 @@ public final class NativePropulsionScreen extends AbstractContainerScreen<Native
  public NativePropulsionConfiguration.Draft choices(){return new NativePropulsionConfiguration.Draft(bank,true,particles,connected,join,true,side,programmable,shape,inverted,analog,threshold);}
  public NativePropulsionSettingsEdit edit(){return new NativePropulsionSettingsEdit(menu.tile.getBlockPos(),menu.containerId,choices());}
  @Override protected void init(){super.init();panel=new ProgrammableDialogLayout(width,height);imageWidth=panel.width;imageHeight=panel.height;leftPos=panel.left;topPos=panel.top;rebuild();}
- private void option(int id,int x,int y,int width,String label,boolean active){Button button=(id==100||id==101)?new com.vandorlabs.neoforge.client.NativeDialogTabButton(x,y,width,20,Component.literal(label),ignored->action(id,1)):com.vandorlabs.neoforge.client.NativeDialogButton.builder(Component.literal(label),ignored->action(id,1)).bounds(x,y,width,20).build();button.active=active;buttons.put(id,button);addRenderableWidget(button);}
- private void rebuild(){if(channels!=null)draft=channels.getValue();if(picker!=null)picker.closeInventory();clearWidgets();buttons.clear();int tw=(panel.width-24)/2;option(100,panel.left+12,panel.top+30,tw-2,"General",page!=0);option(101,panel.left+12+tw,panel.top+30,tw-2,"Redstone",page!=1);
-  if(page==0){if(picker==null)picker=new NativeMaterialPicker(side,ModernFinishCatalog::validChoice,this::choose).inventoryChosen(value->{choose(value);submit();});picker.layout(panel.listX,panel.top+64,panel.listWidth,panel.rows(true),false);addRenderableWidget(picker.searchField());option(2,panel.controlsX,panel.top+64,154,"Particles: "+new String[]{"Off","Light","Medium","Heavy"}[particles],true);if(programmable)option(4,panel.controlsX,panel.top+88,154,"Shape: "+new String[]{"Block","Hexagon","Wedge"}[shape],true);if(connected)option(3,panel.controlsX,panel.top+(programmable?112:88),154,join?"Join: On":"Join: Off",true);}
-  channels=new EditBox(font,panel.left+12,panel.top+68,panel.width-24,18,Component.literal("Receive channels"));channels.setMaxLength(ChannelList.MAX_TEXT_LENGTH);channels.setFilter(v->v.matches("[0-9, ]*"));channels.setValue(draft);channels.visible=channels.active=page==1;channels.setResponder(v->{draft=v;otherEdited=true;validate();});addRenderableWidget(channels);if(page==1){setFocused(channels);channels.setFocused(true);option(16,panel.left+12,panel.top+96,panel.width-24,"Activation: "+RedstoneActivation.label(inverted?2:1),true);option(5,panel.left+12,panel.top+120,panel.width-24,analog?"Brightness: Signal":"Brightness: On/Off",true);option(6,panel.left+12,panel.top+144,panel.width-24,"Particles at level: "+threshold,true);}option(1,panel.controlsX,panel.doneY,154,"Done",true);validate();}
+ private DialogPage resolved;
+ private void rebuild(){
+  if(channels!=null)draft=channels.getValue();
+  if(picker!=null)picker.closeInventory();
+  clearWidgets();buttons.clear();
+  resolved=PropulsionDialog.page(panel,page,particles,programmable,shape,connected,join,inverted,analog,threshold,draft,ChannelList.parse(draft)!=null);
+  channels=NativeDialogWidgets.field(PropulsionDialog.channels(panel,draft),font,ChannelList.MAX_TEXT_LENGTH);
+  channels.setFilter(v->v.matches("[0-9, ]*"));channels.visible=channels.active=page==1;
+  channels.setResponder(v->{draft=v;otherEdited=true;validate();});
+  for(var c:resolved.controls()){
+   switch(c.kind){
+    case FIELD -> {addRenderableWidget(channels);setFocused(channels);channels.setFocused(true);}
+    case PICKER -> {
+     if(picker==null)picker=new NativeMaterialPicker(side,ModernFinishCatalog::validChoice,this::choose).inventoryChosen(value->{choose(value);submit();});
+     picker.layout(c.x,c.y,c.width,c.height/22,false);addRenderableWidget(picker.searchField());
+    }
+    case LABEL -> {}
+    default -> {
+     Button.OnPress press=b->action(c.id,1);
+     Button button=c.id==16?new NativeActivationButton(c.x,c.y,c.width,c.height,Component.literal(c.label),press):NativeDialogWidgets.button(c,press);
+     buttons.put(c.id,button);addRenderableWidget(button);
+    }
+   }
+  }
+  validate();
+ }
  private boolean validate(){boolean valid=ChannelList.parse(channels==null?draft:channels.getValue())!=null;if(buttons.containsKey(1))buttons.get(1).active=valid;if(channels!=null)channels.setTextColor(valid?0xE0E0E0:0xFF7777);return valid;}
  private boolean submit(){var parsed=ChannelList.parse(channels==null?draft:channels.getValue());if(parsed==null){validate();return false;}bank=parsed;send.accept(edit());return true;}
  public void choose(int value){if(!ModernFinishCatalog.validChoice(value))throw new IllegalArgumentException("Invalid engine material");side=value;if(picker!=null)picker.select(value,false);otherEdited=true;}
@@ -35,6 +57,6 @@ public final class NativePropulsionScreen extends AbstractContainerScreen<Native
  @Override public boolean mouseReleased(double x,double y,int button){if(picker!=null)picker.release();return super.mouseReleased(x,y,button);}
  @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){return page==0&&picker!=null&&picker.wheel(x,y,vertical)||super.mouseScrolled(x,y,horizontal,vertical);}
  @Override public void renderBackground(GuiGraphics g,int x,int y,float partial){g.fillGradient(0,0,width,height,0xC0101010,0xD0101010);renderBg(g,partial,x,y);}
- @Override protected void renderBg(GuiGraphics g,float partial,int x,int y){com.vandorlabs.neoforge.client.NativeDialogVisuals.panel(g,font,title,panel.left,panel.top,panel.width,panel.height,com.vandorlabs.ui.DialogStyle.SIGNAL);if(page==0&&picker!=null)picker.render(g,x,y);if(page==1)g.drawString(font,"Receive channels",panel.left+12,panel.top+54,0xFFDAE8F0,false);}
+ @Override protected void renderBg(GuiGraphics g,float partial,int x,int y){com.vandorlabs.neoforge.client.NativeDialogVisuals.panel(g,font,title,panel.left,panel.top,panel.width,panel.height,com.vandorlabs.ui.DialogStyle.SIGNAL);if(page==0&&picker!=null)picker.render(g,x,y);var caption=resolved.control(PropulsionDialog.CAPTION);g.drawString(font,caption.label,caption.x,caption.y,0xFFDAE8F0,false);}
  @Override protected void renderLabels(GuiGraphics g,int x,int y){}@Override public boolean isPauseScreen(){return false;}
 }
