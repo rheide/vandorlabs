@@ -12,12 +12,15 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--taxi-axles', action='store_true', help='Measure a tricycle turn around its main axle')
     mode.add_argument('--emergency', action='store_true', help='Park from the carried Controller as its Creative owner')
+    mode.add_argument('--canopies', choices=['closed', 'open'], help='Carry and park a joined Long Canopy')
     args = parser.parse_args()
     properties = ['vandorlabs.vehiclePlayerChecks=true']
     if args.taxi_axles:
         properties.append('vandorlabs.vehicleTaxiAxles=true')
     if args.emergency:
         properties.append('vandorlabs.vehicleEmergencyPark=true')
+    if args.canopies:
+        properties.append('vandorlabs.vehicleCanopies=' + args.canopies)
     out = run_connected_player('vehicle', args.xvfb, properties)
     print('Native vehicle player round trip passed: ' + str(out), flush=True)
 

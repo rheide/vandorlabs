@@ -166,6 +166,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     NativeVehicleResources resources() { return resources; }
     public NativeVehicleVisual visual() { return visual; }
+    public NativeVehicleCanopies.Visual canopy(BlockPos local) { return visual == null ? null : visual.canopies().get(local); }
     public List<NativeVehicleStatus.Panel> statusPanels() { return status; }
     public BlockPos pilotSeat() { return pilot != null ? pilot : entityData.get(PILOT); }
     public Direction facing() { return heading != null ? heading : entityData.get(FACING); }
@@ -319,7 +320,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var drive = new NativeVehiclePropulsion(blocks, level().registryAccess());
         var controls = NativeVehicleMeters.server(blocks, level().getGameTime());
         var resources = new NativeVehicleResources(blocks, level(), drive, controls);
-        var geometry = new NativeVehicleHull(states, resources::armCollision,panes);
+        var geometry = new NativeVehicleHull(states, resources::armCollision, panes,
+                NativeVehicleCanopies.collision(NativeVehicleCanopies.owners(blocks)));
         snapshot = blocks;
         hull = geometry;
         propulsion = drive;
@@ -1070,7 +1072,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             clientApuCells = Set.copyOf(apus);
             clientEngineCells = Set.copyOf(engines);
             clientEngineCapacities = Map.copyOf(capacities);
-            hull = new NativeVehicleHull(states, null,panes);
+            hull = new NativeVehicleHull(states, null, panes, NativeVehicleCanopies.collision(appearance.canopies()));
             var panels = new java.util.ArrayList<NativeVehicleStatus.Panel>();
             for (var cell : appearance.cells()) panels.addAll(NativeVehicleStatus.panels(cell.pos(), cell.state(), cell.appearance()));
             status = List.copyOf(panels);

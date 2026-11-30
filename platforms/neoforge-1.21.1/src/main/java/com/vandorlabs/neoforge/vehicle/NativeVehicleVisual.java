@@ -36,12 +36,19 @@ public final class NativeVehicleVisual {
     }
 
     private final List<Cell> cells;
+    private final java.util.Map<BlockPos, NativeVehicleCanopies.Visual> canopies;
     public record Maxwell(BlockPos core, Vec3 center, int width) {}
     private final List<Maxwell> engines;
     final int rackCount,batteryCharge,batteryCapacity;
 
     private NativeVehicleVisual(List<Cell> cells) {
         this.cells = List.copyOf(cells);
+        var canopies = new java.util.HashMap<BlockPos, NativeVehicleCanopies.Visual>();
+        for (var cell : cells) if (NativeVehicleCanopies.block(cell.state)) {
+            var canopy = NativeVehicleCanopies.visual(cell.state, cell.appearance);
+            if (canopy != null) canopies.put(cell.pos, canopy);
+        }
+        this.canopies = java.util.Map.copyOf(canopies);
         var engines = new ArrayList<Maxwell>();
         int racks=0,charge=0,capacity=0;
         for (var cell : cells) {
@@ -65,6 +72,7 @@ public final class NativeVehicleVisual {
     }
 
     public List<Cell> cells() { return cells; }
+    java.util.Map<BlockPos, NativeVehicleCanopies.Visual> canopies() { return canopies; }
     public List<Maxwell> maxwellEngines() { return engines; }
 
     static CompoundTag project(NativeTransferSnapshot snapshot, HolderLookup.Provider registries) {
@@ -119,8 +127,9 @@ public final class NativeVehicleVisual {
     }
 
     private static CompoundTag projectCell(BlockState state, CompoundTag raw, HolderLookup.Provider registries) {
-        return NativeVehicleArms.block(state) ? NativeVehicleArms.appearance(raw)
-            : NativeSnapshotAppearance.project(state, raw, registries);
+        if (NativeVehicleArms.block(state)) return NativeVehicleArms.appearance(raw);
+        if (NativeVehicleCanopies.block(state)) return NativeVehicleCanopies.project(state, raw);
+        return NativeSnapshotAppearance.project(state, raw, registries);
     }
 
     static boolean bounded(BlockPos pos) {

@@ -47,7 +47,8 @@ final class NativeVehicleHull {
     private Direction measuredFacing;
     private NativeTaxiWheels taxiWheels;
     private final Supplier<List<AABB>> mechanism;
-    private List<AABB> priorMechanism = List.of();
+    private final List<AABB> canopy;
+    private List<AABB> priorMechanism;
     private List<Group> mechanicalGroups = List.of();
     private AABB mechanicalBounds;
 
@@ -56,12 +57,13 @@ final class NativeVehicleHull {
     }
 
     NativeVehicleHull(Map<BlockPos, BlockState> cells, Supplier<List<AABB>> mechanism) {
-        this(cells,mechanism,Map.of());
+        this(cells, mechanism, Map.of(), List.of());
     }
 
     NativeVehicleHull(Map<BlockPos, BlockState> cells, Supplier<List<AABB>> mechanism,
-                      Map<BlockPos, com.vandorlabs.neoforge.shape.NativeDiagonalWallGeometry.Geometry> panes) {
+                      Map<BlockPos, com.vandorlabs.neoforge.shape.NativeDiagonalWallGeometry.Geometry> panes, List<AABB> canopy) {
         this.mechanism = mechanism;
+        this.canopy = canopy;
         var view = new SnapshotBlocks(Map.copyOf(cells));
         var clusters = new LinkedHashMap<Cluster, List<AABB>>();
         var selection = new ArrayList<Target>();
@@ -78,8 +80,9 @@ final class NativeVehicleHull {
             // An entity is centered in the controller cell horizontally. The cell's base remains local Y=0.
             AABB volume = new AABB(at).move(-.5, 0, -.5);
             envelope = envelope == null ? volume : envelope.minmax(volume);
-            var pane=panes.get(at);
-            var outline = pane==null?state.getShape(view, at, CollisionContext.empty()).toAabbs():pane.boxes();
+            if (NativeVehicleCanopies.block(state)) continue;
+            var pane = panes.get(at);
+            var outline = pane == null ? state.getShape(view, at, CollisionContext.empty()).toAabbs() : pane.boxes();
             if (!outline.isEmpty()) {
                 selection.add(new Target(at, outline.stream().map(box -> box.move(at).move(-.5, 0, -.5)).toList()));
             }
@@ -140,13 +143,13 @@ final class NativeVehicleHull {
     }
 
     private List<Group> mechanismGroups() {
-        if (mechanism == null) return List.of();
-        var current = mechanism.get();
+        if (mechanism == null && canopy.isEmpty()) return List.of();
+        var current = mechanism == null ? List.<AABB>of() : mechanism.get();
         if (current != priorMechanism) {
             priorMechanism = current;
             var clusters = new LinkedHashMap<BlockPos, List<AABB>>();
             AABB enclosing = null;
-            for (var box : current) {
+            for (var box : com.google.common.collect.Iterables.concat(current, canopy)) {
                 var center = box.getCenter();
                 var chunk = new BlockPos(Mth.floor(center.x) >> 2, Mth.floor(center.y) >> 2, Mth.floor(center.z) >> 2);
                 clusters.computeIfAbsent(chunk, unused -> new ArrayList<>()).add(box);

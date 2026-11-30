@@ -23,6 +23,7 @@ public final class NativeVehiclePlayerChecks {
     private static NativeGroundVehicle craft;
     private static int stage,ticks,frames;
     private static Vec3 start,parking;
+    private static boolean priorHideGui;
 
     private static String lastMessage="";
     @SubscribeEvent public static void chat(net.neoforged.neoforge.client.event.ClientChatReceivedEvent.System event){
@@ -48,6 +49,8 @@ public final class NativeVehiclePlayerChecks {
                 if(mc.screen!=null || mc.gameMode.getPlayerMode()!=GameType.SURVIVAL || !p.getMainHandItem().isEmpty()
                         || !p.getInventory().getItem(1).is(VandorLabsBootstrap.CONFIGURIZER.get())
                         || !mc.level.getBlockState(root).is(NativeVehicleBindings.CONTROLLER) || !p.onGround())return;
+                if (NativeVehiclePlayerFixture.canopies() && !mc.level.getBlockState(NativeVehiclePlayerFixture.CANOPY_READY)
+                        .is(net.minecraft.world.level.block.Blocks.LIME_WOOL)) return;
                 useBlock(mc,root); next();
             }
             case 1 -> {
@@ -71,7 +74,7 @@ public final class NativeVehiclePlayerChecks {
             case 20 -> {
                 if(screen==null||frames<10||screen.getMenu().blocks()==0)return;
                 var measured=screen.getMenu().flightReadout();
-                NativeVehiclePlayerFixture.require(screen.getMenu().blocks()==NativeVehiclePlayerFixture.expectedCells() && measured!=null
+                NativeVehiclePlayerFixture.require(NativeVehiclePlayerFixture.matchesCells(screen.getMenu().blocks()) && measured!=null
                         && measured.mass()>0 && measured.drives()==0 && measured.thrust()==0,"server preflight preview");
                 snap(mc,"controller-flight.png");
                 p.closeContainer();p.getInventory().selected=1;stage=2;frames=0;
@@ -89,7 +92,7 @@ public final class NativeVehiclePlayerChecks {
                 var found=mc.level.getEntitiesOfClass(NativeGroundVehicle.class,new AABB(root).inflate(6));
                 if(found.size()!=1 || !found.get(0).admitted())return;
                 craft=found.get(0);
-                NativeVehiclePlayerFixture.require(craft.visual()!=null && craft.visual().cells().size()==NativeVehiclePlayerFixture.expectedCells(),"complete carried hull on client");
+                NativeVehiclePlayerFixture.require(craft.visual()!=null && NativeVehiclePlayerFixture.matchesCells(craft.visual().cells().size()),"complete carried hull on client");
                 p.getInventory().selected=0;next();
             }
             case 5 -> {
@@ -112,8 +115,26 @@ public final class NativeVehiclePlayerChecks {
                     stage = 41;
                     return;
                 }
-                snap(mc,"taxi-vehicle.png");
+                snap(mc, NativeVehiclePlayerFixture.canopies() ? "carried-canopy.png" : "taxi-vehicle.png");
                 mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                if (NativeVehiclePlayerFixture.canopies()) {
+                    var canopy = craft.canopy(NativeVehiclePlayerFixture.CANOPY);
+                    NativeVehiclePlayerFixture.require(canopy != null && canopy.canopy().width() == NativeVehiclePlayerFixture.canopyColumns()
+                            && canopy.canopy().settings().data().material == -26 && canopy.canopy().settings().data().channels.isEmpty(),
+                            "client receives the joined HUD windshield with private channels omitted");
+                    p.setXRot(0);
+                    p.setYRot(net.minecraft.core.Direction.NORTH.toYRot());
+                    priorHideGui = mc.options.hideGui;
+                    mc.options.hideGui = true;
+                    stage=22;frames=0;
+                    return;
+                }
+                start=craft.position();mc.options.keyUp.setDown(true);stage=7;frames=0;
+            }
+            case 22 -> {
+                if (frames < 8) return;
+                snap(mc, "carried-canopy-pilot.png");
+                mc.options.hideGui = priorHideGui;
                 start=craft.position();mc.options.keyUp.setDown(true);stage=7;frames=0;
             }
             case 41 -> {
@@ -163,6 +184,7 @@ public final class NativeVehiclePlayerChecks {
             }
             case 12 -> {
                 if(!craft.isRemoved() || mc.screen!=null)return;
+                if (NativeVehiclePlayerFixture.canopies() && !lastMessage.equals("Vehicle parked")) return;
                 for(var pos:BlockPos.betweenClosed(BlockPos.containing(parking).offset(-2,-2,-2),BlockPos.containing(parking).offset(2,2,2))){
                     if(mc.level.getBlockState(pos).is(NativeVehicleBindings.CONTROLLER)){
                         System.out.println("[vandorlabs][vehicle-player] client PASS placed and carried Controller Taxi input park");

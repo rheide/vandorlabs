@@ -12,7 +12,7 @@ public final class NativeCanopyControl {
     public interface Access extends NativeCanopyReservations.Access {Close prepareClose(NativeCanopyEntity owner);}
     static final class State {boolean review=true,retry=true,powerInitialized,channelsPending=true;void reset(){review=retry=channelsPending=true;powerInitialized=false;}}
     public static boolean opening(NativeCanopyEntity owner){return owner.kind().equals("canopy")||owner.kind().equals("long_canopy")||CanopySettingsData.supports(owner.kind())&&owner.settings().data().openable;}
-    private static boolean real(NativeCanopyEntity owner){return owner.getLevel() instanceof ServerLevel server&&server.getServer().isSameThread()&&owner.available()&&NativeCanopyLifecycle.installed(owner);}
+    private static boolean real(NativeCanopyEntity owner){return owner.getLevel() instanceof ServerLevel server&&server.getServer().isSameThread()&&owner.available()&&NativeCanopyLifecycle.installed(owner)&&!com.vandorlabs.neoforge.transfer.NativeTransferHolds.reserved(server,owner.getBlockPos());}
     public static void retryClose(NativeCanopyEntity host){if(real(host)){var owner=NativeCanopyLifecycle.owner(host);owner.control.retry=true;}}
     private static void geometryChanged(NativeCanopyEntity owner){owner.control.review=owner.control.retry=true;}
     public static boolean toggle(NativeCanopyEntity owner){if(!real(owner)||!owner.publication().draws()||!opening(owner))return false;owner.stageLinks(owner.links().withMotion(owner.links().progress(),!owner.links().open(),owner.links().waiting()));geometryChanged(owner);owner.notifyChanged();return true;}

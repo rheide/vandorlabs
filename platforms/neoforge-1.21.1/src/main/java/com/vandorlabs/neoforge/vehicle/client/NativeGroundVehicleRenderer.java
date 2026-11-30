@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import com.vandorlabs.drives.MaxwellEngine;
 import com.vandorlabs.neoforge.apu.NativeApuBlock;
+import com.vandorlabs.neoforge.NativeCanopyHud;
+import com.vandorlabs.neoforge.NativeCanopyRenderer;
 import com.vandorlabs.neoforge.NativeVehicleStatusRenderer;
 import com.vandorlabs.neoforge.builders.NativeBuilderBindings;
 import com.vandorlabs.neoforge.builders.NativeBuilderEntity;
@@ -16,6 +18,7 @@ import com.vandorlabs.neoforge.screen.NativeScreenEntity;
 import com.vandorlabs.neoforge.transfer.client.NativeSnapshotPalette;
 import com.vandorlabs.neoforge.transfer.client.NativeSnapshotPalette.Palette;
 import com.vandorlabs.neoforge.vehicle.NativeGroundVehicle;
+import com.vandorlabs.neoforge.vehicle.NativeVehicleCanopies;
 import com.vandorlabs.neoforge.vehicle.NativeVehicleBindings;
 import com.vandorlabs.neoforge.vehicle.NativeVehicleVisual;
 import java.util.ArrayList;
@@ -53,7 +56,7 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
     private static Object level;
 
     private record Key(BlockState state, BlockPos tile, CompoundTag appearance) {}
-    private record Cell(BlockPos pos, Palette palette, NativeGearEntity arm) {}
+    private record Cell(BlockPos pos, Palette palette, NativeGearEntity arm, NativeVehicleCanopies.Visual canopy) {}
     private static final class Mesh {
         final List<Cell> cells;
         final int bytes;
@@ -100,7 +103,15 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
                 if (cell.appearance().getBoolean("GearController")
                     && block.newBlockEntity(cell.pos(), cell.state()) instanceof NativeGearEntity arm) {
                     arm.loadWithComponents(cell.appearance(), craft.level().registryAccess());
-                    cells.add(new Cell(cell.pos(), null, arm));
+                    cells.add(new Cell(cell.pos(), null, arm, null));
+                    bytes += 1024;
+                }
+                continue;
+            }
+            if (NativeVehicleCanopies.block(cell.state())) {
+                var canopy = craft.canopy(cell.pos());
+                if (canopy != null) {
+                    cells.add(new Cell(cell.pos(), null, null, canopy));
                     bytes += 1024;
                 }
                 continue;
@@ -114,7 +125,7 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
                 bytes += palette.retainedBytes();
                 materials.put(key, palette);
             }
-            cells.add(new Cell(cell.pos(), palette, null));
+            cells.add(new Cell(cell.pos(), palette, null, null));
         }
         var built = new Mesh(List.copyOf(cells), bytes);
         int used = MESHES.values().stream().mapToInt(value -> value.bytes).sum();
@@ -165,6 +176,16 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
                 poses.pushPose();
                 try {
                     poses.translate(cell.pos.getX(), cell.pos.getY(), cell.pos.getZ());
+                    if (cell.canopy != null) {
+                        var canopy = cell.canopy;
+                        var bake = NativeCanopyRenderer.currentBake();
+                        if (bake != null) {
+                            var draw = bake.draw(canopy.canopy(), canopy.progress());
+                            draw.emit(poses.last(), buffers, cellLight, OverlayTexture.NO_OVERLAY, true, true);
+                            NativeCanopyHud.draw(draw, canopy.canopy(), craft, cell.pos, partial, poses, buffers);
+                        }
+                        continue;
+                    }
                     if (cell.arm != null) {
                         NativeGearRenderer.renderCarried(cell.arm, craft.armPose(cell.pos), poses, buffers, cellLight, OverlayTexture.NO_OVERLAY);
                         continue;

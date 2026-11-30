@@ -18,6 +18,7 @@
 - Animate the active APU fan and repeat original door artwork per joined Large Door module in Tile mode.
 - Add a fueled Maxwell idle hum in Block and Taxi, raise close-range engine volume, and give Tone and Rumble distinct frequency ranges. Both new bells show a white-hot throat, fluted heat-stained liner and gas plume at maximum power.
 - Restore the canopy HUD capture and texture state across native render passes.
+- Carry NeoForge canopy assemblies with vehicles, preserving joined glazing, Pilot Seat sharing, and settled open or closed positions through parking. Both Long Canopy HUDs read from the moving craft.
 
 - Bake resting ordinary Doors and independent upright Large Doors on NeoForge when their mesh fits within one terrain section.
 - Bake eligible stationary Forge doors, walls and diagonal glass into their chunk sections. Moving doors and carried panels keep their tile renderers. Dry programmable block, slab and stair housings skip tile rendering.

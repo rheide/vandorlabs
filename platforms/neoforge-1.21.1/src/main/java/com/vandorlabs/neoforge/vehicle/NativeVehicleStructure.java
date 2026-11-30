@@ -90,14 +90,18 @@ public final class NativeVehicleStructure {
                 throw new IllegalArgumentException("The Access Card Slot must retain its hull mount");
             }
         }
+        NativeVehicleCanopies.validate(cells);
         var connected = new HashSet<BlockPos>();
         var pending = new ArrayDeque<BlockPos>();
         connected.add(BlockPos.ZERO);
         pending.add(BlockPos.ZERO);
         while (!pending.isEmpty()) {
             var at = pending.removeFirst();
-            var state = cells.get(at).state;
+            var cell = cells.get(at);
+            var state = cell.state;
             for (var p : requiredParts(at, state)) if (connected.add(p)) pending.add(p);
+            for (var p : NativeVehicleCanopies.links(cell, false)) if (connected.add(p)) pending.add(p);
+            if (NativeVehicleCanopies.helper(cell)) continue;
             for (var side : Direction.values()) {
                 var other = at.relative(side);
                 var neighbor = cells.get(other);
@@ -130,6 +134,7 @@ public final class NativeVehicleStructure {
     }
 
     private static boolean sameAssembly(NativeRawCell a, NativeRawCell b) {
+        if (b.pos.equals(a.pos.above()) && NativeVehicleCanopies.sharesPilotUpper(a.state,b.state)) return true;
         if (!b.state.is(a.state.getBlock())) return false;
         if (a.state.getBlock() instanceof NativeSeatBlock) {
             return a.state.getValue(NativeSeatBlock.UPPER) != b.state.getValue(NativeSeatBlock.UPPER)
@@ -195,6 +200,7 @@ public final class NativeVehicleStructure {
             || block instanceof com.vandorlabs.neoforge.propulsion.NativePropulsionBlock
             || block instanceof com.vandorlabs.neoforge.apu.NativeApuBlock
             || NativeVehicleRftoolsCell.supports(state) || NativeVehicleArms.block(state) || NativeVehicleStatus.supports(state)
+            || NativeVehicleCanopies.block(state)
             || identity.getNamespace().equals("vandorlabs") && Set.of("battery_block", "hexagonal_fuel_tank", "module_rack", "programmable_storage").contains(identity.getPath())
             || programmable(state) || NativeGlassDisplay.block(state);
         boolean optionalBuilding = NativeOptionalBuildingMaterials.canCarry(state, identity)
@@ -217,7 +223,8 @@ public final class NativeVehicleStructure {
     private static boolean supportsFactory(BlockEntity tile) {
         // Formed parts and configured readers become valid only after their exact saved fields load.
         return tile instanceof NativeBuilderPartEntity || tile instanceof NativeObserverPartEntity
-            || tile instanceof NativeCredentialReaderEntity || tile instanceof NativeGearEntity || supportsTile(tile);
+            || tile instanceof NativeCredentialReaderEntity || tile instanceof NativeGearEntity
+            || tile instanceof com.vandorlabs.neoforge.canopy.NativeCanopyEntity || supportsTile(tile);
     }
 
     static boolean supportsTile(BlockEntity tile) {
@@ -230,6 +237,7 @@ public final class NativeVehicleStructure {
                 && gear.payload() == null && !gear.hasStoredSections();
         }
         if (tile instanceof com.vandorlabs.neoforge.propulsion.NativePropulsionEntity propulsion) return !propulsion.inert();
+        if (tile instanceof com.vandorlabs.neoforge.canopy.NativeCanopyEntity canopy) return canopy.available();
         if (tile instanceof com.vandorlabs.neoforge.screen.NativeScreenEntity screen) {
             return NativeVehicleStatus.supports(screen.getBlockState()) && !screen.inert();
         }
@@ -299,6 +307,7 @@ public final class NativeVehicleStructure {
                     var facing=Direction.from2DDataValue(tile.getInt("GlassPanelFacing"));
                     tile.putInt("GlassPanelFacing",rotation.rotate(facing).get2DDataValue());
                 }
+                if (NativeVehicleCanopies.block(cell.state)) NativeVehicleCanopies.translate(cell, tile, target, rotation);
                 if (rotation != Rotation.NONE && tile.contains("PortFaces", Tag.TAG_INT_ARRAY)) {
                     var old = tile.getIntArray("PortFaces");
                     if (old.length != 6) throw new IllegalArgumentException("Invalid vehicle port face bank");
@@ -314,6 +323,10 @@ public final class NativeVehicleStructure {
 
     private static BlockState rotateState(BlockState state, Rotation rotation) {
         if (NativeGlassDisplay.isFlat(state)) return NativeGlassDisplay.rotate(state, rotation);
+        if (NativeVehicleCanopies.block(state)) {
+            var facing = com.vandorlabs.neoforge.canopy.NativeCanopyBlock.FACING;
+            return state.setValue(facing, rotation.rotate(state.getValue(facing)));
+        }
         if (NativeVehicleRftoolsCell.supports(state)) return NativeVehicleRftoolsCell.rotate(state, rotation);
         if (state.getBlock() instanceof NativeBuilderCoreBlock) {
             return state.setValue(NativeBuilderCoreBlock.FACING, rotation.rotate(state.getValue(NativeBuilderCoreBlock.FACING)));

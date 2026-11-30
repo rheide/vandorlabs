@@ -98,6 +98,7 @@ public final class NativeVehicleTransfer {
             var pos = anchor(craft);
             int turn = quarter(craft.getYRot());
             var placed = NativeVehicleStructure.translate(craft.snapshot(), pos, rotation(turn));
+            NativeVehicleCanopies.requireClearParking(world, placed);
             submit(world, player, pos, craft.owner(), emptyDestination(world, placed), placed,
                 recipe(true, turn, craft.pilotSeat(), craft.facing(), craft));
         } catch (RuntimeException failure) {
@@ -493,6 +494,7 @@ public final class NativeVehicleTransfer {
                 var section = new HashSet<>(receipt.occupied.cells().stream().map(cell -> cell.pos).toList());
                 NativeVehicleScan.requireBoundary(world, receipt.occupied, section);
             }
+            if (receipt.parking) NativeVehicleCanopies.requireClearParking(world, receipt.occupied);
             var volume = NativeVehicleScan.bounds(receipt.occupied).inflate(.125, 0, .125);
             if (!world.getEntities(craft, volume).isEmpty()) {
                 throw new IllegalArgumentException("Clear players and other entities from the vehicle hull");
@@ -820,6 +822,7 @@ public final class NativeVehicleTransfer {
 
     private static CompoundTag canonicalTile(CompoundTag raw) {
         var result = raw.copy();
+        NativeVehicleCanopies.canonicalizeHelper(result);
         if (result.contains("keepPacked", Tag.TAG_BYTE) && !result.getBoolean("keepPacked")) result.remove("keepPacked");
         if (result.contains("NeoForgeData", Tag.TAG_COMPOUND) && result.getCompound("NeoForgeData").isEmpty()) {
             result.remove("NeoForgeData");

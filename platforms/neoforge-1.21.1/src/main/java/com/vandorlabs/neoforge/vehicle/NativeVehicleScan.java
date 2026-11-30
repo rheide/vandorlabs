@@ -87,6 +87,10 @@ final class NativeVehicleScan {
             for (var part : NativeVehicleStructure.requiredParts(pos, state)) {
                 if (visited.add(part)) pending.add(part);
             }
+            for (var part : NativeVehicleCanopies.links(cell, true)) {
+                if (visited.add(part)) pending.add(part);
+            }
+            if (NativeVehicleCanopies.helper(cell)) continue;
             for (var side : Direction.values()) {
                 if (!NativeVehicleStructure.connectingFace(state, side)) continue;
                 var other = pos.relative(side);
@@ -112,13 +116,16 @@ final class NativeVehicleScan {
 
     /** Checks for hull edits in the gap before the durable reservation becomes active. */
     static void requireBoundary(ServerLevel world, NativeTransferSnapshot physical, Set<BlockPos> hull) {
-        for (var cell : physical.cells()) for (var side : Direction.values()) {
-            if (!NativeVehicleStructure.connectingFace(cell.state, side)) continue;
-            var neighboring = cell.pos.relative(side);
-            if (hull.contains(neighboring)) continue;
-            var state = requireLoaded(world, neighboring).getBlockState(neighboring);
-            if (!state.isAir() && NativeVehicleStructure.touches(cell.state, state, side)) {
-                throw new IllegalArgumentException("The vehicle hull connected to another block at " + neighboring.toShortString());
+        for (var cell : physical.cells()) {
+            if (NativeVehicleCanopies.helper(cell)) continue;
+            for (var side : Direction.values()) {
+                if (!NativeVehicleStructure.connectingFace(cell.state, side)) continue;
+                var neighboring = cell.pos.relative(side);
+                if (hull.contains(neighboring)) continue;
+                var state = requireLoaded(world, neighboring).getBlockState(neighboring);
+                if (!state.isAir() && NativeVehicleStructure.touches(cell.state, state, side)) {
+                    throw new IllegalArgumentException("The vehicle hull connected to another block at " + neighboring.toShortString());
+                }
             }
         }
     }

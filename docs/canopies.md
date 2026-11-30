@@ -2,7 +2,7 @@
 
 Build a cockpit from connected glass, angled noses, openable shells and broad front windows. Use the Configurizer, or sneak-use with configuration permission, to change settings on any occupied cell. Changes apply immediately; all settings share one screen beside a large categorized texture list.
 
-## Standalone construction in the experimental native build
+## Construction on NeoForge 1.21.1
 
 1. Craft a Canopy using the recipes below and choose an unobstructed support.
    Place it on the support; one item creates its complete two-cell shell.
@@ -21,9 +21,12 @@ Build a cockpit from connected glass, angled noses, openable shells and broad fr
 
    ![The same native Canopy after actual empty-hand opening](images/native-canopies/open.png)
 
-These standalone blocks are available in NeoForge 1.21.1. Seat/cockpit sharing
-and carried Vehicle behavior described elsewhere on this page remain specific
-to the Forge implementation.
+NeoForge vehicles carry complete canopy assemblies, including shells shared with
+Pilot Seats and each column of a joined canopy. Wait for the canopy to settle
+before assembling the vehicle. It keeps that pose while carried and after
+parking. Leave clearance around the overhang as well as the blocks reserved
+by the shell. To show live flight readings on a Long Canopy, choose either
+HUD in its material picker before assembly.
 
 ## Components and placement
 
