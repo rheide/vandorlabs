@@ -173,7 +173,7 @@ public final class NativeBuilderRenderChecks {
                 else need(off[3] != exposed, "Armored Bell selects its own mesh and materials at " + width);
             }
         }
-        System.out.println("[vandorlabs][builder-render] maxwell-bells PASS two authored meshes at five sizes and four levels");
+        System.out.println("[vandorlabs][builder-render] maxwell-bells PASS two authored meshes at every supported size and four levels");
     }
     private static long[] drawDrive(java.lang.reflect.Method method,NativeBuilderEntity tile,net.minecraft.nbt.CompoundTag publicData,
                                     int strength,net.minecraft.core.HolderLookup.Provider registries)throws ReflectiveOperationException{

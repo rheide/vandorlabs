@@ -170,6 +170,7 @@ Drive sizes now trade weight against fuel. Larger drives weigh less for their th
 | 4 × 4 × 5 | 2.22 | 333 (356) | 556 mB | 240 mB/min | 2.3 min |
 | 5 × 5 × 7 | 4.86 | 681 (778) | 1,215 mB | 564 mB/min | 2.2 min |
 | 6 × 6 × 8 | 8 | 1,040 (1,280) | 2,000 mB | 992 mB/min | 2.0 min |
+| 7 × 7 × 9 | 12.25 | 1,556 (new) | 3,063 mB | 1,580 mB/min | 1.9 min |
 | 9 × 9 × 12 | 27 | 3,240 (4,320) | 6,750 mB | 3,780 mB/min | 1.8 min |
 
 For long flights, pipe an onboard reserve tank to a drive inlet, as described in [supplying engines on board](version-3.0.md#supplying-engines-and-observers-on-board). Fuel adds only 0.4 weight units per 1,000 mB.

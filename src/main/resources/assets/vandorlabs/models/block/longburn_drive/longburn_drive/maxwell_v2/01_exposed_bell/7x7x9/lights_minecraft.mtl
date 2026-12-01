@@ -1,0 +1,31 @@
+newmtl heat
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd vandorlabs:blocks/longburn_drive/maxwell_v2/heat
+
+newmtl amber
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd vandorlabs:blocks/longburn_drive/maxwell_v2/amber
+
+newmtl bronze
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd vandorlabs:blocks/longburn_drive/maxwell_v2/bronze
+
+newmtl inner_bronze
+Ka 1 1 1
+Kd 1 1 1
+Ks 0 0 0
+d 1
+illum 1
+map_Kd vandorlabs:blocks/longburn_drive/maxwell_v2/inner_bronze

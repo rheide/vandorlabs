@@ -128,10 +128,10 @@ the Press.
 Obtain the Maxwell Drive Core from a Tower with a Master Catalog Chip. The
 [illustrated build guide](multiblocks/maxwell-drive/README.md#1-build-the-base)
 shows the Programmable Block base, corner pillars and top rim. NeoForge supports
-the same five footprint sizes and three fuel inlets shown there.
+six frame sizes. The 7 × 7 × 9 frame takes one Core and 110 Programmable Blocks and supplies 12.25 thrust units.
 
 Connect a fluid pipe to the front or either side inlet. The three inlets fill
-one 1,000 mB tank. NeoForge accepts registered refined fuel, ethanol, Fuelium
+one tank. The 7 × 7 × 9 tank holds 3,063 mB. NeoForge accepts registered refined fuel, ethanol, Fuelium
 and rocket fuel, including Galacticraft's fuel. A data pack can add another
 registered fluid to the `vandorlabs:maxwell_fuels` fluid tag. The front gauge
 shows the stored fuel. Use a normal right-click or the Configurizer to open the
@@ -144,8 +144,8 @@ fire on the strongest physical input or configured received channel,
 including while the engine is installed in the world. **Throttle Digital**
 uses full power whenever the effective input is above zero. **Throttle
 Analog** follows its level from 0 to 15. **Engine Redstone Off** reverses the
-signal. Full power consumes 1 mB every 10 seconds. Lower analog levels consume
-fuel in proportion to their signal.
+signal. At full throttle a placed 7 × 7 × 9 drive burns about 1,580 mB per minute.
+Lower analog levels reduce consumption in proportion to the signal.
 
 ### Seyr Meridian and Pinnacle Oculus Drives
 

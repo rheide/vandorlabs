@@ -331,7 +331,7 @@ const T = {
   FLUID_WEIGHT_PER_BUCKET: .4,
   THRUSTER_ONLY_CEILING: 318, THRUSTER_ONLY_MAX_SPEED: 1.0, JOIN_BONUS_PER_STEP: .05
 };
-const DRIVES = [ {w:3,d:4}, {w:4,d:5}, {w:5,d:7}, {w:6,d:8}, {w:9,d:12} ]
+const DRIVES = [ {w:3,d:4}, {w:4,d:5}, {w:5,d:7}, {w:6,d:8}, {w:7,d:9}, {w:9,d:12} ]
   .map(s => ({...s, id:'d'+s.w, thrust: s.w*s.w*s.d/36, label:`${s.w} × ${s.w} × ${s.d}`}));
 const MATERIALS = [
   ['Wood, planks, logs', .25], ['Wool, cloth', .08], ['Dirt, sand, gravel', .6], ['Brick, clay', .8],
@@ -353,13 +353,13 @@ const PDEF = [
   ['tankPerThrust', 'Drive tank mB per thrust unit', 250, 50, 'MAXWELL_TANK_PER_THRUST'],
   ['burnRate', 'Burn mB/min per thrust unit at the takeoff limit', 100, 10, 'MAXWELL_BURN_PER_MINUTE'],
   ['loadShare', 'Share of burn that follows load (0–1)', .85, .05, 'MAXWELL_LOAD_BURN_SHARE'],
-  ['Drive sizes (3, 4, 5, 6, 9 wide)'],
+  ['Drive sizes (3, 4, 5, 6, 7, 9 wide)'],
   ['dry3', 'Dry weight per thrust, 3 × 3 × 4', 160, 5, null], ['dry4', 'Dry weight per thrust, 4 × 4 × 5', 150, 5, null],
   ['dry5', 'Dry weight per thrust, 5 × 5 × 7', 140, 5, null], ['dry6', 'Dry weight per thrust, 6 × 6 × 8', 130, 5, null],
-  ['dry9', 'Dry weight per thrust, 9 × 9 × 12', 120, 5, null],
+  ['dry7', 'Dry weight per thrust, 7 × 7 × 9', 127, 1, null], ['dry9', 'Dry weight per thrust, 9 × 9 × 12', 120, 5, null],
   ['burn3', 'Burn per thrust, 3 × 3 × 4', 1, .02, null], ['burn4', 'Burn per thrust, 4 × 4 × 5', 1.08, .02, null],
   ['burn5', 'Burn per thrust, 5 × 5 × 7', 1.16, .02, null], ['burn6', 'Burn per thrust, 6 × 6 × 8', 1.24, .02, null],
-  ['burn9', 'Burn per thrust, 9 × 9 × 12', 1.4, .02, null],
+  ['burn7', 'Burn per thrust, 7 × 7 × 9', 1.29, .01, null], ['burn9', 'Burn per thrust, 9 × 9 × 12', 1.4, .02, null],
   ['Thrusters and lift'],
   ['thrusterPush', 'Gross weight per thruster at full Hover speed', 200, 10, 'THRUSTER_PUSH'],
   ['minThrustShare', 'Slowest Hover speed share', .35, .05, 'MIN_THRUSTER_SPEED_SHARE'],
@@ -440,7 +440,7 @@ function makeProposed(P){
   return {
     id:'proposed', label:P.label || 'Lab', proposed:true, P, mpt: R.mpt,
     dry: d => P['dry'+d.w]*d.thrust,
-    tank: d => P.tankPerThrust*d.thrust,
+    tank: d => Math.round(P.tankPerThrust*d.thrust),
     burn(b, throttle, thrust){
       const th = thrust ?? (b.rated-(b.thrusterThrust||0))*throttle/15 + (b.thrusterThrust||0);
       const load = th > 0 ? Math.min(1, b.eff/takeoffMass(th,R)) : 1;
@@ -743,17 +743,19 @@ const DEFAULTS = {hull:130, cargo:10, scanned:false, plates:10, repulsors:0, vht
   d3:1, d4:0, d5:0, d6:0, d9:0, fill:100, throttle:15, reserve:4000, density:1000,
   dim:0, startY:64, target:10000, pitch:30, trip:20000, hold:0, length:9, height:5, units:'kbh', propW:3,
   lab:false, model:'current', overlay:true};
-for(const r of PDEF) if(r.length > 1) DEFAULTS['p_'+r[0]] = r[2];
+for(const r of PDEF) if(r.length > 1 && r[0] !== 'dry7' && r[0] !== 'burn7') DEFAULTS['p_'+r[0]] = r[2];
 // Appended after the lab values so existing share links keep their positions.
 DEFAULTS.liftGroup = 1; DEFAULTS.thrusterGroup = 1;
-const FORM_IDS = ['hull','cargo','scanned','plates','repulsors','vht','thrusters','rf','rfGen','d3','d4','d5','d6','d9','fill','throttle','reserve','density',
+DEFAULTS.d7 = 0;
+for(const r of PDEF) if(r[0] === 'dry7' || r[0] === 'burn7') DEFAULTS['p_'+r[0]] = r[2];
+const FORM_IDS = ['hull','cargo','scanned','plates','repulsors','vht','thrusters','rf','rfGen','d3','d4','d5','d6','d7','d9','fill','throttle','reserve','density',
   'dim','startY','target','pitch','trip','hold','length','height','units','propW','overlay','liftGroup','thrusterGroup'];
 const PRESETS = {
-  scout:   {hull:110, cargo:10, plates:4, repulsors:0, vht:0, thrusters:2, d3:1, d4:0, d5:0, d6:0, d9:0},
-  shuttle: {hull:260, cargo:60, plates:24, repulsors:0, vht:0, thrusters:4, d3:0, d4:1, d5:0, d6:0, d9:0, length:14},
-  freighter:{hull:700, cargo:450, plates:0, repulsors:42, vht:0, thrusters:6, d3:0, d4:0, d5:2, d6:0, d9:0, length:24, height:9, reserve:16000, rf:1000000},
-  heavy:   {hull:2400, cargo:1500, plates:0, repulsors:60, vht:0, thrusters:8, d3:0, d4:0, d5:0, d6:0, d9:1, length:32, height:14, rf:1000000},
-  hover:   {hull:300, cargo:200, plates:6, repulsors:4, vht:4, thrusters:2, d3:0, d4:0, d5:0, d6:0, d9:0}
+  scout:   {hull:110, cargo:10, plates:4, repulsors:0, vht:0, thrusters:2, d3:1, d4:0, d5:0, d6:0, d7:0, d9:0},
+  shuttle: {hull:260, cargo:60, plates:24, repulsors:0, vht:0, thrusters:4, d3:0, d4:1, d5:0, d6:0, d7:0, d9:0, length:14},
+  freighter:{hull:700, cargo:450, plates:0, repulsors:42, vht:0, thrusters:6, d3:0, d4:0, d5:2, d6:0, d7:0, d9:0, length:24, height:9, reserve:16000, rf:1000000},
+  heavy:   {hull:2400, cargo:1500, plates:0, repulsors:60, vht:0, thrusters:8, d3:0, d4:0, d5:0, d6:0, d7:0, d9:1, length:32, height:14, rf:1000000},
+  hover:   {hull:300, cargo:200, plates:6, repulsors:4, vht:4, thrusters:2, d3:0, d4:0, d5:0, d6:0, d7:0, d9:0}
 };
 let state = {...DEFAULTS};
 const PROP = () => { const P = {}; for(const k of PKEYS) P[k] = state['p_'+k]; return makeProposed(P); };
@@ -806,7 +808,7 @@ function readForm(){
     else if(id === 'units') state[id] = el.value;
     else { const v = parseFloat(el.value); state[id] = Number.isFinite(v) ? v : 0; }
   }
-  for(const k of ['plates','repulsors','vht','thrusters','d3','d4','d5','d6','d9']) state[k] = Math.max(0, Math.floor(state[k]));
+  for(const k of ['plates','repulsors','vht','thrusters','d3','d4','d5','d6','d7','d9']) state[k] = Math.max(0, Math.floor(state[k]));
   for(const k of ['liftGroup','thrusterGroup']) state[k] = clamp(Math.floor(state[k]) || 1, 1, 8);
   state.throttle = clamp(Math.round(state.throttle) || 1, 1, 15);
   state.fill = clamp(state.fill, 0, 100);
@@ -1088,7 +1090,7 @@ function update(){
   const alts = [['Takeoff', T.WORLD_CEILING], ['Y 1,000', 1000], ['Y 5,000', 5000], ['Y 10,000', 10000]];
   if(s.target > T.WORLD_CEILING && !alts.some(a=>a[1]===s.target) && s.target <= T.MAX_ALTITUDE) alts.push([`Your target Y ${nf(s.target)}`, s.target]);
   const needDrives = (d, y) => solveCount(n => n > 0 && takeoffMass(n*d.thrust, M) >= effectiveMass(b.baseNoDrives + n*(M.dry(d) + M.tank(d)*b.fill*b.fuelUnitWeight), b.liftUnits)*altitudeFactor(y), 4096);
-  const tankLasts = d => { const one = {...b, s:{...s, d3:0,d4:0,d5:0,d6:0,d9:0, [d.id]:1}, nDrives:1, rated:d.thrust, eff: takeoffMass(d.thrust, M)}; return M.tank(d)/M.burn(one, 15, d.thrust); };
+  const tankLasts = d => { const one = {...b, s:{...s, d3:0,d4:0,d5:0,d6:0,d7:0,d9:0, [d.id]:1}, nDrives:1, rated:d.thrust, eff: takeoffMass(d.thrust, M)}; return M.tank(d)/M.burn(one, 15, d.thrust); };
   $('driveTable').innerHTML = `<table><thead><tr><th>Drive size</th><th>Thrust</th><th>Dry weight</th>${alts.map(a=>`<th>${a[0]}</th>`).join('')}<th>One tank at the takeoff limit</th></tr></thead><tbody>${
     DRIVES.map(d => `<tr><td>${d.label}${s[d.id] ? ` <small style="color:var(--muted)">(you have ${s[d.id]})</small>` : ''}</td><td>${nf(d.thrust,2)}</td><td>${nf(M.dry(d),1)}</td>${
       alts.map(a => { const n = needDrives(d, a[1]); return n < 0 ? '<td class="na" title="Each extra drive adds more effective weight than it can lift here">never</td>' : `<td>${nf(n)}</td>`; }).join('')
@@ -1222,7 +1224,7 @@ function renderLab(){
     `public static final double MAXWELL_TANK_PER_THRUST = ${p('tankPerThrust')};`,
     `public static final double MAXWELL_BURN_PER_MINUTE = ${p('burnRate')};`,
     `public static final double MAXWELL_LOAD_BURN_SHARE = ${p('loadShare')};`,
-    `/** Indexed by drive width 3, 4, 5, 6, 9. */`,
+    `/** Indexed by drive width 3, 4, 5, 6, 7, 9. */`,
     `public static final double[] MAXWELL_DRY_MASS_PER_THRUST = ${arr('dry')};`,
     `public static final double[] MAXWELL_BURN_PER_THRUST = ${arr('burn')};`,
     `public static final double THRUSTER_PUSH = ${p('thrusterPush')}, MIN_THRUSTER_SPEED_SHARE = ${p('minThrustShare')};`,

@@ -62,8 +62,8 @@ final class MaxwellModelChecks {
         if(gallery==null){
             if(++ticks<(model==0?100:20))return false;
             gallery=new LiveGallery("maxwell_model_"+MaxwellModels.label(model).toLowerCase(Locale.ROOT).replace(' ','_'),ROOT)
-                    .shot(SHOTS[0],17.5,7,-17,0,18).shot(SHOTS[1],-3.2,3.4,-3.2,-40,24)
-                    .shot(SHOTS[2],22,8.5,-6,-38,28).shot(SHOTS[3],17.5,8,32,180,16);
+                    .shot(SHOTS[0],22,9,-23,0,18).shot(SHOTS[1],-3.2,3.4,-3.2,-40,24)
+                    .shot(SHOTS[2],24,7,-6,-30,23).shot(SHOTS[3],22,9,37,180,16);
         }
         if(!gallery.tick(mc,output))return false;
         gallery=null;
@@ -96,8 +96,8 @@ final class MaxwellModelChecks {
         EntityPlayerMP player=mc.getIntegratedServer().getPlayerList().getPlayers().get(0);WorldServer world=player.getServerWorld();
         world.getGameRules().setOrCreateGameRule("doDaylightCycle","false");world.setWorldTime(6000);world.getWorldInfo().setRaining(false);
         player.setGameType(GameType.CREATIVE);
-        for(BlockPos p:BlockPos.getAllInBox(ROOT.add(-8,0,-20),ROOT.add(44,12,34)))if(!world.isAirBlock(p))world.setBlockToAir(p);
-        for(BlockPos p:BlockPos.getAllInBox(ROOT.add(-8,-1,-20),ROOT.add(44,-1,34)))world.setBlockState(p,Blocks.STONE.getDefaultState(),2);
+        for(BlockPos p:BlockPos.getAllInBox(ROOT.add(-8,0,-20),ROOT.add(52,12,34)))if(!world.isAirBlock(p))world.setBlockToAir(p);
+        for(BlockPos p:BlockPos.getAllInBox(ROOT.add(-8,-1,-20),ROOT.add(52,-1,34)))world.setBlockState(p,Blocks.STONE.getDefaultState(),2);
         DRIVES.clear();int x=0;
         for(int width:MaxwellEngine.widths()){
             TileEntityConstructor engine=MaxwellRuntimeChecks.assemble(world,ROOT.east(x),width,EnumFacing.NORTH,0,0);

@@ -73,7 +73,7 @@ public final class MaxwellRuntimeChecks {
     }
 
     public static void run(WorldServer world) {
-        int[] widths = {3, 4, 5, 6, 9}, depths = {4, 5, 7, 8, 12};
+        int[] widths = {3, 4, 5, 6, 7, 9}, depths = {4, 5, 7, 8, 9, 12};
         long previousTime = world.getTotalWorldTime();
         Fluid ethanol = testFuel();
         checks = 0;

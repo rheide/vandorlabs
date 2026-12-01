@@ -2,6 +2,8 @@
 
 ## 3.1.0
 
+- The new 7 × 7 × 9 Maxwell Drive supplies 12.25 thrust units and holds 3,063 mB on Forge and NeoForge.
+
 - On Forge 1.12.2, Safe Park preserves multi-block landing gear footprints when aligning a vehicle to a cardinal heading. If nearby flat ground is unavailable or slow to find, Safe Park can restore the craft as blocks in clear space at its current height or up to 16 blocks higher.
 
 - The cockpit **Controls** tab opens a searchable texture list for the selected face. **Rows** edits redstone controls. Both cockpit editors offer the same nine Vehicle Status choices on monitors, split monitors and touch panels. A newly placed NeoForge cockpit starts with Status on its center monitor.

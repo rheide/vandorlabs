@@ -13,7 +13,7 @@ public final class MaxwellEngine {
 
     private MaxwellEngine() {}
 
-    public static int[] widths() { return new int[]{BASE_WIDTH, 4, 5, 6, 9}; }
+    public static int[] widths() { return FlightTuning.MAXWELL_WIDTHS.clone(); }
 
     public static int depth(int width) {
         switch (width) {
@@ -21,6 +21,7 @@ public final class MaxwellEngine {
             case 4: return 5;
             case 5: return 7;
             case 6: return 8;
+            case 7: return 9;
             case 9: return 12;
             default: throw new IllegalArgumentException("Invalid Maxwell Drive width");
         }

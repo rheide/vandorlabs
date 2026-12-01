@@ -34,7 +34,7 @@ import net.neoforged.neoforge.registries.RegisterEvent;
 public final class NativeMaxwellRuntimeChecks {
     private static final BlockPos ROOT = new BlockPos(31, 120, 31);
     private static final int[] WIDTHS = MaxwellEngine.widths();
-    private static final Direction[] FACINGS = {Direction.NORTH, Direction.WEST, Direction.SOUTH, Direction.EAST, Direction.NORTH};
+    private static final Direction[] FACINGS = {Direction.NORTH, Direction.WEST, Direction.SOUTH, Direction.EAST};
     private static ServerLevel world;
     private static FakePlayer actor;
     private static IFluidHandler retired;
@@ -86,7 +86,7 @@ public final class NativeMaxwellRuntimeChecks {
 
     private static void place() {
         int width = WIDTHS[index], depth = MaxwellEngine.depth(width);
-        var facing = FACINGS[index];
+        var facing = FACINGS[index % FACINGS.length];
         var core = NativeBuilderBindings.CORES.get(MaxwellEngine.DESIGN);
         need(world.setBlock(ROOT, core.defaultBlockState().setValue(NativeBuilderCoreBlock.FACING, facing), Block.UPDATE_ALL),
                 "fresh Maxwell Core is placed after prior ownership retires");
@@ -123,7 +123,7 @@ public final class NativeMaxwellRuntimeChecks {
                     if (!owner.formed()) return;
                     var shape = owner.layout();
                     need(shape.width == WIDTHS[index] && shape.height == WIDTHS[index]
-                            && shape.depth == MaxwellEngine.depth(shape.width) && owner.facing() == FACINGS[index],
+                            && shape.depth == MaxwellEngine.depth(shape.width) && owner.facing() == FACINGS[index % FACINGS.length],
                             "exact formed size and facing");
                     for (var pos : cells) need(NativeBuilderBindings.ownerAt(world, pos) == owner, "member resolves full frame " + pos);
                     retired = fill(owner);
@@ -171,7 +171,7 @@ public final class NativeMaxwellRuntimeChecks {
                     if (owner.driveLevel() != 0) return;
                     need(owner.maxwellFuel() == owner.maxwellCapacity() - spentFuel(), "removing physical signal stops burn");
                     event.getServer().saveEverything(true, true, true);
-                    finish("save PASS fiveSizes/threeSidedFluidCaps/retiredCap/realAnalogSignalAndBurn/reform");
+                    finish("save PASS allSizes/threeSidedFluidCaps/retiredCap/realAnalogSignalAndBurn/reform");
                 }
                 case COLD -> {
                     need(owner.formed() && owner.layout().width == 9 && owner.maxwellFuel() == owner.maxwellCapacity() - spentFuel() && owner.driveLevel() == 0,

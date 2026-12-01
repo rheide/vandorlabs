@@ -42,7 +42,7 @@ def main():
     assert drive_specs['longburn_drive']['surfaces']==[] and drive_specs['longburn_drive']['chip_anchor'] is None
     bells={f'maxwell_v2/{variant}/{size}/{part}_minecraft'
            for variant in ('01_exposed_bell','03_armored_bell')
-           for size in ('3x3x4','4x4x5','5x5x7','6x6x8','9x9x12') for part in ('body','lights')}
+           for size in ('3x3x4','4x4x5','5x5x7','6x6x8','7x7x9','9x9x12') for part in ('body','lights')}
     assert set(drive_specs['longburn_drive']['meshes'])=={'maxwell_body','drive_lights','active/drive_lights'}|bells
     assert {'vandorlabs:blocks/longburn_drive/maxwell_'+part for part in ('casing','gauge','gauge_bar','bell_heat')} <= manifest['textures'].keys()
     assert 'vandorlabs:blocks/resource_ports/fluid_in_off' in manifest['shared']

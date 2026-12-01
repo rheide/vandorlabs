@@ -125,11 +125,11 @@ public final class FlightTuning {
     public static final double LOW_SPEED_MIN = 1.0, LOW_SPEED_MAX = 2.0;
 
     /** Drive widths for the per-size tables below. */
-    public static final int[] MAXWELL_WIDTHS = {3, 4, 5, 6, 9};
+    public static final int[] MAXWELL_WIDTHS = {3, 4, 5, 6, 7, 9};
     /** Dry weight per thrust unit: larger drives are lighter for their thrust. */
-    public static final double[] MAXWELL_SIZED_DRY_MASS_PER_THRUST = {160, 150, 140, 130, 120};
+    public static final double[] MAXWELL_SIZED_DRY_MASS_PER_THRUST = {160, 150, 140, 130, 127, 120};
     /** Fuel burn per thrust unit relative to a 3 x 3 x 4: larger drives burn more for their thrust. */
-    public static final double[] MAXWELL_SIZED_BURN_PER_THRUST = {1, 1.08, 1.16, 1.24, 1.4};
+    public static final double[] MAXWELL_SIZED_BURN_PER_THRUST = {1, 1.08, 1.16, 1.24, 1.29, 1.4};
     /** Drive tank per thrust unit. Drive tanks are buffers; range comes from onboard reserve tanks. */
     public static final int MAXWELL_TANK_PER_THRUST = 250;
     /** mB per minute per thrust unit at full throttle and at the takeoff limit. */
