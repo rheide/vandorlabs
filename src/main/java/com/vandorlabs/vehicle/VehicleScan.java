@@ -506,7 +506,17 @@ public final class VehicleScan {
                         }
                     }
                     if(landing)supportCells(gear.members(),gear.getPos());
-                    require(!landing||gear.landingDeployed(),"Deploy the modular landing gear before assembly.");
+                    if(landing&&!gear.landingDeployed()){
+                        String hint="";
+                        if(gear.mode()==com.vandorlabs.gear.core.GearMotion.Mode.EXTEND
+                                &&gear.assembly().kind()==com.vandorlabs.gear.core.GearTopology.FootKind.WHEEL
+                                &&gear.triggerMode!=0&&!gear.getRedstoneChannels().isEmpty()){
+                            hint=" Set channel "+gear.getRedstoneChannels()+(gear.triggerMode==1?" on":" off")+" to deploy.";
+                        }
+                        if(gear.motionBlocked())hint+=" The gear stroke is obstructed.";
+                        throw new IllegalArgumentException("Deploy the modular landing gear before assembly. Check "
+                                +gear.getPos().getX()+", "+gear.getPos().getY()+", "+gear.getPos().getZ()+"."+hint);
+                    }
                     if(landing)for(BlockPos column:gear.columns()){
                         BlockPos at=gear.getPos().add(column),foot=at.down(gear.assembly().columnHeight());
                         List<BlockPos> lower=nestedLandingPath(gear,foot);

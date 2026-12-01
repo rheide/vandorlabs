@@ -36,6 +36,8 @@ world, including a sideways-mounted arm. Return to the fully deployed position
 before changing it; an obstructed direction is refused. The source blocks keep their original placement footprint.
 Manual mode exposes a deployed/stowed target.
 
+For a vertical wheel extender set to **OFF deploys**, switch the assigned channel off before selecting Taxi from Block mode. A lit screen row commands retraction. Allow the wheels to finish moving. If assembly still reports an obstruction, inspect the indicated extender and clear the wheel's path.
+
 Rotating Arms offer **Hinge: Single / Double**. Single swings the complete linkage
 from its mounting housing. Double turns both the base and the visible elbow,
 splitting the selected angle equally between them. The foot or payload keeps the
