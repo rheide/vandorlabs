@@ -13,6 +13,7 @@ def main():
     parser.add_argument('--xvfb', action='store_true')
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--journeymap', type=Path, help='Check onboard high-flight coordinates with an installed JourneyMap jar')
+    modes.add_argument('--runway-glide', action='store_true', help='check fuel-out wheel contact and rollout')
     modes.add_argument('--restart', action='store_true')
     modes.add_argument('--impact', choices=('all', 'hover', 'runway'), nargs='?', const='all')
     modes.add_argument('--arrival', choices=('cold', 'warm'), help='keep the mounted geographic route moving during descent')
@@ -74,6 +75,8 @@ def main():
                                       world_seed=20261122)
         print('Native Maxwell flight and multicolor terrain passed: ' + str(output), flush=True)
     else:
+        if args.runway_glide:
+            properties.append('vandorlabs.flightRunwayGlide=true')
         if args.cabin:
             properties.append('vandorlabs.vehicleFlightCabin=true')
         if args.group:

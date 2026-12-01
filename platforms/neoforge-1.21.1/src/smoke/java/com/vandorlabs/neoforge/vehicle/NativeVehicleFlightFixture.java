@@ -153,6 +153,13 @@ public final class NativeVehicleFlightFixture {
         for (int x = 0; x <= 5; x++) for (int z = 0; z <= 3; z++) {
             world.setBlockAndUpdate(root.offset(x, -1, z), top);
         }
+        if (Boolean.getBoolean("vandorlabs.flightRunwayGlide")) {
+            var wheel = com.vandorlabs.neoforge.landing.NativeLandingBindings.WHEELS.get("wheel_small");
+            for (int z : new int[]{0, 3}) for (int x : new int[]{-1, 6}) {
+                world.setBlockAndUpdate(root.offset(x, -1, z), wheel.defaultBlockState().setValue(
+                        com.vandorlabs.neoforge.landing.NativeSideWheel.FACING, x < 0 ? Direction.WEST : Direction.EAST));
+            }
+        }
         if (impact().equals("runway")) {
             var wheel = com.vandorlabs.neoforge.landing.NativeLandingBindings.WHEELS.get("wheel_small");
             world.setBlockAndUpdate(root.offset(6, -1, 3), wheel.defaultBlockState()
@@ -546,6 +553,8 @@ public final class NativeVehicleFlightFixture {
                 if (craft.mode() != NativeGroundVehicle.TAXI || !craft.onGround()) return;
                 require(actor.getVehicle() == craft && craft.flightReadout().fuel() == 0, "Maxwell-only fuel loss returns to Taxi at touchdown");
                 if (!normalTerrain()) require(lowGlideTicks >= 3, "forward shallow approach before runway contact");
+                if (Boolean.getBoolean("vandorlabs.flightRunwayGlide"))
+                    require(craft.driveSpeed() > .25, "wheels carry glide speed into Taxi rollout, speed=" + craft.driveSpeed());
                 landed = true;
                 System.out.println("[vandorlabs][vehicle-flight-player] server PASS formed Maxwell runway high transit no route chunk loads reentry fuel-loss landing");
             }
@@ -555,7 +564,9 @@ public final class NativeVehicleFlightFixture {
     private static void prepareTouchdown(ServerLevel world) {
         double ground = world.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
                 craft.getBlockX(), craft.getBlockZ());
-        craft.setPos(craft.getX(), ground + 4, craft.getZ());
+        // Keep the entire pitched hull above the runway when shortening the test descent.
+        double bottomOffset = craft.getY() - craft.getBoundingBox().minY;
+        craft.setPos(craft.getX(), ground + bottomOffset + 10, craft.getZ());
         craft.setOldPosAndRot();
         stage = Stage.TOUCHDOWN;
     }

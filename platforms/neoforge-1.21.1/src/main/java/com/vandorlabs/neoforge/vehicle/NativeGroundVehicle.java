@@ -1213,7 +1213,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         resources.couplers.tick(this, resources);
         publishAutonavigation();
         publishSpeedHold();
-        if (flightPhase == CRUISE && !highFlight() && pilot() != null) flightTerrain.update();
+        if ((flightPhase == CRUISE || flightPhase == GLIDING) && !highFlight() && pilot() != null) flightTerrain.update();
         else flightTerrain.close();
         if (emergencyOwner != null) finishEmergencyPark();
         if (tickCount % 10 == 0) {
@@ -1241,7 +1241,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         int riseInput = (motion & NativeVehicleInput.BRAKE) != 0 ? 1 : 0;
         int descentInput = (motion & NativeVehicleInput.DOWN) != 0 ? 1 : 0;
         double mass = propulsion.mass(this);
-        double thrust = propulsion.burn(this, flightPhase == RUNWAY || flightPhase == CRUISE, mass);
+        double thrust = propulsion.burn(this, flightPhase == RUNWAY || flightPhase == CRUISE || flightPhase == GLIDING, mass);
         if (!autonavigation.active() && parkedWaypoint != null) parkedWaypoint(null);
         if (autonavigation.tick(braking)) return;
         if (flightPhase >= CRUISE) {
@@ -1818,11 +1818,12 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if (!highFlight() && !articulation.active()
                 && hull.flightContact(this, getYRot(), pitch, bank, step) == NativeVehicleHull.FlightContact.WHEEL) {
             // Check level clearance and forward roll before settling onto the runway.
-            if (flare && Math.abs(hullBank()) < 12 && Math.abs(hullPitch()) < 18
+            if (Math.abs(hullBank()) < 12 && Math.abs(hullPitch()) < 18
                     && hull.flightContact(this, getYRot(), 0, 0, new Vec3(step.x, 0, step.z)) == NativeVehicleHull.FlightContact.CLEAR
                     && flightMove(Vec3.ZERO, getYRot(), 0, 0, false) && hullPitch() == 0 && hullBank() == 0) {
-                double settle = hull.clip(this, position(), getYRot(), -1.5, Direction.Axis.Y);
-                if (settle > -1.5 && hull.supportedPose(this, position().add(0, settle, 0), getYRot())) {
+                double reach = Math.min(1.5, Math.max(0, getBoundingBox().minY - level().getMinBuildHeight()));
+                double settle = hull.clip(this, position(), getYRot(), -reach, Direction.Axis.Y);
+                if (settle > -reach && hull.supportedPose(this, position().add(0, settle, 0), getYRot())) {
                     double rollout = step.horizontalDistance();
                     setPos(getX(), getY() + settle, getZ());
                     finishFlight(TAXI);
