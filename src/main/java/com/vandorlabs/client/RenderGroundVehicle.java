@@ -142,6 +142,12 @@ public final class RenderGroundVehicle extends Render<EntityGroundVehicle> {
         }
         regions.structure=e.structure;return regions;
     }
+    static void checkStorageMesh(EntityGroundVehicle craft){
+        Regions regions=meshes.get(craft);
+        if(regions==null || !regions.tiles.isEmpty() || regions.sections.values().stream()
+                .flatMap(java.util.Arrays::stream).noneMatch(mesh->!mesh.buffers.isEmpty()))
+            throw new IllegalStateException("Carried storage must use only its baked section mesh");
+    }
     private static void tiles(EntityGroundVehicle craft,Regions regions){
         if(regions.tileStructure==craft.structure || regions.tileStructure!=null && regions.tileRevision==craft.view.tileRevision)return;
         for(VehicleOpaqueTileBatch batch:regions.opaqueBatches.values())batch.delete();regions.opaqueBatches.clear();regions.unbatchedOpaque.clear();
@@ -150,7 +156,7 @@ public final class RenderGroundVehicle extends Render<EntityGroundVehicle> {
             com.vandorlabs.blocks.ContainedFluids fluid=com.vandorlabs.blocks.WaterloggedParts.data(tile);
             if(fluid!=null&&fluid.any())regions.liquids.add(tile);
             TileEntitySpecialRenderer<TileEntity> renderer=TileEntityRendererDispatcher.instance.getRenderer(tile);
-            if(renderer==null)continue;
+            if(renderer==null || tile instanceof com.vandorlabs.tiles.TileEntityProgrammableStorage)continue;
             if(tile instanceof com.vandorlabs.tiles.TileEntityCanopy && !((com.vandorlabs.tiles.TileEntityCanopy)tile).draws())continue;
             if((Object)renderer instanceof TEAnimatedScreenSelector && (tile.getBlockType().getClass()==com.vandorlabs.blocks.BlockProgrammableBlock.class || tile.getBlockType() instanceof com.vandorlabs.blocks.BlockProgrammableSlab))continue;
             TileDraw draw=new TileDraw(tile,renderer);regions.tiles.add(draw);

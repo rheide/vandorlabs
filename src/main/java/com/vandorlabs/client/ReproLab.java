@@ -693,6 +693,11 @@ public class ReproLab {
         if(Boolean.getBoolean("vandorlabs.triggerStateChecksOnly")){ChannelListGuiChecks.tick(mc,outDir);return;}
         if(Boolean.getBoolean("vandorlabs.savedCouplingChecksOnly")){try{if(SavedVehicleCouplingChecks.tick(mc))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Saved vehicle coupling",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.savedHoverChecksOnly")){try{if(SavedVehicleHoverChecks.tick(mc,outDir))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Saved Hover recovery",failure);}return;}
+        if(Boolean.getBoolean("vandorlabs.vehicleStorageChecksOnly")){
+            if(++holdTicks>=40)try{if(StorageRuntimeChecks.carried(mc,outDir,holdTicks-40))mc.shutdown();}
+            catch(Exception failure){throw new IllegalStateException("Carried storage",failure);}
+            return;
+        }
         if(Boolean.getBoolean("vandorlabs.vehicleRenderCostChecksOnly")){if(++holdTicks==40){VehicleRenderRuntimeChecks.run(mc);System.out.println("[vandorlabs][reprolab] vehicle-render-cost PASS");mc.shutdown();}return;}
         if(Boolean.getBoolean("vandorlabs.armResourceIndicatorOnly")){
             try{if(!armIndicatorDone)armIndicatorDone=com.vandorlabs.gear.client.ArmResourceIndicatorLiveChecks.tick(mc,outDir);if(armIndicatorDone&&com.vandorlabs.gear.ArmItemFlowLiveChecks.tick(mc))mc.shutdown();}

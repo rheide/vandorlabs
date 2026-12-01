@@ -1,6 +1,7 @@
 package com.vandorlabs.client;
 
 import com.vandorlabs.blocks.*;
+import com.vandorlabs.vehicle.*;
 import com.vandorlabs.tiles.*;
 import com.vandorlabs.items.ProgrammableSettings;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -142,6 +143,38 @@ final class StorageRuntimeChecks {
         require(item.getParticleTexture().getIconName().equals("vandorlabs:blocks/storage/cabinet_front"),"default inventory material");
         System.out.println("[vandorlabs][reprolab] storage-material-runtime PASS");
     }
+    private static EntityGroundVehicle carriedStorage;
+    static boolean carried(net.minecraft.client.Minecraft mc,java.io.File dir,int tick)throws Exception {
+        if(tick==0){
+            mc.displayGuiScreen(null);
+            mc.getIntegratedServer().addScheduledTask(()->{
+                EntityPlayerMP player=mc.getIntegratedServer().getPlayerList().getPlayers().get(0);
+                player.setGameType(net.minecraft.world.GameType.CREATIVE);
+                player.capabilities.isFlying=true;player.sendPlayerAbilities();
+                player.connection.setPlayerLocation(4,152,0,0,12);
+            }).get();
+            java.util.List<VehicleStructure.Cell> cells=new java.util.ArrayList<>();
+            for(int i=0;i<3;i++){
+                TileEntityProgrammableStorage tile=new TileEntityProgrammableStorage();
+                tile.setPos(new BlockPos(i,0,0));
+                tile.setHousingTexture(ScreenHousingTextures.screenIndex(i==0?"storage/cabinet_front":i==1?"storage/chest_front":"storage/metal_drawers_front"));
+                cells.add(new VehicleStructure.Cell(tile.getPos(),ModBlocks.PROGRAMMABLE_STORAGE.getDefaultState(),tile.writeToNBT(new NBTTagCompound())));
+            }
+            carriedStorage=new EntityGroundVehicle(mc.world);carriedStorage.install(VehicleStructure.display(cells));
+            carriedStorage.setPosition(3,151,5);carriedStorage.forceSpawn=true;
+            mc.world.addEntityToWorld(-40020,carriedStorage);mc.gameSettings.hideGUI=true;
+        }
+        carriedStorage.setPosition(3,151,5);
+        carriedStorage.rotationYaw=carriedStorage.prevRotationYaw=25;
+        if(tick==65 || tick==95){
+            RenderGroundVehicle.checkStorageMesh(carriedStorage);
+            javax.imageio.ImageIO.write(net.minecraft.util.ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),"png",new java.io.File(dir,"shot_vehicle_storage_"+tick+".png"));
+            if(tick==65)RenderGroundVehicle.reload();
+            else {System.out.println("[vandorlabs][reprolab] vehicle-storage PASS baked housing without duplicate tile draw before and after mesh reload");return true;}
+        }
+        return false;
+    }
+
     static ItemStack hotbarStack(int slot) {
         if (slot == 0) return new ItemStack(ModBlocks.PROGRAMMABLE_STORAGE);
         TileEntityProgrammableStorage tile = new TileEntityProgrammableStorage();
