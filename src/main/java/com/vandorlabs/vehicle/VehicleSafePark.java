@@ -8,6 +8,10 @@ import net.minecraft.world.WorldServer;
 final class VehicleSafePark {
     private VehicleSafePark(){}
     static void submit(EntityPlayerMP player,EntityGroundVehicle craft,BlockPos selected){
+        submit(player, craft, selected, failure -> VehicleNetwork.error(player,failure.getMessage()));
+    }
+    static void submit(EntityPlayerMP player, EntityGroundVehicle craft, BlockPos selected,
+                       java.util.function.Consumer<Exception> failed) {
         WorldServer world=player.getServerWorld();
         VehicleTransfer.submit(world,new VehicleTransfer.Action(){
             private VehicleStructure source;private VehicleRotation.Plan plan;private VehicleWorld placedView;private VehicleRotation.Validation validation;private boolean validated;private VehicleSafeParkSearch search,verification;private int turns,slices,groundSlices;
@@ -61,7 +65,7 @@ final class VehicleSafePark {
                 finally{verification=null;} // Disk preparation can yield: recheck the complete destination before committing.
                 player.sendStatusMessage(new net.minecraft.util.text.TextComponentString(destination == above ? "Safe Park: craft restored as blocks in clear space above the terrain." : "Safe Park: craft aligned and restored as blocks."),true);
             }
-        },failure->VehicleNetwork.error(player,failure.getMessage()));
+        },failed);
     }
     static void requireAuthorized(EntityPlayerMP player,EntityGroundVehicle craft,BlockPos selected){
         if(player.isDead||player.isSpectator()||!player.capabilities.isCreativeMode||!(player.getHeldItemMainhand().getItem() instanceof com.vandorlabs.items.ItemConfigurizer)

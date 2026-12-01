@@ -174,7 +174,11 @@ public final class VehicleCollision {
         if(all.isEmpty())throw new IllegalArgumentException("The craft has no collision geometry.");
         rawBoxes=all.size();long collected=PROFILE?System.nanoTime():0;
         // Equal adjacent full faces merge without filling empty interiors.
-        all=reference?new ArrayList<>(new LinkedHashSet<>(all)):deduplicate(all,primitiveProfile);uniqueBoxes=all.size();
+        all=reference?new ArrayList<>(new LinkedHashSet<>(all)):deduplicate(all,primitiveProfile);
+        // An open or decorative part can emit a plane. It occupies no volume, even after rotation.
+        all.removeIf(VehicleCollision::emptyVolume);
+        if(all.isEmpty())throw new IllegalArgumentException("The craft has no collision geometry.");
+        uniqueBoxes=all.size();
         long deduped=PROFILE?System.nanoTime():0;deduplicationNanos=deduped-collected;
         all=reference?legacyMerge(all,0):merge(all,0,primitiveProfile);firstPassBoxes=all.size();long first=PROFILE?System.nanoTime():0;axis0Nanos=first-deduped;
         all=reference?legacyMerge(all,1):merge(all,1,primitiveProfile);secondPassBoxes=all.size();long second=PROFILE?System.nanoTime():0;axis1Nanos=second-first;
@@ -192,6 +196,10 @@ public final class VehicleCollision {
         for(AxisAlignedBB box:all){BlockPos key=new BlockPos(MathHelper.floor((box.minX+box.maxX)/2)>>2,MathHelper.floor((box.minY+box.maxY)/2)>>2,MathHelper.floor((box.minZ+box.maxZ)/2)>>2);grouped.computeIfAbsent(key,k->new Cluster()).add(box);}
         clusters.addAll(grouped.values());indexNanos=PROFILE?System.nanoTime()-merged:0;
     }
+    private static boolean emptyVolume(AxisAlignedBB box) {
+        return box.minX == box.maxX || box.minY == box.maxY || box.minZ == box.maxZ;
+    }
+
     private static final class PrimitiveProfile {final long[] probes=new long[4];final int[] maximum=new int[4],groups=new int[4];void sample(int pass,int count){probes[pass]+=count;maximum[pass]=Math.max(maximum[pass],count);}}
     private static int tableSize(int entries){int size=2;while(size<entries*2L){if(size>=1<<29)throw new IllegalArgumentException("Too many raw collision boxes.");size<<=1;}return size;}
     private static long mix(long hash){hash=(hash^(hash>>>33))*0xff51afd7ed558ccdL;hash=(hash^(hash>>>33))*0xc4ceb9fe1a85ec53L;return hash^(hash>>>33);}
@@ -502,21 +510,43 @@ public final class VehicleCollision {
             double rx=Math.abs(c)*hx+Math.abs(s)*hz,rz=Math.abs(s)*hx+Math.abs(c)*hz;
             broad=new AxisAlignedBB(cx-rx,minY,cz-rz,cx+rx,maxY,cz+rz);
         }
+        /** Vanilla moves walkers one world axis at a time. Clip that motion against the posed hull. */
+        AxisAlignedBB walkerObstacle(double x, double y, double z) {
+            return new AxisAlignedBB(broad.minX+x,broad.minY+y,broad.minZ+z,broad.maxX+x,broad.maxY+y,broad.maxZ+z) {
+                private double offsetFor(AxisAlignedBB body, double amount, int axis) {
+                    return -clip(body.minX-x,body.minY-y,body.minZ-z,body.maxX-x,body.maxY-y,body.maxZ-z,-amount,axis,true);
+                }
+                @Override public double calculateXOffset(AxisAlignedBB body,double amount){return offsetFor(body,amount,0);}
+                @Override public double calculateYOffset(AxisAlignedBB body,double amount){return offsetFor(body,amount,1);}
+                @Override public double calculateZOffset(AxisAlignedBB body,double amount){return offsetFor(body,amount,2);}
+            };
+        }
         private double radius(double x,double z){return hx*Math.abs(cos*x+sin*z)+hz*Math.abs(-sin*x+cos*z);}
-        private boolean horizontal(double minX,double minZ,double maxX,double maxZ) {
+        private boolean horizontal(double minX,double minZ,double maxX,double maxZ,double walkerRadius) {
             double bx=(minX+maxX)/2,bz=(minZ+maxZ)/2,bhx=(maxX-minX)/2,bhz=(maxZ-minZ)/2;
             for(int n=0;n<4;n++) {
                 double ax=n==0?1:n==1?0:n==2?cos:-sin,az=n==0?0:n==1?1:n==2?sin:cos;
-                if(Math.abs((cx-bx)*ax+(cz-bz)*az)>=radius(ax,az)+bhx*Math.abs(ax)+bhz*Math.abs(az)-1e-7)return false;
+                if(Math.abs((cx-bx)*ax+(cz-bz)*az)>=radius(ax,az)+bodyProjection(ax,az,bhx,bhz,walkerRadius)-1e-7)return false;
             }
             return true;
         }
+        private static double bodyProjection(double ax,double az,double hx,double hz,double walkerRadius){
+            // A swept body query may extend well beyond the player's width. Only round the body itself.
+            double r=Math.min(walkerRadius,Math.min(hx,hz));
+            return (hx-r)*Math.abs(ax)+(hz-r)*Math.abs(az)+r;
+        }
+        boolean walkerIntersects(AxisAlignedBB b,double radius){
+            return maxY>b.minY+1e-7 && minY<b.maxY-1e-7 && horizontal(b.minX,b.minZ,b.maxX,b.maxZ,radius);
+        }
         public boolean intersects(AxisAlignedBB b){return intersects(b.minX,b.minY,b.minZ,b.maxX,b.maxY,b.maxZ);}
-        boolean intersects(double left,double bottom,double back,double right,double top,double front){return maxY>bottom+1e-7 && minY<top-1e-7 && horizontal(left,back,right,front);}
+        boolean intersects(double left,double bottom,double back,double right,double top,double front){return maxY>bottom+1e-7 && minY<top-1e-7 && horizontal(left,back,right,front,0);}
         double clip(AxisAlignedBB b,double amount,int axis){return clip(b.minX,b.minY,b.minZ,b.maxX,b.maxY,b.maxZ,amount,axis);}
         double clip(double left,double bottom,double back,double right,double top,double front,double amount,int axis) {
+            return clip(left,bottom,back,right,top,front,amount,axis,false);
+        }
+        private double clip(double left,double bottom,double back,double right,double top,double front,double amount,int axis,boolean walker) {
             if(axis==1) {
-                if(!horizontal(left,back,right,front))return amount;
+                if(!horizontal(left,back,right,front,walker ? Math.min(right-left,front-back)/2 : 0))return amount;
                 if(amount>0 && maxY<=bottom+1e-7)return Math.min(amount,Math.max(0,bottom-maxY));
                 if(amount<0 && minY>=top-1e-7)return Math.max(amount,Math.min(0,top-minY));
                 return amount;
@@ -526,7 +556,9 @@ public final class VehicleCollision {
             double enter=Double.NEGATIVE_INFINITY,exit=Double.POSITIVE_INFINITY;
             for(int n=0;n<4;n++) {
                 double ax=n==0?1:n==1?0:n==2?cos:-sin,az=n==0?0:n==1?1:n==2?sin:cos;
-                double centre=(cx-bx)*ax+(cz-bz)*az,extent=radius(ax,az)+bhx*Math.abs(ax)+bhz*Math.abs(az);
+                // Keep a walker's shoulder width constant relative to the doorway at every heading.
+                double bodyRadius=bodyProjection(ax,az,bhx,bhz,walker ? Math.min(bhx,bhz) : 0);
+                double centre=(cx-bx)*ax+(cz-bz)*az,extent=radius(ax,az)+bodyRadius;
                 double velocity=amount*(axis==0?ax:az);
                 if(Math.abs(velocity)<1e-12){if(Math.abs(centre)>=extent-1e-7)return amount;continue;}
                 double t1=(-extent-centre)/velocity,t2=(extent-centre)/velocity;

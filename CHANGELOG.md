@@ -7,6 +7,8 @@
 
 - On Forge 1.12.2, Safe Park preserves multi-block landing gear footprints when aligning a vehicle to a cardinal heading. If nearby flat ground is unavailable or slow to find, Safe Park can restore the craft as blocks in clear space at its current height or up to 16 blocks higher.
 
+- On Forge, Safe Park accepts decorative parts with zero collision volume. Open single doors on a rigid Taxi hull remain passable at diagonal headings. Carried Programmable Storage uses its baked cabinet faces once, eliminating overlapping textures.
+
 - The cockpit **Controls** tab opens a searchable texture list for the selected face. **Rows** edits redstone controls. Both cockpit editors offer the same nine Vehicle Status choices on monitors, split monitors and touch panels. A newly placed NeoForge cockpit starts with Status on its center monitor.
 - On NeoForge 1.21.1, supported Yuushya Townscape building blocks travel on vehicles, rotate on Turntables and can be learned by the Synthesis Tower.
 

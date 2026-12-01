@@ -35,6 +35,8 @@ public final class VehicleSafeParkLiveChecks {
     private static EntityGroundVehicle craft(Minecraft mc){return (EntityGroundVehicle)world(mc).getEntityFromUuid(id);}
     private static void setup(Minecraft mc)throws Exception {
         WorldServer world=world(mc);VehicleSafeParkAlignmentChecks.run(world);EntityPlayerMP player=actor(mc);
+        VehicleSafeParkAlignmentChecks.walkDoorway(world,player);
+        VehicleSafeParkAlignmentChecks.parkSavedCraft(world,player);
         original=VehicleSafeParkFixture.create(world,player,BASE);id=original.getUniqueID();
         aim(mc,original.structure.controller().pos);
         VehicleNetwork.state(original);

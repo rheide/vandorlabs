@@ -10,6 +10,8 @@ The NeoForge download is about 57 MB smaller with compact screen animations. Exi
 
 - On Forge, **Safe Park** can recover craft with multi-block landing wheels at any heading. Over uneven terrain, it can restore the craft in clear space above the ground. [Pilot Seat and vehicle guide](../pilot-seat-taxi.md)
 
+- On Forge, open single doors on a rigid Taxi hull remain passable at diagonal headings. Carried Programmable Storage retains its configured face textures without flickering.
+
 - On Forge, the Arm and Segmented Door keep their selected positions when the client refreshes a moving Taxi after an onboard screen-row click.
 
 - Iris (Inset) takes about 50% longer to open. Iris (Full) takes four times its previous opening time. Each shutter takes the same time to close as it does to open. Regular and Large Programmable Doors have a **Corners** control on the **Frame** tab. With ordinary door motion, choose **Diagonal** for solid chamfered corners.

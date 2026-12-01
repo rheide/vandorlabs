@@ -4,6 +4,7 @@ import com.vandorlabs.VandorLabs;
 import com.vandorlabs.blocks.BlockPilotSeat;
 import com.vandorlabs.items.ModItems;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.*;
@@ -538,9 +539,14 @@ public final class VehicleService {
             if(!craft.getEntityBoundingBox().intersects(event.getAabb()))continue;
             if(com.vandorlabs.motion.PlatformRiders.coMoving(craft)||craft==event.getEntity() || craft.collision==null || craft.isPassenger(event.getEntity()))continue;
             if(craft.articulation.active()){for(AxisAlignedBB box:craft.articulation.collisionBoxes())if(box.intersects(event.getAabb()))event.getCollisionBoxesList().add(box);continue;}
+            AxisAlignedBB query=event.getAabb().offset(-craft.posX,-craft.posY,-craft.posZ);
+            boolean walker=event.getEntity() instanceof EntityLivingBase;
             for(VehicleCollision.OrientedBox box:craft.collision.pose(craft.rotationYaw)) {
-                AxisAlignedBB at=box.broad.offset(craft.posX,craft.posY,craft.posZ);
-                if(at.intersects(event.getAabb()))event.getCollisionBoxesList().add(at);
+                if(!box.broad.intersects(query))continue;
+                if(walker){
+                    if(box.walkerIntersects(query,event.getEntity().width/2))
+                        event.getCollisionBoxesList().add(box.walkerObstacle(craft.posX,craft.posY,craft.posZ));
+                }else event.getCollisionBoxesList().add(box.broad.offset(craft.posX,craft.posY,craft.posZ));
             }
         }
     }
