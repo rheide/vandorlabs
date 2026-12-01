@@ -82,12 +82,15 @@ public final class VehicleSafeParkLiveChecks {
                     }
                     if(active)return false;
                     need(!VehicleTransfer.pending(world(mc)),"successful durable checkpoint retires journal");need(world(mc).getEntityFromUuid(id)==null,"moving owner retired");
-                    int chests=0;for(BlockPos p:BlockPos.getAllInBox(BASE.add(-20,0,-20),BASE.add(25,15,20)))if(world(mc).getTileEntity(p) instanceof TileEntityChest){TileEntityChest chest=(TileEntityChest)world(mc).getTileEntity(p);need(chest.getStackInSlot(7).getItem()==Items.DIAMOND&&chest.getStackInSlot(7).getCount()==11,"cargo exact");need(chest.getName().equals("Safe Park cargo"),"cargo name exact");chests++;}
+                    int chests=0;for(BlockPos p:BlockPos.getAllInBox(BASE.add(-20,0,-20),BASE.add(25,15,20)))if(world(mc).getTileEntity(p) instanceof TileEntityChest){TileEntityChest chest=(TileEntityChest)world(mc).getTileEntity(p);need(chest.getStackInSlot(7).getItem()==Items.DIAMOND&&chest.getStackInSlot(7).getCount()==11,"cargo exact");need(chest.getName().equals("Safe Park cargo"),"cargo name exact");need(p.getY() >= BASE.getY()+7, "retry restores cargo at hover height above uneven ground");chests++;}
                     need(chests==1,"exactly one native cargo owner");need(diskWait,"real asynchronous journal preparation observed");return true;
                 }catch(Exception e){throw new IllegalStateException(e);}
             }).get();if(!finished)return false;
             diskRelease.countDown();diskBlocker.get();
-            if(!retry){mc.getIntegratedServer().addScheduledTask(()->{net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(AUDIT);aim(mc,original.structure.seat);}).get();retry=true;heldTicks=0;mc.displayGuiScreen(null);stage=1;ticks=0;return false;}
+            if(!retry){mc.getIntegratedServer().addScheduledTask(()->{net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(AUDIT);
+                for (BlockPos floor : BlockPos.getAllInBox(BASE.add(-20,-1,-20), BASE.add(25,-1,20)))
+                    if ((floor.getX() + floor.getZ()) % 2 == 0) world(mc).setBlockToAir(floor);
+                aim(mc,original.structure.seat);}).get();retry=true;heldTicks=0;mc.displayGuiScreen(null);stage=1;ticks=0;return false;}
             System.out.println("[vandorlabs][reprolab] vehicle-safe-park PASS checks="+checks+" actual-configurizer/controller+seat/gui/network forged/survival refusal original-heading blocked-disk async-journal canceled-publication exact-rollback retry cargo-single-owner; arm resolver pending, cold recovery is a separate focus");done=true;return true;
         }
         return false;

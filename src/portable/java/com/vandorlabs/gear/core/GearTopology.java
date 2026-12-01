@@ -4,7 +4,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -79,6 +78,12 @@ public final class GearTopology {
         }
     }
 
+    /** Stable order for both an assembled footprint and its serialized rotated copy. */
+    public static int compareFeet(Cell a, Cell b) {
+        int byZ = Integer.compare(a.z, b.z);
+        return byZ != 0 ? byZ : Integer.compare(a.x, b.x);
+    }
+
     /** Useful when discovery has not yet established one shared foot kind. */
     public static final class Foot {
         public final Cell offset;
@@ -125,13 +130,7 @@ public final class GearTopology {
             this.columnHeight = height;this.contact=contact;
             this.kind = kind;
             List<Cell> ordered = new ArrayList<Cell>(members);
-            Collections.sort(ordered, new Comparator<Cell>() {
-                @Override
-                public int compare(Cell a, Cell b) {
-                    int zCompare = Integer.compare(a.z, b.z);
-                    return zCompare != 0 ? zCompare : Integer.compare(a.x, b.x);
-                }
-            });
+            ordered.sort(GearTopology::compareFeet);
             this.feet = Collections.unmodifiableList(ordered);
             this.membership = Collections.unmodifiableSet(new HashSet<Cell>(members));
             this.minX = minX;

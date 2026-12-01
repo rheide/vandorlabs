@@ -10,7 +10,8 @@ final class VehicleSafePark {
     static void submit(EntityPlayerMP player,EntityGroundVehicle craft,BlockPos selected){
         WorldServer world=player.getServerWorld();
         VehicleTransfer.submit(world,new VehicleTransfer.Action(){
-            private VehicleStructure source;private VehicleRotation.Plan plan;private VehicleWorld placedView;private VehicleRotation.Validation validation;private boolean validated;private VehicleSafeParkSearch search,verification;private int turns,slices;
+            private VehicleStructure source;private VehicleRotation.Plan plan;private VehicleWorld placedView;private VehicleRotation.Validation validation;private boolean validated;private VehicleSafeParkSearch search,verification;private int turns,slices,groundSlices;
+            private VehicleSafeParkSearch above, destination;
             private VehicleArmParkingSearch arms;private VehicleArmParkingComposition composition;
             public void run()throws Exception {
                 if(++slices>1200)throw new IllegalArgumentException("Safe Park timed out; craft preserved. Move the craft closer to a clear, flat area and try again.");
@@ -39,16 +40,26 @@ final class VehicleSafePark {
                 if(!validated){validated=validation.step(256,System.nanoTime()+2_000_000L);if(!validated){VehicleTransfer.deferPreflight();return;}}
                 VehicleCollision geometry=VehicleTransfer.geometry(world,plan.structure);
                 if(search==null)search=new VehicleSafeParkSearch(VehicleService.parkingTargets(placedView),geometry.boxes,plan.origin,16,world.getHeight(),VehicleSafeParkSearch.access(world,craft,player));
-                if(!search.step(256,System.nanoTime()+2_000_000L)){VehicleTransfer.deferPreflight();return;}
-                BlockPos origin=search.result();
-                if(origin==null)throw new IllegalArgumentException("No loaded, flat area fits this craft within 16 horizontal blocks. Craft preserved.");
-                if(verification==null)verification=search.recheck();
+                if (destination == null) {
+                    boolean groundDone = search.step(256, System.nanoTime() + 2_000_000L);
+                    if (search.result() != null) destination = search;
+                    else if (++groundSlices >= 120 || groundDone) {
+                        if (above == null) above = search.clearAbove(plan.origin);
+                        boolean aboveDone = above.step(256, System.nanoTime() + 2_000_000L);
+                        if (above.result() != null) destination = above;
+                        else if (groundDone && aboveDone)
+                            throw new IllegalArgumentException("No clear parking area nearby or above the craft. Craft preserved.");
+                    }
+                    if (destination == null) { VehicleTransfer.deferPreflight(); return; }
+                }
+                BlockPos origin = destination.result();
+                if (verification == null) verification = destination.recheck();
                 if(!verification.step(256,System.nanoTime()+2_000_000L)){VehicleTransfer.deferPreflight();return;}
                 if(verification.result()==null)throw new IllegalArgumentException("The Safe Park area changed; craft preserved. Try again.");
                 VehicleService.validatePreparedParking(player,craft,plan.structure,origin);
                 try{VehicleTransfer.parkPrepared(world,craft,origin,player,true,plan.structure,turns,plan.seatPositions);}
                 finally{verification=null;} // Disk preparation can yield: recheck the complete destination before committing.
-                player.sendStatusMessage(new net.minecraft.util.text.TextComponentString("Safe Park: craft aligned and restored as blocks."),true);
+                player.sendStatusMessage(new net.minecraft.util.text.TextComponentString(destination == above ? "Safe Park: craft restored as blocks in clear space above the terrain." : "Safe Park: craft aligned and restored as blocks."),true);
             }
         },failure->VehicleNetwork.error(player,failure.getMessage()));
     }

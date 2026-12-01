@@ -8,7 +8,22 @@ import net.minecraft.world.WorldServer;
 public final class VehicleSafeParkAlignmentChecks {
     private static int checks;
     private static void need(boolean ok,String why){checks++;if(!ok)throw new IllegalStateException("Safe Park alignment: "+why);}
-    public static void run(WorldServer world){
+    public static void run(WorldServer world) throws java.io.IOException {
+        checkSavedWheel(world);
+        String savedEntity = System.getenv("VANDOR_LABS_SAFE_PARK_ENTITY");
+        if (savedEntity != null) {
+            try (java.io.InputStream in = new java.io.FileInputStream(savedEntity)) {
+                NBTTagCompound saved = CompressedStreamTools.readCompressed(in);
+                EntityGroundVehicle vehicle = new EntityGroundVehicle(world);
+                try {
+                    vehicle.readFromNBT(saved);
+                    int turns = Math.floorMod(Math.round(vehicle.rotationYaw / 90F), 4);
+                    VehicleRotation.Plan plan = VehicleRotation.safePlan(vehicle, turns);
+                    VehicleRotation.validate(plan.structure, new VehicleWorld(world, plan.structure));
+                    System.out.println("[vandorlabs] saved Safe Park preflight PASS cells=" + plan.structure.cells.size() + " turns=" + turns);
+                } finally { vehicle.setDead(); }
+            }
+        }
         VehicleStructure initial=VehicleCouplerSectionChecks.train(world,new int[]{3,3},false,false,false,true,true);
         com.vandorlabs.tiles.TileEntityVehicleController controller=new com.vandorlabs.tiles.TileEntityVehicleController();controller.setPos(initial.controller().pos);NBTTagCompound control=controller.writeToNBT(new NBTTagCompound());
         NBTTagCompound caps=new NBTTagCompound(),opaque=new NBTTagCompound();opaque.setString("private","retained opaque previous-release capability");opaque.setByteArray("bytes",new byte[]{0,1,-1,34});caps.setTag("foreign:controller",opaque);control.setTag("ForgeCaps",caps);
@@ -32,5 +47,32 @@ public final class VehicleSafeParkAlignmentChecks {
         }finally{craft.setDead();}
         System.out.println("[vandorlabs][reprolab] safe-park-alignment PASS checks="+checks+" version1 bent-joint four-headings opaque-ForgeCaps immutable-source ordinary-heading-guard");
     }
+    private static void checkSavedWheel(WorldServer world) throws java.io.IOException {
+        NBTTagCompound data;
+        try (java.io.InputStream in = VehicleSafeParkAlignmentChecks.class.getResourceAsStream(
+                "/assets/vandorlabs/fixtures/large-extender-wheel-3.1.nbt")) {
+            data = CompressedStreamTools.readCompressed(in);
+        }
+        net.minecraft.block.Block block = net.minecraft.block.Block.getBlockFromName("vandorlabs:large_gear_extender");
+        VehicleStructure source = VehicleStructure.display(java.util.Collections.singletonList(
+                new VehicleStructure.Cell(BlockPos.ORIGIN, block.getDefaultState(), data)));
+        VehicleWorld view = new VehicleWorld(world, source);
+        for (int turns = 0; turns < 4; turns++) {
+            VehicleStructure rotated = VehicleRotation.rotate(source, view, turns);
+            VehicleRotation.validate(rotated, new VehicleWorld(world, rotated));
+            NBTTagList feet = rotated.cells.get(0).tileData().getTagList("GearFeet", 11);
+            java.util.Set<BlockPos> actual = new java.util.HashSet<>();
+            for (int i = 0; i < feet.tagCount(); i++) {
+                int[] xyz = feet.getIntArrayAt(i);
+                actual.add(new BlockPos(xyz[0], xyz[1], xyz[2]));
+            }
+            int x = turns == 1 || turns == 2 ? -1 : 1;
+            int z = turns >= 2 ? -1 : 1;
+            need(feet.tagCount() == 4 && actual.containsAll(java.util.Arrays.asList(
+                    new BlockPos(0,-3,0), new BlockPos(x,-3,0), new BlockPos(0,-3,z), new BlockPos(x,-3,z))),
+                    "saved Large Gear Extender retains its rotated wheel footprint at heading " + turns);
+        }
+    }
+
     private VehicleSafeParkAlignmentChecks(){}
 }

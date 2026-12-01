@@ -1,5 +1,8 @@
 package com.vandorlabs.gear;
 
+import com.vandorlabs.gear.core.GearTopology;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.nbt.*;
 import net.minecraft.util.*;
 import net.minecraft.util.math.BlockPos;
@@ -38,9 +41,24 @@ public final class GearData {
         for(String key:new String[]{"GearOwnerOffset","TrackLeaderOffset"})if(tag.hasKey(key,4))tag.setLong(key,vector(BlockPos.fromLong(tag.getLong(key)),turns).toLong());
         NBTTagList trackMembers=tag.getTagList("TrackMembers",10);for(int i=0;i<trackMembers.tagCount();i++){NBTTagCompound entry=trackMembers.getCompoundTagAt(i);entry.setLong("Offset",vector(BlockPos.fromLong(entry.getLong("Offset")),turns).toLong());}
         for(String key:new String[]{"GearFeet","GearColumns"}){
-            NBTTagList old=tag.getTagList(key,11),list=new NBTTagList();
-            for(int i=0;i<old.tagCount();i++){int[] xyz=old.getIntArrayAt(i);if(xyz.length!=3)throw new IllegalArgumentException("Invalid modular arm topology");BlockPos p=new BlockPos(xyz[0],xyz[1],xyz[2]);p=key.equals("GearFeet")?ArmOrientation.inverse(nextMount,vector(ArmOrientation.vector(mount,p),turns)):vector(p,turns);list.appendTag(new NBTTagIntArray(new int[]{p.getX(),p.getY(),p.getZ()}));}
-            if(tag.hasKey(key,9))tag.setTag(key,list);
+            if (!tag.hasKey(key)) continue;
+            NBTTagList old = tag.getTagList(key, 11);
+            if (old != tag.getTag(key)) throw new IllegalArgumentException("Invalid modular arm topology");
+            boolean feet = key.equals("GearFeet");
+            List<GearTopology.Cell> offsets = new ArrayList<>(old.tagCount());
+            for (int i = 0; i < old.tagCount(); i++) {
+                int[] xyz = old.getIntArrayAt(i);
+                if (xyz.length != 3) throw new IllegalArgumentException("Invalid modular arm topology");
+                BlockPos offset = new BlockPos(xyz[0], xyz[1], xyz[2]);
+                BlockPos rotated = feet ? ArmOrientation.inverse(nextMount, vector(ArmOrientation.vector(mount, offset), turns))
+                        : vector(offset, turns);
+                offsets.add(new GearTopology.Cell(rotated.getX(), rotated.getY(), rotated.getZ()));
+            }
+            if (feet) offsets.sort(GearTopology::compareFeet);
+            NBTTagList list = new NBTTagList();
+            for (GearTopology.Cell offset : offsets)
+                list.appendTag(new NBTTagIntArray(new int[]{offset.x, offset.y, offset.z}));
+            tag.setTag(key, list);
         }
         if(tag.hasKey("GearTrackContact",11)){int[] xyz=tag.getIntArray("GearTrackContact");if(xyz.length!=3)throw new IllegalArgumentException("Invalid Track mounting contact");BlockPos contact=ArmOrientation.inverse(nextMount,vector(ArmOrientation.vector(mount,new BlockPos(xyz[0],xyz[1],xyz[2])),turns));tag.setIntArray("GearTrackContact",new int[]{contact.getX(),contact.getY(),contact.getZ()});}
         BlockPos north=ArmOrientation.inverse(nextMount,vector(ArmOrientation.vector(mount,new BlockPos(0,0,-1)),turns));int localTurns=north.getX()==1?1:north.getZ()==1?2:north.getX()==-1?3:0;

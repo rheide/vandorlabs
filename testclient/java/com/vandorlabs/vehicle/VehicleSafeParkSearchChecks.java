@@ -31,6 +31,17 @@ public final class VehicleSafeParkSearchChecks {
         Grid recovery=new Grid();BlockPos originalOrigin=new BlockPos(0,65,0),airSource=new BlockPos(4,0,0);recovery.blocked.add(originalOrigin.add(airSource));VehicleSafeParkSearch withRecovery=new VehicleSafeParkSearch(Arrays.asList(BlockPos.ORIGIN,airSource),Collections.singletonList(new AxisAlignedBB(0,0,0,1,1,1)),originalOrigin,2,256,recovery);BlockPos clearRecovery=finish(withRecovery,recovery);need(clearRecovery!=null&&!clearRecovery.equals(originalOrigin)&&!recovery.blocked.contains(clearRecovery.add(airSource)),"reserved Ramp recovery air outside emitted geometry participates in nearest-area search");
         Grid cold=new Grid();cold.coldWest=true;need(finish(search(cold,false,2),cold).equals(new BlockPos(1,65,0)),"cold region refused before its terrain/targets are read");
         Grid waiting=new Grid();VehicleSafeParkSearch paused=search(waiting,false,1);need(!paused.step(32,System.nanoTime()-1)&&waiting.calls==0,"expired deadline performs no world probes");
+        Grid rough = new Grid();
+        BlockPos preferred = new BlockPos(0,65,0);
+        rough.holes.add(preferred.down());
+        rough.blocked.add(preferred);
+        VehicleSafeParkSearch above = search(rough,false,2).clearAbove(preferred);
+        need(preferred.up().equals(finish(above,rough)), "clear-space recovery rises over occupied target at original X/Z");
+        rough.protectedCells.add(preferred.up().east());
+        need(finish(above.recheck(),rough)==null, "changed permission cancels suspended publication");
+        rough.protectedCells.clear();
+        for (int i=1; i<=16; i++) rough.blocked.add(preferred.up(i));
+        need(finish(search(rough,false,2).clearAbove(preferred),rough)==null, "vertical fallback stops at 16 blocks");
         Grid full=new Grid();full.denyAll=true;VehicleSafeParkSearch nowhere=search(full,false,0);need(finish(nowhere,full)==null,"no clear flat area leaves no candidate");need(full.blocked.isEmpty(),"search never writes terrain");
         System.out.println("Safe Park flat search PASS checks="+checks+" exact/blocked/hole/claims/people/overhang/cold/sliced/deadline/exhaustion; player transfer pending");
     }

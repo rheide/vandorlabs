@@ -30,6 +30,8 @@ Landing gear can retract or extend through its configured channel while driving.
 
 Parking accepts headings within **12 degrees** of a multiple of 90 degrees. Successful parking aligns the restored blocks to that cardinal heading and checks the complete placement area before writing any blocks. At an unsupported angle, leaving Taxi Mode still dismounts the player and shows a warning that the craft was not converted back. The vehicle and its contents remain intact. Reboard to adjust its heading, or use the Configurizer when aligned. Obstructed parking also preserves the craft and retries automatically after the obstruction is removed.
 
+In Creative on Forge 1.12.2, use the Configurizer on the captured Vehicle Controller and choose **Safe Park** to recover a stranded craft. Safe Park aligns the vehicle to the nearest cardinal heading and looks for flat ground within 16 horizontal blocks. If that search takes too long or finds no fit, it also checks the current height and up to 16 blocks directly above. The restored vehicle can be suspended over uneven terrain. Both searches require loaded chunks, placement permission and clear space for the whole craft.
+
 Using **Park as blocks** while standing beside or inside an unoccupied craft keeps your position and does not seat you. A player already driving remains in the restored Pilot Seat.
 
 Vehicle transfers settle Vandor redstone channels after the complete structure is removed or restored. Removed tiles receive no further channel commands, and transferred channel sources retain their state. This prevents moving mechanisms and linked controls from responding to a partially converted craft.
