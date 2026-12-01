@@ -30,7 +30,7 @@ public final class VehicleWheelMotion {
         return role==null?steer(craft):role*steer(craft);
     }
     public static float roll(double distance,double radius,double alignment){return (float)(-distance*alignment/radius*180/Math.PI%360);}
-    public static float steer(EntityGroundVehicle craft){return craft.hover?0:-18*Math.max(-1,Math.min(1,craft.steering));}
+    public static float steer(EntityGroundVehicle craft){return craft.hover?0:-craft.taxiWheelAngle()*Math.max(-1,Math.min(1,craft.steering));}
     public static int alignment(EnumFacing front,EnumFacing tangent){return front.getFrontOffsetX()*tangent.getFrontOffsetX()+front.getFrontOffsetZ()*tangent.getFrontOffsetZ();}
     static void clear(){motions.clear();}
     private VehicleWheelMotion(){}

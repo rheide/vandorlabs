@@ -56,9 +56,14 @@ final class NativeTaxiWheels {
         return wheel == null ? new Vec3(.5, 0, .5) : wheel.box.getCenter().add(.5 - root.getX(), 0, .5 - root.getZ());
     }
 
+    float wheelAngle(double speed) {
+        return TaxiWheelLayout.wheelAngle(TaxiWheelLayout.crawlGain(turnRadius, speed));
+    }
+
     float turn(float steering, double speed) {
         double travel = Math.abs(speed);
         double turn = Math.abs(speed * 11 * (1 - .45 * travel / .28) / turnRadius);
+        turn *= TaxiWheelLayout.crawlGain(turnRadius, speed);
         if (turnRadius < 1) {
             double blend = Math.min(1, travel / .24);
             blend = blend * blend * (3 - 2 * blend);

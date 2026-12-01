@@ -46,6 +46,13 @@ public final class VehicleSteeringChecks {
         System.out.println("[vandorlabs][reprolab] taxi-steering PASS checks="+checks+" native wheel/regular-Large modular/three Track styles physical counts radius mean wheelbase reverse stationary ground-only tank pivot unchangedHover bounded swept-collision");
     }
     private static void slowTurns(){
+        VehicleSteering.Profile longBase = new VehicleSteering.Profile(5, 0, 1, 40);
+        for (double speed : new double[]{-.02, .02, .12, .28}) {
+            float original = VehicleControls.yawChange(1, speed, false, false) / (float)longBase.radiusFactor;
+            float turn = VehicleControls.yawChange(1, speed, false, false, longBase, true);
+            if (Math.abs(speed) < .12) require(turn / original > 2, "long wheelbase has tighter crawl steering in both directions");
+            else near(turn, original, "ordinary rolling steering retained");
+        }
         for(boolean tracks:new boolean[]{false,true})for(double span:new double[]{1,4,16}){
             VehicleSteering.Profile p=new VehicleSteering.Profile(tracks?0:3,tracks?2:0,tracks?.08:.45,span);
             float previous=VehicleControls.yawChange(1,0,false,false,p,true);

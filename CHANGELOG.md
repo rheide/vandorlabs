@@ -3,6 +3,7 @@
 ## 3.1.0
 
 - The new 7 × 7 × 9 Maxwell Drive supplies 12.25 thrust units and holds 3,063 mB on Forge and NeoForge.
+- Long-wheelbase vehicles can make tighter Taxi turns while creeping forward or reversing on either loader.
 
 - On Forge 1.12.2, Safe Park preserves multi-block landing gear footprints when aligning a vehicle to a cardinal heading. If nearby flat ground is unavailable or slow to find, Safe Park can restore the craft as blocks in clear space at its current height or up to 16 blocks higher.
 

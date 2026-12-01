@@ -29,6 +29,17 @@ public final class TaxiWheelLayout {
 
     private TaxiWheelLayout(Kind kind,int[] roles,double pivotForward){this.kind=kind;this.roles=roles;this.pivotForward=pivotForward;}
 
+    /** Extra steering lock for long turning radii, tapering to normal by 0.12 blocks/tick. */
+    public static double crawlGain(double radiusFactor, double speed) {
+        double leverage = Math.min(1, Math.max(0, (radiusFactor - 1) / 3));
+        double crawl = Math.max(0, 1 - Math.abs(speed) / .12);
+        return 1 + 2 * leverage * crawl * crawl;
+    }
+
+    public static float wheelAngle(double gain) {
+        return gain == 1 ? 18F : (float)Math.toDegrees(Math.atan(Math.tan(Math.toRadians(18)) * gain));
+    }
+
     public int role(int contact){return roles[contact];}
     public boolean centred(){return kind==Kind.CENTRE;}
 

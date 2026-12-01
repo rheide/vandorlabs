@@ -324,8 +324,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if (!ready && speedHoldSetting() > 0) entityData.set(SPEED_HOLD, -speedHoldSetting());
     }
     public float wheelSteering(BlockPos root) {
-        return hull == null || mode() == HOVER || flightPhase >= CRUISE || hullPitch() != 0 || hullBank() != 0
-                ? 0 : -18 * entityData.get(STEERING) * hull.taxiWheels(facing()).role(root);
+        if (hull == null || mode() == HOVER || flightPhase >= CRUISE || hullPitch() != 0 || hullBank() != 0) return 0;
+        var wheels = hull.taxiWheels(facing());
+        return -wheels.wheelAngle(driveSpeed()) * entityData.get(STEERING) * wheels.role(root);
     }
 
     public Vec3 wheelCentre(BlockPos root) {

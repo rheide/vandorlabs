@@ -15,6 +15,7 @@ public final class VehicleControls {
         if(hover)return yawChange(steering,speed,true,autopilot);
         double travel=Math.abs(speed);
         double turn=Math.abs(yawChange(1,speed,false,autopilot)/supports.radiusFactor);
+        if (supports.wheels > 0 && supports.tracks == 0) turn *= TaxiWheelLayout.crawlGain(supports.radiusFactor, speed);
         if(supports.radiusFactor<1){
             // Let tight-radius running gear build yaw gradually through its crawl range.
             double blend=Math.min(1,travel/.24);blend=blend*blend*(3-2*blend);
