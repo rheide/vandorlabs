@@ -8,7 +8,7 @@
 
 Carried Thermal Dynamics Fluiducts show their connected arms and installed attachment shapes in Forge vehicle mode, including on vehicles saved before this visual fix. The duct's saved blocked faces stay closed.
 
-In Forge vehicle mode one Thermal Fluiduct can feed an APU's Fluid Port In from an adjacent Hexagonal Fuel Tank through an enabled Fluid Servo. The Servo's filter inventory must be empty, and its redstone mode and filter still apply.
+On Forge 1.12.2, a Maxwell Drive can refuel during Flight from a carried Mekanism Fluid Tank or Hexagonal Fuel Tank. Connect Thermal Fluiducts to a fuel inlet on the formed drive, then fit a Fluid Servo on the duct face touching the tank. The same connection can feed an APU’s Fluid Port In. Keep the route on one vehicle section, leave the Servo’s filter slots empty, and choose a redstone mode that enables extraction. Each enabled Servo can move up to 40 mB per tick while carried. Blocked connections stay closed.
 
 **Turntables.** A floor-mounted Turntable uses the same rotation adapters as vehicle parking for supported building blocks, including Industrial Renewal catwalks, gates and hatches. The scan must include the whole assembly. Captured machinery pauses, and transfer networks that require a complete vehicle cannot be scanned. Wall-mounted Turntables also require a valid sideways orientation when restoring. [Turntable guide](turntables.md)
 

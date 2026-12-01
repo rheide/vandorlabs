@@ -34,7 +34,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 
 /**
- * A fuelled Thermal Fluiduct between a carried Hex Tank and a Maxwell Drive inlet, converted through the
+ * A fuelled Thermal Fluiduct between a carried Mekanism tank and a Maxwell Drive inlet, converted through the
  * Vehicle Status mode request, parked and converted again.
  */
 @SideOnly(Side.CLIENT)
@@ -44,12 +44,12 @@ public final class VehicleDuctFuelLiveChecks {
     private static final int APU_TANK_SAMPLE=1200;
     private static Future<Boolean> pending;
     private static int stage,ticks,round;
-    private static BlockPos engine,tank,origin,blocked;
+    private static BlockPos engine,tank,secondTank,origin,blocked;
     private static BlockPos[] ducts;
     private static volatile EntityGroundVehicle craft;
     private static volatile int visualVehicle=-1;
     private static String attachmentShape;
-    private static int totalFuel;
+    private static int totalFuel,flightReserve,secondReserve;
     private static int lastTankAmount=-1,stableFuelTicks;
 
     private VehicleDuctFuelLiveChecks(){}
@@ -85,9 +85,9 @@ public final class VehicleDuctFuelLiveChecks {
             engine=ROOT.add(7,0,14);
             TileEntityConstructor drive=MaxwellRuntimeChecks.assemble(world,engine,3,EnumFacing.WEST,0,0);
             BlockPos inlet=drive.maxwellPort(EnumFacing.WEST);
-            tank=inlet.west(3);
+            tank=inlet.west(2).down();
             Block fuelTank=Block.getBlockFromName("vandorlabs:hexagonal_fuel_tank");
-            world.setBlockState(tank,fuelTank.getDefaultState().withProperty(BlockAnimatedScreenSelector.FACING,EnumFacing.EAST),2);
+            world.setBlockState(tank,Block.getBlockFromName("mekanism:machineblock2").getStateFromMeta(11),2);
             Block fluiduct=Block.getBlockFromName("thermaldynamics:duct_16");
             require(fluiduct!=null&&fluiduct!=Blocks.AIR,"Thermal Fluiduct installed");
             ducts=new BlockPos[]{inlet.west(),inlet.west(2)};
@@ -99,16 +99,26 @@ public final class VehicleDuctFuelLiveChecks {
             world.setBlockState(blocked,fluiduct.getStateFromMeta(0),3);
             setBlocked(world.getTileEntity(ducts[0]),EnumFacing.NORTH);
             setBlocked(world.getTileEntity(blocked),EnumFacing.SOUTH);
-            // A Hex Tank is passive: as on a player's craft, a Servo on the tank side pulls fuel into the duct.
+            // The reported build has a Resonant Servo underneath a duct, pulling from the tank below.
             net.minecraft.item.Item servo=net.minecraft.item.Item.getByNameOrId("thermaldynamics:servo");
             require(servo!=null,"Thermal Servo item installed");
-            actor.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND,new ItemStack(servo));
-            require(servo.onItemUse(actor,world,tank,net.minecraft.util.EnumHand.MAIN_HAND,EnumFacing.EAST,.5F,.5F,.5F)==net.minecraft.util.EnumActionResult.SUCCESS,"ordinary Servo placement on the tank side of the Fluiduct");
+            actor.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND,new ItemStack(servo,1,4));
+            require(servo.onItemUse(actor,world,tank,net.minecraft.util.EnumHand.MAIN_HAND,EnumFacing.UP,.5F,.5F,.5F)==net.minecraft.util.EnumActionResult.SUCCESS,"ordinary Servo placement on the tank side of the Fluiduct");
             actor.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND,ItemStack.EMPTY);
-            // A Basic Servo runs on a redstone signal; the block rides along on the craft.
-            world.setBlockState(ducts[1].up(),Blocks.REDSTONE_BLOCK.getDefaultState(),3);
-            totalFuel=8000;
-            require(((TileEntityHexTank)world.getTileEntity(tank)).fill(new FluidStack(fuel(),totalFuel),true)==totalFuel,"filled the carried Hex Tank with fuel");
+            configureServo(world.getTileEntity(ducts[1]),EnumFacing.DOWN,false,false,false);
+            // A second, independent line feeds a different drive inlet with a single duct.
+            BlockPos secondPipe=drive.maxwellPort(EnumFacing.SOUTH).south();
+            secondTank=secondPipe.down();
+            world.setBlockState(secondTank,world.getBlockState(tank),2);
+            world.setBlockState(secondPipe,fluiduct.getStateFromMeta(0),3);
+            actor.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND,new ItemStack(servo,1,4));
+            require(servo.onItemUse(actor,world,secondTank,net.minecraft.util.EnumHand.MAIN_HAND,EnumFacing.UP,.5F,1,.5F)
+                ==net.minecraft.util.EnumActionResult.SUCCESS,"fit second extraction Servo");
+            configureServo(world.getTileEntity(secondPipe),EnumFacing.DOWN,false,false,false);
+            actor.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND,ItemStack.EMPTY);
+            totalFuel=14000;
+            require(tankHandler(world.getTileEntity(secondTank)).fill(new FluidStack(fuel(),totalFuel),true)==totalFuel,"fill second reserve");
+            require(tankHandler(world.getTileEntity(tank)).fill(new FluidStack(fuel(),totalFuel),true)==totalFuel,"filled the carried Hex Tank with fuel");
             placeApuRoutes(world,actor,fuelTank,fluiduct,servo);
             DeferredTileLoad.flush(world);
             next();return false;
@@ -116,7 +126,7 @@ public final class VehicleDuctFuelLiveChecks {
         if(stage==1){
             // Let the native grid form and carry fuel, as on a player's craft.
             TileEntityConstructor drive=(TileEntityConstructor)world.getTileEntity(engine);
-            int stored=((TileEntityHexTank)world.getTileEntity(tank)).tank.getFluidAmount();
+            int stored=stored(world.getTileEntity(tank));
             if(stored!=lastTankAmount){lastTankAmount=stored;stableFuelTicks=0;}
             else stableFuelTicks++;
             String flow="tank="+stored+" drive="+drive.maxwellFuel()+"/"+drive.maxwellCapacity()+" ducts="+fuelInTransit(world)+" fuel="+fuel().getName();
@@ -126,11 +136,11 @@ public final class VehicleDuctFuelLiveChecks {
             require("TILE_CONNECTION".equals(shape(world.getTileEntity(ducts[0]),EnumFacing.EAST)),"parked Fluiduct reaches the Maxwell inlet");
             require("DUCT".equals(shape(world.getTileEntity(ducts[0]),EnumFacing.WEST)),"parked Fluiduct joins its neighbor");
             require("NONE".equals(shape(world.getTileEntity(ducts[0]),EnumFacing.NORTH)),"parked blocked branch stays shut");
-            attachmentShape=shape(world.getTileEntity(ducts[1]),EnumFacing.WEST);
+            attachmentShape=shape(world.getTileEntity(ducts[1]),EnumFacing.DOWN);
             require(!"NONE".equals(attachmentShape),"parked tank side has the Servo shape");
             VehicleScan scan=new VehicleScan(world,CONTROL);scan.holdSource();scan.measureWeight();
             try{for(int i=0;i<400&&!scan.step(256);i++){}}finally{scan.releaseSource();}
-            require(scan.error==null&&scan.result!=null,"round "+round+" scan admits the fuelled Fluiduct between the Hex Tank and the Maxwell inlet: "+scan.error);
+            require(scan.error==null&&scan.result!=null,"round "+round+" scan admits the fuelled Fluiduct between the Mekanism tank and the Maxwell inlet: "+scan.error);
             origin=scan.origin;
             VehicleService.screenMode(actor,CONTROL,null,1);
             next();return false;
@@ -145,7 +155,7 @@ public final class VehicleDuctFuelLiveChecks {
             int carried=0;
             for(VehicleStructure.Cell cell:craft.structure.cells){
                 TileEntity tile=craft.view.getTileEntity(cell.pos);
-                if(tile instanceof TileEntityHexTank&&cell.pos.equals(tank.subtract(origin)))carried+=((TileEntityHexTank)tile).tank.getFluidAmount();
+                if(cell.pos.equals(tank.subtract(origin)))carried+=stored(tile);
                 if(tile instanceof TileEntityConstructor&&((TileEntityConstructor)tile).maxwell())carried+=((TileEntityConstructor)tile).maxwellFuel();
             }
             require(carried>0&&carried<=totalFuel,"round "+round+" carried fuel stays bounded by the loaded amount: "+carried);
@@ -189,11 +199,51 @@ public final class VehicleDuctFuelLiveChecks {
             round=1;stage=1;ticks=0;lastTankAmount=-1;return false;
         }
         if(stage==5&&visualVehicle==craft.getEntityId()){
+            require(craft.board(actor),"pilot boards reloaded craft");
+            craft.hover=true;
+            craft.hoverTarget=craft.posY+24;
+            craft.setPosition(craft.posX,craft.hoverTarget,craft.posZ);
+            craft.requestFlight(actor);
+            require(craft.flying(),"entered powered Flight");
+            flightReserve=stored(craft.view.getTileEntity(tank.subtract(origin)));
+            secondReserve=stored(craft.view.getTileEntity(secondTank.subtract(origin)));
+            require(flightReserve>500&&secondReserve>500,"reserve available for Flight: "+flightReserve);
+            require(drive().purgeMaxwell(),"make room in flying drive");
+            next();return false;
+        }
+        if(stage==6){
+            require(craft.flying(),"remains in Flight while reserve feeds drive");
+            if(ticks<70)return false;
+            int used=flightReserve-stored(craft.view.getTileEntity(tank.subtract(origin)));
+            int secondUsed=secondReserve-stored(craft.view.getTileEntity(secondTank.subtract(origin)));
+            require(used>0&&secondUsed>0,"both independent fuel lines deliver during Flight");
+            EntityGroundVehicle restored=new EntityGroundVehicle(world);
+            try{
+                restored.readFromNBT(craft.writeToNBT(new NBTTagCompound()));
+                for(BlockPos supply:new BlockPos[]{tank,secondTank}){
+                    BlockPos local=supply.subtract(origin);
+                    require(stored(restored.view.getTileEntity(local))==stored(craft.view.getTileEntity(local)),"spent tank contents survive Flight save");
+                }
+                require(((TileEntityConstructor)restored.view.getTileEntity(engine.subtract(origin))).maxwellFuel()==drive().maxwellFuel(),"refilled drive contents survive Flight save");
+            }finally{restored.setDead();}
+            require(drive().maxwellFuel()>0&&drive().maxwellActiveLevel()>0&&used+secondUsed>drive().maxwellFuel(),
+                "servo replenishes burning drive during Flight: reserve spent="+used+" drive="+drive().maxwellFuel());
+            System.out.println("[vandorlabs] vehicle-duct-fuel Flight PASS reserve draws="+used+"+"+secondUsed+" drive fuel="+drive().maxwellFuel());
             System.out.println("[vandorlabs] vehicle-duct-fuel PASS fuelled Thermal Fluiduct converts, parks, and reloads; native client duct arms, Servo shape and closed branch");
             return true;
         }
         return false;
     }
+
+    private static net.minecraftforge.fluids.capability.IFluidHandler tankHandler(TileEntity tile){
+        require(tile!=null&&tile.getClass().getName().equals("mekanism.common.tile.TileEntityFluidTank"),"real Mekanism tank at supply");
+        return tile.getCapability(net.minecraftforge.fluids.capability.CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY,EnumFacing.UP);
+    }
+    private static int stored(TileEntity tile){
+        FluidStack fluid=tankHandler(tile).drain(Integer.MAX_VALUE,false);
+        return fluid==null?0:fluid.amount;
+    }
+    private static TileEntityConstructor drive(){return (TileEntityConstructor)craft.view.getTileEntity(engine.subtract(origin));}
 
     private static TileEntityHexTank apuTank(BlockPos at){return (TileEntityHexTank)craft.view.getTileEntity(at.subtract(origin));}
     private static TileEntityAPU apu(BlockPos tank){return (TileEntityAPU)craft.view.getTileEntity(tank.east(2).subtract(origin));}
@@ -208,18 +258,18 @@ public final class VehicleDuctFuelLiveChecks {
             actor.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND,new ItemStack(servo,1,4));
             require(servo.onItemUse(actor,world,supply,net.minecraft.util.EnumHand.MAIN_HAND,EnumFacing.EAST,.5F,.5F,.5F)
                 ==net.minecraft.util.EnumActionResult.SUCCESS,"fit real Resonant Servo for APU route "+i);
-            configureServo(world.getTileEntity(pipe),i==1,i==2,i==3);
+            configureServo(world.getTileEntity(pipe),EnumFacing.WEST,i==1,i==2,i==3);
         }
         actor.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND,ItemStack.EMPTY);
     }
 
-    private static void configureServo(TileEntity pipe,boolean requireSignal,boolean rejectAll,boolean occupiedFilter){
+    private static void configureServo(TileEntity pipe,EnumFacing side,boolean requireSignal,boolean rejectAll,boolean occupiedFilter){
         try{
             ClassLoader loader=pipe.getClass().getClassLoader();
             Class<?> tile=loader.loadClass("cofh.thermaldynamics.duct.tiles.TileGrid");
             Class<?> part=loader.loadClass("cofh.thermaldynamics.duct.Attachment");
             MethodHandles.Lookup lookup=MethodHandles.publicLookup();
-            Object servo=lookup.findVirtual(tile,"getAttachment",MethodType.methodType(part,int.class)).invoke(pipe,EnumFacing.WEST.getIndex());
+            Object servo=lookup.findVirtual(tile,"getAttachment",MethodType.methodType(part,int.class)).invoke(pipe,side.getIndex());
             NBTTagCompound saved=new NBTTagCompound();
             MethodType nbt=MethodType.methodType(void.class,NBTTagCompound.class);
             lookup.findVirtual(part,"writeToNBT",nbt).invoke(servo,saved);
@@ -249,7 +299,7 @@ public final class VehicleDuctFuelLiveChecks {
         require(inlet!=null&&servo!=null&&closed!=null,"the client loaded all three actual Fluiducts from the Taxi snapshot");
         String east=shape(inlet,EnumFacing.EAST),west=shape(inlet,EnumFacing.WEST);
         require("TILE_CONNECTION".equals(east)&&"DUCT".equals(west),"carried renderer reaches the Maxwell and adjacent Fluiduct: "+east+"/"+west);
-        require("DUCT".equals(shape(servo,EnumFacing.EAST))&&attachmentShape.equals(shape(servo,EnumFacing.WEST)),"both inter-duct arm and native Servo shape survive capture");
+        require("DUCT".equals(shape(servo,EnumFacing.EAST))&&attachmentShape.equals(shape(servo,EnumFacing.DOWN)),"both inter-duct arm and native Servo shape survive capture");
         require("NONE".equals(shape(inlet,EnumFacing.NORTH))&&"NONE".equals(shape(closed,EnumFacing.SOUTH)),"both blocked faces stay closed");
         System.out.println("[vandorlabs] vehicle-duct-fuel client rendered edges "+east+"/"+west+"/"+attachmentShape+" entity="+active.getEntityId());
         visualVehicle=active.getEntityId();
@@ -278,8 +328,8 @@ public final class VehicleDuctFuelLiveChecks {
 
     /** Fuel held in the Fluiduct grid's shared buffer, by conservation against the tank and the drive. */
     private static int fuelInTransit(WorldServer world){
-        int stored=((TileEntityHexTank)world.getTileEntity(tank)).tank.getFluidAmount();
-        return totalFuel-stored-((TileEntityConstructor)world.getTileEntity(engine)).maxwellFuel();
+        int stored=stored(world.getTileEntity(tank));
+        return 2*totalFuel-stored-stored(world.getTileEntity(secondTank))-((TileEntityConstructor)world.getTileEntity(engine)).maxwellFuel();
     }
     private static Fluid fuel(){Fluid refined=FluidRegistry.getFluid("refined_fuel");return refined!=null?refined:MaxwellRuntimeChecks.testFuel();}
     private static void next(){stage++;ticks=0;}

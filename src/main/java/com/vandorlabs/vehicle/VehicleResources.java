@@ -25,7 +25,6 @@ import java.util.*;
 public final class VehicleResources {
     private static final int POWER=0, FLUID=1, ITEM=2;
     private static final int RF_PER_TICK=1000, MB_PER_TICK=100, ITEM_PER_TICK=8;
-    private static final int SERVO_MB_PER_TICK=40;
     private static final int DIRECT_ATTEMPTS=128, CHANNEL_ATTEMPTS=384, SYNC_INTERVAL=10;
     private final EntityGroundVehicle craft;
     private VehicleWorld indexed;
@@ -167,8 +166,7 @@ public final class VehicleResources {
             for(ResourcePortTile port:ports)if(live(port))port.update();
             for(int i=0,size=direct.size();i<Math.min(size,DIRECT_ATTEMPTS);i++){
                 Route route=direct.get(nextRoute);nextRoute=(nextRoute+1)%size;
-                if(route.servo!=null)transfer(view,route.source,route.target,FLUID,route.servo);
-                else for(int kind=0;kind<3;kind++)transfer(view,route.source,route.target,kind);
+                for(int kind=0;kind<3;kind++)transfer(view,route.source,route.target,kind,null);
             }
             int work=CHANNEL_ATTEMPTS;
             for(int i=0,size=channels.size();i<size&&work>0;i++){
@@ -207,7 +205,7 @@ public final class VehicleResources {
             if(tile instanceof TileEntityModuleRack)racks.add((TileEntityModuleRack)tile);
             if(tile instanceof TileEntityAPU&&view.structure.isActive(tile.getPos())){
                 TileEntityAPU apu=(TileEntityAPU)tile;
-                apus.add(apu);indexApuFluiduct(view,apu);
+                apus.add(apu);
             }
             if(tile instanceof TileEntityConstructor){
                 TileEntityConstructor core=(TileEntityConstructor)tile;
@@ -225,22 +223,6 @@ public final class VehicleResources {
         }
         indexChannels(view,POWER);
         indexChannels(view,FLUID);
-    }
-
-    private void indexApuFluiduct(VehicleWorld view,TileEntityAPU apu){
-        EnumFacing inlet=apu.inletFace();
-        BlockPos ductPos=apu.getPos().offset(inlet);
-        TileEntity duct=view.getTileEntity(ductPos);
-        if(!TransferNetworkCompat.copyableThermal(duct)||!sameSection(view,apu.getPos(),ductPos))return;
-        VehicleStructure.Cell cell=view.structure.at(ductPos);
-        TransferNetworkCompat.Lane lane=TransferNetworkCompat.lane(duct,cell,false);
-        if(lane==null||!lane.emits(inlet.getOpposite()))return;
-        for(EnumFacing side:EnumFacing.VALUES){
-            BlockPos supply=ductPos.offset(side);
-            if(!(view.getTileEntity(supply) instanceof TileEntityHexTank)||!sameSection(view,ductPos,supply))continue;
-            TransferNetworkCompat.FluidServo servo=TransferNetworkCompat.fluidServo(duct,cell,side);
-            if(servo!=null)direct.add(new Route(new Face(supply,side.getOpposite()),new Face(apu.getPos(),inlet),servo));
-        }
     }
 
     /** On the hull and in Arm payloads, the reserve covers demand that wired supply left unmet.
@@ -300,6 +282,7 @@ public final class VehicleResources {
         Set<BlockPos> visited=new HashSet<>();
         for(BlockPos start:lanes.keySet()){
             if(!visited.add(start))continue;
+            Map<Face,TransferNetworkCompat.FluidServo> pumps=new HashMap<>();
             Set<Face> inputs=new LinkedHashSet<>(),outputs=new LinkedHashSet<>();
             Map<BlockPos,TransferNetworkCompat.Lane> connected=new HashMap<>();
             ArrayDeque<BlockPos> pending=new ArrayDeque<>();pending.add(start);
@@ -314,12 +297,16 @@ public final class VehicleResources {
                     }else if(endpointCandidate(view.getTileEntity(neighbor))&&deviceFace(view.getTileEntity(neighbor),side.getOpposite(),kind)){
                         Face endpoint=new Face(neighbor,side.getOpposite());
                         if(lane.accepts(side))inputs.add(endpoint);
+                        else if(kind==FLUID){
+                            TransferNetworkCompat.FluidServo servo=TransferNetworkCompat.fluidServo(view.getTileEntity(at),view.structure.at(at),side);
+                            if(servo!=null){inputs.add(endpoint);pumps.put(endpoint,servo);}
+                        }
                         if(lane.emits(side))outputs.add(endpoint);
                     }
                 }
             }
             if(inputs.isEmpty()&&outputs.isEmpty())continue;
-            Channel channel=new Channel(kind,inputs,outputs,connected);
+            Channel channel=new Channel(kind,inputs,outputs,connected,pumps);
             for(BlockPos pos:connected.keySet())(kind==POWER?powerRoutes:fluidRoutes).put(pos,channel);
             if(!inputs.isEmpty()&&!outputs.isEmpty())channels.add(channel);
         }
@@ -355,18 +342,17 @@ public final class VehicleResources {
     }
     private static final class Route{
         final Face source,target;
-        final TransferNetworkCompat.FluidServo servo;
-        Route(Face source,Face target){this(source,target,null);}
-        Route(Face source,Face target,TransferNetworkCompat.FluidServo servo){this.source=source;this.target=target;this.servo=servo;}
+        Route(Face source,Face target){this.source=source;this.target=target;}
     }
     private final class Channel{
         final int kind;final List<Face> source,target;int firstSource,firstTarget;
         final Map<BlockPos,TransferNetworkCompat.Lane> lanes;
+        final Map<Face,TransferNetworkCompat.FluidServo> pumps;
         boolean forwarding;
         final Map<BlockPos,List<EnumFacing>> inputFaces=new HashMap<>();
-        Channel(int kind,Set<Face> source,Set<Face> target,Map<BlockPos,TransferNetworkCompat.Lane> lanes){
+        Channel(int kind,Set<Face> source,Set<Face> target,Map<BlockPos,TransferNetworkCompat.Lane> lanes,Map<Face,TransferNetworkCompat.FluidServo> pumps){
             this.kind=kind;this.source=new ArrayList<>(source);this.target=new ArrayList<>(target);
-            this.lanes=lanes;
+            this.lanes=lanes;this.pumps=pumps;
             if(kind==POWER)for(Face face:source)inputFaces.computeIfAbsent(face.pos,unused->new ArrayList<>()).add(face.side);
         }
         <T,R> R first(VehicleWorld view,boolean pulling,Capability<T> capability,R empty,java.util.function.BiFunction<T,TileEntity,R> action){
@@ -377,6 +363,8 @@ public final class VehicleResources {
                 List<Face> faces=pulling?source:target;
                 for(int i=0;i<Math.min(16,faces.size())&&relayWork>0;i++,relayWork--){
                     Face face=faces.get(((pulling?firstSource:firstTarget)+i)%faces.size());
+                    // A Servo actively pumps through its filter; a relay cannot drain around it.
+                    if(pulling&&pumps.containsKey(face))continue;
                     if(!pulling&&suppliesPower(view,face.pos))continue;
                     TileEntity tile=view.getTileEntity(face.pos);T handler=endpoint(tile,face.side,capability);
                     if(handler==null)continue;
@@ -395,7 +383,7 @@ public final class VehicleResources {
                 for(int s=0;s<source.size()&&budget>0;s++){
                     Face input=source.get(firstSource);firstSource=(firstSource+1)%source.size();
                     work--;budget--;
-                    if(VehicleResources.transfer(view,input,output,kind))break;
+                    if(VehicleResources.transfer(view,input,output,kind,pumps.get(input)))break;
                 }
             }
             return work;
@@ -413,9 +401,6 @@ public final class VehicleResources {
     }
     private static boolean fluidSink(TileEntity tile){return tile instanceof TileEntityConstructor||tile instanceof TileEntityConstructorPart
                 ||tile instanceof ResourcePortTile||tile instanceof GearTileEntity||tile instanceof TileEntityAPU;}
-    private static boolean transfer(VehicleWorld view,Face from,Face to,int kind){
-        return transfer(view,from,to,kind,null);
-    }
     private static boolean transfer(VehicleWorld view,Face from,Face to,int kind,TransferNetworkCompat.FluidServo servo){
         if(from.pos.equals(to.pos))return false;
         TileEntity source=view.getTileEntity(from.pos),target=view.getTileEntity(to.pos);
@@ -453,7 +438,8 @@ public final class VehicleResources {
         if(sink==null)return false;
         IFluidHandler supply=endpoint(source,from,CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY);
         if(supply==null||supply==sink)return false;
-        int limit=servo==null?MB_PER_TICK:SERVO_MB_PER_TICK;
+        int limit=servo==null?MB_PER_TICK:servo.remaining();
+        if(limit<=0)return false;
         FluidStack offered=supply.drain(limit,false);
         if(offered==null||offered.amount<=0||servo!=null&&!servo.allows(offered))return false;
         FluidStack request=offered.copy();request.amount=Math.min(limit,Math.min(offered.amount,sink.fill(offered.copy(),false)));
@@ -462,6 +448,7 @@ public final class VehicleResources {
         if(sent==null||sent.amount<=0)return false;
         int delivered=sink.fill(sent.copy(),true);
         if(delivered<sent.amount){FluidStack remaining=sent.copy();remaining.amount-=delivered;refundFluid(source,remaining);}
+        if(servo!=null)servo.recordDelivery(delivered);
         saved(source);if(delivered>0)saved(target);
         return delivered>0;
     }

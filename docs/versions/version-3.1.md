@@ -4,6 +4,8 @@ Vandor Labs 3.1 rebalances Flight on Forge 1.12.2 and NeoForge 1.21.1 so that a 
 
 Plan a build with the [flight calculator](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/flight-calculator.html), or open `docs/flight-calculator.html` from a checkout to use it offline. It shows every number below for your own craft, including a takeoff and climb profile, range by throttle and how long a trip takes. **Copy link** saves the build in a short link you can share.
 
+On Forge 1.12.2, a Thermal Fluid Servo can draw from an onboard fuel tank through connected Fluiducts while a Maxwell Drive is running in Flight. [Tank and Servo setup](../mod-compatibility.md)
+
 ## Glass, doors and vehicle controls
 
 The NeoForge download is about 57 MB smaller with compact screen animations. Existing resource packs can still replace an animated screen using its original PNG path.

@@ -2,6 +2,8 @@
 
 ## 3.1.0
 
+- On Forge 1.12.2, enabled Thermal Fluid Servos can feed a Maxwell Drive during Flight through connected Fluiducts from an onboard Mekanism or Hexagonal Fuel Tank.
+
 - The new 7 × 7 × 9 Maxwell Drive supplies 12.25 thrust units and holds 3,063 mB on Forge and NeoForge.
 - Long-wheelbase vehicles can make tighter Taxi turns while creeping forward or reversing on either loader.
 

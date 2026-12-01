@@ -135,6 +135,16 @@ public final class TransferNetworkCompat {
             connection=FluidStack.loadFluidStackFromNBT(fluid.getCompoundTag("ConnFluid"));
         }
 
+        private static final int MB_PER_TICK=40;
+        private long lastTick=Long.MIN_VALUE;
+        private int sent;
+        int remaining(){
+            long now=duct.getWorld().getTotalWorldTime();
+            if(now!=lastTick){lastTick=now;sent=0;}
+            return MB_PER_TICK-sent;
+        }
+        void recordDelivery(int amount){sent+=amount;}
+
         boolean allows(FluidStack offered){
             if(!VehicleResources.live(duct)||contents!=null&&!contents.isFluidEqual(offered)
                     ||connection!=null&&!connection.isFluidEqual(offered))return false;
@@ -177,6 +187,9 @@ public final class TransferNetworkCompat {
     static FluidServo fluidServo(TileEntity tile,VehicleStructure.Cell cell,EnumFacing side){
         if(!type(tile).startsWith("cofh.thermaldynamics.duct.tiles.TileDuctFluid"))return null;
         NBTTagCompound data=cell.tileData();
+        byte[] connections=data.getByteArray("Connections");
+        int face=side.getIndex();
+        if(face<connections.length&&(connections[face]==1||connections[face]==2))return null;
         NBTTagList parts=data.getTagList("Attachments",10);
         for(int i=0;i<parts.tagCount();i++){
             NBTTagCompound part=parts.getCompoundTagAt(i);
