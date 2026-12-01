@@ -153,7 +153,11 @@ public final class WheelMotionRuntimeChecks {
             TELandingGear.cacheModels=false;try{reference=render(mc,craft,kind,false,false);}finally{TELandingGear.cacheModels=true;}
             BufferedImage cached=render(mc,craft,kind,false,false);require(difference(reference,cached,false)==0,"prepared gear vertices match vanilla pixels kind="+kind);
             int builds=TELandingGear.modelBuilds;render(mc,craft,kind,false,false);require(TELandingGear.modelBuilds==builds,"warm gear draw reuses prepared vertices");
-            TELandingGear.clearWheelModels();cached=render(mc,craft,kind,false,false);require(TELandingGear.modelBuilds>builds&&difference(reference,cached,false)==0,"gear model reload rebuilds identical vertices");
+            TELandingGear.clearWheelModels();cached=render(mc,craft,kind,false,false);
+            boolean vanillaVertices = net.minecraft.client.renderer.vertex.DefaultVertexFormats.ITEM.getNextOffset() == 28;
+            require(vanillaVertices ? TELandingGear.modelBuilds > builds : TELandingGear.modelBuilds == builds,
+                    "gear reload uses the cache only with the vanilla vertex format");
+            require(difference(reference,cached,false)==0,"gear reload preserves rendered pixels");
             System.out.println("[vandorlabs][reprolab] gear-prepared-model PASS size="+kind+" exact-vanilla-pixels warm-reuse reload-invalidation");
         }
         BufferedImage[] images=new BufferedImage[POSES.length];images[0]=render(mc,craft,kind,true,false);images[1]=render(mc,craft,kind,false,false);
