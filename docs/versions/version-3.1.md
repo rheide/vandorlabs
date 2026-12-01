@@ -112,7 +112,7 @@ On both loaders, regular and Large Iris doors have four to eight solid pivoting 
 
 ## Taxi steering for long craft
 
-On Forge and NeoForge, Taxi now recognizes common running-gear layouts: a tricycle nose wheel, a taildragger tail wheel, and two or more equal axles. The end axle steers and the craft turns about its fixed axles instead of its centre, so long aircraft and trucks no longer swing both ends. On long-wheelbase craft, more steering lock is available below 2.4 blocks per second in forward and reverse. Only the steering wheels turn visibly. See [Taxi steering](../pilot-seat-taxi.md).
+On Forge and NeoForge, Taxi now recognizes common running-gear layouts: a tricycle nose wheel, a taildragger tail wheel, and two or more equal axles. The end axle steers and the craft turns about its fixed axles instead of its centre, so long aircraft and trucks no longer swing both ends. On long-wheelbase craft, up to 78 degrees of lock is available through 2 blocks per second in forward and reverse. Only the steering wheels turn visibly. See [Taxi steering](../pilot-seat-taxi.md).
 
 ## Vehicle Status on glass
 

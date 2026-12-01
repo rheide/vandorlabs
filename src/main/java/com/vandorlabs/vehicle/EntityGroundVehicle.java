@@ -331,7 +331,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     /** Structure coordinate along the craft axis that Taxi turns about, or NaN for the structure centre. */
     public float taxiWheelAngle() {
         VehicleSteering.Profile profile = view == null ? VehicleSteering.DEFAULT : taxiSteeringProfile();
-        return profile.tracks == 0 ? TaxiWheelLayout.wheelAngle(TaxiWheelLayout.crawlGain(profile.radiusFactor, driveSpeed)) : 18F;
+        return profile.tracks == 0 ? TaxiWheelLayout.wheelAngle(profile.radiusFactor, driveSpeed) : 18F;
     }
     public double taxiPivotForward(){return view==null?Double.NaN:taxiSteeringProfile().pivotForward;}
     /** Visual steering role of a ground wheel in Taxi (see {@link TaxiWheelLayout}), or {@code null} for the original all-wheel steering. */

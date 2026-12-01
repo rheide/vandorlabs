@@ -184,7 +184,8 @@ public final class GearRenderer extends net.minecraft.client.renderer.tileentity
                 net.minecraft.util.math.BlockPos source=tile.localCell(foot);IBlockState ws=tile.getWorld().getBlockState(source);if(!(ws.getBlock() instanceof GearBlock)||((GearBlock)ws.getBlock()).kind()!=GearBlock.Kind.WHEEL)continue;GearBlock wheel=(GearBlock)ws.getBlock();if(!wheel.componentRoot(tile.getWorld(),source,ws).equals(source))continue;
                 Affine transform=orientation;com.vandorlabs.vehicle.EntityGroundVehicle craft=tile.getWorld() instanceof com.vandorlabs.vehicle.VehicleWorld?((com.vandorlabs.vehicle.VehicleWorld)tile.getWorld()).craft:null;
                 Affine at=feet.compose(Affine.translation(foot.x,foot.y,foot.z));
-                if(craft!=null)transform=transform.compose(Affine.yaw(.5,com.vandorlabs.client.VehicleWheelMotion.steer(craft,source)));
+                // Affine yaw follows vehicle yaw. OpenGL wheel rotations use the opposite sign.
+                if(craft!=null)transform=transform.compose(Affine.yaw(.5,-com.vandorlabs.client.VehicleWheelMotion.steer(craft,source)));
                 draw(wheel.wheelModel()+"_bracket",at.compose(transform),x,y,z,light,buffer);
                 double center=.5,connectorY=wheel.width()==2?13/16D:9.375/13D;
                 GearMotion.Vec pivot=orientationPoint(orientation,center,connectorY,center);

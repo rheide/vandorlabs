@@ -57,7 +57,7 @@ final class NativeTaxiWheels {
     }
 
     float wheelAngle(double speed) {
-        return TaxiWheelLayout.wheelAngle(TaxiWheelLayout.crawlGain(turnRadius, speed));
+        return TaxiWheelLayout.wheelAngle(turnRadius, speed);
     }
 
     float turn(float steering, double speed) {

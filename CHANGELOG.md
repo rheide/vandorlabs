@@ -7,7 +7,7 @@
 - On Forge 1.12.2, enabled Thermal Fluid Servos can feed a Maxwell Drive during Flight through connected Fluiducts from an onboard Mekanism or Hexagonal Fuel Tank.
 
 - The new 7 × 7 × 9 Maxwell Drive supplies 12.25 thrust units and holds 3,063 mB on Forge and NeoForge.
-- Long-wheelbase vehicles can make tighter Taxi turns while creeping forward or reversing on either loader.
+- Long-wheelbase vehicles can use up to 78 degrees of Taxi steering lock through 2 blocks per second in forward or reverse on either loader. Forge modular landing wheels swivel toward the commanded turn.
 
 - On Forge 1.12.2, Safe Park preserves multi-block landing gear footprints when aligning a vehicle to a cardinal heading. If nearby flat ground is unavailable or slow to find, Safe Park can restore the craft as blocks in clear space at its current height or up to 16 blocks higher.
 

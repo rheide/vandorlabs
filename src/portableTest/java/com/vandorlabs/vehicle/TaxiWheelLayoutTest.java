@@ -19,6 +19,16 @@ public final class TaxiWheelLayoutTest {
         TaxiWheelLayout wide=TaxiWheelLayout.of(new double[]{3,3.5,3},-1);
         need(wide.centred()&&wide.role(1)==TaxiWheelLayout.STEER&&Double.isNaN(wide.pivotForward),"one axle (large wheels off-centre) keeps centre turning");
         need(TaxiWheelLayout.of(new double[]{},1).centred(),"no contacts");
+        for (int direction : new int[]{-1, 1}) {
+            float previous = 78;
+            for (int i=0; i<=30; i++) {
+                float angle=TaxiWheelLayout.wheelAngle(8, direction*i/100D);
+                need(angle<=previous && previous-angle<6, "smooth speed taper");
+                if(i<=10) need(angle==78, "full lock through walking speed");
+                if(i>=28) need(angle==18, "ordinary rolling lock");
+                previous=angle;
+            }
+        }
         System.out.println("TaxiWheelLayoutTest PASS");
     }
     private static void need(boolean ok,String message){if(!ok)throw new AssertionError(message);}

@@ -29,15 +29,20 @@ public final class TaxiWheelLayout {
 
     private TaxiWheelLayout(Kind kind,int[] roles,double pivotForward){this.kind=kind;this.roles=roles;this.pivotForward=pivotForward;}
 
-    /** Extra steering lock for long turning radii, tapering to normal by 0.12 blocks/tick. */
-    public static double crawlGain(double radiusFactor, double speed) {
+    private static final double NORMAL_LOCK = 18;
+    private static final double NORMAL_TANGENT = Math.tan(Math.toRadians(NORMAL_LOCK));
+
+    /** Long wheelbases can use aircraft nose-wheel lock throughout a walking-speed turn. */
+    public static float wheelAngle(double radiusFactor, double speed) {
         double leverage = Math.min(1, Math.max(0, (radiusFactor - 1) / 3));
-        double crawl = Math.max(0, 1 - Math.abs(speed) / .12);
-        return 1 + 2 * leverage * crawl * crawl;
+        double blend = Math.min(1, Math.max(0, (Math.abs(speed) - .10) / .18));
+        double crawl = 1 - blend * blend * (3 - 2 * blend);
+        return (float)(NORMAL_LOCK + (78 - NORMAL_LOCK) * leverage * crawl);
     }
 
-    public static float wheelAngle(double gain) {
-        return gain == 1 ? 18F : (float)Math.toDegrees(Math.atan(Math.tan(Math.toRadians(18)) * gain));
+    public static double crawlGain(double radiusFactor, double speed) {
+        double angle = wheelAngle(radiusFactor, speed);
+        return angle == NORMAL_LOCK ? 1 : Math.tan(Math.toRadians(angle)) / NORMAL_TANGENT;
     }
 
     public int role(int contact){return roles[contact];}

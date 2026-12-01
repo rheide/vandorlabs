@@ -5,7 +5,7 @@
 1. Choose a flat road with room to drive and stop. Build a deck three blocks wide and two blocks deep from **top stone slabs**. Leave a half-block gap below the slabs so the scanner can distinguish the deck from the road.
 2. Place a **Vehicle Controller** on a corner of the deck. Place one **Pilot Seat** beside it, facing the direction of travel. Leave space above the seat for its backrest and around the deck for the assembled craft.
 3. Right-click the Controller to open its dialog. **Scan craft** shows how many blocks the Controller can carry and their weight. The **Flight** tab compares the effective weight to the lift available from fueled Maxwell Drives. A vehicle with only a seat and Controller can taxi.
-4. Stand beside the craft and select **Assemble in Taxi Mode**. Once the vehicle appears, right-click the Pilot Seat. Use **W/S** to drive forward or reverse, **A/D** to steer while moving, and **Space** to brake. Long-wheelbase craft gain extra steering lock below 2.4 blocks per second, including in reverse.
+4. Stand beside the craft and select **Assemble in Taxi Mode**. Once the vehicle appears, right-click the Pilot Seat. Use **W/S** to drive forward or reverse, **A/D** to steer while moving, and **Space** to brake. Long-wheelbase craft can use up to 78 degrees of steering lock through 2 blocks per second in either direction, tapering to 18 degrees at 5.6 blocks per second.
 5. Stop on clear ground and align the deck with the block grid. Dismount, right-click the carried Controller, and select **Park as blocks**. A Configurizer can open the same dialog from the hull. The vehicle stays assembled if the parking site is obstructed.
 
 A Creative owner holding a Configurizer can use **Emergency Park** on Vehicle

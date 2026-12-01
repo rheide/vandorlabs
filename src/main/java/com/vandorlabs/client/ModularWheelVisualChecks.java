@@ -49,6 +49,46 @@ final class ModularWheelVisualChecks {
         javax.imageio.ImageIO.write(montage,"png",new File(directory,"shot_modular_wheel_motion.png"));
         System.out.println("[vandorlabs][reprolab] modular-wheel-animation PASS both sizes and arm types actual tyre-roll reverse steering and Hover pixels");
     }
+    /** Check turning direction on edges of the emitted mesh in the craft's X/Z frame. */
+    static void checkLock(Minecraft mc,EntityGroundVehicle craft,GearTileEntity root,File output)throws Exception{
+        float original=craft.steering;
+        try{
+            craft.steering=0;
+            float[] straight=vertices(root);
+            for(int direction:new int[]{-1,1}){
+                craft.steering=direction;
+                float[] turned=vertices(root);
+                require(turned.length==straight.length,"same modular geometry through steering");
+                int turningEdges=0;
+                for(int i=2;i<straight.length;i+=2){
+                    double ax=straight[i]-straight[i-2],az=straight[i+1]-straight[i-1];
+                    double bx=turned[i]-turned[i-2],bz=turned[i+1]-turned[i-1];
+                    if(i%8==0||ax*ax+az*az<.001)continue;
+                    double yaw=Math.toDegrees(Math.atan2(ax*bz-az*bx,ax*bx+az*bz));
+                    if(Math.abs(yaw)<.01)continue;
+                    require(Math.abs(yaw-direction*craft.taxiWheelAngle())<.1,"nose wheel edge yaw="+yaw+" input="+direction);
+                    turningEdges++;
+                }
+                require(turningEdges>4,"bracket and wheel have moving edges");
+                javax.imageio.ImageIO.write(draw(mc,craft,root),"png",new File(output,"shot_taxi_nose_"+(direction<0?"left":"right")+".png"));
+            }
+        }finally{craft.steering=original;}
+    }
+
+    private static float[] vertices(GearTileEntity root){
+        net.minecraft.client.renderer.BufferBuilder buffer=new net.minecraft.client.renderer.BufferBuilder(262144);
+        buffer.begin(GL11.GL_QUADS,net.minecraft.client.renderer.vertex.DefaultVertexFormats.BLOCK);
+        new GearRenderer().renderUncached(root,0,0,0,1,buffer);
+        buffer.finishDrawing();
+        java.nio.ByteBuffer bytes=buffer.getByteBuffer();
+        int stride=buffer.getVertexFormat().getNextOffset();
+        float[] points=new float[buffer.getVertexCount()*2];
+        for(int i=0;i<buffer.getVertexCount();i++){
+            points[2*i]=bytes.getFloat(i*stride);
+            points[2*i+1]=bytes.getFloat(i*stride+8);
+        }
+        return points;
+    }
     private static void require(boolean value,String message){if(!value)throw new IllegalStateException("modular wheel animation: "+message);}
     private static int difference(BufferedImage a,BufferedImage b){int changed=0;for(int y=0;y<SIZE;y++)for(int x=0;x<SIZE;x++)if(a.getRGB(x,y)!=b.getRGB(x,y))changed++;return changed;}
     private static BufferedImage draw(Minecraft mc,EntityGroundVehicle craft,GearTileEntity root){

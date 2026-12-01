@@ -1,7 +1,8 @@
 package com.vandorlabs.client;
 
 import com.vandorlabs.blocks.BlockPropulsionLight;
-import com.vandorlabs.blocks.BlockWheel;
+import com.vandorlabs.gear.GearBlock;
+import com.vandorlabs.gear.GearTileEntity;
 import com.vandorlabs.blocks.ModBlocks;
 import com.vandorlabs.tiles.DeferredTileLoad;
 import com.vandorlabs.vehicle.EntityGroundVehicle;
@@ -27,7 +28,7 @@ import java.util.Locale;
 import java.util.concurrent.Future;
 
 /**
- * A long tricycle craft (one nose wheel, two main wheels nine blocks behind) in a steady Taxi turn. The nose
+ * A long tricycle craft (one nose wheel, four main wheels 27 and 31 blocks behind) in a steady Taxi turn. The nose
  * wheel steers and the mains stay straight; the craft turns about its main axle, so the axle centre travels
  * along the heading while the structure centre swings sideways.
  */
@@ -41,7 +42,7 @@ final class TaxiWheelLayoutLiveChecks {
     private static double axleSlip,centreSlip,axleTravel,centreTravel,turned;
     private static float startYaw;
     private static boolean clientSteer;
-    private static LiveGallery gallery;
+    private static boolean checkedMesh;
 
     private TaxiWheelLayoutLiveChecks(){}
 
@@ -70,8 +71,10 @@ final class TaxiWheelLayoutLiveChecks {
             for(net.minecraft.entity.Entity entity:mc.world.loadedEntityList)if(entity instanceof EntityGroundVehicle){
                 EntityGroundVehicle client=(EntityGroundVehicle)entity;
                 if(Math.abs(client.steering)>.5)clientSteer|=VehicleWheelMotion.steer(client,nose)!=0&&VehicleWheelMotion.steer(client,main)==0;
-                if(ticks==120&&gallery==null){
-                    mc.gameSettings.hideGUI=true;
+                if(!checkedMesh && client.view!=null && client.taxiWheelAngle()>75 && clientSteer){
+                    GearTileEntity wheel=(GearTileEntity)client.view.getTileEntity(nose);
+                    ModularWheelVisualChecks.checkLock(mc,client,wheel.loadedController(),output);
+                    checkedMesh=true;
                 }
             }
             if(ticks<200)return false;
@@ -85,14 +88,14 @@ final class TaxiWheelLayoutLiveChecks {
         require(axleTravel>3,"the craft rolls forward: "+axleTravel);
         require(axleRatio<.12,"the main axle centre follows the heading: sideways "+axleRatio);
         require(centreRatio>axleRatio+.15,"the structure centre swings around the main axle: "+centreRatio+" vs "+axleRatio);
-        require(clientSteer,"client draws the nose wheel steered and the main wheels straight");
+        require(clientSteer&&checkedMesh,"client draws the nose wheel steered and the main wheels straight");
         System.out.println("[vandorlabs] taxi-wheels PASS tricycle: nose steers, mains fixed, turns about the main axle");
         return true;
     }
 
     private static void drive(Minecraft mc){
         EntityPlayerMP actor=player(mc);
-        craft.input(actor,++sequence,(byte)1,(byte)1,false);
+        craft.input(actor,++sequence,(byte)(craft.driveSpeed<.085?1:0),(byte)1,false);
         double px=craft.structure.bounds.maxX/2,pz=craft.structure.bounds.maxZ/2,pivot=craft.taxiPivotForward();
         Vec3d axle=craft.toWorld(new Vec3d(px,0,pivot)),centre=craft.toWorld(new Vec3d(px,0,pz));
         if(lastAxle!=null&&ticks>60&&craft.onGround){
@@ -111,13 +114,13 @@ final class TaxiWheelLayoutLiveChecks {
         EntityPlayerMP actor=player(mc);WorldServer world=actor.getServerWorld();
         actor.setGameType(GameType.CREATIVE);actor.capabilities.isFlying=true;actor.sendPlayerAbilities();
         world.getGameRules().setOrCreateGameRule("doDaylightCycle","false");world.setWorldTime(6000);
-        for(BlockPos at:BlockPos.getAllInBox(ROOT.add(-40,-3,-40),ROOT.add(40,6,40)))if(!world.isAirBlock(at))world.setBlockToAir(at);
-        for(BlockPos at:BlockPos.getAllInBox(ROOT.add(-40,-3,-40),ROOT.add(40,-3,40)))world.setBlockState(at,Blocks.CONCRETE.getDefaultState(),2);
-        // Deck three wide and ten long, front (north) at z=0.
-        for(int x=0;x<=2;x++)for(int z=0;z<=9;z++)world.setBlockState(ROOT.add(x,-1,z),Blocks.STONE.getDefaultState(),2);
-        Block wheel=null;for(Block block:Block.REGISTRY)if(block instanceof BlockWheel){wheel=block;break;}
-        require(wheel!=null,"wheel registered");
-        for(BlockPos at:new BlockPos[]{ROOT.add(1,-2,0),ROOT.add(0,-2,9),ROOT.add(2,-2,9)})world.setBlockState(at,wheel.getDefaultState(),2);
+        for(BlockPos at:BlockPos.getAllInBox(ROOT.add(-50,-5,-50),ROOT.add(50,6,50)))if(!world.isAirBlock(at))world.setBlockToAir(at);
+        for(BlockPos at:BlockPos.getAllInBox(ROOT.add(-50,-5,-50),ROOT.add(50,-5,50)))world.setBlockState(at,Blocks.CONCRETE.getDefaultState(),2);
+        // Large-wheel tricycle with four mains, matching a heavy aircraft's longitudinal spacing.
+        for(int x=0;x<=6;x++)for(int z=0;z<=31;z++)world.setBlockState(ROOT.add(x,-1,z),Blocks.STONE.getDefaultState(),2);
+        for(BlockPos at:new BlockPos[]{ROOT.add(3,-2,0),ROOT.add(0,-2,27),ROOT.add(6,-2,27),
+                ROOT.add(0,-2,31),ROOT.add(6,-2,31)})
+            ModularWheelRuntimeChecks.build(world,actor,at,true,false,EnumFacing.NORTH,1);
         world.setBlockState(ROOT.add(1,0,2),ModBlocks.PILOT_SEAT.getDefaultState(),2);
         ModBlocks.PILOT_SEAT.onBlockPlacedBy(world,ROOT.add(1,0,2),world.getBlockState(ROOT.add(1,0,2)),actor,new ItemStack(ModBlocks.PILOT_SEAT));
         world.setBlockState(ROOT.add(2,0,2),ModBlocks.VEHICLE_CONTROLLER.getDefaultState(),2);
@@ -131,8 +134,11 @@ final class TaxiWheelLayoutLiveChecks {
         require(craft!=null,"craft assembles");
         // Local positions of the nose wheel and one main wheel.
         List<VehicleStructure.Cell> wheels=new ArrayList<>();
-        for(VehicleStructure.Cell cell:craft.structure.cells)if(cell.state.getBlock() instanceof BlockWheel&&cell.state.getValue(BlockWheel.PART)==0)wheels.add(cell);
-        require(wheels.size()==3,"three wheels on the craft: "+wheels.size());
+        for(VehicleStructure.Cell cell:craft.structure.cells)if(cell.state.getBlock() instanceof GearBlock){
+            GearBlock block=(GearBlock)cell.state.getBlock();
+            if(block.kind()==GearBlock.Kind.WHEEL&&block.componentRoot(craft.view,cell.pos,cell.state).equals(cell.pos))wheels.add(cell);
+        }
+        require(wheels.size()==5,"five wheels on the craft: "+wheels.size());
         wheels.sort((a,b)->Integer.compare(a.pos.getZ(),b.pos.getZ()));
         nose=wheels.get(0).pos;main=wheels.get(2).pos;
         actor.connection.setPlayerLocation(ROOT.getX()+1.5,ROOT.getY()+1,ROOT.getZ()+2.5,0,0);

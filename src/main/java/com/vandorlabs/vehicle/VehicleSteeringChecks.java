@@ -47,10 +47,10 @@ public final class VehicleSteeringChecks {
     }
     private static void slowTurns(){
         VehicleSteering.Profile longBase = new VehicleSteering.Profile(5, 0, 1, 40);
-        for (double speed : new double[]{-.02, .02, .12, .28}) {
+        for (double speed : new double[]{-.10, -.02, .02, .10, .28}) {
             float original = VehicleControls.yawChange(1, speed, false, false) / (float)longBase.radiusFactor;
             float turn = VehicleControls.yawChange(1, speed, false, false, longBase, true);
-            if (Math.abs(speed) < .12) require(turn / original > 2, "long wheelbase has tighter crawl steering in both directions");
+            if (Math.abs(speed) <= .10) require(turn / original > 14, "long wheelbase has tighter crawl steering in both directions");
             else near(turn, original, "ordinary rolling steering retained");
         }
         for(boolean tracks:new boolean[]{false,true})for(double span:new double[]{1,4,16}){
@@ -59,7 +59,7 @@ public final class VehicleSteeringChecks {
             if(tracks)near(previous,.6F,"gentle stationary tracked pivot");
             for(int n=1;n<=240;n++){
                 double speed=n*.001;float next=VehicleControls.yawChange(1,speed,false,false,p,true);
-                require(next>=previous-1e-6&&next-previous<.15,"continuous crawl-to-roll steering without threshold jump");
+                require((p.radiusFactor>1||next>=previous-1e-6)&&Math.abs(next-previous)<.15,"continuous crawl-to-roll steering without threshold jump");
                 near(VehicleControls.yawChange(1,-speed,false,false,p,true),-next,"slow reverse steering mirrors forward");
                 near(VehicleControls.yawChange(-1,speed,false,false,p,true),-next,"slow left and right steering symmetric");
                 if(p.radiusFactor<1&&speed<=.02)require(next<=1.15,"tight running gear never snaps into high-speed yaw while creeping");
