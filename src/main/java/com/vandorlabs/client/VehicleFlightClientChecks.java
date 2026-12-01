@@ -46,6 +46,8 @@ final class VehicleFlightClientChecks {
     private static final BlockPos DRIVE=new BlockPos(5,1,1);
     private static UUID id;
     private static int stage,frame,total,settled,impactWallZ,inversionShot;
+    private static int lowGlideFrames;
+    private static double lastLowZ=Double.NaN;
     private static double runwayY,climbY,turnYaw,turnX,turnZ,priorPitch;
     private static float steepPitch,rollTravel,previousBank,heldBank;
     private static double limitedCeiling,limitedX,limitedZ,glideZ,landingX,landingZ;
@@ -478,10 +480,16 @@ final class VehicleFlightClientChecks {
                 sawLongClearance|=Double.isFinite(clearance)&&clearance>70;
                 need(craft.flying(),"Maxwell-only recovery continues below cruise toward terrain");
             }
+            double aboveRunway=craft.getEntityBoundingBox().minY-runwayY;
+            if(craft.flying()&&aboveRunway>0&&aboveRunway<3&&craft.flightPitch()<-.5&&craft.flightPitch()>-6){
+                if(routeZ<lastLowZ-.1)lowGlideFrames++;
+                lastLowZ=routeZ;
+            }
             if(craft.flying()){settled=0;return false;}
             if(++settled<5)return false;
             need(!craft.hover&&craft.vehicleMode()==1&&Math.abs(craft.flightPitch())<.01&&Math.abs(craft.posY-runwayY)<.15&&craft.flightReadout().fuel==0&&craft.flightReadout().ratedThrust==1&&craft.flightReadout().thrust==0,
                     "power loss returns a level craft to Taxi on the runway; Y="+craft.posY+" runway="+runwayY+" pitch="+craft.flightPitch()+" fuel="+craft.flightReadout().fuel);
+            need(lowGlideFrames>=3,"shallow moving final approach before fuel-out touchdown, frames="+lowGlideFrames);
             need(sawDeparture&&sawDescent&&sawLongClearance&&sawGlideTravel,
                     "observed powered entry, forward glide and measured clearance beyond 32 blocks");
             mc.getIntegratedServer().addScheduledTask(()->{

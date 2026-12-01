@@ -64,6 +64,8 @@ public final class NativeVehicleFlightFixture {
     private static double lastRouteX, lastRouteZ, peakSpeed;
     private static boolean reachedTarget;
     private static final String ARRIVAL = System.getProperty("vandorlabs.vehicleFlightArrival", "");
+    private static int lowGlideTicks;
+    private static Vec3 lastLowPosition;
     private static Vec3 arrivalStart, lastArrival;
     private static int movingArrivalTicks, physicalArrivalTicks;
     private static final java.util.Set<ChunkPos> WARM_ARRIVAL_CHUNKS = new java.util.HashSet<>();
@@ -536,8 +538,14 @@ public final class NativeVehicleFlightFixture {
                 System.out.println("[vandorlabs][vehicle-flight-read-player] server PASS cold carried ownership and seated high-flight geographic pose");
             }
             case TOUCHDOWN -> {
+                if (craft.mode() == NativeGroundVehicle.FLIGHT && craft.hullPitch() < -.5 && craft.hullPitch() > -6) {
+                    if (lastLowPosition != null && craft.position().subtract(lastLowPosition).horizontalDistance() > .1)
+                        lowGlideTicks++;
+                    lastLowPosition = craft.position();
+                }
                 if (craft.mode() != NativeGroundVehicle.TAXI || !craft.onGround()) return;
                 require(actor.getVehicle() == craft && craft.flightReadout().fuel() == 0, "Maxwell-only fuel loss returns to Taxi at touchdown");
+                if (!normalTerrain()) require(lowGlideTicks >= 3, "forward shallow approach before runway contact");
                 landed = true;
                 System.out.println("[vandorlabs][vehicle-flight-player] server PASS formed Maxwell runway high transit no route chunk loads reentry fuel-loss landing");
             }

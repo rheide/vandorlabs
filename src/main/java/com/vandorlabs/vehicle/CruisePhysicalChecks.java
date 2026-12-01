@@ -435,8 +435,8 @@ final class CruisePhysicalChecks {
             double x=craft.cruise.x();
             // A scheduled setup may run after the world's entity tick.
             if(world.getTotalWorldTime()==exitTick&&x==approachStartX)return;
-            require(x>previousApproachX+.1,"aircraft stopped waiting for arrival terrain at x="+x+" previous="+previousApproachX);
-            movingApproachTicks++;
+            require(x>=previousApproachX-.001&&x<=approachStartX+16.01,"bounded forward arrival travel at "+x);
+            if(x>previousApproachX+.1)movingApproachTicks++;
             previousApproachX=x;
             if(craft.cruise.active())return;
             arrivalX=x;

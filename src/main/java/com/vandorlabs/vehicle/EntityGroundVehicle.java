@@ -926,7 +926,6 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
             if(!hasPilot)beginFlightRecovery(RECOVER_FLIGHT);
             else if(powered){flightPhase=POWERED_FLIGHT;cruisingRecovery=false;}
         }
-        cruise.preloadTerrain();
         if(descendingFromFlight()&&flightPhase!=GLIDING_FLIGHT){advanceFlightDescent();return;}
 
         double altitude=flightAltitude();
@@ -935,16 +934,17 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         if(flightReadout.thrusterOnly())ceiling=Math.min(ceiling,cruise.handoffAltitude()-2);
         boolean gliding=flightPhase==GLIDING_FLIGHT;
         boolean limited=altitude>ceiling+.02;
+        double hullLength=structure.facing.getAxis()==EnumFacing.Axis.X?structure.bounds.maxX:structure.bounds.maxZ;
         boolean flare=false;
-        if(!cruise.active()&&(gliding||!flightReadout.canFly())
-                && (gliding&&canResumeHover()&&altitude<=FlightEnvelope.REENTRY_ALTITUDE
-                    || groundClearance()<=1.5+Math.min(4,driveSpeed*.8))){
-            if(canResumeHover()||!VehicleLandingGear.extended(this)||!VehicleSkiTraction.allowed(this)){
-                beginFlightRecovery(canResumeHover()?RETURN_HOVER:RECOVER_FLIGHT);
+        if(!cruise.active()&&(gliding||!flightReadout.canFly())){
+            double clearance=groundClearance();
+            if(canResumeHover()&&(gliding&&altitude<=FlightEnvelope.REENTRY_ALTITUDE
+                    || clearance<=1.5+Math.min(4,driveSpeed*.8))){
+                beginFlightRecovery(RETURN_HOVER);
                 advanceFlightDescent();
                 return;
             }
-            flare=true;
+            flare=clearance<=AircraftAttitude.flareHeight(hullLength,-motionY);
         }
 
         landedFromFlight=false;onGround=false;
@@ -963,7 +963,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         }
         if(gliding||limited)pitch=AircraftAttitude.recoveryPitch(flightPitch,pitch,Math.max(0,altitude-ceiling),gliding);
         if(flare){
-            pitch=(float)approach(flightPitch,-4,2.25);
+            pitch=AircraftAttitude.flarePitch(flightPitch,hullLength);
             bank=AircraftAttitude.levelBank(flightBank);
             roll=Math.toRadians(bank);
             yaw=rotationYaw;
@@ -981,12 +981,13 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
             double approach=FlightEnvelope.approachSpeed(speed,approachClearance,motionY>.05&&pitch>2);
             approaching=approach<speed;speed=approach;
         }else{approachClearance=Double.NaN;approaching=false;}
+        if(flare)speed=Math.min(speed,FlightTuning.APPROACH_SPEED);
         if(canHoldSpeed())speed=FlightSpeedHold.limit(speed,speedHoldSetting());
         double acceleration=gliding?FlightTuning.GLIDE_ACCELERATION:FlightEnvelope.acceleration(flightReadout.effectiveMass,flightReadout.thrust)
                 *AircraftAttitude.propulsion(pitch)*(1+speed/10);
         // Existing airspeed bleeds off gradually when the throttle or supported altitude falls.
         double deceleration=Math.min(FlightTuning.MAX_FLIGHT_DECELERATION,FlightTuning.FLIGHT_DECELERATION+Math.max(0,driveSpeed-speed)*FlightTuning.FLIGHT_DECELERATION_PER_EXCESS);
-        if(approaching)deceleration=Math.max(deceleration,FlightTuning.APPROACH_DECELERATION);
+        if(approaching||flare)deceleration=Math.max(deceleration,FlightTuning.APPROACH_DECELERATION);
         driveSpeed=approach(driveSpeed,speed,driveSpeed<=speed?acceleration:deceleration);
 
         double radians=Math.toRadians(pitch),angle=Math.toRadians(yaw);
@@ -1023,6 +1024,12 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     }
 
     private VehicleFlightMotion.Result moveFlight(double dx,double dy,double dz,float yaw,float pitch,float bank){
+        cruise.preloadTerrain(dx,dz);
+        if(cruise.tiltWouldRaiseArrival(dy,yaw,pitch,bank)){
+            pitch=flightPitch;
+            bank=flightBank;
+            yaw=rotationYaw;
+        }
         if(cruise.active()&&cruise.move(dx,dy,dz,yaw,pitch,bank)){
             applyFlightPose(new VehiclePose(posX,posY,posZ,yaw,pitch,bank,structure.facing));
             return VehicleFlightMotion.Result.MOVED;

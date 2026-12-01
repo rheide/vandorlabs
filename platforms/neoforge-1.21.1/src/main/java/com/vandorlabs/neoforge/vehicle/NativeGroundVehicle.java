@@ -80,7 +80,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             "Silent", "NoGravity", "Glowing", "TicksFrozen", "HasVisualFire", "Tags", "Passengers",
             "NeoForgeData", "neoforge:attachments");
     public static final int TAXI = 0, HOVER = 1, FLIGHT = 2;
-    private static final int NO_FLIGHT = 0, RUNWAY = 1, CRUISE = 2, LANDING = 3, RETURN_HOVER = 4, CRUISE_RETURN_HOVER = 5;
+    private static final int NO_FLIGHT = 0, RUNWAY = 1, CRUISE = 2, LANDING = 3, RETURN_HOVER = 4, CRUISE_RETURN_HOVER = 5, GLIDING = 6;
     private static final EntityDataAccessor<Boolean> READY = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<CompoundTag> DOOR_POSES = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<CompoundTag> ARM_POSES = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.COMPOUND_TAG);
@@ -1625,7 +1625,15 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     private void flight(boolean active, int forward, int strafe, double mass, double thrust) {
         if (flightPhase == CRUISE && (!FlightEnvelope.canFly(mass, thrust) || pilot() == null))
-            flightPhase = propulsion.canHover(this) ? hoverRecoveryPhase() : LANDING;
+            flightPhase = propulsion.canHover(this) ? hoverRecoveryPhase() : pilot() == null ? LANDING : GLIDING;
+        if (flightPhase == GLIDING) {
+            if (pilot() == null) flightPhase = LANDING;
+            else if (FlightEnvelope.canFly(mass, thrust)) flightPhase = CRUISE;
+            else {
+                glide();
+                return;
+            }
+        }
         double altitude = flightAltitude();
         double ceiling = propulsion.ceiling(mass, thrust);
         boolean thrusterOnly = thrust <= propulsion.thrusterThrust();
@@ -1751,7 +1759,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         boolean resumeHover = cruiseRecovery || flightPhase == RETURN_HOVER;
         float bank = AircraftAttitude.levelBank(hullBank());
         if (cruise.active() && landing && ceiling == 0 && emergencyOwner == null && pilot() != null) {
-            cruiseGlide(bank);
+            flightPhase = GLIDING;
+            glide();
             return;
         }
         speed = approach(speed, 0, Math.max(.09, speed / 15));
@@ -1783,19 +1792,49 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if (grounded && (landing || resumeHover)) finishFlight(resumeHover ? HOVER : TAXI);
     }
 
-    private void cruiseGlide(float bank) {
-        float pitch = AircraftAttitude.recoveryPitch(hullPitch(), hullPitch(), 0, true);
+    private void glide() {
+        rollRate = elevatorRate = 0;
+        float bank = AircraftAttitude.levelBank(hullBank());
+        double length = hull.length(facing());
+        double flareHeight = AircraftAttitude.flareHeight(length, -getDeltaMovement().y);
+        float clearance = highFlight() ? -1 : hull.clearance(this, flareHeight + 1);
+        boolean flare = clearance >= 0 && clearance <= flareHeight;
+        float pitch = flare ? AircraftAttitude.flarePitch(hullPitch(), length)
+                : AircraftAttitude.recoveryPitch(hullPitch(), hullPitch(), 0, true);
         double target = FlightTuning.GLIDE_SPEED + Math.min(FlightTuning.GLIDE_DIVE_MAX_GAIN,
                 Math.max(0, -pitch) * FlightTuning.GLIDE_DIVE_GAIN_PER_DEGREE);
         double deceleration = Math.min(FlightTuning.MAX_FLIGHT_DECELERATION,
                 FlightTuning.FLIGHT_DECELERATION + Math.max(0, speed - target) * FlightTuning.FLIGHT_DECELERATION_PER_EXCESS);
+        if (flare) {
+            target = FlightTuning.APPROACH_SPEED;
+            deceleration = Math.max(deceleration, FlightTuning.APPROACH_DECELERATION);
+        }
         speed = approach(speed, target, speed < target ? FlightTuning.GLIDE_ACCELERATION : deceleration);
         double drop = AircraftAttitude.bankSink(Math.toRadians(bank), speed) - Math.sin(Math.toRadians(pitch)) * speed;
         speed = FlightEnvelope.descentSpeed(speed, flightAltitude(), Math.max(.06, drop));
         var travel = NativeVehicleHull.rotate(new Vec3(facing().getStepX() * speed, 0, facing().getStepZ() * speed),
                 getYRot(), pitch, facing());
-        flightMove(new Vec3(travel.x, Math.min(-.06, travel.y - AircraftAttitude.bankSink(Math.toRadians(bank), speed)), travel.z),
-                getYRot(), pitch, bank, false);
+        var step = new Vec3(travel.x, Math.min(-.06, travel.y - AircraftAttitude.bankSink(Math.toRadians(bank), speed)), travel.z);
+        if (!highFlight() && !articulation.active()
+                && hull.flightContact(this, getYRot(), pitch, bank, step) == NativeVehicleHull.FlightContact.WHEEL) {
+            // Check level clearance and forward roll before settling onto the runway.
+            if (flare && Math.abs(hullBank()) < 12 && Math.abs(hullPitch()) < 18
+                    && hull.flightContact(this, getYRot(), 0, 0, new Vec3(step.x, 0, step.z)) == NativeVehicleHull.FlightContact.CLEAR
+                    && flightMove(Vec3.ZERO, getYRot(), 0, 0, false) && hullPitch() == 0 && hullBank() == 0) {
+                double settle = hull.clip(this, position(), getYRot(), -1.5, Direction.Axis.Y);
+                if (settle > -1.5 && hull.supportedPose(this, position().add(0, settle, 0), getYRot())) {
+                    double rollout = step.horizontalDistance();
+                    setPos(getX(), getY() + settle, getZ());
+                    finishFlight(TAXI);
+                    speed = rollout;
+                    setOnGround(true);
+                    return;
+                }
+            }
+            flightPhase = LANDING;
+        } else if (!flightMove(step, getYRot(), pitch, bank, false)) {
+            flightPhase = LANDING;
+        }
     }
 
     private void finishFlight(int nextMode) {
@@ -1941,7 +1980,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
                 || data.contains("Bank") && !data.contains("Bank", Tag.TAG_FLOAT)
                 || mode != FLIGHT && (phase != NO_FLIGHT || pitch != 0 || bank != 0 || launch != 0 || route != null)
                 || data.contains("PilotAssignment") && !data.hasUUID("PilotAssignment")
-                || mode == FLIGHT && (phase < RUNWAY || phase > CRUISE_RETURN_HOVER || speed < 0 || launch < 0 || launch > 64)
+                || mode == FLIGHT && (phase < RUNWAY || phase > GLIDING || speed < 0 || launch < 0 || launch > 64)
                 || route != null && phase == RUNWAY
                 || data.contains("FlightPhase") && !data.contains("FlightPhase", Tag.TAG_BYTE)
                 || data.contains("LaunchTicks") && !data.contains("LaunchTicks", Tag.TAG_BYTE)) {

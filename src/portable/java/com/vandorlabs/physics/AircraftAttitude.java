@@ -52,6 +52,16 @@ public final class AircraftAttitude {
         return Math.min(pilotPitch, approach(current, -glideAngle, 2.25F));
     }
 
+    /** Ease into the flare early enough to lift a long nose clear of the runway. */
+    public static double flareHeight(double hullLength, double sink) {
+        return Math.min(20, Math.max(5, hullLength * .15 + 10 * Math.max(0, sink)));
+    }
+
+    public static float flarePitch(float current, double hullLength) {
+        double angle = Math.toDegrees(Math.atan2(.75, Math.max(1, hullLength * .5)));
+        return approach(current, (float) -Math.min(4, angle), 2.25F);
+    }
+
     public static double propulsion(float pitch) {
         return 1 - FlightTuning.STEEP_CLIMB_THRUST_LOSS * Math.min(1, Math.max(0, (pitch - TRIM_PITCH) / (MAX_PITCH - TRIM_PITCH)));
     }

@@ -23,6 +23,7 @@ public final class VehicleCruise {
     private final EntityGroundVehicle craft;
     private double routeX, routeZ, anchorX, anchorZ;
     private CruiseArrival arrival;
+    private double arrivalTravelLeft;
     private final CruiseTiles tiles=new CruiseTiles();
     private final CruiseGeography geography=new CruiseGeography();
 
@@ -81,13 +82,23 @@ public final class VehicleCruise {
             anchor(craft.posX,craft.posZ);
         }
         WorldBorder border = craft.world.getWorldBorder();
-        routeX = MathHelper.clamp(routeX + dx, border.minX()+1, border.maxX()-1);
-        routeZ = MathHelper.clamp(routeZ + dz, border.minZ()+1, border.maxZ()-1);
+        // Keep the landing footprint within one more chunk of travel while its terrain catches up.
+        double travel=Math.hypot(dx,dz);
+        double fraction=1;
+        if(arrival!=null && dy<=0 && travel>0){
+            fraction=Math.min(1,arrivalTravelLeft/(8*travel));
+            arrivalTravelLeft=Math.max(0,arrivalTravelLeft-travel*fraction);
+        }
+        routeX = MathHelper.clamp(routeX + fraction*dx, border.minX()+1, border.maxX()-1);
+        routeZ = MathHelper.clamp(routeZ + fraction*dz, border.minZ()+1, border.maxZ()-1);
         // With the shortest blend a deep hull may have to hold its origin above
         // the handoff height. Keep the approach alive until it clears or climbs away.
         if (height <= handoffAltitude() || arrival!=null && dy<=0) {
             boolean entering=arrival==null;
-            if(entering)arrival=new CruiseArrival((WorldServer)craft.world);
+            if(entering){
+                arrival=new CruiseArrival((WorldServer)craft.world);
+                arrivalTravelLeft=16;
+            }
             publishRoute();
             updateTerrain(routeX,routeZ,height);
             return finishArrival(height,dx,dz,yaw,pitch,bank,entering);
@@ -112,6 +123,15 @@ public final class VehicleCruise {
             craft.setPosition(craft.posX,SKY_OFFSET+height,craft.posZ);
         updateTerrain(routeX, routeZ, height);
         return true;
+    }
+
+    boolean tiltWouldRaiseArrival(double dy,float yaw,float pitch,float bank){
+        if(!active()||dy>0||arrival==null&&altitude()+dy>handoffAltitude())return false;
+        if(yaw==craft.rotationYaw&&pitch==craft.flightPitch()&&bank==craft.flightBank())return false;
+        VehiclePose proposed=new VehiclePose(routeX,0,routeZ,yaw,pitch,bank,craft.structure.facing);
+        double bottom=craft.flightBounds(proposed).minY;
+        return altitude()+bottom<FlightEnvelope.WORLD_CEILING+.01
+                && bottom<craft.getEntityBoundingBox().minY-craft.posY-1e-6;
     }
 
     private boolean finishArrival(double height,double dx,double dz,float yaw,float pitch,float bank,boolean entering) {
@@ -218,10 +238,10 @@ public final class VehicleCruise {
         }
     }
 
-    void preloadTerrain() {
+    void preloadTerrain(double dx,double dz) {
         if (!active() && craft.dimension == 0 && craft.posY >= 200 && craft.flying())
             updateTerrain(craft.posX, craft.posZ, Math.max(craft.posY,FlightEnvelope.WORLD_CEILING));
-        lookAhead();
+        lookAhead(dx,dz);
     }
 
     /** Seconds of travel whose terrain is loaded ahead of low Flight. */
@@ -231,8 +251,8 @@ public final class VehicleCruise {
      * Below the seed view, vanilla loads the square around each rider nearest first, so the chunks the craft
      * is about to reach arrive last. Load a corridor along the heading, front first, several seconds ahead.
      */
-    private void lookAhead() {
-        double speed=Math.hypot(craft.motionX,craft.motionZ);
+    private void lookAhead(double dx,double dz) {
+        double speed=Math.hypot(dx,dz);
         boolean wanted=!active()&&craft.dimension==0&&craft.flying()&&craft.posY<handoffAltitude()&&speed>.25
                 &&craft.world instanceof net.minecraft.world.WorldServer&&!craft.getPassengers().isEmpty();
         if(!wanted){if(lookahead!=null){lookahead.close();lookahead=null;}return;}
@@ -241,7 +261,7 @@ public final class VehicleCruise {
         int view=craft.world.getMinecraftServer().getPlayerList().getViewDistance();
         int lead=Math.max(3,Math.min(view+4,(int)Math.ceil(speed*20*LOOKAHEAD_SECONDS/16)));
         VehiclePose pose=new VehiclePose(craft.posX,craft.posY,craft.posZ,craft.rotationYaw,0,0,craft.structure.facing);
-        lookahead.ready(craft,pose,craft.getEntityBoundingBox(),craft.motionX,craft.motionZ,lead);
+        lookahead.ready(craft,pose,craft.getEntityBoundingBox(),dx,dz,lead);
     }
     void closeLookAhead(){if(lookahead!=null){lookahead.close();lookahead=null;}}
     /** Whether low-flight lookahead has asked for the chunk column; for live checks. */

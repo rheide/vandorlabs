@@ -1132,6 +1132,7 @@ function update(){
     tips.push('One more drive would raise the ceiling to: ' + opts.map(([d,c]) => `${d.label} → Y ${nf(c)}`).join(', ') + '.');
   }
   if(b.flies && takeoffMass(b.thrust, M) < 2*b.eff) tips.push(`Doubling your thrust reserve raises top speed: cruise speed scales with thrust until the takeoff limit is twice the effective weight (now ${nf(takeoffMass(b.thrust, M)/b.eff,2)}×).`);
+  if(b.flies && sim.ok && !hoverOk) tips.push(`Fuel-out range ends at loss of thrust. On final approach, a hull this long aims for a nose-down angle of ${nf(Math.min(4, Math.atan2(.75, Math.max(1, s.length/2))*180/Math.PI),1)}° before wheel contact on clear ground.`);
   if(b.flies && sim.ok) tips.push(`From Taxi, hold <b>W</b> until ${speedFmt(M.takeoffSpeed)} (${nf(sim.runway,1)} blocks) and then press <b>S</b>. Selecting Flight from Hover needs no runway.`);
   if(hoverOk && b.capacity - b.gross < b.capacity*.1) tips.push('Hover is close to its lift limit: a little more cargo or fuel will make Hover unavailable, and climbs respond slowly.');
   if(s.dim !== 0 && b.flies) tips.push('Outside the Overworld there is no high cruise: the ceiling is the dimension height and speed stays at the low-altitude limit.');

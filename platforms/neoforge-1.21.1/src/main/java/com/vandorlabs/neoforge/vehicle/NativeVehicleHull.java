@@ -595,6 +595,10 @@ final class NativeVehicleHull {
         return Math.sqrt(max);
     }
 
+    double length(Direction facing) {
+        return facing.getAxis() == Direction.Axis.X ? bounds.getXsize() : bounds.getZsize();
+    }
+
     int launchTicks() { return Math.max(5, (int)Math.ceil(activeRadius() * .31) + 2); }
 
     double ceiling(NativeGroundVehicle craft, float yaw, float pitch, float bank) {

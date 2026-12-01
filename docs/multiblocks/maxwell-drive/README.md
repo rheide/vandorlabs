@@ -84,7 +84,7 @@ An active redstone input consumes fuel at the full-load rate in **Block** mode. 
 
 A redstone command can burn fuel when the drive is parked, for example to test the exhaust before flight. Vehicles can use several drives. Their weight contributes to takeoff and altitude limits.
 
-On Forge, reducing an analog signal in flight lowers the supported altitude. The aircraft retains forward speed and lowers its nose until the remaining thrust can support its altitude. If every drive stops, it glides before landing or returning to Hover where equipped. See [Flight controls and recovery](../../versions/version-3.0.md#taking-off).
+On Forge, reducing an analog signal in flight lowers the supported altitude. The aircraft retains forward speed and lowers its nose until the remaining thrust can support its altitude. If every drive stops, a piloted aircraft without Hover glides forward. Line up on clear ground and extend the wheels. The final approach levels the wings and eases the nose up, with a shallower angle for longer hulls. Wheel contact leads into Taxi rollout. If the approach hits an obstruction, the craft attempts a controlled settle. Aircraft equipped for Hover can return to Hover. See [Flight controls and recovery](../../versions/version-3.0.md#taking-off).
 
 ## Removal
 

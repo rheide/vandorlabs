@@ -73,7 +73,7 @@ Airspeed increases gradually above Y=256. At the same altitude, a larger thrust 
 relative to the loaded craft’s effective weight allows a higher cruise speed. If thrust
 falls below takeoff requirements in high cruise, a hover-capable craft levels
 out around Y=200, or above higher terrain. A Maxwell-only craft glides into reentry
-with a pilot aboard after it loses power, then descends to land.
+with a pilot aboard after it loses power. Near the ground it slows down, levels its wings and holds a slight downward pitch for wheel contact and Taxi rollout. An obstructed approach switches to a controlled settle.
 
 ![A native Maxwell aircraft in high cruise with the seed terrain below and the afterburner lit](images/gallery/native-maxwell-cruise.png)
 
