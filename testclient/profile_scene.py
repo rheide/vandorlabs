@@ -130,12 +130,15 @@ while time.time() - started < a.timeout:
     for line in chunk.splitlines():
         if "scene-profile" in line or "Exception in" in line and "Client thread" in line:
             log(line.split("]: ", 1)[-1][:240])
-        m = re.search(r"scene-profile settled pid=(\d+)", line)
+        m = re.search(r"scene-profile settled pid=(\d+)(?: label=(\S+))?", line)
         if m and pid is None:
             pid = m.group(1)
         if m and a.jfr:
+            # Camera sequences record one file per camera label.
+            camera = m.group(2) if m.group(2) and re.fullmatch(r"[\w.-]+", m.group(2)) else a.label
+            jfr = os.path.join(out, camera + ".jfr")
             jcmd = os.path.join(a.java_home, "bin", "jcmd")
-            r = subprocess.run([jcmd, pid, "JFR.start", "name=scene", "settings=profile",
+            r = subprocess.run([jcmd, pid, "JFR.start", "name=scene-" + camera, "settings=profile",
                                 "duration=%ds" % a.jfr_seconds, "filename=" + jfr], capture_output=True, text=True)
             log("jcmd: " + (r.stdout + r.stderr).strip().replace("\n", " | ")[:300])
         if "scene-profile PASS" in line or "scene-profile FAIL" in line:
@@ -170,11 +173,11 @@ for f in glob.glob(os.path.join(a.reprolab, "**", "*"), recursive=True):
         shutil.copy2(f, out)
 if os.path.isfile(latest):
     shutil.copy2(latest, os.path.join(out, "latest.log"))
-if os.path.isfile(jfr) and a.summary_tool:
+for recording in sorted(glob.glob(os.path.join(out, "*.jfr"))) if a.summary_tool else []:
     java = os.path.join(a.java_home, "bin", "java")
     cp = a.summary_tool + os.pathsep + os.path.join(a.java_home, "jre", "lib", "jfr.jar")
-    with open(os.path.join(out, "jfr-summary.txt"), "w", encoding="utf-8") as f:
-        subprocess.run([java, "-cp", cp, "com.vandorlabs.client.JfrSceneSummary", jfr] + ([a.mcp] if a.mcp else []), stdout=f, stderr=subprocess.STDOUT)
+    with open(recording[:-4] + "-jfr-summary.txt", "w", encoding="utf-8") as f:
+        subprocess.run([java, "-cp", cp, "com.vandorlabs.client.JfrSceneSummary", recording] + ([a.mcp] if a.mcp else []), stdout=f, stderr=subprocess.STDOUT)
 summarizer = os.path.join(os.path.dirname(os.path.abspath(__file__)), "summarize_stacks.py")
 for stacks in sorted(glob.glob(os.path.join(out, "stacks-*.txt"))):
     with open(stacks[:-4] + "-summary.txt", "w", encoding="utf-8") as f:
