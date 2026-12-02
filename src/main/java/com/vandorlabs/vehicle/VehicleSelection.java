@@ -53,12 +53,25 @@ public final class VehicleSelection {
                 || !Double.isFinite(limitSq) || limitSq < 0) return null;
         Hit nearest = null;
         java.util.Set<BlockPos> canopies=new java.util.HashSet<>();
-        for (VehicleStructure.Cell cell : structure.cells) {
+        BlockPos riderSeatUp=riderSeat==null?null:riderSeat.up();
+        boolean articulated=craft!=null&&craft.articulation.active();
+        int[] order=articulated?null:candidates(structure,start,end);
+        int count=order==null?structure.cells.size():order.length;
+        for (int k=0;k<count;k++) {
+            VehicleStructure.Cell cell=structure.cells.get(order==null?k:order[k]);
             // The occupied seat surrounds the pilot's eyes; its selection box must
             // not swallow clicks aimed at the canopy, doors or controls above it.
-            if(riderSeat!=null && (cell.pos.equals(riderSeat) || cell.pos.equals(riderSeat.up()))
+            if(riderSeat!=null && (cell.pos.equals(riderSeat) || cell.pos.equals(riderSeatUp))
                     && VehicleSeats.supports(cell.state)
                     && !(cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockCockpit))continue;
+            // VehicleWorld returns each cell's own block (only light properties vary), so cells
+            // whose ray trace cannot reach the ray are skipped before the view lookup.
+            double reach=reach(cell.state.getBlock());
+            if(reach<Double.MAX_VALUE){
+                Vec3d a=start,b=end;
+                if(articulated){a=craft.articulation.inverse(start,cell.pos);b=craft.articulation.inverse(end,cell.pos);}
+                if(!near(cell.pos,a,b,reach))continue;
+            }
             VehicleStructure.Cell selected=cell;
             IBlockState state = view.getBlockState(cell.pos);
             if(state.getBlock() instanceof com.vandorlabs.blocks.BlockCanopy){
@@ -69,8 +82,6 @@ public final class VehicleSelection {
             }
             Vec3d rayStart=start,rayEnd=end;
             if(craft!=null&&craft.articulation.active()){rayStart=craft.articulation.inverse(start,selected.pos);rayEnd=craft.articulation.inverse(end,selected.pos);}
-            // Wall traces only test boxes inside the cell grown by two blocks.
-            if(state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableWall && !near(selected.pos,rayStart,rayEnd,WALL_REACH))continue;
             RayTraceResult hit;
             try {
                 hit = state.collisionRayTrace(view, selected.pos, rayStart, rayEnd);
@@ -107,7 +118,57 @@ public final class VehicleSelection {
         return local(craft.structure,craft.view,craft.toLocal(start),craft.toLocal(end),limitSq,seat,craft);
     }
 
-    private static final double WALL_REACH=2.01;
+    private static final double WALL_REACH=2.01,DEFAULT_REACH=2.01,BOUNDED_REACH=Math.max(WALL_REACH,DEFAULT_REACH);
+    /** Cells grouped in 4-block buckets, plus cells whose ray trace reach is unbounded. */
+    private static final class CellIndex {
+        final java.util.Map<Long,int[]> buckets=new java.util.HashMap<>();final int[] always;
+        CellIndex(VehicleStructure structure){
+            java.util.Map<Long,it.unimi.dsi.fastutil.ints.IntArrayList> grouped=new java.util.HashMap<>();it.unimi.dsi.fastutil.ints.IntArrayList unbounded=new it.unimi.dsi.fastutil.ints.IntArrayList();
+            for(int i=0;i<structure.cells.size();i++){VehicleStructure.Cell cell=structure.cells.get(i);
+                if(reach(cell.state.getBlock())==Double.MAX_VALUE)unbounded.add(i);
+                else grouped.computeIfAbsent(bucket(cell.pos.getX()>>2,cell.pos.getY()>>2,cell.pos.getZ()>>2),key->new it.unimi.dsi.fastutil.ints.IntArrayList()).add(i);}
+            for(java.util.Map.Entry<Long,it.unimi.dsi.fastutil.ints.IntArrayList> e:grouped.entrySet())buckets.put(e.getKey(),e.getValue().toIntArray());
+            always=unbounded.toIntArray();
+        }
+    }
+    private static final java.util.Map<VehicleStructure,CellIndex> INDEX=java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static long bucket(int x,int y,int z){return ((long)x&0x1FFFFFL)<<42|((long)y&0x1FFFFFL)<<21|((long)z&0x1FFFFFL);}
+    /**
+     * Cells whose bounded reach can touch the segment, in structure order so equal-distance hits
+     * resolve as a full scan would; null asks for the full scan.
+     */
+    private static int[] candidates(VehicleStructure structure,Vec3d start,Vec3d end){
+        CellIndex index=INDEX.get(structure);if(index==null){index=new CellIndex(structure);INDEX.put(structure,index);}
+        int x0=MathHelper.floor(Math.min(start.x,end.x)-BOUNDED_REACH)>>2,x1=MathHelper.floor(Math.max(start.x,end.x)+BOUNDED_REACH)>>2;
+        int y0=MathHelper.floor(Math.min(start.y,end.y)-BOUNDED_REACH)>>2,y1=MathHelper.floor(Math.max(start.y,end.y)+BOUNDED_REACH)>>2;
+        int z0=MathHelper.floor(Math.min(start.z,end.z)-BOUNDED_REACH)>>2,z1=MathHelper.floor(Math.max(start.z,end.z)+BOUNDED_REACH)>>2;
+        if((long)(x1-x0+1)*(y1-y0+1)*(z1-z0+1)>4096)return null;
+        it.unimi.dsi.fastutil.ints.IntArrayList found=new it.unimi.dsi.fastutil.ints.IntArrayList(index.always);
+        for(int x=x0;x<=x1;x++)for(int y=y0;y<=y1;y++)for(int z=z0;z<=z1;z++){int[] cells=index.buckets.get(bucket(x,y,z));if(cells!=null)found.addElements(found.size(),cells);}
+        int[] result=found.toIntArray();java.util.Arrays.sort(result);return result;
+    }
+    private static final java.util.Map<Class<?>,Double> REACH=new java.util.concurrent.ConcurrentHashMap<>();
+    /**
+     * How far outside its cell a block's ray trace can hit. Walls test boxes within two blocks;
+     * Block's own trace uses the state's bounding box, given the same margin. Other overrides are unbounded.
+     */
+    static double reach(net.minecraft.block.Block block){
+        return REACH.computeIfAbsent(block.getClass(),type->{
+            if(com.vandorlabs.blocks.BlockProgrammableWall.class.isAssignableFrom(type))
+                return declares(type,com.vandorlabs.blocks.BlockProgrammableWall.class)?Double.MAX_VALUE:WALL_REACH;
+            return declares(type,net.minecraft.block.Block.class)?Double.MAX_VALUE:DEFAULT_REACH;
+        });
+    }
+    /** True when a class between type and base (exclusive) overrides collisionRayTrace. */
+    private static boolean declares(Class<?> type,Class<?> base){
+        for(Class<?> c=type;c!=null&&c!=base;c=c.getSuperclass())
+            for(java.lang.reflect.Method method:c.getDeclaredMethods()){
+                Class<?>[] p=method.getParameterTypes();
+                if(p.length==5&&p[0]==IBlockState.class&&p[1]==World.class&&p[2]==BlockPos.class&&p[3]==Vec3d.class&&p[4]==Vec3d.class
+                        &&RayTraceResult.class.isAssignableFrom(method.getReturnType()))return true;
+            }
+        return false;
+    }
     /** Conservative segment test against the cell grown by margin, without allocating boxes. */
     static boolean near(BlockPos pos,Vec3d start,Vec3d end,double margin){
         double t0=0,t1=1;
