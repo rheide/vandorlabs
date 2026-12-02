@@ -71,7 +71,7 @@ final class TaxiWheelLayoutLiveChecks {
             for(net.minecraft.entity.Entity entity:mc.world.loadedEntityList)if(entity instanceof EntityGroundVehicle){
                 EntityGroundVehicle client=(EntityGroundVehicle)entity;
                 if(Math.abs(client.steering)>.5)clientSteer|=VehicleWheelMotion.steer(client,nose)!=0&&VehicleWheelMotion.steer(client,main)==0;
-                if(!checkedMesh && client.view!=null && client.taxiWheelAngle()>75 && clientSteer){
+                if(!checkedMesh && client.view!=null && client.taxiWheelAngle()>81 && clientSteer){
                     GearTileEntity wheel=(GearTileEntity)client.view.getTileEntity(nose);
                     ModularWheelVisualChecks.checkLock(mc,client,wheel.loadedController(),output);
                     checkedMesh=true;

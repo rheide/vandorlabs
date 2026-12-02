@@ -17,6 +17,7 @@ final class NativeTaxiWheels {
     private final Map<BlockPos, Wheel> wheels;
     private final Map<BlockPos, Integer> roles;
     private final double turnRadius;
+    private final int frontWheels;
     final Vec3 pivot;
 
     NativeTaxiWheels(Map<BlockPos, Wheel> wheels, double floor, Direction facing) {
@@ -35,6 +36,7 @@ final class NativeTaxiWheels {
         }
         turnRadius = coordinates.length == 0 ? 1 : sum / coordinates.length * Math.max(1, max - min) / 4;
         var layout = TaxiWheelLayout.of(coordinates, facing.getAxisDirection().getStep());
+        frontWheels = layout.frontWheels;
         if (layout.centred()) {
             roles = Map.of();
             pivot = Vec3.ZERO;
@@ -57,13 +59,13 @@ final class NativeTaxiWheels {
     }
 
     float wheelAngle(double speed) {
-        return TaxiWheelLayout.wheelAngle(turnRadius, speed);
+        return TaxiWheelLayout.wheelAngle(turnRadius, speed, frontWheels);
     }
 
     float turn(float steering, double speed) {
         double travel = Math.abs(speed);
         double turn = Math.abs(speed * 11 * (1 - .45 * travel / .28) / turnRadius);
-        turn *= TaxiWheelLayout.crawlGain(turnRadius, speed);
+        turn *= TaxiWheelLayout.crawlGain(turnRadius, speed, frontWheels);
         if (turnRadius < 1) {
             double blend = Math.min(1, travel / .24);
             blend = blend * blend * (3 - 2 * blend);

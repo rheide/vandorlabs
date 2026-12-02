@@ -14,15 +14,15 @@ import java.util.*;
 public final class VehicleSteering {
     public static final double LARGE=1,MEDIUM=.65,SMALL=.45,TRACK=.08,REFERENCE_WHEELBASE=4;
     public static final class Profile {
-        public final int wheels,tracks;
+        public final int wheels,tracks,frontWheels;
         public final double meanKindRadius,wheelbase,radiusFactor;
         /** Steering roles of ground wheels ({@link TaxiWheelLayout}); empty when the craft turns about its centre. */
         public final Map<BlockPos,Integer> roles;
         public final TaxiWheelLayout.Kind layout;
         /** Structure coordinate along the craft axis that Taxi turns about, or NaN for the centre. */
         public final double pivotForward;
-        Profile(int wheels,int tracks,double mean,double span){this(wheels,tracks,mean,span,Collections.<BlockPos,Integer>emptyMap(),TaxiWheelLayout.Kind.CENTRE,Double.NaN);}
-        Profile(int wheels,int tracks,double mean,double span,Map<BlockPos,Integer> roles,TaxiWheelLayout.Kind layout,double pivotForward){this.wheels=wheels;this.tracks=tracks;meanKindRadius=mean;wheelbase=Math.max(1,Math.min(VehicleStructure.MAX_AXIS,span));radiusFactor=mean*wheelbase/REFERENCE_WHEELBASE;this.roles=roles;this.layout=layout;this.pivotForward=pivotForward;}
+        Profile(int wheels,int tracks,double mean,double span){this(wheels,tracks,mean,span,Collections.<BlockPos,Integer>emptyMap(),TaxiWheelLayout.Kind.CENTRE,Double.NaN,0);}
+        Profile(int wheels,int tracks,double mean,double span,Map<BlockPos,Integer> roles,TaxiWheelLayout.Kind layout,double pivotForward,int frontWheels){this.frontWheels=frontWheels;this.wheels=wheels;this.tracks=tracks;meanKindRadius=mean;wheelbase=Math.max(1,Math.min(VehicleStructure.MAX_AXIS,span));radiusFactor=mean*wheelbase/REFERENCE_WHEELBASE;this.roles=roles;this.layout=layout;this.pivotForward=pivotForward;}
         public boolean tracksOnly(){return tracks>0&&wheels==0;}
         /** Visual steering role of the ground wheel at {@code pos}: steers, steers the other way, fixed, or {@code null} when unknown. */
         public Integer role(BlockPos pos){return roles.get(pos);}
@@ -86,6 +86,6 @@ public final class VehicleSteering {
         for(int i=0;i<forward.length;i++)roles.put(ground.get(i).pos,layout.role(i));
         // Raised wheels and gear that do not touch the ground stay straight.
         for(Contact contact:contacts)if(!roles.containsKey(contact.pos))roles.put(contact.pos,TaxiWheelLayout.FIXED);
-        return new Profile(wheels,tracks,total/(wheels+tracks),max-min,Collections.unmodifiableMap(roles),layout.kind,layout.pivotForward);
+        return new Profile(wheels,tracks,total/(wheels+tracks),max-min,Collections.unmodifiableMap(roles),layout.kind,layout.pivotForward,layout.frontWheels);
     }
 }

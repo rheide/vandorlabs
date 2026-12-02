@@ -22,26 +22,31 @@ public final class TaxiWheelLayout {
     public static final double AXLE_TOLERANCE=1.01;
 
     public final Kind kind;
+    /** Ground contacts on the foremost axle. Zero means there is no distinct front axle. */
+    public final int frontWheels;
     /** Role per input contact, in input order. */
     private final int[] roles;
     /** Forward coordinate the craft turns about, or NaN to turn about the structure centre. */
     public final double pivotForward;
 
-    private TaxiWheelLayout(Kind kind,int[] roles,double pivotForward){this.kind=kind;this.roles=roles;this.pivotForward=pivotForward;}
+    private TaxiWheelLayout(Kind kind,int[] roles,double pivotForward,int frontWheels){this.frontWheels=frontWheels;this.kind=kind;this.roles=roles;this.pivotForward=pivotForward;}
 
     private static final double NORMAL_LOCK = 18;
     private static final double NORMAL_TANGENT = Math.tan(Math.toRadians(NORMAL_LOCK));
 
     /** Long wheelbases can use aircraft nose-wheel lock throughout a walking-speed turn. */
-    public static float wheelAngle(double radiusFactor, double speed) {
+    public static float wheelAngle(double radiusFactor, double speed, int frontWheels) {
         double leverage = Math.min(1, Math.max(0, (radiusFactor - 1) / 3));
         double blend = Math.min(1, Math.max(0, (Math.abs(speed) - .10) / .18));
         double crawl = 1 - blend * blend * (3 - 2 * blend);
-        return (float)(NORMAL_LOCK + (78 - NORMAL_LOCK) * leverage * crawl);
+        double minimum = frontWheels == 1 ? 28 : NORMAL_LOCK;
+        double maximum = frontWheels == 1 ? 82 : frontWheels >= 2 ? 72 : 78;
+        double fullLock = minimum + (maximum - minimum) * leverage;
+        return (float)(NORMAL_LOCK + (fullLock - NORMAL_LOCK) * crawl);
     }
 
-    public static double crawlGain(double radiusFactor, double speed) {
-        double angle = wheelAngle(radiusFactor, speed);
+    public static double crawlGain(double radiusFactor, double speed, int frontWheels) {
+        double angle = wheelAngle(radiusFactor, speed, frontWheels);
         return angle == NORMAL_LOCK ? 1 : Math.tan(Math.toRadians(angle)) / NORMAL_TANGENT;
     }
 
@@ -63,7 +68,7 @@ public final class TaxiWheelLayout {
             if(last!=null&&Math.abs(forward[last.get(0)]-forward[index])<=AXLE_TOLERANCE)last.add(index);
             else axles.add(new ArrayList<>(Collections.singletonList(index)));
         }
-        if(axles.size()<2){Arrays.fill(roles,STEER);return new TaxiWheelLayout(Kind.CENTRE,roles,Double.NaN);}
+        if(axles.size()<2){Arrays.fill(roles,STEER);return new TaxiWheelLayout(Kind.CENTRE,roles,Double.NaN,0);}
         List<Integer> front=axles.get(0),rear=axles.get(axles.size()-1);
         boolean tail=front.size()>rear.size();
         Kind kind=tail?Kind.TAILDRAGGER:front.size()<rear.size()?Kind.TRICYCLE:Kind.EQUAL;
@@ -73,6 +78,6 @@ public final class TaxiWheelLayout {
             boolean steers=axle==steering;
             for(int index:axle){roles[index]=steers?(tail?REAR_STEER:STEER):FIXED;if(!steers){sum+=forward[index];count++;}}
         }
-        return new TaxiWheelLayout(kind,roles,sum/count);
+        return new TaxiWheelLayout(kind,roles,sum/count,front.size());
     }
 }
