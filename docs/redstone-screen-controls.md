@@ -36,7 +36,7 @@ Choose **Channel status** in the Redstone row editor to display the strongest re
 
 On Forge 1.12.2, in **Displays**, open **Vehicle Status** and select **Fuel and Battery**. For a split screen, choose the top or bottom half and select **Fuel and Battery (Half)**. On NeoForge 1.21.1, open **Vehicle Status…** in the display editor and select **Fuel and Battery**. The readout fits the full or half height of the selected surface. Both layouts show stored and total mB across formed Maxwell Drives, and stored and total RF across Battery Modules installed in the vehicle’s Module Racks. Each gauge also shows the percentage and the number of drives or racks counted. An empty rack contributes zero RF capacity.
 
-In Block mode the display follows the connected hull, stopping at landing supports. A partial label (an asterisk on a half screen) means the scan is still running or some of the hull is beyond loaded chunks or the vehicle size limit. In Taxi, Hover and Flight the display reads the active vehicle directly.
+In Block mode the display follows the connected hull, stopping at landing supports. The panel keeps its last reading while it rescans the hull. A partial label (an asterisk on a half screen) means the first scan is still running or some of the hull is beyond loaded chunks or the vehicle size limit. In Taxi, Hover and Flight the display reads the active vehicle directly.
 
 | Full display | Half display |
 | --- | --- |

@@ -19,6 +19,7 @@ public final class NativeVehicleReserves {
     private BlockPos controller;
     public BlockPos controller(){return controller;}
     private Reading value=new Reading();
+    public NativeVehicleReserves(){value.complete=false;}
 
     public Reading parked(Level world,BlockPos screen){
         long now=world.getGameTime();
@@ -49,8 +50,9 @@ public final class NativeVehicleReserves {
                 seen.add(next);pending.add(next);
             }
         }
-        if(scanning&&pending.isEmpty())finished=now;
-        var next=new Reading();next.complete=!partial&&pending.isEmpty();
+        if(!pending.isEmpty())return value;
+        if(scanning)finished=now;
+        var next=new Reading();next.complete=!partial;
         for(var pos:sources){
             if(!world.hasChunkAt(pos)){next.complete=false;continue;}
             var owner=world.getBlockEntity(pos);

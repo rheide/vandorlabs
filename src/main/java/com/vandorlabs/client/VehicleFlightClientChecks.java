@@ -122,6 +122,7 @@ final class VehicleFlightClientChecks {
         need(reserves.complete&&reserves.drives==1&&reserves.fuel==capacity&&reserves.tankCapacity==capacity
                 &&reserves.racks==1&&reserves.charge==3800&&reserves.batteryCapacity==10000,
                 "parked hull discovers a connected drive and rack: drives="+reserves.drives+" racks="+reserves.racks+" fuel="+reserves.fuel+" charge="+reserves.charge);
+        if(Boolean.getBoolean("vandorlabs.reservePanelOnly"))checkParkedRescan(world,parkedRack,capacity);
         cells.add(new VehicleStructure.Cell(new BlockPos(4,1,1),Blocks.STONE.getDefaultState(),null));
         BlockPos offset=DRIVE.subtract(staged);
         for(BlockPos at:BlockPos.getAllInBox(staged,staged.add(2,2,3))){
@@ -139,6 +140,25 @@ final class VehicleFlightClientChecks {
         id=craft.getUniqueID();
         player.connection.setPlayerLocation(ORIGIN.getX()+2.5,ORIGIN.getY()+2,ORIGIN.getZ()+5,180,0);
         need(craft.board(player),"board Pilot Seat");
+    }
+
+    private static void checkParkedRescan(WorldServer world,BlockPos rack,int capacity){
+        // Put the screen across a solid hull, beyond the first 512 contacts of a survey.
+        BlockPos screen=rack.west(12);
+        BlockPos last=rack.west().up(7).south(7);
+        for(BlockPos p:BlockPos.getAllInBox(screen,last))world.setBlockState(p,Blocks.IRON_BLOCK.getDefaultState(),2);
+        long tick=world.getTotalWorldTime();
+        try{
+            for(int i=0;i<90;i++){
+                world.setTotalWorldTime(tick+i);
+                com.vandorlabs.vehicle.VehicleStatus.Reserves sample=com.vandorlabs.vehicle.VehicleStatus.reserves(world,screen.up(7).south(7));
+                if(i>=3)need(sample.drives==1&&sample.fuel==capacity&&sample.racks==1&&sample.charge==3800,
+                        "parked half-screen reserves stay stable across rescan tick "+i);
+            }
+        }finally{
+            world.setTotalWorldTime(tick);
+            for(BlockPos p:BlockPos.getAllInBox(screen,last))world.setBlockToAir(p);
+        }
     }
 
     private static void aim(Minecraft mc,EntityGroundVehicle craft,int mode)throws Exception {

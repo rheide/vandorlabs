@@ -37,7 +37,7 @@ public final class VehicleStatus {
         long lastTick=Long.MIN_VALUE,finished;
         boolean incomplete;
         Reserves reading=new Reserves();
-        ParkedReserves(BlockPos screen){start(screen);}
+        ParkedReserves(BlockPos screen){reading.complete=false;start(screen);}
         void start(BlockPos screen){
             pending.clear();seen.clear();sources.clear();incomplete=false;
             pending.add(screen);seen.add(screen);
@@ -70,10 +70,15 @@ public final class VehicleStatus {
                     seen.add(next);pending.add(next);
                 }
             }
-            if(scanning&&pending.isEmpty())finished=now;
+            // Keep the previous survey on screen until every queued contact has been visited.
+            if(!pending.isEmpty())return reading;
+            if(scanning)finished=now;
             Reserves next=new Reserves();
-            next.complete=pending.isEmpty()&&!incomplete;
-            for(BlockPos pos:sources)if(world.isBlockLoaded(pos))next.add(world.getTileEntity(pos));
+            next.complete=!incomplete;
+            for(BlockPos pos:sources){
+                if(world.isBlockLoaded(pos))next.add(world.getTileEntity(pos));
+                else next.complete=false;
+            }
             reading=next;
             return next;
         }
