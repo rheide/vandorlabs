@@ -591,6 +591,11 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     private float propulsion;
     private NBTTagCompound unavailable;
     private boolean rampGeometryUpgradePending;
+    /**
+     * Vanilla scans every block in the whole craft's bounds for lava each tick, only to set fire
+     * (the craft is immune) and halve fall distance, which craft motion does not use.
+     */
+    @Override public boolean isInLava(){return false;}
     public EntityGroundVehicle(World world){super(world);setSize(1,1);isImmuneToFire=true;preventEntitySpawning=true;}
     /** Preserve the last complete owner if both a replacement and its rollback fail. */
     public void retainUnavailableSnapshot(VehicleStructure original){
