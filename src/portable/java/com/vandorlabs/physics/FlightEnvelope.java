@@ -55,15 +55,27 @@ public final class FlightEnvelope {
         return thrust * MASS_PER_THRUST;
     }
 
+    /** Touchdown airspeed in blocks/tick, scaled by fore-aft hull length in blocks. */
+    public static double landingSpeed(double length) {
+        double size = Math.max(0, Math.min(1, (length - FlightTuning.APPROACH_SHORT_LENGTH)
+                / (FlightTuning.APPROACH_LONG_LENGTH - FlightTuning.APPROACH_SHORT_LENGTH)));
+        return FlightTuning.APPROACH_SPEED + size * (FlightTuning.APPROACH_MAX_SPEED - FlightTuning.APPROACH_SPEED);
+    }
+
     /**
      * 3.1 Forge rule: powered speed target on a low approach. Above {@link FlightTuning#APPROACH_CEILING} blocks of
      * smoothed ground clearance, or while climbing, the target is unchanged; below it eases to the approach speed.
      */
     public static double approachSpeed(double target, double clearance, boolean climbing) {
-        if (climbing || !(clearance < FlightTuning.APPROACH_CEILING) || target <= FlightTuning.APPROACH_SPEED) return target;
+        return approachSpeed(target, clearance, climbing, FlightTuning.APPROACH_SHORT_LENGTH);
+    }
+
+    public static double approachSpeed(double target, double clearance, boolean climbing, double length) {
+        double landing = landingSpeed(length);
+        if (climbing || !(clearance < FlightTuning.APPROACH_CEILING) || target <= landing) return target;
         double t = Math.max(0, Math.min(1, (clearance - FlightTuning.APPROACH_FLOOR) / (FlightTuning.APPROACH_CEILING - FlightTuning.APPROACH_FLOOR)));
         t = t * t * (3 - 2 * t);
-        return FlightTuning.APPROACH_SPEED + (target - FlightTuning.APPROACH_SPEED) * t;
+        return landing + (target - landing) * t;
     }
 
     /** Moving average of ground clearance for {@link #approachSpeed}; an unknown clearance reads as high. */

@@ -2,6 +2,7 @@
 
 ## 3.1.0
 
+- On both loaders, final approach and fuel-out flare speeds scale from 14 to 19 blocks per second with hull length.
 - Forge high-flight reentry streams the outer destination view over successive ticks after the landing footprint is ready.
 - Piloted aircraft without Hover now slow into a shallow forward landing when thrust fails. A clear wheel touchdown carries speed into Taxi. On Forge, a cold cruise arrival eases forward within a bounded distance while terrain loads.
 

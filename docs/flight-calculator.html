@@ -1121,6 +1121,8 @@ function update(){
     tips.push(`Set an analog throttle of <b>${sweep.best.t}</b> for about ${nf((sweep.best.range/sim.range-1)*100,0)}% more range (${distFmt(sweep.best.range)}).`);
   if(!prop && b.nDrives > 1) tips.push(`Every drive burns the same fuel regardless of size. Your ${b.nDrives} drives burn ${b.nDrives}× the fuel of one drive; fewer, larger drives with the same total thrust stretch an onboard reserve further.`);
   if(prop && b.flies){
+    const touchdown = .70 + .25*clamp((s.length-8)/48, 0, 1);
+    tips.push(`At ${nf(s.length)} blocks long, this hull targets ${speedFmt(touchdown)} near touchdown before any lower propulsion or speed-hold limit.`);
     const loadNow = b.eff/takeoffMass(b.thrust, M);
     tips.push(`At ${nf(loadNow*100)}% of the takeoff limit, the drives burn ${nf((1 - M.P.loadShare + M.P.loadShare*loadNow)*100)}% of their full-load rate. Shedding weight stretches every tank.`);
     if(s.thrusters && b.thrustShare < 1) tips.push(`Hover runs at ${nf(b.thrustShare*100)}% speed: ${nf(Math.ceil(b.gross/M.P.thrusterPush))} thrusters would reach the full 16 blocks/s.`);

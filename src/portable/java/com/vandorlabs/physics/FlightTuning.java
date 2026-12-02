@@ -114,7 +114,8 @@ public final class FlightTuning {
     public static final double RUNWAY_TAKEOFF_SPEED = .6;
     /** Landing approach below the world ceiling: speed eases from the normal target at APPROACH_CEILING blocks of
      *  smoothed ground clearance down to APPROACH_SPEED at APPROACH_FLOOR. */
-    public static final double APPROACH_CEILING = 30, APPROACH_FLOOR = 4, APPROACH_SPEED = RUNWAY_TAKEOFF_SPEED;
+    public static final double APPROACH_MAX_SPEED = .95, APPROACH_SHORT_LENGTH = 8, APPROACH_LONG_LENGTH = 56;
+    public static final double APPROACH_CEILING = 30, APPROACH_FLOOR = 4, APPROACH_SPEED = .70;
     /** Share of the current ground clearance blended into the approach average each tick (about a four-tick window). */
     public static final double APPROACH_SMOOTHING = .25;
     /** Speed shed per tick while the approach rule lowers the target. */

@@ -1675,7 +1675,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             approachClearance = FlightEnvelope.smoothClearance(approachClearance,
                     clearance >= 0 ? clearance : Double.POSITIVE_INFINITY);
             double approachSpeed = FlightEnvelope.approachSpeed(targetSpeed, approachClearance, launching
-                    || getDeltaMovement().y > .05 && pitch > 2);
+                    || getDeltaMovement().y > .05 && pitch > 2, hull.length(facing()));
             approaching = approachSpeed < targetSpeed;
             targetSpeed = approachSpeed;
         } else {
@@ -1806,7 +1806,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         double deceleration = Math.min(FlightTuning.MAX_FLIGHT_DECELERATION,
                 FlightTuning.FLIGHT_DECELERATION + Math.max(0, speed - target) * FlightTuning.FLIGHT_DECELERATION_PER_EXCESS);
         if (flare) {
-            target = FlightTuning.APPROACH_SPEED;
+            target = Math.min(Math.max(speed, target), FlightEnvelope.landingSpeed(length));
             deceleration = Math.max(deceleration, FlightTuning.APPROACH_DECELERATION);
         }
         speed = approach(speed, target, speed < target ? FlightTuning.GLIDE_ACCELERATION : deceleration);

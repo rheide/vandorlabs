@@ -97,7 +97,7 @@ Hold **W** along the runway and press **S** once the craft reaches takeoff speed
 Below Y=256, powered Flight targets **72 kb/h** at the takeoff limit and rises to **144 kb/h** once the drives give twice the thrust the craft needs. Above Y=256, airspeed still builds with altitude toward 1,080 kb/h at Y=10,000.
 
 
-On a landing approach the aircraft slows itself. Within 30 blocks of the ground, averaged over the last few ticks, the speed target eases down to the 43.2 kb/h takeoff speed near touchdown. Pulling up into a climb, or flying higher than 30 blocks above the ground, returns to the normal speed.
+On a landing approach the aircraft slows itself. Within 30 blocks of the ground, averaged over the last few ticks, the speed target eases down to a touchdown target based on fore-aft hull length. Hulls up to 8 blocks long target 14 blocks/s (50.4 kb/h). This rises linearly to 19 blocks/s (68.4 kb/h) at 56 blocks. A lower propulsion or speed-hold limit takes precedence on a powered approach. A fuel-out flare can carry the same speed into wheel contact. Pulling up into a climb, or flying higher than 30 blocks above the ground, returns to the normal speed.
 ## APU
 
 On Forge and NeoForge, the **APU** burns Maxwell Drive fuel into RF. On a vehicle it powers Survey Dishes and Sentinel Arrays without cables and recharges Battery Modules; placed, it delivers RF from its bottom. The front fan animates while it runs. Its dialog shows the fuel inlet, fuel and RF, sets when it runs, and transmits its RF and fuel levels on channels. Eleven APU panel textures are also available in the Tech and Hull categories. See [APU](../apu.md).

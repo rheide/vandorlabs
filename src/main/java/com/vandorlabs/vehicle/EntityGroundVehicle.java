@@ -978,10 +978,10 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         if(!gliding&&!cruise.active()&&dimension==0&&altitude<FlightEnvelope.WORLD_CEILING){
             // Ease off on a low approach; climbing away or 30+ blocks of clearance keeps the normal target.
             approachClearance=FlightEnvelope.smoothClearance(approachClearance,groundClearance());
-            double approach=FlightEnvelope.approachSpeed(speed,approachClearance,motionY>.05&&pitch>2);
+            double approach=FlightEnvelope.approachSpeed(speed,approachClearance,motionY>.05&&pitch>2,hullLength);
             approaching=approach<speed;speed=approach;
         }else{approachClearance=Double.NaN;approaching=false;}
-        if(flare)speed=Math.min(speed,FlightTuning.APPROACH_SPEED);
+        if(flare)speed=Math.min(gliding?Math.max(driveSpeed,speed):speed,FlightEnvelope.landingSpeed(hullLength));
         if(canHoldSpeed())speed=FlightSpeedHold.limit(speed,speedHoldSetting());
         double acceleration=gliding?FlightTuning.GLIDE_ACCELERATION:FlightEnvelope.acceleration(flightReadout.effectiveMass,flightReadout.thrust)
                 *AircraftAttitude.propulsion(pitch)*(1+speed/10);

@@ -110,6 +110,14 @@ public final class FlightEnvelopeTest {
         require(FlightEnvelope.approachSpeed(2,40,false)==2&&FlightEnvelope.approachSpeed(2,10,true)==2,"approach rule leaves high and climbing flight alone");
         require(Math.abs(FlightEnvelope.approachSpeed(2,FlightTuning.APPROACH_FLOOR,false)-FlightTuning.APPROACH_SPEED)<1e-9
                 &&FlightEnvelope.approachSpeed(2,1,false)==FlightTuning.APPROACH_SPEED,"near the ground the target is the approach speed");
+        for(int length=1;length<=128;length++){
+            double landing=FlightEnvelope.landingSpeed(length);
+            require(landing>=.70 && landing<=.95 && landing<=FlightTuning.LOW_SPEED_MIN,"bounded landing target");
+            require(FlightEnvelope.approachSpeed(.65,1,false,length)==.65,"retain a slower propulsion target");
+            require(FlightEnvelope.approachSpeed(2,1,false,length)==landing,"powered approach matches flare target");
+        }
+        require(FlightEnvelope.landingSpeed(8)<FlightEnvelope.landingSpeed(32)
+                &&FlightEnvelope.landingSpeed(32)<FlightEnvelope.landingSpeed(55),"larger hulls carry more speed into landing");
         double previousTarget=0;
         for(int h=0;h<=30;h++){double v=FlightEnvelope.approachSpeed(2,h,false);require(v>=previousTarget&&v<=2,"approach target rises with clearance");previousTarget=v;}
         require(FlightEnvelope.approachSpeed(.5,1,false)==.5,"a slower target is never raised");

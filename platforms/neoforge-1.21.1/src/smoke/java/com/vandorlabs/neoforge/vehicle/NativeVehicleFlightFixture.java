@@ -622,7 +622,7 @@ public final class NativeVehicleFlightFixture {
                 "thruster craft remains in powered physical Flight");
         int tick = ++airborneTicks;
         if (tick == 28) {
-            require(Math.abs(craft.driveSpeed() - FlightTuning.APPROACH_SPEED) < .055,
+            require(Math.abs(craft.driveSpeed() - FlightEnvelope.landingSpeed(craft.hull().length(craft.facing()))) < .055,
                     "low level Flight slows to approach speed, measured " + craft.driveSpeed());
             priorPitch = craft.hullPitch();
             priorBank = craft.hullBank();
