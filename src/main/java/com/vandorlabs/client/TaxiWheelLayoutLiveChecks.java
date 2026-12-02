@@ -71,7 +71,7 @@ final class TaxiWheelLayoutLiveChecks {
             for(net.minecraft.entity.Entity entity:mc.world.loadedEntityList)if(entity instanceof EntityGroundVehicle){
                 EntityGroundVehicle client=(EntityGroundVehicle)entity;
                 if(Math.abs(client.steering)>.5)clientSteer|=VehicleWheelMotion.steer(client,nose)!=0&&VehicleWheelMotion.steer(client,main)==0;
-                if(!checkedMesh && client.view!=null && client.taxiWheelAngle()>81 && clientSteer){
+                if(!checkedMesh && client.view!=null && client.taxiWheelAngle()>18 && clientSteer){
                     GearTileEntity wheel=(GearTileEntity)client.view.getTileEntity(nose);
                     ModularWheelVisualChecks.checkLock(mc,client,wheel.loadedController(),output);
                     checkedMesh=true;
@@ -84,7 +84,7 @@ final class TaxiWheelLayoutLiveChecks {
         double axleRatio=axleSlip/Math.max(1e-6,axleTravel),centreRatio=centreSlip/Math.max(1e-6,centreTravel);
         System.out.println(String.format(Locale.ROOT,"[vandorlabs] taxi-wheels measured turned=%.1f deg axle slip=%.3f of %.2f (%.3f) centre slip=%.3f of %.2f (%.3f) samples=%d clientSteer=%s",
                 turned,axleSlip,axleTravel,axleRatio,centreSlip,centreTravel,centreRatio,samples,clientSteer));
-        require(turned>45,"the craft turns in Taxi: "+turned);
+        require(turned>10 && turned<85,"the craft turns in Taxi: "+turned);
         require(axleTravel>3,"the craft rolls forward: "+axleTravel);
         require(axleRatio<.12,"the main axle centre follows the heading: sideways "+axleRatio);
         require(centreRatio>axleRatio+.15,"the structure centre swings around the main axle: "+centreRatio+" vs "+axleRatio);

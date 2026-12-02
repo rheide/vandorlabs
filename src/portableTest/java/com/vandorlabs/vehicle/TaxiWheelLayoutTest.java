@@ -22,15 +22,16 @@ public final class TaxiWheelLayoutTest {
         need(reversed.frontWheels==1 && tail.frontWheels==2 && truck.frontWheels==2 && wide.frontWheels==0,"distinct front axle follows the craft heading");
         need(TaxiWheelLayout.of(new double[]{0,.5,1,31,31,31},-1).frontWheels==3,"three grounded front wheels share the foremost axle");
         for (int direction : new int[]{-1, 1}) {
-            float previous = 82;
+            float previous = 63;
             for (int i=0; i<=30; i++) {
                 float angle=TaxiWheelLayout.wheelAngle(8, direction*i/100D, tricycle.frontWheels);
                 float paired=TaxiWheelLayout.wheelAngle(8, direction*i/100D, car.frontWheels);
-                if(i<=10) need(paired==72 && angle==82,"one nose wheel has more lock than paired fronts");
-                if(i<28) need(TaxiWheelLayout.crawlGain(8,direction*i/100D,1)>TaxiWheelLayout.crawlGain(8,direction*i/100D,2),"single nose turns hull more tightly");
-                if(i>=28) need(paired==angle,"same rolling angle");
-                need(angle<=previous && previous-angle<6, "smooth speed taper");
-                if(i>=28) need(angle==18, "ordinary rolling lock");
+                if(i==0) need(paired==59 && angle==63,"one nose wheel has more lock than paired fronts");
+                if(i<12) need(TaxiWheelLayout.crawlGain(8,direction*i/100D,1)>TaxiWheelLayout.crawlGain(8,direction*i/100D,2),"single nose turns hull more tightly");
+                if(i>=12) need(paired==angle,"same rolling angle");
+                need(angle<=previous && previous-angle<7, "smooth speed taper");
+                if(i==8) need(angle<28,"limited walking-speed lock");
+                if(i>=12) need(angle==18, "ordinary rolling lock");
                 previous=angle;
             }
         }

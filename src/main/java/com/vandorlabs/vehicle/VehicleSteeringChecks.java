@@ -50,7 +50,7 @@ public final class VehicleSteeringChecks {
         for (double speed : new double[]{-.10, -.02, .02, .10, .28}) {
             float original = VehicleControls.yawChange(1, speed, false, false) / (float)longBase.radiusFactor;
             float turn = VehicleControls.yawChange(1, speed, false, false, longBase, true);
-            if (Math.abs(speed) <= .10) require(turn / original > 14, "long wheelbase has tighter crawl steering in both directions");
+            if (Math.abs(speed) <= .10) require(turn / original > 1 && turn / original <= 3, "long wheelbase has tighter crawl steering in both directions");
             else near(turn, original, "ordinary rolling steering retained");
         }
         for(boolean tracks:new boolean[]{false,true})for(double span:new double[]{1,4,16}){

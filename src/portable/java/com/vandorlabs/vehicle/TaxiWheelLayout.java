@@ -34,20 +34,18 @@ public final class TaxiWheelLayout {
     private static final double NORMAL_LOCK = 18;
     private static final double NORMAL_TANGENT = Math.tan(Math.toRadians(NORMAL_LOCK));
 
-    /** Long wheelbases can use aircraft nose-wheel lock throughout a walking-speed turn. */
+    private static final double SINGLE_GAIN = Math.tan(Math.toRadians(63)) / NORMAL_TANGENT;
+    private static final double MULTI_GAIN = Math.tan(Math.toRadians(59)) / NORMAL_TANGENT;
+
     public static float wheelAngle(double radiusFactor, double speed, int frontWheels) {
-        double leverage = Math.min(1, Math.max(0, (radiusFactor - 1) / 3));
-        double blend = Math.min(1, Math.max(0, (Math.abs(speed) - .10) / .18));
-        double crawl = 1 - blend * blend * (3 - 2 * blend);
-        double minimum = frontWheels == 1 ? 28 : NORMAL_LOCK;
-        double maximum = frontWheels == 1 ? 82 : frontWheels >= 2 ? 72 : 78;
-        double fullLock = minimum + (maximum - minimum) * leverage;
-        return (float)(NORMAL_LOCK + (fullLock - NORMAL_LOCK) * crawl);
+        return (float)Math.toDegrees(Math.atan(NORMAL_TANGENT * crawlGain(radiusFactor, speed, frontWheels)));
     }
 
     public static double crawlGain(double radiusFactor, double speed, int frontWheels) {
-        double angle = wheelAngle(radiusFactor, speed, frontWheels);
-        return angle == NORMAL_LOCK ? 1 : Math.tan(Math.toRadians(angle)) / NORMAL_TANGENT;
+        double leverage = Math.min(1, Math.max(0, (radiusFactor - 1) / 3));
+        double crawl = Math.max(0, 1 - Math.abs(speed) / .12);
+        double peak = frontWheels == 1 ? SINGLE_GAIN : frontWheels > 1 ? MULTI_GAIN : 3;
+        return 1 + (peak - 1) * leverage * crawl * crawl;
     }
 
     public int role(int contact){return roles[contact];}
