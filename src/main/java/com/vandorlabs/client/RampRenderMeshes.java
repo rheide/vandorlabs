@@ -20,7 +20,7 @@ final class RampRenderMeshes {
     private static int bytes;
     static boolean enabled=true;
     private static final class Entry {
-        final java.lang.ref.WeakReference<TileEntityControlledRamp> owner;final long revision;final IBlockState source,state;final int light;final double pose;final VertexFormat format;final VertexBuffer buffer;final int bytes;
+        final java.lang.ref.WeakReference<TileEntityControlledRamp> owner;final long revision;final IBlockState source,state;final int light;final double pose;final VertexFormat format;final VertexBuffer buffer;final int bytes;final long built=System.nanoTime();
         Entry(TileEntityControlledRamp tile,int light,double pose,Consumer<BufferBuilder> emit){
             owner=new java.lang.ref.WeakReference<>(tile);revision=tile.renderRevision;source=tile.source;state=tile.getWorld().getBlockState(tile.getPos());this.light=light;this.pose=pose;format=new VertexFormat(BlockSurfaceFormat.get());
             BufferBuilder b=new BufferBuilder(4096);b.begin(GL11.GL_QUADS,format);emit.accept(b);b.finishDrawing();bytes=b.getByteBuffer().remaining();buffer=new VertexBuffer(format);buffer.bufferData(b.getByteBuffer());
@@ -29,8 +29,12 @@ final class RampRenderMeshes {
         void delete(){buffer.deleteGlBuffers();}
     }
     static boolean eligible(TileEntityControlledRamp tile,float partial){double pose=tile.pose(partial);return enabled&&OpenGlHelper.useVbo()&&!tile.isMoving()&&tile.escalator==0&&!tile.moat&&(pose==0||pose==1)&&!com.vandorlabs.compat.RampMaterials.isFullGlass(tile.source);}
+    static final long VEHICLE_LIGHT_HOLD_NANOS=1_500_000_000L;
     static void draw(TileEntityControlledRamp tile,int light,float partial,Consumer<BufferBuilder> emit){
         double pose=tile.pose(partial);Entry entry=CACHE.get(tile);
+        // A moving craft carries its ramps through changing world light: hold a light-only change briefly.
+        if(entry!=null&&entry.light!=light&&tile.getWorld() instanceof com.vandorlabs.vehicle.VehicleWorld
+                &&System.nanoTime()-entry.built<VEHICLE_LIGHT_HOLD_NANOS&&entry.matches(tile,entry.light,pose))light=entry.light;
         if(entry!=null&&!entry.matches(tile,light,pose)){CACHE.remove(tile);LRU.remove(entry);bytes-=entry.bytes;entry.delete();entry=null;}
         if(entry==null){
             entry=new Entry(tile,light,pose,emit);
