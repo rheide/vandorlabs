@@ -2,6 +2,9 @@
 
 ## 3.1.0
 
+- On Forge 1.12.2, converting a large vehicle to Taxi and parking it again no longer stalls the server for long: removing a 3,000-tile craft from the world takes a few milliseconds instead of a quarter of a second. Driving a large Taxi is smoother: the client keeps its prediction when the server confirms it, reuses terrain collision between ticks, and aims at the craft without tracing every block.
+- On Forge 1.12.2, radar, Oculus Drive, navigation computer, Data Chip Programmer and Maxwell Drive heat animations pause while none of those machines is loaded, and the radar, Oculus Drive, navigation computer and programmer animations play at half their previous frame rate.
+
 - Piloted aircraft without Hover now slow into a shallow forward landing when thrust fails. A clear wheel touchdown carries speed into Taxi. On Forge, a cold cruise arrival eases forward within a bounded distance while terrain loads.
 
 - On Forge 1.12.2, enabled Thermal Fluid Servos can feed a Maxwell Drive during Flight through connected Fluiducts from an onboard Mekanism or Hexagonal Fuel Tank.
