@@ -145,7 +145,10 @@ public final class VehicleSelectionChecks {
             buffer.clear();sent.type=VehicleNetwork.SAFE_PARK;sent.toBytes(buffer);received=new VehicleNetwork.Packet();received.fromBytes(buffer);
             require(received.valid&&received.type==VehicleNetwork.SAFE_PARK&&received.token.equals(sent.token)
                     &&received.entity==sent.entity&&received.origin.equals(position),"Safe Park authenticated identity codec");
-            for(int unknownType:new int[]{VehicleNetwork.SAFE_PARK+1,255}){
+            require(VehicleNetwork.TELEPORT_DISMOUNT==19,"Teleport Dismount keeps its existing wire index");
+            buffer.clear();sent.type=VehicleNetwork.TELEPORT_DISMOUNT;sent.toBytes(buffer);received=new VehicleNetwork.Packet();received.fromBytes(buffer);
+            require(received.valid&&received.type==VehicleNetwork.TELEPORT_DISMOUNT,"Teleport Dismount packet type accepted");
+            for(int unknownType:new int[]{VehicleNetwork.TELEPORT_DISMOUNT+1,255}){
                 buffer.clear();sent.type=unknownType;sent.toBytes(buffer);received=new VehicleNetwork.Packet();received.fromBytes(buffer);
                 require(!received.valid,"unknown interaction packet type rejected: "+unknownType);
             }
