@@ -14,6 +14,7 @@ import net.minecraft.util.math.BlockPos;
 public final class ProgrammerRenderer extends TileEntitySpecialRenderer<ProgrammerTile> {
     @Override public void render(ProgrammerTile tile,double x,double y,double z,float partial,int stage,float alpha){
         ProgrammerModelCache cache=ProgrammerModelCache.INSTANCE;if(!tile.isProgrammerController()||!cache.isReady())return;
+        com.vandorlabs.client.AnimatedSpriteGate.rendered(tile,"data_chip_programmer");
         BlockPos origin=tile.getProgrammerOrigin();x+=origin.getX()-tile.getPos().getX();y+=origin.getY()-tile.getPos().getY();z+=origin.getZ()-tile.getPos().getZ();
         Minecraft mc=Minecraft.getMinecraft();GlStateManager.pushMatrix();try(com.vandorlabs.client.TurntableRenderState saved=new com.vandorlabs.client.TurntableRenderState()){
             mc.getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);GlStateManager.disableCull();GlStateManager.color(1,1,1,1);

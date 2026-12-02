@@ -36,6 +36,7 @@ public final class AnimatedSpriteGate {
     };
     private static final int SCAN_TICKS=20;
     private static final Map<TextureAtlasSprite,String> PAUSED=new IdentityHashMap<>();
+    private static final Set<String> RENDERED_PAYLOADS=new HashSet<>();
     private static Field animated;
     private static boolean unavailable;
     private static int ticks;
@@ -44,6 +45,11 @@ public final class AnimatedSpriteGate {
     static String owner(String sprite){
         for(String[] owner:OWNERS)if(sprite.startsWith(owner[0]))return owner[1];
         return null;
+    }
+
+    /** Carried tiles render from a snapshot world and are absent from the loaded tile list. */
+    public static void rendered(TileEntity tile,String owner){
+        if(enabled&&tile.getWorld()!=Minecraft.getMinecraft().world)RENDERED_PAYLOADS.add(owner);
     }
 
     @SubscribeEvent public static void stitching(TextureStitchEvent.Pre event){
@@ -56,7 +62,8 @@ public final class AnimatedSpriteGate {
         Minecraft mc=Minecraft.getMinecraft();
         List<TextureAtlasSprite> sprites=sprites(mc.getTextureMapBlocks());
         if(sprites==null)return;
-        Set<String> present=new HashSet<>();
+        Set<String> present=new HashSet<>(RENDERED_PAYLOADS);
+        RENDERED_PAYLOADS.clear();
         boolean everything=!enabled||mc.world==null||mc.currentScreen!=null;
         if(!everything)for(TileEntity tile:mc.world.loadedTileEntityList){
             if(tile instanceof TileEntityConstructor){BlockConstructorCore core=((TileEntityConstructor)tile).core();if(core!=null)present.add(core.design);}

@@ -21,6 +21,7 @@ public final class TEConstructor extends TileEntitySpecialRenderer<TileEntityCon
         @Override protected BlockPos originOffset(TileEntityConstructor tile){return tile.renderOriginOffset();}
         @Override protected void drawMachine(TileEntityConstructor tile,double x,double y,double z,float partial,BufferBuilder buffer){
             FrameMachineDesign spec=tile.core().specification();
+            com.vandorlabs.client.AnimatedSpriteGate.rendered(tile,spec.design);
             if (tile.maxwell()) {
                 MaxwellRenderer.draw(tile, buffer, x, y, z, packedLight(tile));
                 return;
