@@ -16,8 +16,14 @@ final class VehicleOpaqueTileCache {
     int builds,hits;
     /** Profiling only: the first reason a screen wall cannot use the cache or a batch. */
     static String reason(TileEntity tile,TileEntitySpecialRenderer<?> renderer){
+        if(VehicleOpaqueTileBatch.light(tile,renderer))return "batched-light";
+        if(VehicleOpaqueTileBatch.doorCandidate(tile))return "batched-door";
+        if(tile instanceof com.vandorlabs.tiles.TileEntitySpaceDoor){
+            com.vandorlabs.tiles.TileEntitySpaceDoor door=(com.vandorlabs.tiles.TileEntitySpaceDoor)tile;String chunk=OpaqueDoorBatch.chunkReason(door);
+            return "door:"+(chunk!=null?chunk:door.hasGlass()&&!door.opaqueGlass()?"see-through-glass":"other");
+        }
         if(!((Object)renderer instanceof TEAnimatedScreenSelector))return "renderer";
-        if(!(tile.getBlockType() instanceof BlockProgrammableWall))return "block";
+        if(!(tile.getBlockType() instanceof BlockProgrammableWall))return "block:"+tile.getBlockType().getClass().getSimpleName();
         if(tile instanceof com.vandorlabs.tiles.TileEntityAnimatedScreenSelector){
             com.vandorlabs.tiles.TileEntityAnimatedScreenSelector screen=(com.vandorlabs.tiles.TileEntityAnimatedScreenSelector)tile;
             if(screen.fluids.any())return "fluids";if(screen.hasInteractiveSplit())return "interactive-split";

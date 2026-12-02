@@ -372,7 +372,7 @@ public final class SceneProfile {
     /** "name@x,y,z;..." Vehicle Controllers profiled after the cameras, each in a fresh run of steps. */
     private static final List<String[]> VEHICLES=cameras(System.getProperty("vandorlabs.sceneProfileVehicles",""));
     private static final int VEHICLE_WINDOW=Integer.getInteger("vandorlabs.sceneProfileVehicleSeconds",20);
-    private enum VStep{APPROACH,CONVERT,CONVERT_SETTLE,BOARD,STOPPED,STOPPED_SAMPLE,MOVING,MOVING_SAMPLE,STOPPING,PARK,PARK_SETTLE,NATIVE,NATIVE_SAMPLE,DONE}
+    private enum VStep{APPROACH,CONVERT,CONVERT_SETTLE,BOARD,STOPPED,STOPPED_SAMPLE,COMPARE_SHOTS,MOVING,MOVING_SAMPLE,STOPPING,PARK,PARK_SETTLE,NATIVE,NATIVE_SAMPLE,DONE}
     private static int vehicleIndex;
     private static VStep vstep;
     private static String vname;
@@ -483,8 +483,24 @@ public final class SceneProfile {
                 if(waited>VEHICLE_WINDOW*1_000_000_000L){vline("taxi_stopped",frames()+" animated_sprites_paused="+AnimatedSpriteGate.paused());writeVehicleProfile("stopped");vnext(VStep.STOPPED_SAMPLE,now);Sampler.start(Thread.currentThread());}
                 break;
             case STOPPED_SAMPLE:
-                if(waited>10_000_000_000L){Sampler.stop(output,"stopped-"+vname);if(client!=null){vmoveX=client.posX;vmoveZ=client.posZ;}vreverse=false;vnext(VStep.MOVING,now);VehicleRenderProfile.begin();}
+                if(waited>10_000_000_000L){Sampler.stop(output,"stopped-"+vname);vnext(VStep.COMPARE_SHOTS,now);}
                 break;
+            case COMPARE_SHOTS:{
+                // Batched tile artwork against live tile renderers, from the seat and from behind;
+                // the repeated batched third-person shot shows any camera drift between shots.
+                long[] at={1_000_000_000L,2_000_000_000L,3_000_000_000L,4_000_000_000L,5_000_000_000L,6_000_000_000L,7_000_000_000L,8_000_000_000L};
+                if(vshot<at.length&&waited>at[vshot]){
+                    switch(vshot){
+                        case 0:vehicleShot(mc,"seat-batched");batching(false);break;
+                        case 1:vehicleShot(mc,"seat-live");batching(true);mc.gameSettings.thirdPersonView=1;break;
+                        case 3:vehicleShot(mc,"third-batched");batching(false);break;
+                        case 5:vehicleShot(mc,"third-live");batching(true);break;
+                        case 7:vehicleShot(mc,"third-batched-again");mc.gameSettings.thirdPersonView=0;break;
+                        default:break;
+                    }
+                    vshot++;
+                }else if(vshot>=at.length){vshot=0;if(client!=null){vmoveX=client.posX;vmoveZ=client.posZ;}vreverse=false;vnext(VStep.MOVING,now);VehicleRenderProfile.begin();}
+                break;}
             case MOVING:
                 if(waited>(VEHICLE_WINDOW+10)*1_000_000_000L){
                     double travel=client==null?0:Math.hypot(client.posX-vmoveX,client.posZ-vmoveZ);
@@ -528,6 +544,14 @@ public final class SceneProfile {
                 break;
             default:break;
         }
+    }
+    private static int vshot;
+    private static void batching(boolean on){
+        VehicleOpaqueTileBatch.batchLights=on&&!Boolean.getBoolean("vandorlabs.vehicleLightBatchOff");
+        VehicleOpaqueTileBatch.batchDoors=on&&!Boolean.getBoolean("vandorlabs.vehicleDoorBatchOff");
+    }
+    private static void vehicleShot(Minecraft mc,String kind){
+        net.minecraft.util.ScreenShotHelper.saveScreenshot(output,"vehicle-"+vname+"-"+kind+".png",mc.displayWidth,mc.displayHeight,mc.getFramebuffer());
     }
     private static void writeVehicleProfile(String window){
         try{VehicleRenderProfile.write(output,vname+"-"+window,Math.max(1,vintervals.size()));}catch(IOException failure){System.out.println("[vandorlabs] scene-profile vehicle render profile: "+failure);}

@@ -44,6 +44,11 @@ public class TESlidingDoor extends TileEntitySpecialRenderer<TileEntitySlidingDo
     private static final Map<World, LinkedHashMap<net.minecraft.util.math.BlockPos, DoorAnimation>>
             ANIMS_BY_WORLD = new WeakHashMap<>();
 
+    /** The pose a door is drawn at this frame, for retained vehicle batches. */
+    static float pose(com.vandorlabs.tiles.TileEntitySpaceDoor tile,IBlockState actual){
+        return animPose(tile.getWorld(),tile.getPos(),actual.getValue(BlockVandorDoor.OPEN),visualTime(),tile);
+    }
+
     /** Eased open pose driven by the live blockstate: needs no ticking. */
     private static float animPose(World world, net.minecraft.util.math.BlockPos key,
             boolean open, double now,TileEntitySlidingDoor tile) {
