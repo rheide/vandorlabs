@@ -5,7 +5,8 @@ import java.util.*;
 
 /** Optional benchmark-only submission timings. Includes driver waits; does not measure GPU execution. */
 final class VehicleRenderProfile {
-    private static final boolean ENABLED=Boolean.getBoolean("vandorlabs.largeVehicleBenchmark")&&Boolean.getBoolean("vandorlabs.largeBenchmarkFamilies");
+    private static final boolean ENABLED=Boolean.getBoolean("vandorlabs.largeVehicleBenchmark")&&Boolean.getBoolean("vandorlabs.largeBenchmarkFamilies")
+            ||Boolean.getBoolean("vandorlabs.sceneProfile");
     private static boolean recording;
     private static final Map<Object,Bucket[]> families=new LinkedHashMap<>();
     private static final class Bucket {long nanos,calls;}
