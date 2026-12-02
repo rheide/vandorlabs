@@ -23,6 +23,23 @@ public final class FlightEnvelopeTest {
             require(WaypointRoute.next((1 << front) | (1 << right), front, false) == WaypointRoute.AMBIGUOUS
                     && WaypointRoute.next(1 << right, front, false) == right, "navigation selects only an unambiguous continuation");
         }
+        require(FlightHeadingHold.change(0,SpeedAutopilotPanel.HEADING_CAPTURE,359.8F)==-1,"capture north without engaging");
+        require(FlightHeadingHold.change(1,SpeedAutopilotPanel.HEADING_DECREASE,0)==356,"decrement north wraps to 355");
+        require(FlightHeadingHold.change(356,SpeedAutopilotPanel.HEADING_INCREASE,0)==1,"increment 355 wraps to north");
+        for(float start:new float[]{350,10,180}){
+            float compass=start,bank=0;
+            for(int tick=0;tick<1600;tick++){
+                bank=FlightHeadingHold.bank(1,compass,bank);
+                if(tick==0) require(Math.abs(bank)<=1.5 && (start!=350||bank>0) && (start!=10||bank<0),"short gradual turn through north");
+                compass+=AircraftAttitude.coordinatedTurn(Math.toRadians(bank),1);
+            }
+            require(Math.abs(AircraftAttitude.wrap(compass))<.01 && Math.abs(bank)<.02,"settled heading with level wings");
+        }
+        for(int height:new int[]{64,128})for(int action=7;action<=14;action++){
+            int x=(SpeedAutopilotPanel.left(action)+SpeedAutopilotPanel.right(action))/2;
+            int y=(SpeedAutopilotPanel.top(action,height)+SpeedAutopilotPanel.bottom(action,height))/2;
+            require(SpeedAutopilotPanel.action(height,x,y)==action,"full and half button picks");
+        }
         int selected = FlightSpeedHold.change(0, SpeedAutopilotPanel.CAPTURE, 1.25);
         require(selected == -900 && FlightSpeedHold.change(selected, SpeedAutopilotPanel.TOGGLE, 2) == 900,
                 "capture records signed deci-kb/h without engaging until toggled");

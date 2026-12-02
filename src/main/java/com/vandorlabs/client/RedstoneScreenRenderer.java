@@ -135,25 +135,29 @@ final class RedstoneScreenRenderer {
         com.vandorlabs.vehicle.EntityGroundVehicle craft=world instanceof com.vandorlabs.vehicle.VehicleWorld?((com.vandorlabs.vehicle.VehicleWorld)world).craft:null;
         boolean installed=craft!=null&&craft.structure!=null&&craft.structure.speedModule;
         boolean available=installed&&craft.canHoldSpeed();
-        int selected=installed?craft.speedHoldSetting():0;
+        int speed=installed?craft.speedHoldSetting():0, heading=installed?craft.headingHoldSetting():0;
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,240,240);
         GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(770,771,1,0);
         bindWhite();BufferBuilder buffer=Tessellator.getInstance().getBuffer();
         buffer.begin(7,BlockSurfaceFormat.get());panelBackground(buffer,height,0xff14212e);
-        for(int action=SpeedAutopilotPanel.TOGGLE;action<=SpeedAutopilotPanel.INCREASE;action++)
+        for(int action=SpeedAutopilotPanel.TOGGLE;action<=SpeedAutopilotPanel.HEADING_INCREASE;action++){
+            boolean on=action==SpeedAutopilotPanel.TOGGLE&&speed>0 || action==SpeedAutopilotPanel.HEADING_TOGGLE&&heading>0;
             rect(buffer,SpeedAutopilotPanel.left(action),SpeedAutopilotPanel.top(action,height),
                     SpeedAutopilotPanel.right(action),SpeedAutopilotPanel.bottom(action,height),.01,
-                    !available?0xff3c4148:action==SpeedAutopilotPanel.TOGGLE&&selected>0?0xff26886c:0xff345d74);
+                    !available?0xff3c4148:on?0xff26886c:0xff345d74);
+        }
         Tessellator.getInstance().draw();
         FontRenderer font=Minecraft.getMinecraft().fontRenderer;
-        String title=!installed?"Autopilot Module required":!available?"Powered Flight required":"SPEED AUTOPILOT";
-        statusText(font,title,6,3,116,0xffffff);
-        String target=selected==0?"---":oneDecimal(Math.abs(selected)/10D);
-        statusText(font,"SET "+target+" kb/h",6,height/4-4,116,0x9cf8df);
-        if(height>=96&&craft!=null)statusText(font,"IAS "+oneDecimal(Math.abs(craft.driveSpeed)*72)+" kb/h",6,15,116,0xe1eeff);
-        for(int action=SpeedAutopilotPanel.TOGGLE;action<=SpeedAutopilotPanel.INCREASE;action++){
-            String label=action==SpeedAutopilotPanel.TOGGLE?(selected>0?"Autopilot ON":"Autopilot OFF"):
-                    action==SpeedAutopilotPanel.CAPTURE?"Lock IAS":action==SpeedAutopilotPanel.INCREASE?"+10":"-10";
+        String status=!installed?"Autopilot Module required":"Powered Flight required";
+        statusText(font,available?SpeedAutopilotPanel.target(false,speed):status,4,3,120,0x9cf8df);
+        int row=SpeedAutopilotPanel.row(true,height);
+        statusText(font,SpeedAutopilotPanel.target(true,heading),4,row+3,120,0x9cf8df);
+        if(height>=96&&craft!=null&&craft.structure!=null){
+            statusText(font,"Current  "+oneDecimal(Math.abs(craft.driveSpeed)*72)+" kb/h",4,16,120,0xe1eeff);
+            statusText(font,"Current  "+Math.round(craft.compassHeading())%360+"°",4,row+16,120,0xe1eeff);
+        }
+        for(int action=SpeedAutopilotPanel.TOGGLE;action<=SpeedAutopilotPanel.HEADING_INCREASE;action++){
+            String label=SpeedAutopilotPanel.label(action,(SpeedAutopilotPanel.heading(action)?heading:speed)>0);
             int x=(SpeedAutopilotPanel.left(action)+SpeedAutopilotPanel.right(action)-font.getStringWidth(label))/2;
             int y=(SpeedAutopilotPanel.top(action,height)+SpeedAutopilotPanel.bottom(action,height))/2-4;
             text(font,label,x,y,available?0xffffff:0x9aa9af);

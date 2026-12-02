@@ -5,6 +5,7 @@ import com.vandorlabs.entity.EntityChairSeat;
 import com.vandorlabs.items.ModItems;
 import com.vandorlabs.physics.FlightEnvelope;
 import com.vandorlabs.physics.FlightSpeedHold;
+import com.vandorlabs.physics.FlightHeadingHold;
 import com.vandorlabs.physics.AircraftAttitude;
 import com.vandorlabs.physics.FlightKeyboardControls;
 import com.vandorlabs.physics.FlightTuning;
@@ -34,14 +35,23 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     static final DataParameter<Integer> CRUISE_FRACTION=EntityDataManager.createKey(EntityGroundVehicle.class,DataSerializers.VARINT);
     static final DataParameter<Integer> CRUISE_HANDOFF=EntityDataManager.createKey(EntityGroundVehicle.class,DataSerializers.VARINT);
     static final DataParameter<NBTTagCompound> CABIN_POSITION=EntityDataManager.createKey(EntityGroundVehicle.class,DataSerializers.COMPOUND_TAG);
+    private static final DataParameter<Integer> HEADING_HOLD=EntityDataManager.createKey(EntityGroundVehicle.class,DataSerializers.VARINT);
+    public int headingHoldSetting(){return dataManager.get(HEADING_HOLD);}
+    public float compassHeading(){return FlightHeadingHold.compass(structure.facing.getHorizontalAngle(),rotationYaw);}
+
 
     public boolean canHoldSpeed(){return structure!=null&&structure.speedModule&&flightPhase==POWERED_FLIGHT;}
     public int speedHoldSetting(){return dataManager.get(SPEED_HOLD);}
     void speedControl(int action){
         if(!canHoldSpeed())return;
-        dataManager.set(SPEED_HOLD,FlightSpeedHold.change(speedHoldSetting(),action,driveSpeed));
+        if(com.vandorlabs.screen.SpeedAutopilotPanel.heading(action))
+            dataManager.set(HEADING_HOLD,FlightHeadingHold.change(headingHoldSetting(),action,compassHeading()));
+        else dataManager.set(SPEED_HOLD,FlightSpeedHold.change(speedHoldSetting(),action,driveSpeed));
     }
-    private void disengageSpeedHold(){if(speedHoldSetting()>0)dataManager.set(SPEED_HOLD,-speedHoldSetting());}
+    private void disengageFlightHolds(){
+        if(headingHoldSetting()>0)dataManager.set(HEADING_HOLD,-headingHoldSetting());
+        if(speedHoldSetting()>0)dataManager.set(SPEED_HOLD,-speedHoldSetting());
+    }
     NBTTagCompound occupiedSeatAssignments(){return dataManager.get(PILOT_SEATS).copy();}
     void restoreSeatAssignments(NBTTagCompound assignments){dataManager.set(PILOT_SEATS,assignments.copy());}
     public BlockPos seatForPassenger(Entity passenger){
@@ -205,7 +215,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     }
     private boolean canResumeHover(){return hoverAvailable();}
     private void beginFlightRecovery(int phase){
-        disengageSpeedHold();
+        disengageFlightHolds();
         if(phase==RETURN_HOVER&&flightPhase!=RETURN_HOVER)driveSpeed*=Math.cos(Math.toRadians(flightPitch));
         flightPhase=phase;
         cruisingRecovery|=cruise.active()||flightAltitude()>FlightEnvelope.WORLD_CEILING;
@@ -218,11 +228,14 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         velocityChanged=true;fallDistance=0;
     }
     void writeFlightMode(NBTTagCompound tag){
+        if(headingHoldSetting()!=0)tag.setInteger("HeadingHold",headingHoldSetting());
         if(speedHoldSetting()!=0)tag.setInteger("SpeedHold",speedHoldSetting());
         if(flightPhase!=NO_FLIGHT){tag.setByte("MaxwellFlightPhase",(byte)flightPhase);tag.setDouble("MaxwellFlightSpeed",driveSpeed);tag.setFloat("MaxwellFlightPitch",flightPitch);if(flightBank!=0)tag.setFloat("MaxwellFlightBank",flightBank);if(Float.isFinite(flightViewYaw))tag.setFloat("MaxwellFlightViewYaw",flightViewYaw);tag.setBoolean("MaxwellFlightLanded",landedFromFlight);tag.setBoolean("MaxwellCruiseRecovery",cruisingRecovery);}
     }
     void readFlightMode(NBTTagCompound tag){
         flightPhase=MathHelper.clamp(tag.getByte("MaxwellFlightPhase"),NO_FLIGHT,GLIDING_FLIGHT);
+        int heading=FlightHeadingHold.stored(tag.getInteger("HeadingHold"));
+        dataManager.set(HEADING_HOLD,flightPhase==POWERED_FLIGHT?heading:-Math.abs(heading));
         int hold=FlightSpeedHold.stored(tag.getInteger("SpeedHold"));
         dataManager.set(SPEED_HOLD,flightPhase==POWERED_FLIGHT?hold:-Math.abs(hold));
         flightRollRate=0;
@@ -584,6 +597,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     }
     void install(VehicleStructure snapshot,VehicleCollision prepared) {
         VehiclePaintings.entries(snapshot);
+        if(!snapshot.speedModule&&headingHoldSetting()!=0)dataManager.set(HEADING_HOLD,0);
         if(!snapshot.speedModule&&speedHoldSetting()!=0)dataManager.set(SPEED_HOLD,0);
         for(VehicleStructure.Cell cell:snapshot.cells){NBTTagCompound data=cell.tileData();if(data!=null&&data.hasKey(com.vandorlabs.gear.GearTaxiState.KEY,10))com.vandorlabs.gear.GearTaxiState.validate(data.getCompoundTag(com.vandorlabs.gear.GearTaxiState.KEY));}
         VehicleAnimationDiagnostics.selectInstall(this);long installSample=VehicleAnimationDiagnostics.start(this);
@@ -630,7 +644,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         collisionCache.restart(view);
     }
     public byte[] snapshotBytes() throws java.io.IOException {if(encoded==null)encoded=structure.encode();return encoded;}
-    @Override protected void entityInit(){dataManager.register(SPEED_HOLD,0);dataManager.register(PILOT_SEATS,new NBTTagCompound());dataManager.register(TRANSFERRING,false);dataManager.register(HOVER_EXHAUST,false);dataManager.register(HOVER_LIFT_READY,false);VehicleCruise.define(this);FlightCabin.define(this);}
+    @Override protected void entityInit(){dataManager.register(HEADING_HOLD,0);dataManager.register(SPEED_HOLD,0);dataManager.register(PILOT_SEATS,new NBTTagCompound());dataManager.register(TRANSFERRING,false);dataManager.register(HOVER_EXHAUST,false);dataManager.register(HOVER_LIFT_READY,false);VehicleCruise.define(this);FlightCabin.define(this);}
     @Override public void writeSpawnData(io.netty.buffer.ByteBuf buffer){buffer.writeInt(VehicleStructure.SCHEMA);buffer.writeBoolean(transferInProgress);}
     @Override public void readSpawnData(io.netty.buffer.ByteBuf buffer){if(buffer.readInt()==VehicleStructure.SCHEMA){if(buffer.isReadable())setTransferInProgress(buffer.readBoolean());VehicleNetwork.request(this);}}
     @Override protected void writeEntityToNBT(NBTTagCompound tag){
@@ -952,6 +966,10 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         boolean launching=initialClimb>0;
         flightRollRate=AircraftAttitude.rollRate(flightRollRate,flightKeyboard.strafe(),response);
         float bank=AircraftAttitude.bank(flightBank,flightRollRate);
+        if(canHoldSpeed()&&headingHoldSetting()>0&&!launching){
+            if(flightKeyboard.strafe()!=0)dataManager.set(HEADING_HOLD,-headingHoldSetting());
+            else bank=FlightHeadingHold.bank(headingHoldSetting(),compassHeading(),flightBank);
+        }
         double roll=Math.toRadians(bank);
         flightElevatorRate=AircraftAttitude.elevatorRate(flightElevatorRate,-flightKeyboard.forward()*(float)(FlightTuning.PITCH_RATE+FlightTuning.PITCH_RATE_PER_RESPONSE*response));
         float elevator=flightElevatorRate;
@@ -1119,7 +1137,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
 
     private void finishFlight(boolean toHover) {finishFlight(toHover,0);}
     private void finishFlight(boolean toHover,double carrySpeed) {
-        disengageSpeedHold();
+        disengageFlightHolds();
         if(toHover&&!checkHoverAdmission()){
             beginFlightRecovery(RECOVER_FLIGHT);
             return;

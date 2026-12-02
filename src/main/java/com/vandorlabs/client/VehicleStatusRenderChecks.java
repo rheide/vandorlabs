@@ -44,7 +44,7 @@ final class VehicleStatusRenderChecks {
 
     static void speedPanel(Minecraft mc,File output,EntityGroundVehicle craft,BlockPos screen,int height)throws Exception{
         BufferedImage image=instrumentFrame(mc,height,()->RedstoneScreenRenderer.drawVehicleSelection(VehicleInstrument.AUTOPILOT,craft.view,screen,height));
-        for(int i=7;i<=10;i++){
+        for(int i=7;i<=14;i++){
             int x=com.vandorlabs.screen.SpeedAutopilotPanel.left(i)+1,y=com.vandorlabs.screen.SpeedAutopilotPanel.top(i,height)+1;
             int rgb=image.getRGB(x*4,y*4)&0xffffff;
             require(rgb==(i==7&&craft.speedHoldSetting()>0?0x26886c:0x345d74),"enabled speed control "+i+" rendered at the clickable coordinates");

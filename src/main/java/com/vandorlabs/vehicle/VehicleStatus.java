@@ -119,7 +119,7 @@ public final class VehicleStatus {
             BlockPos at=craft==null?screen:new BlockPos(craft.toWorld(new net.minecraft.util.math.Vec3d(screen).addVector(.5,.5,.5)));
             if(player.world!=(craft==null?world:craft.world)||player.getDistanceSqToCenter(at)>64)return;
             if(craft==null)VehicleService.permission(player,at);else VehicleService.carriedPermission(player,craft,at);
-            if(action>=com.vandorlabs.screen.SpeedAutopilotPanel.TOGGLE&&action<=com.vandorlabs.screen.SpeedAutopilotPanel.INCREASE){
+            if(com.vandorlabs.screen.SpeedAutopilotPanel.control(action)){
                 if(craft!=null&&craft.getControllingPassenger()==player)craft.speedControl(action);
                 return;
             }

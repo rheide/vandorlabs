@@ -56,9 +56,10 @@ public final class NativeCockpitInstrumentActionChecks {
             var bottomFace=NativeCockpitTouch.cockpitFace(facing,bottom,0,0,1);
             layout=VehicleStatusLayout.forHeight(64);
             var splitTaxi=ray(topFace,layout.centerX(VehicleStatusLayout.TAXI),layout.centerY(VehicleStatusLayout.TAXI),64);
-            var capture=ray(bottomFace,64,32,64);
+            var capture=ray(bottomFace,78,22,64);
             requireAction(meters(state,data,registries,false),splitTaxi,VehicleStatusLayout.TAXI);
             requireAction(meters(state,data,registries,true),capture,SpeedAutopilotPanel.CAPTURE);
+            requireAction(meters(state,data,registries,false),ray(bottomFace,78,54,64),SpeedAutopilotPanel.HEADING_CAPTURE);
         }
         System.out.println("[vandorlabs][cockpit-frame] parked/carried instrument action parity PASS");
     }

@@ -53,7 +53,7 @@ Seated players can stay in their assigned chairs when a settled Taxi assembles o
 
 ## Pair two instruments on one screen
 
-Open a full-height display and select **Frame → Split**. Choose **Top** or **Bottom**, open **Vehicle Status**, and pick the instrument for that half. For example, pair **Autopilot** above **Status** to adjust speed and switch modes from one screen. Each half keeps its own controls when several screens share a frame.
+Open a full-height display and select **Frame → Split**. Choose **Top** or **Bottom**, open **Vehicle Status**, and pick the instrument for that half. For example, pair **Autopilot** above **Status** to adjust airspeed and heading and switch vehicle modes from one screen. Each half keeps its own controls when several screens share a frame.
 
 ## Fuel and Flight
 

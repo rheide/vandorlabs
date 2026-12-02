@@ -13,7 +13,7 @@ import org.joml.Matrix4fc;
 
 /** Draws the speed hold buttons on the same pixel grid used by screens and both sides of glass. */
 final class NativeSpeedAutopilotRenderer {
-    private record Reading(int height, boolean installed, boolean ready, int selected, int airspeed) {}
+    private record Reading(int height, boolean installed, boolean ready, int selected, int airspeed, int heading, int compass) {}
     private final NativeOverlayCanvas canvas;
     private final LinkedHashMap<Reading, NativeOverlayCanvas.Mesh> labels = new LinkedHashMap<>(16, .75F, true);
     private final Matrix4f matrix = new Matrix4f();
@@ -32,11 +32,12 @@ final class NativeSpeedAutopilotRenderer {
         boolean ready = installed && craft.canHoldSpeed();
         int selected = installed ? craft.speedHoldSetting() : 0;
         int airspeed = height >= 96 && craft != null ? Math.round(Math.abs(craft.driveSpeed()) * 720) : -1;
-        var reading = new Reading(height, installed, ready, selected, airspeed);
+        var reading = new Reading(height, installed, ready, selected, airspeed, installed?craft.headingHoldSetting():0,
+                height>=96 && craft!=null?Math.round(craft.compassHeading())%360:-1);
         var sink = NativeOverlayCanvas.solid(buffers, opacity == 1);
         if (opacity == 1) NativeOverlayCanvas.rectangle(sink, surface, 0, 0, 128, height, 0, 0xff14212e);
-        for (int action = SpeedAutopilotPanel.TOGGLE; action <= SpeedAutopilotPanel.INCREASE; action++) {
-            int color = !ready ? 0xff3c4148 : action == SpeedAutopilotPanel.TOGGLE && selected > 0 ? 0xff26886c : 0xff345d74;
+        for (int action = SpeedAutopilotPanel.TOGGLE; action <= SpeedAutopilotPanel.HEADING_INCREASE; action++) {
+            int color = !ready ? 0xff3c4148 : (action == SpeedAutopilotPanel.TOGGLE && selected > 0 || action == SpeedAutopilotPanel.HEADING_TOGGLE && reading.heading > 0) ? 0xff26886c : 0xff345d74;
             NativeOverlayCanvas.rectangle(sink, surface, SpeedAutopilotPanel.left(action), SpeedAutopilotPanel.top(action, height),
                     SpeedAutopilotPanel.right(action), SpeedAutopilotPanel.bottom(action, height), .01,
                     NativeOverlayCanvas.opacity(color, opacity));
@@ -51,18 +52,16 @@ final class NativeSpeedAutopilotRenderer {
     }
 
     private static void text(Reading value, NativeOverlayCanvas.Text text) {
-        String title = !value.installed ? "Autopilot Module required" : !value.ready ? "Powered Flight required" : "SPEED AUTOPILOT";
-        text.fitted(title, 6, 3, 116, 0xffffff);
-        String target = value.selected == 0 ? "---" : speed(Math.abs(value.selected));
-        text.fitted("SET " + target + " kb/h", 6, value.height / 4 - 4, 116, 0x9cf8df);
-        if (value.airspeed >= 0) text.fitted("IAS " + speed(value.airspeed) + " kb/h", 6, 15, 116, 0xe1eeff);
-        for (int action = SpeedAutopilotPanel.TOGGLE; action <= SpeedAutopilotPanel.INCREASE; action++) {
-            String label = switch (action) {
-                case SpeedAutopilotPanel.TOGGLE -> value.selected > 0 ? "Autopilot ON" : "Autopilot OFF";
-                case SpeedAutopilotPanel.CAPTURE -> "Lock IAS";
-                case SpeedAutopilotPanel.INCREASE -> "+10";
-                default -> "-10";
-            };
+        String status = !value.installed ? "Autopilot Module required" : "Powered Flight required";
+        text.fitted(value.ready?SpeedAutopilotPanel.target(false,value.selected):status,4,3,120,0x9cf8df);
+        int row=SpeedAutopilotPanel.row(true,value.height);
+        text.fitted(SpeedAutopilotPanel.target(true,value.heading),4,row+3,120,0x9cf8df);
+        if(value.airspeed>=0){
+            text.fitted("Current  "+speed(value.airspeed)+" kb/h",4,16,120,0xe1eeff);
+            text.fitted("Current  "+value.compass+"°",4,row+16,120,0xe1eeff);
+        }
+        for (int action = SpeedAutopilotPanel.TOGGLE; action <= SpeedAutopilotPanel.HEADING_INCREASE; action++) {
+            String label=SpeedAutopilotPanel.label(action,(SpeedAutopilotPanel.heading(action)?value.heading:value.selected)>0);
             int x = (SpeedAutopilotPanel.left(action) + SpeedAutopilotPanel.right(action)) / 2;
             int y = (SpeedAutopilotPanel.top(action, value.height) + SpeedAutopilotPanel.bottom(action, value.height)) / 2 - 4;
             text.centered(label, x, y, value.ready ? 0xffffff : 0x9aa9af);

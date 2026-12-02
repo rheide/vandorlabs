@@ -338,7 +338,7 @@ final class VehicleFlightClientChecks {
             double px=craft.structure.bounds.maxX/2,pz=craft.structure.bounds.maxZ/2;
             Vec3d right=banked.world(new Vec3d(px+1,1,pz),px,pz),left=banked.world(new Vec3d(px-1,1,pz),px,pz);
             need(craft.rotationYaw>turnYaw+4&&Math.hypot(craft.posX-turnX,craft.posZ-turnZ)>2&&banked.bank>10&&right.y<left.y-.2,
-                    "D lowers the right wing while turning forward; bank="+banked.bank);
+                    "D lowers the right wing while turning forward; client "+flightState(craft)+" server "+mc.getIntegratedServer().callFromMainThread(()->flightState(server(mc))).get());
             mc.gameSettings.thirdPersonView=1;
             mc.player.prevRotationYaw=mc.player.rotationYaw=craft.rotationYaw+204;
             mc.player.prevRotationPitch=mc.player.rotationPitch=17;
@@ -710,19 +710,28 @@ final class VehicleFlightClientChecks {
 
     private static boolean checkSpeedPanel(Minecraft mc,EntityGroundVehicle craft,File output)throws Exception{
         int[] actions={SpeedAutopilotPanel.CAPTURE,SpeedAutopilotPanel.TOGGLE,SpeedAutopilotPanel.DECREASE,
-                SpeedAutopilotPanel.INCREASE,SpeedAutopilotPanel.TOGGLE};
-        need(frame<200,"autopilot click step="+speedStep+" selected="+craft.speedHoldSetting()+" before="+speedBefore);
+                SpeedAutopilotPanel.INCREASE,SpeedAutopilotPanel.TOGGLE,SpeedAutopilotPanel.HEADING_CAPTURE,
+                SpeedAutopilotPanel.HEADING_TOGGLE,SpeedAutopilotPanel.HEADING_INCREASE,SpeedAutopilotPanel.HEADING_DECREASE,
+                SpeedAutopilotPanel.HEADING_TOGGLE};
+        need(frame<650,"autopilot click step="+speedStep+" selected="+craft.speedHoldSetting()+" before="+speedBefore);
         if(speedStep==actions.length){
             configureSpeedPanel(craft,false,false);
             mc.getIntegratedServer().addScheduledTask(()->configureSpeedPanel(server(mc),false,false)).get();
-            System.out.println("[vandorlabs] speed autopilot PASS real full and half panel clicks, capture, engage, decrease, increase, disengage");
+            System.out.println("[vandorlabs] flight autopilot PASS full and half panel clicks, independent airspeed and compass targets, heading convergence and saved controls");
             return true;
         }
         if(speedClickPending){
-            int selected=craft.speedHoldSetting();
+            boolean hdg=SpeedAutopilotPanel.heading(actions[speedStep]);
+            int selected=hdg?craft.headingHoldSetting():craft.speedHoldSetting();
             if(selected==speedBefore)return false;
             int expected=speedStep==0?selected:speedStep==1||speedStep==4?-speedBefore:
                     speedStep==2?speedBefore-100:speedBefore+100;
+            if(hdg){
+                int action=actions[speedStep];
+                expected=action==SpeedAutopilotPanel.HEADING_CAPTURE?selected:com.vandorlabs.physics.FlightHeadingHold.change(speedBefore,action,0);
+                if(action==SpeedAutopilotPanel.HEADING_INCREASE && Math.abs(com.vandorlabs.physics.AircraftAttitude.wrap(craft.compassHeading()-(selected-1)))>.5)return false;
+                need(craft.speedHoldSetting()<0,"heading hold independent of speed hold");
+            }
             need(selected==expected&&(speedStep!=0||selected<=-684),"autopilot speed setting step="+speedStep+" new="+selected+" old="+speedBefore);
             if(speedStep==2){
                 double measured=mc.getIntegratedServer().callFromMainThread(()->server(mc).driveSpeed*72).get();
@@ -736,6 +745,15 @@ final class VehicleFlightClientChecks {
                 }).get();
                 System.out.println("[vandorlabs] speed autopilot reached "+measured+" kb/h, target "+selected/10D+" kb/h");
             }
+            if(actions[speedStep]==SpeedAutopilotPanel.HEADING_INCREASE){
+                mc.getIntegratedServer().addScheduledTask(()->{
+                    EntityGroundVehicle original=server(mc);
+                    EntityGroundVehicle copy=new EntityGroundVehicle(world(mc));
+                    copy.readFromNBT(original.writeToNBT(new NBTTagCompound()));
+                    need(copy.headingHoldSetting()==selected && copy.speedHoldSetting()==original.speedHoldSetting(),
+                            "saved aircraft keeps independent heading and airspeed settings");
+                }).get();
+            }
             speedStep++;speedClickPending=false;
             return false;
         }
@@ -745,7 +763,7 @@ final class VehicleFlightClientChecks {
         aim(mc,craft,action);
         if(!alignedServer(mc))return false;
         if(speedStep==1||speedStep==2)VehicleStatusRenderChecks.speedPanel(mc,output,craft,SCREEN,split?64:128);
-        speedBefore=craft.speedHoldSetting();
+        speedBefore=SpeedAutopilotPanel.heading(action)?craft.headingHoldSetting():craft.speedHoldSetting();
         useStatus(mc);speedClickPending=true;
         return false;
     }
@@ -808,7 +826,21 @@ final class VehicleFlightClientChecks {
     }
     private static void stagePose(EntityGroundVehicle craft,double altitude,float pitch,float bank){
         stageAttitude(craft,pitch,bank);
+        // A mounted aircraft can finish the autopilot exercise outside the runway's tracking radius.
+        // Move its pilot and update the server's watched chunks with the staged aircraft.
+        WorldServer destination=(WorldServer)craft.world;
+        BlockPos runway=ORIGIN.north(5);
+        // Forge checks a 32-block radius before it ticks a relocated entity.
+        for(int x=-32;x<=32;x+=16)for(int z=-32;z<=32;z+=16)
+            destination.getChunkFromBlockCoords(runway.add(x,0,z));
         craft.setPosition(ORIGIN.getX(),altitude,ORIGIN.getZ()-5);
+        destination.updateEntityWithOptionalForce(craft,false);
+        if(craft.getControllingPassenger() instanceof EntityPlayerMP){
+            EntityPlayerMP pilot=(EntityPlayerMP)craft.getControllingPassenger();
+            craft.updatePassenger(pilot);
+            pilot.connection.setPlayerLocation(pilot.posX,pilot.posY,pilot.posZ,pilot.rotationYaw,pilot.rotationPitch);
+            pilot.getServerWorld().getPlayerChunkMap().updateMovingPlayer(pilot);
+        }
     }
 
     private static void stageAttitude(EntityGroundVehicle craft,float pitch,float bank){

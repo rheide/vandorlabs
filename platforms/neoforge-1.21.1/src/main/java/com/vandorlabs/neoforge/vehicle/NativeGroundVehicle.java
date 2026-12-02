@@ -26,6 +26,7 @@ import com.vandorlabs.persistence.SaveSchema;
 import com.vandorlabs.physics.FlightEnvelope;
 import com.vandorlabs.physics.FlightKeyboardControls;
 import com.vandorlabs.physics.FlightSpeedHold;
+import com.vandorlabs.physics.FlightHeadingHold;
 import com.vandorlabs.physics.AircraftAttitude;
 import com.vandorlabs.physics.FlightTuning;
 import com.vandorlabs.physics.RigidTransform;
@@ -74,7 +75,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private static final String SAVE_KEY = "Vehicle";
     private static final int SCHEMA = 1;
     private static final Set<String> VEHICLE_FIELDS = Set.of("Schema", "Blocks", "Pilot", "Facing", "Owner", "Mode",
-            "Speed", "HoverTarget", "Pitch", "Bank", "FlightPhase", "LaunchTicks", "PilotAssignment", "SpeedHold", "Cruise", "Autonavigation", NativeVehicleSeats.ASSIGNMENTS, NativeVehicleArticulation.POSE, NativeFlightCabin.SAVE);
+            "Speed", "HoverTarget", "Pitch", "Bank", "FlightPhase", "LaunchTicks", "PilotAssignment", "SpeedHold", "HeadingHold", "Cruise", "Autonavigation", NativeVehicleSeats.ASSIGNMENTS, NativeVehicleArticulation.POSE, NativeFlightCabin.SAVE);
     private static final Set<String> ENTITY_FIELDS = Set.of("id", "UUID", "Pos", "Motion", "Rotation", "FallDistance",
             "Fire", "Air", "OnGround", "Invulnerable", "PortalCooldown", "CustomName", "CustomNameVisible",
             "Silent", "NoGravity", "Glowing", "TicksFrozen", "HasVisualFire", "Tags", "Passengers",
@@ -217,6 +218,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         data.define(PITCH, 0F);
         data.define(BANK, 0F);
         data.define(SPEED, 0F);
+        data.define(HEADING_HOLD, 0);
         data.define(SPEED_HOLD, 0);
         data.define(SPEED_HOLD_READY, false);
         data.define(AUTONAVIGATION, -1);
@@ -309,6 +311,9 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     public boolean canHoldSpeed() {
         return level().isClientSide ? entityData.get(SPEED_HOLD_READY) : hasSpeedModule() && flightPhase == CRUISE;
     }
+    private static final EntityDataAccessor<Integer> HEADING_HOLD = SynchedEntityData.defineId(NativeGroundVehicle.class, EntityDataSerializers.INT);
+    public int headingHoldSetting(){return entityData.get(HEADING_HOLD);}
+    public float compassHeading(){return FlightHeadingHold.compass(facing().toYRot(),getYRot());}
     public int speedHoldSetting() { return entityData.get(SPEED_HOLD); }
     public boolean hasAutonavigation() { return entityData.get(AUTONAVIGATION) >= 0; }
     public boolean autonavigationRunning() { return NativeVehicleAutonavigation.running(entityData.get(AUTONAVIGATION)); }
@@ -321,6 +326,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
     private void publishSpeedHold() {
         boolean ready = canHoldSpeed();
         entityData.set(SPEED_HOLD_READY, ready);
+        if (!ready && headingHoldSetting()>0) entityData.set(HEADING_HOLD,-headingHoldSetting());
         if (!ready && speedHoldSetting() > 0) entityData.set(SPEED_HOLD, -speedHoldSetting());
     }
     public float wheelSteering(BlockPos root) {
@@ -928,7 +934,8 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         } else if (SpeedAutopilotPanel.control(action)) {
             if (rider == pilot() && !NativeVehicleTransfer.escrowed(this)
                     && level().mayInteract(rider, BlockPos.containing(toWorld(target)))) {
-                entityData.set(SPEED_HOLD, FlightSpeedHold.change(speedHoldSetting(), action, speed));
+                if(SpeedAutopilotPanel.heading(action)) entityData.set(HEADING_HOLD,FlightHeadingHold.change(headingHoldSetting(),action,compassHeading()));
+                else entityData.set(SPEED_HOLD, FlightSpeedHold.change(speedHoldSetting(), action, speed));
             }
         } else requestMode(rider, action - 1);
     }
@@ -1649,6 +1656,10 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         boolean launching = launchTicks > 0;
         rollRate = AircraftAttitude.rollRate(rollRate, active && !launching ? strafe : 0, response);
         float bank = AircraftAttitude.bank(hullBank(), rollRate);
+        if(canHoldSpeed() && headingHoldSetting()>0 && !launching){
+            if(active && strafe!=0) entityData.set(HEADING_HOLD,-headingHoldSetting());
+            else bank=FlightHeadingHold.bank(headingHoldSetting(),compassHeading(),hullBank());
+        }
         double roll = Math.toRadians(bank);
         elevatorRate = AircraftAttitude.elevatorRate(elevatorRate, active && !launching
                 ? -forward * (float)(FlightTuning.PITCH_RATE + FlightTuning.PITCH_RATE_PER_RESPONSE * response) : 0);
@@ -1953,7 +1964,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
 
     public record SavedVehicle(NativeTransferSnapshot snapshot, BlockPos pilot, Direction facing, UUID owner,
                                int mode, double speed, double hoverTarget, float pitch, float bank, int flightPhase, int launchTicks,
-                               NativeVehicleCruise.Route route, CompoundTag seatAssignments, CompoundTag cabin, int speedHold,
+                               NativeVehicleCruise.Route route, CompoundTag seatAssignments, CompoundTag cabin, int speedHold, int headingHold,
                                NativeVehicleArticulation articulation) {}
 
     public static SavedVehicle readSavedVehicle(CompoundTag entityTag, HolderLookup.Provider registries) {
@@ -1964,6 +1975,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
                 || !data.contains("Mode", Tag.TAG_BYTE) || !data.contains("Speed", Tag.TAG_DOUBLE)
                 || !data.contains("HoverTarget", Tag.TAG_DOUBLE) || !data.contains("Pitch", Tag.TAG_FLOAT)
                 || data.contains("Owner") && !data.hasUUID("Owner")
+                || data.contains("HeadingHold") && !data.contains("HeadingHold", Tag.TAG_INT)
                 || data.contains("SpeedHold") && !data.contains("SpeedHold", Tag.TAG_INT)
                 || data.contains("Autonavigation") && !data.contains("Autonavigation", Tag.TAG_COMPOUND)) {
             throw new IllegalArgumentException("Unsupported native vehicle snapshot");
@@ -1999,7 +2011,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         var assignments = NativeVehicleSeats.readAssignments(data, pilot, seatRoots);
         var cabin = NativeFlightCabin.read(data, assignments, mode == FLIGHT && phase >= CRUISE);
         return new SavedVehicle(blocks, pilot, facing, data.hasUUID("Owner") ? data.getUUID("Owner") : null, mode, speed, hoverTarget, pitch, bank, phase, launch, route,
-                assignments, cabin, FlightSpeedHold.stored(data.getInt("SpeedHold")), articulation);
+                assignments, cabin, FlightSpeedHold.stored(data.getInt("SpeedHold")), FlightHeadingHold.stored(data.getInt("HeadingHold")), articulation);
     }
 
     @Override protected void readAdditionalSaveData(CompoundTag tag) {
@@ -2010,6 +2022,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             if (!ENTITY_FIELDS.contains(key)) retained.put(key, tag.get(key).copy());
         }
         entityData.set(READY, false);
+        entityData.set(HEADING_HOLD, 0);
         entityData.set(SPEED_HOLD, 0);
         entityData.set(SPEED_HOLD_READY, false);
         entityData.set(AUTONAVIGATION, -1);
@@ -2034,6 +2047,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
             hoverTarget = saved.hoverTarget;
             launchTicks = saved.launchTicks;
             setMode(saved.mode, saved.route != null && saved.flightPhase == RETURN_HOVER ? CRUISE_RETURN_HOVER : saved.flightPhase);
+            if (hasSpeedModule()) entityData.set(HEADING_HOLD,saved.headingHold);
             if (hasSpeedModule()) entityData.set(SPEED_HOLD, saved.speedHold);
             publishSpeedHold();
             if (mode() == TAXI || mode() == HOVER) autonavigation.load(tag.getCompound(SAVE_KEY).getCompound("Autonavigation"));
@@ -2085,6 +2099,7 @@ public final class NativeGroundVehicle extends Entity implements IEntityWithComp
         if (!assignments.isEmpty()) data.put(NativeVehicleSeats.ASSIGNMENTS, assignments.copy());
         var walkers = cabin.save(true);
         if (!walkers.isEmpty()) data.put(NativeFlightCabin.SAVE, walkers);
+        if (headingHoldSetting() != 0) data.putInt("HeadingHold",headingHoldSetting());
         if (speedHoldSetting() != 0) data.putInt("SpeedHold", speedHoldSetting());
         var joints = articulation.save();
         if (!joints.isEmpty()) data.put(NativeVehicleArticulation.POSE, joints);

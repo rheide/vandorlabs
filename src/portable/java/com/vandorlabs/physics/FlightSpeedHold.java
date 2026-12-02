@@ -17,7 +17,7 @@ public final class FlightSpeedHold {
     }
 
     public static int change(int current, int action, double speed) {
-        if (!SpeedAutopilotPanel.control(action)) return current;
+        if (!SpeedAutopilotPanel.control(action) || SpeedAutopilotPanel.heading(action)) return current;
         int selected = Math.abs(current);
         if (selected == 0 || action == SpeedAutopilotPanel.CAPTURE)
             selected = (int)Math.round(Math.abs(speed) * UNITS_PER_BLOCK_PER_TICK);

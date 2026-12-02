@@ -1,6 +1,6 @@
 # Module Rack
 
-The Module Rack holds four **Blank Modules**, **Autonavigation Modules**, **Battery Modules**, and flight-speed **Autopilot Modules** in independently selectable horizontal bays. It is available in the Vandor Labs creative tab on Forge 1.12.2 and NeoForge 1.21.1.
+The Module Rack holds four **Blank Modules**, **Autonavigation Modules**, **Battery Modules**, and flight **Autopilot Modules** in independently selectable horizontal bays. It is available in the Vandor Labs creative tab on Forge 1.12.2 and NeoForge 1.21.1.
 
 ![A Module Rack with all four bays populated in Minecraft](images/module-rack/populated.png)
 
@@ -44,7 +44,12 @@ Housing and transmission settings survive saving and reloading. Dialog packets c
 
 ## Flight speed control
 
-Craft an **Autopilot Module** with one Blank Module, one Clock and one Comparator in any arrangement. Insert it in a Module Rack aboard the aircraft. Choose **Vehicle Status → Autopilot** on a full screen, one half of a split display, or a Programmable Glass pane. In powered Flight, **Lock IAS** copies current airspeed to the setpoint, **−10** and **+10** adjust it by 10 kb/h, and the large **Autopilot** button engages or disengages speed hold. Engaging with no prior selection captures current speed. The pilot retains pitch and bank control. The minimum selectable speed is 68.4 kb/h. Altitude, thrust and the throttle lever can limit achievable speed. Touchdown, loss of power or leaving Flight disengages speed hold.
+Craft an **Autopilot Module** with one Blank Module, one Clock and one Comparator in any arrangement. Insert it in a Module Rack aboard the aircraft. Choose **Vehicle Status → Autopilot** on a full screen, one half of a split display, or a Programmable Glass pane. Both screen sizes have two independent rows in powered Flight.
+
+- **IAS** controls airspeed. **Lock IAS** captures the current airspeed. **−10** and **+10** adjust the target by 10 kb/h. The minimum selectable speed is 68.4 kb/h. Altitude, thrust and the throttle lever can limit achievable speed.
+- **HDG** controls compass heading. **Lock HDG** captures the current heading. **−5°** and **+5°** adjust the target through north (0°). The aircraft banks gradually toward the selected heading. Manual bank input disengages heading hold.
+
+Tap **OFF** on either row to engage that hold, or **ON** to disengage it. Engaging a row with no target captures its current reading. You retain pitch control. Touchdown, loss of power or leaving Flight disengages both holds.
 
 ## Autonavigation Module
 
@@ -134,7 +139,7 @@ Insertion and retrieval both slide the cassette through the open front. These na
 
 ![The same module midway through native retrieval](images/module-rack/native-extracting.png)
 
-NeoForge Autonavigation Modules follow marked Taxi routes and stop at Waypoint Blocks. See [NeoForge Taxi routes](vehicle-autopilot.md#neoforge-taxi-and-hover-routes). Use the Autopilot Module for speed hold in Flight. The old-computer migration described above applies to Forge worlds.
+NeoForge Autonavigation Modules follow marked Taxi routes and stop at Waypoint Blocks. See [NeoForge Taxi routes](vehicle-autopilot.md#neoforge-taxi-and-hover-routes). Use the Autopilot Module for airspeed and heading hold in Flight. The old-computer migration described above applies to Forge worlds.
 
 ![The native Autopilot Module dialog with a non-consuming route-marker sample](images/module-rack/native-autopilot-general.png)
 

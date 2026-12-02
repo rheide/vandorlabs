@@ -421,18 +421,22 @@ public final class NativeVehicleFlightPlayerChecks {
     private static void checkSpeedPanel(Minecraft mc) {
         mc.getToasts().clear();
         int[] actions = {SpeedAutopilotPanel.CAPTURE, SpeedAutopilotPanel.TOGGLE, SpeedAutopilotPanel.DECREASE,
-                SpeedAutopilotPanel.INCREASE, SpeedAutopilotPanel.DECREASE, SpeedAutopilotPanel.TOGGLE};
+                SpeedAutopilotPanel.INCREASE, SpeedAutopilotPanel.DECREASE, SpeedAutopilotPanel.HEADING_CAPTURE,
+                SpeedAutopilotPanel.HEADING_TOGGLE, SpeedAutopilotPanel.HEADING_INCREASE, SpeedAutopilotPanel.HEADING_DECREASE,
+                SpeedAutopilotPanel.HEADING_TOGGLE, SpeedAutopilotPanel.TOGGLE};
         var primary = NativeVehicleFlightFixture.splitControls() ? NativeVehicleFlightFixture.STATUS : NativeVehicleFlightFixture.SPEED_FULL;
         BlockPos[] places = {primary, NativeVehicleFlightFixture.SPEED_HALF,
                 NativeVehicleFlightFixture.SPEED_GLASS, primary,
-                NativeVehicleFlightFixture.SPEED_GLASS, NativeVehicleFlightFixture.SPEED_GLASS};
+                NativeVehicleFlightFixture.SPEED_GLASS, primary, NativeVehicleFlightFixture.SPEED_HALF, primary,
+                NativeVehicleFlightFixture.SPEED_GLASS, primary, NativeVehicleFlightFixture.SPEED_GLASS};
         NativeVehicleFlightFixture.require(craft.hasSpeedModule() && craft.canHoldSpeed() && mc.player.getVehicle() == craft,
                 "mounted powered aircraft exposes speed controls");
         if (speedStep == actions.length) {
             finishSpeedCheck(mc);
             return;
         }
-        int setting = craft.speedHoldSetting();
+        boolean heading = SpeedAutopilotPanel.heading(actions[speedStep]);
+        int setting = heading ? craft.headingHoldSetting() : craft.speedHoldSetting();
         if (speedClickPending) {
             if (setting == priorSpeedSetting) {
                 NativeVehicleFlightFixture.require(ticks - lastSpeedClick < 40, "speed panel click reached authority step=" + speedStep);
@@ -440,8 +444,10 @@ public final class NativeVehicleFlightPlayerChecks {
             }
             var expected = switch (speedStep) {
                 case 0 -> setting < -684;
-                case 1, 5 -> setting == -priorSpeedSetting;
+                case 1, 6, 9, 10 -> setting == -priorSpeedSetting;
                 case 2, 4 -> setting == Math.max(684, priorSpeedSetting - 100);
+                case 5 -> setting<0;
+                case 7,8 -> setting==com.vandorlabs.physics.FlightHeadingHold.change(priorSpeedSetting,actions[speedStep],0);
                 case 3 -> setting == priorSpeedSetting + 100;
                 default -> false;
             };
