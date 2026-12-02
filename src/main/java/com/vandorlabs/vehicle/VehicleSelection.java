@@ -56,9 +56,9 @@ public final class VehicleSelection {
         for (VehicleStructure.Cell cell : structure.cells) {
             // The occupied seat surrounds the pilot's eyes; its selection box must
             // not swallow clicks aimed at the canopy, doors or controls above it.
-            if(riderSeat!=null && VehicleSeats.supports(cell.state)
-                    && !(cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockCockpit)
-                    && (cell.pos.equals(riderSeat) || cell.pos.equals(riderSeat.up())))continue;
+            if(riderSeat!=null && (cell.pos.equals(riderSeat) || cell.pos.equals(riderSeat.up()))
+                    && VehicleSeats.supports(cell.state)
+                    && !(cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockCockpit))continue;
             VehicleStructure.Cell selected=cell;
             IBlockState state = view.getBlockState(cell.pos);
             if(state.getBlock() instanceof com.vandorlabs.blocks.BlockCanopy){
@@ -69,6 +69,8 @@ public final class VehicleSelection {
             }
             Vec3d rayStart=start,rayEnd=end;
             if(craft!=null&&craft.articulation.active()){rayStart=craft.articulation.inverse(start,selected.pos);rayEnd=craft.articulation.inverse(end,selected.pos);}
+            // Wall traces only test boxes inside the cell grown by two blocks.
+            if(state.getBlock() instanceof com.vandorlabs.blocks.BlockProgrammableWall && !near(selected.pos,rayStart,rayEnd,WALL_REACH))continue;
             RayTraceResult hit;
             try {
                 hit = state.collisionRayTrace(view, selected.pos, rayStart, rayEnd);
@@ -103,6 +105,21 @@ public final class VehicleSelection {
     public static Hit trace(EntityGroundVehicle craft,Vec3d start,Vec3d end,double limitSq,BlockPos seat){
         if(craft==null||craft.structure==null||craft.isDead)return null;
         return local(craft.structure,craft.view,craft.toLocal(start),craft.toLocal(end),limitSq,seat,craft);
+    }
+
+    private static final double WALL_REACH=2.01;
+    /** Conservative segment test against the cell grown by margin, without allocating boxes. */
+    static boolean near(BlockPos pos,Vec3d start,Vec3d end,double margin){
+        double t0=0,t1=1;
+        double[] s={start.x,start.y,start.z},d={end.x-start.x,end.y-start.y,end.z-start.z},lo={pos.getX()-margin,pos.getY()-margin,pos.getZ()-margin};
+        for(int axis=0;axis<3;axis++){
+            double min=lo[axis],max=lo[axis]+1+2*margin;
+            if(Math.abs(d[axis])<1e-12){if(s[axis]<min||s[axis]>max)return false;continue;}
+            double a=(min-s[axis])/d[axis],b=(max-s[axis])/d[axis];
+            if(a>b){double swap=a;a=b;b=swap;}
+            if(a>t0)t0=a;if(b<t1)t1=b;if(t0>t1)return false;
+        }
+        return true;
     }
 
     private static boolean finite(Vec3d point) {
