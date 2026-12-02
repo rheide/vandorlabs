@@ -326,7 +326,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
             &&Float.compare(input.steering,p.steering)==0&&Float.compare(input.pitch,p.flightPitch)==0&&Float.compare(input.bank,p.flightBank)==0;
     }
     /** Client prediction diagnostics: acknowledgements that confirmed the prediction, and replays. */
-    public static long confirmedPredictions,replayedPredictions;
+    public static long confirmedPredictions,replayedPredictions;private static int loggedMismatches;
     /**
      * Taxi turns about the fixed axle chosen by {@link TaxiWheelLayout} instead of the structure centre: keep that
      * axle's centre where it was by adding the difference to this tick's motion.
@@ -412,6 +412,10 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         // An exact match means replaying the later inputs from the server state reproduces the current prediction.
         if(confirms(acknowledged,p)){confirmedPredictions++;diagnostics.correction(0,pendingInputs.size());return;}
         replayedPredictions++;
+        if(VehicleDiagnostics.ENABLED&&acknowledged!=null&&acknowledged.predicted&&loggedMismatches<20){loggedMismatches++;
+            System.out.println("[vandorlabs] prediction mismatch seq="+p.sequence+" pending="+pendingInputs.size()+" dx="+(acknowledged.x-p.x)+" dy="+(acknowledged.y-p.y)+" dz="+(acknowledged.z-p.z)
+                +" dyaw="+(acknowledged.yaw-p.yaw)+" dspeed="+(acknowledged.speed-p.speed)+" dsteer="+(acknowledged.steering-p.steering)+" dmotionY="+(acknowledged.dy-p.dy));}
+        else if(VehicleDiagnostics.ENABLED&&loggedMismatches<20){loggedMismatches++;System.out.println("[vandorlabs] prediction unconfirmed seq="+p.sequence+" acknowledged="+(acknowledged!=null)+" pending="+pendingInputs.size());}
         rotationYaw=p.yaw;flightPitch=targetPitch=p.flightPitch;flightBank=targetBank=p.flightBank;driveSpeed=p.speed;steering=p.steering;motionY=p.dy;
         setPosition(p.x,p.y,p.z);
         if(!pendingInputs.isEmpty())collision.withTerrainCache(world,this,()->{for(Control input:pendingInputs){forward=input.f;strafe=input.s;brake=input.brake;predictFlight(input.sprint);advance(true);recordPrediction(input);}});

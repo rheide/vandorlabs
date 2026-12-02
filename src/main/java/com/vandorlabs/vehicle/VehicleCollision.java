@@ -369,7 +369,8 @@ public final class VehicleCollision {
     public int terrainQueries,candidateBoxes;
     /** Synchronous prediction only: world obstacles cannot tick between replayed inputs. */
     public void withTerrainCache(World world,net.minecraft.entity.Entity entity,Runnable replay){
-        Terrain previous=replayTerrain,active=terrain;replayTerrain=new Terrain(world,entity);
+        // Replays start from the server state; on the client they share prediction's cached sections.
+        Terrain previous=replayTerrain,active=terrain;replayTerrain=predictionTerrain(world,entity);
         try{replay.run();}finally{replayTerrain=previous;terrain=active;}
     }
     public void begin(World world,net.minecraft.entity.Entity entity){terrain=replayTerrain!=null&&replayTerrain.world==world&&replayTerrain.entity==entity?replayTerrain:predictionTerrain(world,entity);terrainQueries=candidateBoxes=0;}
