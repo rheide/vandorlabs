@@ -34,6 +34,7 @@ final class CruisePhysicalChecks {
     private static final boolean ENABLED=Boolean.getBoolean("vandorlabs.cruisePhysicalChecks");
     private static final int FAR=8192, SWEEP=768, STEP=12;
     private static final String RESTART=System.getenv("VANDOR_LABS_CRUISE_PHASE");
+    private static final boolean LARGE=Boolean.parseBoolean(System.getenv("VANDOR_LABS_LARGE_APPROACH"));
     private static final boolean WARM="true".equals(System.getenv("VANDOR_LABS_WARM_APPROACH"));
     private static final String EXIT=System.getenv("VANDOR_LABS_PHYSICAL_EXIT");
     private static final String MODE=System.getenv().getOrDefault("VANDOR_LABS_REENTRY_MODE","physical");
@@ -53,6 +54,7 @@ final class CruisePhysicalChecks {
     private static volatile boolean observingDescent;
     private static double approachStartX,previousApproachX;
     private static int movingApproachTicks;
+    private static volatile boolean viewRestored;
     private static long approachTickStart, longestWorldTick;
     private static double maximumWaypointMismatch;
     private static int firstTerrainTick=-1,firstDescentTick=-1;
@@ -148,7 +150,7 @@ final class CruisePhysicalChecks {
                     double clientY=mc.player.getRidingEntity().posY;
                     work=mc.getIntegratedServer().addScheduledTask(()->verifyArrival(clientY));
                 }
-                advance(5);
+                advance("descend".equals(EXIT)?7:5);
             } else if(wait%40==0) {
                 double clientY=mc.player.posY;
                 work=mc.getIntegratedServer().addScheduledTask(()->System.out.println(
@@ -156,6 +158,20 @@ final class CruisePhysicalChecks {
                     +" serverY="+craft.posY+" clientY="+clientY+" active="+craft.cruise.active()
                     +" pitch="+craft.flightPitch()+" bank="+craft.flightBank()+" motionY="+craft.motionY));
             }
+        }else if(stage==7){
+            if(viewRestored){advance(5);return false;}
+            require(wait<800,"outer destination view registers within bounded time");
+            work=mc.getIntegratedServer().addScheduledTask(()->{
+                if(CruiseViewHandoff.remaining(pilot)>0)return;
+                net.minecraft.server.management.PlayerChunkMap watches=world.getPlayerChunkMap();
+                int radius=CruiseViewHandoff.radius(watches);
+                int cx=(int)pilot.managedPosX>>4,cz=(int)pilot.managedPosZ>>4;
+                for(int x=cx-radius;x<=cx+radius;x++)for(int z=cz-radius;z<=cz+radius;z++){
+                    net.minecraft.server.management.PlayerChunkMapEntry entry=watches.getEntry(x,z);
+                    require(entry!=null&&entry.containsPlayer(pilot),"outer destination watch restored at "+x+","+z);
+                }
+                viewRestored=true;
+            });
         }else if(stage==6){
             if(steps<BAND_STEPS){
                 work=mc.getIntegratedServer().addScheduledTask(CruisePhysicalChecks::moveInBand);
@@ -184,6 +200,15 @@ final class CruisePhysicalChecks {
             new VehicleStructure.Cell(seat,ModBlocks.PILOT_SEAT.getDefaultState(),null),
             new VehicleStructure.Cell(seat.east(),ModBlocks.VEHICLE_CONTROLLER.getDefaultState(),null)));
         cells.addAll(CruiseProjectionGameplayChecks.cells());
+        if(LARGE){
+            // Two decks over a production-scale footprint. Keep machinery out of the chunk-watch timing.
+            for(int x=0;x<55;x++)for(int z=0;z<43;z++){
+                if(x>0&&x<54&&z>0&&z<42&&z%4==0)continue;
+                cells.add(new VehicleStructure.Cell(new BlockPos(x,1,z),net.minecraft.init.Blocks.IRON_BLOCK.getDefaultState(),null));
+                cells.add(new VehicleStructure.Cell(new BlockPos(x,12,z),net.minecraft.init.Blocks.IRON_BLOCK.getDefaultState(),null));
+            }
+            System.out.println("[vandorlabs][cruise-arrival] large hull cells="+cells.size());
+        }
         craft.install(new VehicleStructure(cells,seat,EnumFacing.NORTH,1));
         startX=pilot.posX;
         startZ=pilot.posZ;
@@ -265,7 +290,7 @@ final class CruisePhysicalChecks {
         craft.updatePassenger(pilot);
         world.getMinecraftServer().getPlayerList().serverUpdateMovingPlayer(pilot);
         if(steps==16)world.getPlayerChunkMap().setPlayerViewRadius(8);
-        if(steps==32)world.getPlayerChunkMap().setPlayerViewRadius(10);
+        if(steps==32)world.getPlayerChunkMap().setPlayerViewRadius(LARGE?12:10);
         require(craft.cruise.projected()==physical() && Math.abs(craft.posX-(physical()?craft.cruise.x():startX))<.001
             &&Math.abs(craft.chunkCoordX-(int)Math.floor(startX/16))<=1,"craft remains indexed at departure");
         require(Math.abs(pilot.posX-(physical()?craft.cruise.x():startX))<3,"unexpected actual server player x="+pilot.posX);
@@ -442,6 +467,9 @@ final class CruisePhysicalChecks {
             arrivalX=x;
             int cx=(int)Math.floor(x/16),cz=(int)Math.floor(craft.posZ/16);
             require(world.getPlayerChunkMap().isPlayerWatchingChunk(pilot,cx+2,cz),"two forward approach columns ready at handoff");
+            int deferred=CruiseViewHandoff.remaining(pilot);
+            require(deferred>0,"handoff queues the wider view while the footprint is already visible");
+            System.out.println("[vandorlabs][cruise-arrival] deferred outer columns="+deferred);
             observingDescent=false;
             MinecraftForge.EVENT_BUS.unregister(this);
         }

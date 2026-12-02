@@ -2,6 +2,7 @@
 
 ## 3.1.0
 
+- Forge high-flight reentry streams the outer destination view over successive ticks after the landing footprint is ready.
 - Piloted aircraft without Hover now slow into a shallow forward landing when thrust fails. A clear wheel touchdown carries speed into Taxi. On Forge, a cold cruise arrival eases forward within a bounded distance while terrain loads.
 
 - The parked Fuel and Battery display holds its last reading while rescanning a large craft.

@@ -232,7 +232,8 @@ public final class VehicleCruise {
                 player.connection.setPlayerLocation(player.posX,player.posY,player.posZ,player.rotationYaw,player.rotationPitch);
                 if (moveWatches) {
                     world.updateEntityWithOptionalForce(player,false);
-                    world.getPlayerChunkMap().updateMovingPlayer(player);
+                    if(handoff)CruiseViewHandoff.move(player);
+                    else world.getPlayerChunkMap().updateMovingPlayer(player);
                 }
             }
         }

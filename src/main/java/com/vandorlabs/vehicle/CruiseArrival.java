@@ -97,8 +97,7 @@ final class CruiseArrival {
     /** @param lead chunks to prepare along the heading; more than two follows a corridor rather than a box */
     boolean ready(EntityGroundVehicle craft,VehiclePose pose,AxisAlignedBB hull,double dx,double dz,int lead) {
         plan(pose,hull,dx,dz,lead);
-        Budget budget=BUDGETS.computeIfAbsent(world,ignored->new Budget());
-        budget.reset(world.getTotalWorldTime());
+        Budget budget=budget(world);
         net.minecraft.world.gen.ChunkProviderServer provider=world.getChunkProvider();
         for(ChunkPos column:prepare){
             if(provider.getLoadedChunk(column.x,column.z)!=null||reading.contains(column))continue;
@@ -142,7 +141,7 @@ final class CruiseArrival {
                     ready=false;
                     continue;
                 }
-                if(watch==null)watch=watch(column);
+                if(watch==null)watch=watch(watches,column);
                 if(!watch.containsPlayer(player)) {
                     watch.addPlayer(player);
                     added.computeIfAbsent(player,ignored->new ArrayList<>()).add(watch);
@@ -189,7 +188,15 @@ final class CruiseArrival {
         return Math.abs(column.x-((int)x>>4))<=radius&&Math.abs(column.z-((int)z>>4))<=radius;
     }
 
-    private PlayerChunkMapEntry watch(ChunkPos column) {
+    private static Budget budget(WorldServer world){
+        Budget budget=BUDGETS.computeIfAbsent(world,ignored->new Budget());
+        budget.reset(world.getTotalWorldTime());
+        return budget;
+    }
+
+    static boolean takeWatch(WorldServer world){return budget(world).addWatch();}
+
+    static PlayerChunkMapEntry watch(PlayerChunkMap watches,ChunkPos column) {
         try {return (PlayerChunkMapEntry)WATCH_ENTRY.invoke(watches,column.x,column.z);}
         catch(ReflectiveOperationException failure){throw new IllegalStateException("Cannot prepare the flight arrival watch",failure);}
     }
