@@ -6,7 +6,29 @@ Plan a build with the [flight calculator](https://htmlpreview.github.io/?https:/
 
 Piloted aircraft without Hover now slow into a shallow forward landing when thrust fails. A clear wheel touchdown carries speed into Taxi. On Forge, a cold cruise arrival eases forward within a bounded distance while terrain loads.
 
-On Forge 1.12.2, a Thermal Fluid Servo can draw from an onboard fuel tank through connected Fluiducts while a Maxwell Drive is running in Flight. [Tank and Servo setup](../mod-compatibility.md)
+## Developer Notes
+
+(as usual the only bit in this document that's not AI slop)
+
+An insane amount of changes in this version! Substantial rendering and vehicle mode performance improvements, as well as a lot of vehicle controls tweaks should make flight mode a lot more enjoyable now, although there's still a lot of hiccups and things that could be done better. But we're getting there. 
+
+New doc pages:
+
+- A full list of compatibility with other mods for both 1.12.2 and 1.21.1: https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.html 
+- A flight calculator so you can plan your vehicle: https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/flight-calculator.html - again, expect a lot of the details of this to change as I tweak the formulas.
+
+Major features in this release:
+
+- The Maxwell drive looks soooo much cooler now. Two entirely new models you can select form the dialog, as well as actual drive cone glow and 'speed puffs', if you will excuse my lack of vocabulary.
+- Fluid and RF integration in vehicle mode should be a lot better now. You can actually hook up a Mekanism Tank with a Thermal Dynamics Fluiduct and Servo and have it power the Maxwell drive during flight. Connect an APU block to the tank and it'll provide power for things like the Survey Dish while you're flying.
+- I'm still tweaking the transition from 'seed view mode' above Y=320 back to regular overworld. It's getting better, but you may still see weird lag as you descend, especially on laggy servers. Working on it.
+- Doors: I got totally sidetracked trying to make an iris/shutter door like the one in Event Horizon or Stargate. Spent way much time on this, but now you can select two new door opening modes for Iris Doors, and there's a bunch of new door textures as well. Tokens well spent? Who knows lol.
+- Added a bunch more Vehicle Status sub-screens, expanded the autopilot functionality, and you can now stick vehicle status screens on wall glass and diagonal glass. I also improved the HUD displays for Canopy Glass and Front Canopy Glass, might actually be usable now.
+
+Oh, and this release has a Minecraft 1.21.1 version as well, which should finally have feature parity! I considered tagging it as a beta release, but honestly this entire mod is beta and will be beta for a while, so I'm just going to throw it out there.
+
+More to come! The next few releases will probably be a few polish releases while I iron out all the kinks in existing features. Ultimately, for the existing vehicle/flight mode, what I plan to do is create an "overworld orbit" dimension where you can build space stations, with a similar "change altitude to navigate at higher speeds" functionality that we do with the seed view in the overworld. From there, you will be able to navigate to other 'space' dimensions, initially integrating with Galacticraft and Advanced Rocketry's dimensions, because I don't want to reinvent those. The Maxwell Drive will allow you to get there, but it'll be slow and there'll be limitations. The next step after that will be a new drive that will let you fly at interstellar speeds. And perhaps a different way to transport your ship across space without the perils and performance penalties of Vehicle Mode. But that's definitely something for next year. More to come.
+
 
 ## Forge performance
 
