@@ -18,6 +18,7 @@ final class VehicleOpaqueBatchChecks {
         GlStateManager.pushMatrix();GlStateManager.translate(0,-10000,0);
         try{
             for(int mode=0;mode<2;mode++)for(int round=-8;round<24;round++){
+                RenderGroundVehicle.beginFrame();
                 long start=System.nanoTime();draw(cache,batch,tiles,structure,mode==1);if(round>=0)times[mode][round]=System.nanoTime()-start;
             }
         }finally{GlStateManager.popMatrix();}
@@ -42,12 +43,14 @@ final class VehicleOpaqueBatchChecks {
                 mc.world.setLightFor(net.minecraft.world.EnumSkyBlock.SKY,p,sky[i]==0?15:0);mc.world.setLightFor(net.minecraft.world.EnumSkyBlock.BLOCK,p,block[i]==15?0:15);
             }
             if(batch.ready(cache))throw new IllegalStateException("wall light fixture did not change native light");
+            RenderGroundVehicle.beginFrame();
             batch.draw(cache,structure,0);fresh.draw(cache,structure,0);
             if(batch.builds!=built||batch.relights<1||!Arrays.equals(batch.recordCopy(),fresh.recordCopy()))throw new IllegalStateException("Light-only wall refresh differs from fresh geometry or rebuilt geometry");
             com.sun.management.ThreadMXBean bean=(com.sun.management.ThreadMXBean)java.lang.management.ManagementFactory.getThreadMXBean();bean.setThreadAllocatedMemoryEnabled(true);long[][] time=new long[2][24],allocated=new long[2][24];
             GlStateManager.pushMatrix();GlStateManager.translate(0,-10000,0);
             try{for(int mode=0;mode<2;mode++)for(int round=-4;round<24;round++){
                 for(net.minecraft.util.math.BlockPos p:positions){mc.world.setLightFor(net.minecraft.world.EnumSkyBlock.SKY,p,(round&1)==0?0:15);mc.world.setLightFor(net.minecraft.world.EnumSkyBlock.BLOCK,p,(round&1)==0?15:0);}
+                RenderGroundVehicle.beginFrame();
                 long bytes=bean.getThreadAllocatedBytes(Thread.currentThread().getId()),start=System.nanoTime();
                 if(mode==0){fresh.delete();fresh.draw(cache,structure,0);}else batch.draw(cache,structure,0);
                 if(round>=0){time[mode][round]=System.nanoTime()-start;allocated[mode][round]=bean.getThreadAllocatedBytes(Thread.currentThread().getId())-bytes;}

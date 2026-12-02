@@ -29,7 +29,9 @@ public final class RenderGroundVehicle extends Render<EntityGroundVehicle> {
     private static long uploadedBytes,uploadBatches,largeTranslucentUploads;
     public static String profile(){return !VehicleDiagnostics.ENABLED?"disabled":percentile("frame-interval",frameSamples,frameCount)+" "+percentile("mesh-work",meshSamples,meshCount)+" "+percentile("upload",uploadSamples,uploadCount)+" upload-bytes="+uploadedBytes+" upload-batches="+uploadBatches+" large-translucent="+largeTranslucentUploads;}
     public static int fallbackDraws(){return fallbackDraws;}
-    public static void beginFrame(){TECanopy.cleanup();if(VehicleDiagnostics.ENABLED){long now=System.nanoTime();if(lastFrame!=0 && !drawn.isEmpty())frameSamples[frameCount++%frameSamples.length]=now-lastFrame;lastFrame=now;}drawn.clear();fallbackDraws=tileDraws=0;buildNanos=2000000;buildCells=512;uploads.reset();}
+    private static long renderFrame;
+    static long renderFrame(){return renderFrame;}
+    public static void beginFrame(){renderFrame++;TECanopy.cleanup();if(VehicleDiagnostics.ENABLED){long now=System.nanoTime();if(lastFrame!=0 && !drawn.isEmpty())frameSamples[frameCount++%frameSamples.length]=now-lastFrame;lastFrame=now;}drawn.clear();fallbackDraws=tileDraws=0;buildNanos=2000000;buildCells=512;uploads.reset();}
     private static long buildNanos;private static int buildCells;
     public static void renderMissing(float partial) {
         if(VehicleRenderPass.shadow())return;

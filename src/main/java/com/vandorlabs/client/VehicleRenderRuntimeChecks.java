@@ -67,6 +67,7 @@ final class VehicleRenderRuntimeChecks {
         RenderGroundVehicle renderer=new RenderGroundVehicle(mc.getRenderManager());
         GlStateManager.pushMatrix();GlStateManager.translate(0,-10000,0);
         try{
+            RenderGroundVehicle.beginFrame();
             renderer.doRender(craft,0,0,0,0,0);
             java.lang.reflect.Field meshes=RenderGroundVehicle.class.getDeclaredField("meshes");meshes.setAccessible(true);Object regions=((Map<?,?>)meshes.get(null)).get(craft);
             java.lang.reflect.Field batches=regions.getClass().getDeclaredField("opaqueBatches"),cacheField=regions.getClass().getDeclaredField("opaqueTiles");batches.setAccessible(true);cacheField.setAccessible(true);
@@ -76,13 +77,14 @@ final class VehicleRenderRuntimeChecks {
             VehicleNetwork.Packet packet=new VehicleNetwork.Packet(VehicleNetwork.TILE);packet.origin=BlockPos.ORIGIN;packet.sequence=net.minecraft.block.Block.getStateId(craft.view.getBlockState(BlockPos.ORIGIN));java.io.ByteArrayOutputStream encoded=new java.io.ByteArrayOutputStream();net.minecraft.nbt.CompressedStreamTools.writeCompressed(changed.writeToNBT(new NBTTagCompound()),encoded);packet.data=encoded.toByteArray();VehicleSignals.apply(craft,packet);
             if(((TileEntityAnimatedScreenSelector)original).getHousingTexture()!=15)throw new IllegalStateException("wall fixture TILE packet did not apply artwork");
             if(craft.view.getTileEntity(BlockPos.ORIGIN)!=original||craft.view.tileRevision!=revision)throw new IllegalStateException("wall invalidation fixture must update an existing carried tile");
+            RenderGroundVehicle.beginFrame();
             renderer.doRender(craft,0,0,0,0,0);
             if(batch.ready(cache)&&batch.builds==builds)throw new IllegalStateException("Carried wall VBO retained old artwork after native TILE update");
             batch.draw(cache,craft.structure,0);builds=batch.builds;
             List<VehicleStructure.Cell> attached=new ArrayList<>(craft.structure.cells);BlockPos neighbor=new BlockPos(8,0,0);attached.add(new VehicleStructure.Cell(neighbor,net.minecraft.init.Blocks.STONE.getDefaultState(),null));
-            craft.updateSettings(new VehicleStructure(attached,structure.seat,structure.facing,structure.gearCount));renderer.doRender(craft,0,0,0,0,0);
+            craft.updateSettings(new VehicleStructure(attached,structure.seat,structure.facing,structure.gearCount));RenderGroundVehicle.beginFrame();renderer.doRender(craft,0,0,0,0,0);
             if(batch.ready(cache)&&batch.builds==builds)throw new IllegalStateException("Carried wall VBO retained old contact geometry after adjacent stone placement");
-            batch.draw(cache,craft.structure,0);builds=batch.builds;attached.removeIf(cell->cell.pos.equals(neighbor));craft.updateSettings(new VehicleStructure(attached,structure.seat,structure.facing,structure.gearCount));renderer.doRender(craft,0,0,0,0,0);
+            batch.draw(cache,craft.structure,0);builds=batch.builds;attached.removeIf(cell->cell.pos.equals(neighbor));craft.updateSettings(new VehicleStructure(attached,structure.seat,structure.facing,structure.gearCount));RenderGroundVehicle.beginFrame();renderer.doRender(craft,0,0,0,0,0);
             if(batch.ready(cache)&&batch.builds==builds)throw new IllegalStateException("Carried wall VBO retained old contact geometry after adjacent stone removal");
             batch.draw(cache,craft.structure,0);
             System.out.println("[vandorlabs][reprolab] vehicle-wall-invalidation PASS native-TILE artwork update adjacent-section stone placement/removal retained tile identity");

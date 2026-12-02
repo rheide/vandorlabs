@@ -22,15 +22,23 @@ final class VehicleOpaqueTileBatch {
     private static final BufferBuilder COMPONENT=new BufferBuilder(16384),JOINED=new BufferBuilder(65536);
     private final List<TileEntity> members;
     private final int[] lights,sampled,offsets,signatures;
+    private final boolean[] perFaceLighting;
     private int[] records;private WallLightRecords lightRecords;
     private VertexBuffer buffer;
     private VertexFormat format;
-    private boolean disabled,live;private int checkedFrame=-1;
+    private boolean disabled,live,rebuildLighting;
+    private long checkedFrame=-1;
     int builds,relights;
     final AxisAlignedBB bounds;
     VehicleOpaqueTileBatch(List<TileEntity> members){
         this.members=Collections.unmodifiableList(new ArrayList<>(members));lights=new int[members.size()];sampled=new int[members.size()];offsets=new int[members.size()+1];signatures=new int[members.size()];AxisAlignedBB box=null;
-        for(TileEntity tile:members){AxisAlignedBB next=tile.getRenderBoundingBox();box=box==null?next:box.union(next);}bounds=box;
+        perFaceLighting=new boolean[members.size()];
+        for(int i=0;i<members.size();i++){
+            TileEntity tile=members.get(i);
+            perFaceLighting[i]=tile instanceof com.vandorlabs.tiles.TileEntityProgrammableLight||tile instanceof com.vandorlabs.tiles.TileEntitySpaceDoor;
+            AxisAlignedBB next=tile.getRenderBoundingBox();box=box==null?next:box.union(next);
+        }
+        bounds=box;
     }
     static boolean eligible(TileEntity tile,TileEntitySpecialRenderer<?> renderer){
         if(light(tile,renderer)||doorCandidate(tile))return true;
@@ -109,7 +117,15 @@ final class VehicleOpaqueTileBatch {
     }
     boolean ready(VehicleOpaqueTileCache ignored){
         boolean valid=buffer!=null&&format.equals(BlockSurfaceFormat.get());
-        for(int i=0;i<members.size();i++){TileEntity tile=members.get(i);sampled[i]=sample(tile);if(sampled[i]!=lights[i])valid=false;}
+        rebuildLighting=false;
+        for(int i=0;i<members.size();i++){
+            sampled[i]=sample(members.get(i));
+            if(sampled[i]!=lights[i]){
+                valid=false;
+                // A uniform lightmap patch would overwrite emissive faces and other per-face light.
+                rebuildLighting|=perFaceLighting[i];
+            }
+        }
         return valid;
     }
     /** Artwork changes need new vertices; light changes only patch the lightmap. */
@@ -121,13 +137,13 @@ final class VehicleOpaqueTileBatch {
         if(disabled||!OpenGlHelper.useVbo()||BlockSurfaceFormat.get().getNextOffset()>32&&!VehicleShaderContext.available()){individual(cache,structure,partial);return;}
         try{
             // Shader shadow and main passes draw the same batch each frame: check members once per frame.
-            int frame=Minecraft.getMinecraft().getFrameTimer().getIndex();
-            if(frame!=checkedFrame||buffer==null){
+            long frame=RenderGroundVehicle.renderFrame();
+            if(frame!=checkedFrame||buffer==null||!format.equals(BlockSurfaceFormat.get())){
                 checkedFrame=frame;live=false;
                 for(TileEntity tile:members)if(!eligible(tile,TileEntityRendererDispatcher.instance.getRenderer(tile))||tile instanceof com.vandorlabs.tiles.TileEntitySpaceDoor&&!door(tile)){live=true;break;}
                 if(!live){
                     if(changed())build(partial);
-                    else if(!ready(cache)){if(buffer!=null&&records!=null&&lightRecords!=null&&format.equals(BlockSurfaceFormat.get()))relight();else build(partial);}
+                    else if(!ready(cache)){if(buffer!=null&&records!=null&&lightRecords!=null&&!rebuildLighting&&format.equals(BlockSurfaceFormat.get()))relight();else build(partial);}
                 }
             }
             if(live){delete();individual(cache,structure,partial);return;}
