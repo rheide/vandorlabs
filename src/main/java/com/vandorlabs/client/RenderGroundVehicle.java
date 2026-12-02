@@ -166,6 +166,11 @@ public final class RenderGroundVehicle extends Render<EntityGroundVehicle> {
         Map<BlockPos,List<TileEntity>> batches=new LinkedHashMap<>();
         for(TileDraw draw:regions.opaque)if(VehicleOpaqueTileBatch.eligible(draw.tile,draw.renderer))batches.computeIfAbsent(section(craft,draw.tile.getPos()),key->new ArrayList<>()).add(draw.tile);else regions.unbatchedOpaque.add(draw);
         for(Map.Entry<BlockPos,List<TileEntity>> entry:batches.entrySet())regions.opaqueBatches.put(entry.getKey(),new VehicleOpaqueTileBatch(entry.getValue()));
+        if(VehicleRenderProfile.enabled()){
+            Map<String,Integer> reasons=new TreeMap<>();
+            for(TileDraw draw:regions.tiles)if(draw.tile instanceof com.vandorlabs.tiles.TileEntityAnimatedScreenSelector)reasons.merge((glassRamp(draw.tile)?"glazing/":"")+VehicleOpaqueTileCache.reason(draw.tile,draw.renderer),1,Integer::sum);
+            System.out.println("[vandorlabs] vehicle-render screen batching "+reasons+" batches="+regions.opaqueBatches.size()+" unbatched-opaque="+regions.unbatchedOpaque.size());
+        }
         regions.tileStructure=craft.structure;
         regions.tileRevision=craft.view.tileRevision;
     }

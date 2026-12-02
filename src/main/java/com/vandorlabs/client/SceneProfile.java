@@ -146,7 +146,7 @@ public final class SceneProfile {
         Minecraft mc=Minecraft.getMinecraft();
         if(mc.world==null)return;
         if(event.phase==TickEvent.Phase.START){
-            if(stage==Stage.NATURAL&&gpuTimers){int slot=gpuCursor%16;ARBTimerQuery.glQueryCounter(queries[slot*2],ARBTimerQuery.GL_TIMESTAMP);}
+            if((stage==Stage.NATURAL||vehicleGpuWindow())&&gpuTimers&&queries!=null){int slot=gpuCursor%16;ARBTimerQuery.glQueryCounter(queries[slot*2],ARBTimerQuery.GL_TIMESTAMP);}
             return;
         }
         long now=System.nanoTime();
@@ -214,18 +214,21 @@ public final class SceneProfile {
         System.out.println("[vandorlabs] scene-profile natural window start");
     }
 
+    /** Ends this frame's GPU timestamp pair and reads the oldest available pair; never waits. */
+    private static void gpuEnd(List<Long> sink){
+        if(!gpuTimers||queries==null)return;
+        int slot=gpuCursor%16;ARBTimerQuery.glQueryCounter(queries[slot*2+1],ARBTimerQuery.GL_TIMESTAMP);
+        gpuStartQ[slot]=1;gpuCursor++;
+        int old=gpuCursor%16;
+        if(gpuCursor>=16&&gpuStartQ[old]==1&&GL15.glGetQueryObjecti(queries[old*2+1],GL15.GL_QUERY_RESULT_AVAILABLE)!=0){
+            long a=ARBTimerQuery.glGetQueryObjectui64(queries[old*2],GL15.GL_QUERY_RESULT),b=ARBTimerQuery.glGetQueryObjectui64(queries[old*2+1],GL15.GL_QUERY_RESULT);
+            sink.add(b-a);gpuStartQ[old]=0;
+        }
+    }
+    private static boolean vehicleGpuWindow(){return stage==Stage.VEHICLE&&(vstep==VStep.STOPPED||vstep==VStep.MOVING||vstep==VStep.NATIVE);}
     private static void natural(Minecraft mc,long now,long interval){
         if(interval>0)intervals.add(interval);
-        if(gpuTimers){
-            int slot=gpuCursor%16;ARBTimerQuery.glQueryCounter(queries[slot*2+1],ARBTimerQuery.GL_TIMESTAMP);
-            gpuStartQ[slot]=1;gpuCursor++;
-            // Read the oldest pair once the driver reports it is available; never wait.
-            int old=gpuCursor%16;
-            if(gpuCursor>=16&&gpuStartQ[old]==1&&GL15.glGetQueryObjecti(queries[old*2+1],GL15.GL_QUERY_RESULT_AVAILABLE)!=0){
-                long a=ARBTimerQuery.glGetQueryObjectui64(queries[old*2],GL15.GL_QUERY_RESULT),b=ARBTimerQuery.glGetQueryObjectui64(queries[old*2+1],GL15.GL_QUERY_RESULT);
-                gpuFrames.add(b-a);gpuStartQ[old]=0;
-            }
-        }
+        gpuEnd(gpuFrames);
         if(now-stageStart<SECONDS*1_000_000_000L)return;
         long cpu=BEAN.getCurrentThreadCpuTime()-cpuStart,allocated=bytes()-bytesStart;
         double seconds=(now-stageStart)/1E9;
@@ -369,7 +372,7 @@ public final class SceneProfile {
     /** "name@x,y,z;..." Vehicle Controllers profiled after the cameras, each in a fresh run of steps. */
     private static final List<String[]> VEHICLES=cameras(System.getProperty("vandorlabs.sceneProfileVehicles",""));
     private static final int VEHICLE_WINDOW=Integer.getInteger("vandorlabs.sceneProfileVehicleSeconds",20);
-    private enum VStep{APPROACH,CONVERT,CONVERT_SETTLE,BOARD,STOPPED,MOVING,MOVING_SAMPLE,STOPPING,PARK,PARK_SETTLE,NATIVE,DONE}
+    private enum VStep{APPROACH,CONVERT,CONVERT_SETTLE,BOARD,STOPPED,STOPPED_SAMPLE,MOVING,MOVING_SAMPLE,STOPPING,PARK,PARK_SETTLE,NATIVE,NATIVE_SAMPLE,DONE}
     private static int vehicleIndex;
     private static VStep vstep;
     private static String vname;
@@ -385,6 +388,7 @@ public final class SceneProfile {
 
     private static void startVehicle(Minecraft mc){
         uninstall();
+        gpuTimers=GLContext.getCapabilities().GL_ARB_timer_query;if(gpuTimers&&queries==null){queries=new int[32];for(int i=0;i<32;i++)queries[i]=GL15.glGenQueries();}
         String[] entry=VEHICLES.get(vehicleIndex);vname=entry[0];
         String[] p=entry[1].split(",");vcontroller=new BlockPos(Integer.parseInt(p[0].trim()),Integer.parseInt(p[1].trim()),Integer.parseInt(p[2].trim()));
         report.setLength(0);line("vehicle",vname+" controller="+vcontroller);
@@ -410,10 +414,13 @@ public final class SceneProfile {
         return best;
     }
     private static void vline(String key,String value){line(key,value);System.out.println("[vandorlabs] scene-profile vehicle "+vname+" "+key+"="+value);}
-    private static void vnext(VStep step,long now){vstep=step;vstart=now;vintervals.clear();vmaxTick=0;}
+    private static final List<Long> vgpu=new ArrayList<>();private static long vcpuStart;
+    private static void vnext(VStep step,long now){vstep=step;vstart=now;vintervals.clear();vmaxTick=0;vgpu.clear();gpuCursor=0;java.util.Arrays.fill(gpuStartQ,0);vcpuStart=BEAN.getCurrentThreadCpuTime();}
     private static double serverTickMax(Minecraft mc){double m=0;for(long t:mc.getIntegratedServer().tickTimeArray)m=Math.max(m,t/1E6);return m;}
     private static String frames(){long[] a=sorted(vintervals);double secs=0;for(long v:vintervals)secs+=v/1E9;
-        return String.format(Locale.ROOT,"fps=%.2f p50=%s p90=%s p99=%s frames=%d",vintervals.size()/Math.max(1e-9,secs),ms(pct(a,.5)),ms(pct(a,.9)),ms(pct(a,.99)),a.length);}
+        String gpu=vgpu.isEmpty()?"":" gpu_p50="+ms(pct(sorted(vgpu),.5))+" gpu_p90="+ms(pct(sorted(vgpu),.9));
+        String cpu=String.format(Locale.ROOT," client_cpu_ms_per_frame=%.2f",(BEAN.getCurrentThreadCpuTime()-vcpuStart)/1E6/Math.max(1,a.length));
+        return String.format(Locale.ROOT,"fps=%.2f p50=%s p90=%s p99=%s frames=%d",vintervals.size()/Math.max(1e-9,secs),ms(pct(a,.5)),ms(pct(a,.9)),ms(pct(a,.99)),a.length)+gpu+cpu;}
 
     /** Client tick during the vehicle stage: driving input and the native-view camera. */
     private static void vehicleTick(Minecraft mc){
@@ -426,7 +433,7 @@ public final class SceneProfile {
         }
         net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindForward.getKeyCode(),moving&&!vreverse);
         net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindBack.getKeyCode(),moving&&vreverse);
-        if(vstep==VStep.NATIVE&&veye!=null){
+        if((vstep==VStep.NATIVE||vstep==VStep.NATIVE_SAMPLE)&&veye!=null){
             mc.player.setLocationAndAngles(veye[0],veye[1]-mc.player.getEyeHeight(),veye[2],(float)veye[3],(float)veye[4]);
             mc.player.prevRotationYaw=mc.player.rotationYaw;mc.player.prevRotationPitch=mc.player.rotationPitch;mc.player.motionX=mc.player.motionY=mc.player.motionZ=0;
         }
@@ -436,6 +443,7 @@ public final class SceneProfile {
     private static void vehicleFrame(Minecraft mc,long now,long interval){
         long waited=now-vstart;
         if(interval>0)vintervals.add(interval);
+        if(vehicleGpuWindow())gpuEnd(vgpu);
         vmaxTick=Math.max(vmaxTick,serverTickMax(mc));
         com.vandorlabs.vehicle.EntityGroundVehicle client=craft(mc.world);
         switch(vstep){
@@ -472,7 +480,10 @@ public final class SceneProfile {
                 break;
             case STOPPED:
                 if(vintervals.size()==1)VehicleRenderProfile.begin();
-                if(waited>VEHICLE_WINDOW*1_000_000_000L){vline("taxi_stopped",frames());writeVehicleProfile("stopped");if(client!=null){vmoveX=client.posX;vmoveZ=client.posZ;}vreverse=false;vnext(VStep.MOVING,now);}
+                if(waited>VEHICLE_WINDOW*1_000_000_000L){vline("taxi_stopped",frames()+" animated_sprites_paused="+AnimatedSpriteGate.paused());writeVehicleProfile("stopped");vnext(VStep.STOPPED_SAMPLE,now);Sampler.start(Thread.currentThread());}
+                break;
+            case STOPPED_SAMPLE:
+                if(waited>10_000_000_000L){Sampler.stop(output,"stopped-"+vname);if(client!=null){vmoveX=client.posX;vmoveZ=client.posZ;}vreverse=false;vnext(VStep.MOVING,now);VehicleRenderProfile.begin();}
                 break;
             case MOVING:
                 if(waited>(VEHICLE_WINDOW+10)*1_000_000_000L){
@@ -509,8 +520,11 @@ public final class SceneProfile {
                 }
                 break;
             case NATIVE:
-                if(waited<5_000_000_000L){vintervals.clear();break;}
-                if(waited>(VEHICLE_WINDOW+5)*1_000_000_000L){vline("native_seat_view",frames());finishVehicle(mc);}
+                if(waited<5_000_000_000L){vintervals.clear();vgpu.clear();vcpuStart=BEAN.getCurrentThreadCpuTime();break;}
+                if(waited>(VEHICLE_WINDOW+5)*1_000_000_000L){vline("native_seat_view",frames());vnext(VStep.NATIVE_SAMPLE,now);Sampler.start(Thread.currentThread());}
+                break;
+            case NATIVE_SAMPLE:
+                if(waited>10_000_000_000L){Sampler.stop(output,"native-"+vname);finishVehicle(mc);}
                 break;
             default:break;
         }

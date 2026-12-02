@@ -7,6 +7,7 @@ import java.util.*;
 final class VehicleRenderProfile {
     private static final boolean ENABLED=Boolean.getBoolean("vandorlabs.largeVehicleBenchmark")&&Boolean.getBoolean("vandorlabs.largeBenchmarkFamilies")
             ||Boolean.getBoolean("vandorlabs.sceneProfile");
+    static boolean enabled(){return ENABLED;}
     private static boolean recording;
     private static final Map<Object,Bucket[]> families=new LinkedHashMap<>();
     private static final class Bucket {long nanos,calls;}
