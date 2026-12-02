@@ -325,8 +325,21 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     private final java.util.ArrayDeque<Control> pendingInputs=new java.util.ArrayDeque<>();
     private static final class Control {
         int sequence;byte f,s;boolean brake,sprint;
+        // State predicted directly after this input, compared bit for bit with the server's acknowledgement.
+        boolean predicted;double x,y,z,dy,speed;float yaw,steering,pitch,bank;
         Control(int n,byte f,byte s,boolean b,boolean sprint){sequence=n;this.f=f;this.s=s;brake=b;this.sprint=sprint;}
     }
+    private void recordPrediction(Control input){
+        input.predicted=true;input.x=posX;input.y=posY;input.z=posZ;input.dy=motionY;input.speed=driveSpeed;
+        input.yaw=rotationYaw;input.steering=steering;input.pitch=flightPitch;input.bank=flightBank;
+    }
+    private static boolean confirms(Control input,VehicleNetwork.Packet p){
+        return input!=null&&input.predicted&&Double.compare(input.x,p.x)==0&&Double.compare(input.y,p.y)==0&&Double.compare(input.z,p.z)==0
+            &&Double.compare(input.dy,p.dy)==0&&Double.compare(input.speed,p.speed)==0&&Float.compare(input.yaw,p.yaw)==0
+            &&Float.compare(input.steering,p.steering)==0&&Float.compare(input.pitch,p.flightPitch)==0&&Float.compare(input.bank,p.flightBank)==0;
+    }
+    /** Client prediction diagnostics: acknowledgements that confirmed the prediction, and replays. */
+    public static long confirmedPredictions,replayedPredictions;private static int loggedMismatches;
     /**
      * Taxi turns about the fixed axle chosen by {@link TaxiWheelLayout} instead of the structure centre: keep that
      * axle's centre where it was by adding the difference to this tick's motion.
@@ -406,10 +419,19 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         if(projected||!localDriver||transferInProgress||flying()||takeoffRoll()){pendingInputs.clear();nextPrediction=null;driveSpeed=p.speed;steering=p.steering;motionY=p.dy;targetX=p.x;targetY=p.y;targetZ=p.z;targetYaw=p.yaw;targetPitch=p.flightPitch;targetBank=p.flightBank;interpolation=continuous?(int)Math.max(2,Math.min(4,p.serverTick-priorTick)):3;return;}
         double oldX=posX+correctionX,oldY=posY+correctionY,oldZ=posZ+correctionZ;
         float oldYaw=rotationYaw+correctionYaw;
+        Control acknowledged=null;
+        for(Control input:pendingInputs){if(input.sequence>p.sequence)break;acknowledged=input.sequence==p.sequence?input:null;}
         pendingInputs.removeIf(c->c.sequence<=p.sequence);
+        // An exact match means replaying the later inputs from the server state reproduces the current prediction.
+        if(confirms(acknowledged,p)){confirmedPredictions++;diagnostics.correction(0,pendingInputs.size());return;}
+        replayedPredictions++;
+        if(VehicleDiagnostics.ENABLED&&acknowledged!=null&&acknowledged.predicted&&loggedMismatches<20){loggedMismatches++;
+            System.out.println("[vandorlabs] prediction mismatch seq="+p.sequence+" pending="+pendingInputs.size()+" dx="+(acknowledged.x-p.x)+" dy="+(acknowledged.y-p.y)+" dz="+(acknowledged.z-p.z)
+                +" dyaw="+(acknowledged.yaw-p.yaw)+" dspeed="+(acknowledged.speed-p.speed)+" dsteer="+(acknowledged.steering-p.steering)+" dmotionY="+(acknowledged.dy-p.dy));}
+        else if(VehicleDiagnostics.ENABLED&&loggedMismatches<20){loggedMismatches++;System.out.println("[vandorlabs] prediction unconfirmed seq="+p.sequence+" acknowledged="+(acknowledged!=null)+" pending="+pendingInputs.size());}
         rotationYaw=p.yaw;flightPitch=targetPitch=p.flightPitch;flightBank=targetBank=p.flightBank;driveSpeed=p.speed;steering=p.steering;motionY=p.dy;
         setPosition(p.x,p.y,p.z);
-        if(!pendingInputs.isEmpty())collision.withTerrainCache(world,this,()->{for(Control input:pendingInputs){forward=input.f;strafe=input.s;brake=input.brake;predictFlight(input.sprint);advance(true);}});
+        if(!pendingInputs.isEmpty())collision.withTerrainCache(world,this,()->{for(Control input:pendingInputs){forward=input.f;strafe=input.s;brake=input.brake;predictFlight(input.sprint);advance(true);recordPrediction(input);}});
         double error=(oldX-posX)*(oldX-posX)+(oldY-posY)*(oldY-posY)+(oldZ-posZ)*(oldZ-posZ);
         correctionX=error<16?oldX-posX:0;correctionY=error<16?oldY-posY:0;correctionZ=error<16?oldZ-posZ:0;
         diagnostics.correction(MathHelper.wrapDegrees(oldYaw-rotationYaw),pendingInputs.size());
@@ -586,6 +608,11 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     private float propulsion;
     private NBTTagCompound unavailable;
     private boolean rampGeometryUpgradePending;
+    /**
+     * Vanilla scans every block in the whole craft's bounds for lava each tick, only to set fire
+     * (the craft is immune) and halve fall distance, which craft motion does not use.
+     */
+    @Override public boolean isInLava(){return false;}
     public EntityGroundVehicle(World world){super(world);setSize(1,1);isImmuneToFire=true;preventEntitySpawning=true;}
     /** Preserve the last complete owner if both a replacement and its rollback fail. */
     public void retainUnavailableSnapshot(VehicleStructure original){
@@ -834,11 +861,13 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
             correctionX*=.65;correctionY*=.65;correctionZ*=.65;correctionYaw*=.65;
             if(structure==null && ticksExisted%40==1)VehicleNetwork.request(this);
             if(localDriver && structure!=null && !flying() && !takeoffRoll()) {
+                Control added=nextPrediction;
                 if(nextPrediction!=null) {
                     if(pendingInputs.size()>=VehicleControls.LIMIT)pendingInputs.removeFirst();
                     pendingInputs.addLast(nextPrediction);forward=nextPrediction.f;strafe=nextPrediction.s;brake=nextPrediction.brake;predictFlight(nextPrediction.sprint);nextPrediction=null;
                 }
                 advance(true);
+                if(added!=null)recordPrediction(added);
             }
             else if(interpolation>0){rotationYaw+=MathHelper.wrapDegrees(targetYaw-rotationYaw)/interpolation;flightPitch+=(targetPitch-flightPitch)/interpolation;flightBank=AircraftAttitude.wrap(flightBank+AircraftAttitude.wrap(targetBank-flightBank)/interpolation);setPosition(posX+(targetX-posX)/interpolation,posY+(targetY-posY)/interpolation,posZ+(targetZ-posZ)/interpolation);interpolation--;}
             currentVisual=new VehiclePose(posX+correctionX,posY+correctionY,posZ+correctionZ,rotationYaw+correctionYaw,flightPitch,flightBank,structure==null?EnumFacing.NORTH:structure.facing);

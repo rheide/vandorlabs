@@ -64,6 +64,10 @@ public final class MaxwellSoundPlayer {
         long start;long fed;boolean playing;double gain,volume,distance;Vec3d position;boolean wanted;
         Voice(String name,int variant,int width){this.name=name;this.variant=variant;this.width=width;synth=new MaxwellSoundSynth(variant,width,name.hashCode());}
     }
+    private static final int SCAN_TICKS=20;
+    private static final List<TileEntityConstructor> CANDIDATES=new ArrayList<>();
+    private static net.minecraft.world.World scannedWorld;
+    private static long scannedAt;
     private MaxwellSoundPlayer(){}
 
     @SubscribeEvent public static synchronized void tick(TickEvent.ClientTickEvent event){
@@ -72,7 +76,7 @@ public final class MaxwellSoundPlayer {
         SoundSystem system=soundSystem(mc);
         if(system!=lastSystem){VOICES.clear();lastSystem=system;}
         if(system==null)return;
-        if(mc.world==null||mc.player==null){stopAll(system);return;}
+        if(mc.world==null||mc.player==null){stopAll(system);CANDIDATES.clear();scannedWorld=null;return;}
         if(mc.isGamePaused()){stopAll(system);return;}
         // Raw sources otherwise keep synthesizing and feeding PCM even when Minecraft is muted.
         if(mc.gameSettings.getSoundLevel(SoundCategory.MASTER)<=0||mc.gameSettings.getSoundLevel(SoundCategory.BLOCKS)<=0){stopAll(system);return;}
@@ -105,7 +109,15 @@ public final class MaxwellSoundPlayer {
     /** Active (or previewed, or still spooling down) drives with sound, nearest first, within their audible distance. */
     private static MaxwellSoundSelection<TileEntityConstructor> nearest(Minecraft mc,Vec3d listener){
         MaxwellSoundSelection<TileEntityConstructor> found=new MaxwellSoundSelection<>(MAX_VOICES);
-        for(TileEntity tile:mc.world.loadedTileEntityList)consider(mc,found,tile,null,listener);
+        // Walking every loaded tile each tick cost milliseconds in large worlds; constructor tiles
+        // are collected once a second (a newly loaded drive starts sounding within that second).
+        long time=mc.world.getTotalWorldTime();
+        if(scannedWorld!=mc.world||time-scannedAt>=SCAN_TICKS||time<scannedAt){
+            CANDIDATES.clear();
+            for(TileEntity tile:mc.world.loadedTileEntityList)if(tile instanceof TileEntityConstructor)CANDIDATES.add((TileEntityConstructor)tile);
+            scannedWorld=mc.world;scannedAt=time;
+        }
+        for(int i=0;i<CANDIDATES.size();i++)consider(mc,found,CANDIDATES.get(i),null,listener);
         for(EntityGroundVehicle craft:VehicleLookup.loaded(mc.world))
             if(!craft.isDead&&craft.view!=null)for(TileEntity tile:craft.view.tiles.values())consider(mc,found,tile,craft,listener);
         return found;

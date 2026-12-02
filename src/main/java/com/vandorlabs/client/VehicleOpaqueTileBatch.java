@@ -21,31 +21,116 @@ final class VehicleOpaqueTileBatch {
     // buffers instead of allocating a direct ByteBuffer for every tile/relight.
     private static final BufferBuilder COMPONENT=new BufferBuilder(16384),JOINED=new BufferBuilder(65536);
     private final List<TileEntity> members;
-    private final int[] lights,sampled,offsets;
+    private final int[] lights,sampled,offsets,signatures;
     private int[] records;private WallLightRecords lightRecords;
     private VertexBuffer buffer;
     private VertexFormat format;
-    private boolean disabled;
+    private boolean disabled,live;private int checkedFrame=-1;
     int builds,relights;
     final AxisAlignedBB bounds;
     VehicleOpaqueTileBatch(List<TileEntity> members){
-        this.members=Collections.unmodifiableList(new ArrayList<>(members));lights=new int[members.size()];sampled=new int[members.size()];offsets=new int[members.size()+1];AxisAlignedBB box=null;
+        this.members=Collections.unmodifiableList(new ArrayList<>(members));lights=new int[members.size()];sampled=new int[members.size()];offsets=new int[members.size()+1];signatures=new int[members.size()];AxisAlignedBB box=null;
         for(TileEntity tile:members){AxisAlignedBB next=tile.getRenderBoundingBox();box=box==null?next:box.union(next);}bounds=box;
     }
     static boolean eligible(TileEntity tile,TileEntitySpecialRenderer<?> renderer){
+        if(light(tile,renderer)||doorCandidate(tile))return true;
         if(!VehicleOpaqueTileCache.eligible(tile,renderer))return false;
         return com.vandorlabs.blocks.PanelJoins.flatBar(tile.getWorld().getBlockState(tile.getPos()),tile.getWorld(),tile.getPos())==null;
     }
+    /**
+     * Full-size Programmable Lights use the same atlas fast path as walls. Their face and group
+     * edges change with power and neighbours, so they carry a signature that forces a rebuild.
+     */
+    static volatile boolean batchLights=!Boolean.getBoolean("vandorlabs.vehicleLightBatchOff");
+    static boolean light(TileEntity tile,TileEntitySpecialRenderer<?> renderer){
+        return batchLights&&tile instanceof com.vandorlabs.tiles.TileEntityProgrammableLight&&(Object)renderer instanceof TEAnimatedScreenSelector
+                &&tile.getBlockType().getClass()==com.vandorlabs.blocks.BlockProgrammableLight.class&&tile.hasFastRenderer()
+                &&!((com.vandorlabs.tiles.TileEntityProgrammableLight)tile).fluids.any();
+    }
+    static volatile boolean batchDoors=!Boolean.getBoolean("vandorlabs.vehicleDoorBatchOff");
+    /** Configurable Space Doors at rest, as native chunk baking accepts them, without see-through glass. */
+    static boolean doorCandidate(TileEntity tile){
+        return batchDoors&&tile instanceof com.vandorlabs.tiles.TileEntitySpaceDoor&&OpaqueDoorBatch.vehicleEligible((com.vandorlabs.tiles.TileEntitySpaceDoor)tile);
+    }
+    /** A door joins its batch's vertices only at rest; while it moves the batch draws live. */
+    static boolean door(TileEntity tile){
+        if(!doorCandidate(tile))return false;
+        com.vandorlabs.tiles.TileEntitySpaceDoor door=(com.vandorlabs.tiles.TileEntitySpaceDoor)tile;
+        net.minecraft.block.state.IBlockState actual=doorState(door);
+        return actual!=null&&TESlidingDoor.pose(door,actual)==(actual.getValue(com.vandorlabs.blocks.BlockVandorDoor.OPEN)?1F:0F);
+    }
+    private static net.minecraft.block.state.IBlockState doorState(com.vandorlabs.tiles.TileEntitySpaceDoor door){
+        net.minecraft.block.state.IBlockState state=door.getWorld().getBlockState(door.getPos());
+        if(!(state.getBlock() instanceof com.vandorlabs.blocks.BlockConfigurableSpaceDoor))return null;
+        return state.getBlock().getActualState(state,door.getWorld(),door.getPos());
+    }
+    /** Door records are vanilla 28-byte block vertices; re-emit them so shaders fill their attributes. */
+    private static void emitDoor(BufferBuilder buffer,int[] records,double x,double y,double z){
+        boolean normals=buffer.getVertexFormat().hasNormal();
+        for(int quad=0;quad+28<=records.length;quad+=28){
+            float nx=0,ny=0,nz=0;
+            if(normals){
+                float x0=Float.intBitsToFloat(records[quad]),y0=Float.intBitsToFloat(records[quad+1]),z0=Float.intBitsToFloat(records[quad+2]);
+                float ax=Float.intBitsToFloat(records[quad+7])-x0,ay=Float.intBitsToFloat(records[quad+8])-y0,az=Float.intBitsToFloat(records[quad+9])-z0;
+                float bx=Float.intBitsToFloat(records[quad+14])-x0,by=Float.intBitsToFloat(records[quad+15])-y0,bz=Float.intBitsToFloat(records[quad+16])-z0;
+                nx=ay*bz-az*by;ny=az*bx-ax*bz;nz=ax*by-ay*bx;float length=(float)Math.sqrt(nx*nx+ny*ny+nz*nz);
+                if(length>1e-6F){nx/=length;ny/=length;nz/=length;}else{nx=0;ny=1;nz=0;}
+            }
+            for(int vertex=0;vertex<4;vertex++){
+                int at=quad+vertex*7,color=records[at+3],light=records[at+6];
+                buffer.pos(x+Float.intBitsToFloat(records[at]),y+Float.intBitsToFloat(records[at+1]),z+Float.intBitsToFloat(records[at+2]))
+                        .color(color&255,color>>>8&255,color>>>16&255,color>>>24&255)
+                        .tex(Float.intBitsToFloat(records[at+4]),Float.intBitsToFloat(records[at+5]))
+                        .lightmap(light&65535,light>>>16);
+                if(normals)buffer.normal(nx,ny,nz);
+                buffer.endVertex();
+            }
+        }
+    }
+    /** Lights are lit from their neighbours, as their tile renderer lights them. */
+    private static int sample(TileEntity tile){
+        return tile instanceof com.vandorlabs.tiles.TileEntityProgrammableLight?TEAnimatedScreenSelector.neighborLight((com.vandorlabs.tiles.TileEntityAnimatedScreenSelector)tile):tile.getWorld().getCombinedLight(tile.getPos(),0);
+    }
+    private static int signature(TileEntity tile){
+        if(tile instanceof com.vandorlabs.tiles.TileEntitySpaceDoor){
+            com.vandorlabs.tiles.TileEntitySpaceDoor door=(com.vandorlabs.tiles.TileEntitySpaceDoor)tile;net.minecraft.block.state.IBlockState actual=doorState(door);
+            return actual==null?0:31*actual.hashCode()+com.vandorlabs.blocks.BlockConfigurableSpaceDoor.panelSide(door.getWorld(),door.getPos(),actual).ordinal();
+        }
+        if(!(tile instanceof com.vandorlabs.tiles.TileEntityProgrammableLight))return 0;
+        com.vandorlabs.tiles.TileEntityProgrammableLight lamp=(com.vandorlabs.tiles.TileEntityProgrammableLight)tile;
+        net.minecraft.block.state.IBlockState state=tile.getWorld().getBlockState(tile.getPos());
+        TEAnimatedScreenSelector.LightGroup group=TEAnimatedScreenSelector.lightGroup(lamp,state);
+        net.minecraft.util.EnumFacing facing=state.getValue(com.vandorlabs.blocks.BlockAnimatedScreenSelector.FACING);
+        int hash=lamp.activeFaceTexture().hashCode();
+        hash=31*hash+Double.hashCode(group.left(tile.getPos()));hash=31*hash+Double.hashCode(group.right(tile.getPos()));
+        hash=31*hash+Double.hashCode(group.top(tile.getPos()));hash=31*hash+Double.hashCode(group.bottom(tile.getPos()));
+        hash=31*hash+TEAnimatedScreenSelector.lightVisibleFaces(lamp,facing);hash=31*hash+lamp.getMainTextureLayout();
+        return 31*hash+facing.ordinal();
+    }
     boolean ready(VehicleOpaqueTileCache ignored){
         boolean valid=buffer!=null&&format.equals(BlockSurfaceFormat.get());
-        for(int i=0;i<members.size();i++){TileEntity tile=members.get(i);sampled[i]=tile.getWorld().getCombinedLight(tile.getPos(),0);if(sampled[i]!=lights[i])valid=false;}
+        for(int i=0;i<members.size();i++){TileEntity tile=members.get(i);sampled[i]=sample(tile);if(sampled[i]!=lights[i])valid=false;}
         return valid;
+    }
+    /** Artwork changes need new vertices; light changes only patch the lightmap. */
+    private boolean changed(){
+        for(int i=0;i<members.size();i++)if(signature(members.get(i))!=signatures[i])return true;
+        return false;
     }
     void draw(VehicleOpaqueTileCache cache,VehicleStructure structure,float partial){
         if(disabled||!OpenGlHelper.useVbo()||BlockSurfaceFormat.get().getNextOffset()>32&&!VehicleShaderContext.available()){individual(cache,structure,partial);return;}
         try{
-            for(TileEntity tile:members)if(!eligible(tile,TileEntityRendererDispatcher.instance.getRenderer(tile))){delete();individual(cache,structure,partial);return;}
-            if(!ready(cache)){if(buffer!=null&&records!=null&&lightRecords!=null&&format.equals(BlockSurfaceFormat.get()))relight();else build(partial);}
+            // Shader shadow and main passes draw the same batch each frame: check members once per frame.
+            int frame=Minecraft.getMinecraft().getFrameTimer().getIndex();
+            if(frame!=checkedFrame||buffer==null){
+                checkedFrame=frame;live=false;
+                for(TileEntity tile:members)if(!eligible(tile,TileEntityRendererDispatcher.instance.getRenderer(tile))||tile instanceof com.vandorlabs.tiles.TileEntitySpaceDoor&&!door(tile)){live=true;break;}
+                if(!live){
+                    if(changed())build(partial);
+                    else if(!ready(cache)){if(buffer!=null&&records!=null&&lightRecords!=null&&format.equals(BlockSurfaceFormat.get()))relight();else build(partial);}
+                }
+            }
+            if(live){delete();individual(cache,structure,partial);return;}
             RETAINED.get(this);
             Minecraft.getMinecraft().getTextureManager().bindTexture(net.minecraft.client.renderer.texture.TextureMap.LOCATION_BLOCKS_TEXTURE);
             GlStateManager.color(1,1,1,1);GlStateManager.disableLighting();GlStateManager.disableCull();GlStateManager.disableBlend();GlStateManager.depthMask(true);
@@ -53,6 +138,7 @@ final class VehicleOpaqueTileBatch {
         }catch(RuntimeException|LinkageError failure){delete();disabled=true;com.vandorlabs.vehicle.VehicleCompatibility.warn(members.get(0).getBlockType(),"opaque VBO section",failure);individual(cache,structure,partial);}
     }
     private void build(float partial){
+        for(int i=0;i<members.size();i++){sampled[i]=sample(members.get(i));signatures[i]=signature(members.get(i));}
         delete();format=new VertexFormat(BlockSurfaceFormat.get());List<int[]> components=new ArrayList<>();int bytes=0,member=0;boolean joining=false;
         BlockRenderLayer previous=net.minecraftforge.client.MinecraftForgeClient.getRenderLayer();
         try{
@@ -64,7 +150,15 @@ final class VehicleOpaqueTileBatch {
                 try{
                     context=VehicleShaderContext.push(tile,COMPONENT);
                     @SuppressWarnings("unchecked") TileEntitySpecialRenderer<TileEntity> renderer=TileEntityRendererDispatcher.instance.getRenderer(tile);
-                    renderer.renderTileEntityFast(tile,tile.getPos().getX(),tile.getPos().getY(),tile.getPos().getZ(),partial,-1,1,COMPONENT);
+                    if(tile instanceof com.vandorlabs.tiles.TileEntitySpaceDoor){
+                        com.vandorlabs.tiles.TileEntitySpaceDoor door=(com.vandorlabs.tiles.TileEntitySpaceDoor)tile;net.minecraft.block.state.IBlockState actual=doorState(door);
+                        if(actual!=null){net.minecraft.util.math.BlockPos p=tile.getPos();boolean open=actual.getValue(com.vandorlabs.blocks.BlockVandorDoor.OPEN);
+                            OpaqueDoorBatch.drawAll(door,actual,open?1F:0F,records->emitDoor(COMPONENT,records,p.getX(),p.getY(),p.getZ()));}
+                    }else{
+                        ProgrammableSolidRenderer.retained=true;
+                        try{renderer.renderTileEntityFast(tile,tile.getPos().getX(),tile.getPos().getY(),tile.getPos().getZ(),partial,-1,1,COMPONENT);}
+                        finally{ProgrammableSolidRenderer.retained=false;}
+                    }
                 }finally{if(context)VehicleShaderContext.pop(COMPONENT);COMPONENT.finishDrawing();COMPONENT.setTranslation(0,0,0);}
                 int[] record=COMPONENT.getVertexState().getRawBuffer();bytes=Math.addExact(bytes,record.length*4);
                 if(bytes>8*1024*1024)throw new IllegalStateException("Opaque section exceeds 8 MiB");components.add(record);

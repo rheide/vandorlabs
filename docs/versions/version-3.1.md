@@ -8,6 +8,10 @@ Piloted aircraft without Hover now slow into a shallow forward landing when thru
 
 On Forge 1.12.2, a Thermal Fluid Servo can draw from an onboard fuel tank through connected Fluiducts while a Maxwell Drive is running in Flight. [Tank and Servo setup](../mod-compatibility.md)
 
+## Forge performance
+
+Large Taxi craft assemble with less server work. The client reuses terrain collision across ticks and keeps movement predictions the server confirms. Onboard Programmable Lights and resting Space Doors reuse their render geometry. Radar, Oculus Drive, navigation computer and Data Chip Programmer animations pause when no matching machine is loaded.
+
 ## Glass, doors and vehicle controls
 
 The NeoForge download is about 57 MB smaller with compact screen animations. Existing resource packs can still replace an animated screen using its original PNG path.

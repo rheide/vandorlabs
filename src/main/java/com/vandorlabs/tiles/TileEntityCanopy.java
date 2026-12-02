@@ -33,7 +33,7 @@ public final class TileEntityCanopy extends TileEntity implements ITickable, com
     private double baseAspect,baseSideAspect;
     private int baseWidth,baseConnections,baseRoof;
     private boolean baseCentered;
-    public boolean opening(){return block()!=null && (block().opening() || resizable() && large.openable);}
+    public boolean opening(){BlockCanopy block=block();return block!=null && (block.opening() || resizable() && large.openable);}
     public List<CanopyMesh.Face> faces(){return faces(progress);}
     /** Appearance and connection geometry stay constant while the mechanism moves. */
     public List<CanopyMesh.Face> baseFaces(){
@@ -273,12 +273,13 @@ public final class TileEntityCanopy extends TileEntity implements ITickable, com
             return;
         }
         previous = progress;
-        if(!world.isRemote && draws() && opening() && large.redstone && !powerInitialized){powerInitialized=true;com.vandorlabs.redstone.RedstoneChannels.register(this);refreshPower();}
+        if(!world.isRemote && !powerInitialized && large.redstone && draws() && opening()){powerInitialized=true;com.vandorlabs.redstone.RedstoneChannels.register(this);refreshPower();}
         if (!world.isRemote
-                && block() != null
                 && world.getTotalWorldTime() % 20 == 0
+                && block() != null
                 && repairMembership()) return;
-        if (!draws() || block() == null || !opening()) return;
+        // Each block() reads world state; opening() repeats the null check.
+        if (!draws() || !opening()) return;
         if(!(world instanceof com.vandorlabs.vehicle.VehicleWorld)){
             if(!world.isRemote){
                 if(targetOpen && waitingForReservations){waitingForReservations=false;reservationReview=true;com.vandorlabs.canopy.CanopyReservations.clearWait(this);sync();}

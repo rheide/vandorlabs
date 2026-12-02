@@ -51,6 +51,10 @@ public final class OpaqueDoorBatch {
         return (tile.getClass()==TileEntitySpaceDoor.class||tile.getClass()==com.vandorlabs.tiles.TileEntityLargeProgrammableDoor.class)
                 && !tile.hasCompanyGlass() && geometry(tile,!tile.opaqueGlass());
     }
+    /** Vehicle batches have no translucent pass: only doors without see-through glass qualify. */
+    static boolean vehicleEligible(TileEntitySpaceDoor tile) {
+        return chunkEligible(tile)&&!(tile.hasGlass()&&!tile.opaqueGlass());
+    }
     /** The whole door at a pose, as the tile batch draws it: both leaves of a Large Door. */
     static void drawAll(TileEntitySpaceDoor tile,IBlockState state,float progress,Sink sink) {
         if(tile instanceof com.vandorlabs.tiles.TileEntityLargeProgrammableDoor){

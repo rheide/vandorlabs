@@ -18,6 +18,8 @@ final class ProgrammableSolidRenderer {
     private static final EnumFacing[] MESH_FACES={EnumFacing.UP,EnumFacing.DOWN,
             EnumFacing.WEST,EnumFacing.EAST,EnumFacing.NORTH,EnumFacing.SOUTH};
     private ProgrammableSolidRenderer() { }
+    /** Retained vehicle batches are drawn from every angle: emit all visible faces, not only those facing the camera. */
+    static boolean retained;
 
     static void emit(TileEntityAnimatedScreenSelector tile, double x, double y, double z,
             BufferBuilder buffer) {
@@ -38,7 +40,7 @@ final class ProgrammableSolidRenderer {
                 : ScreenHousingMesh.cube();
         mesh=mesh.textureLayout(tile.getMainTextureLayout(),UnifiedTextureSprites.aspect(housing));
         int visible=light ? TEAnimatedScreenSelector.lightVisibleFaces(tile,facing)
-                & cameraFaces(facing,x,y,z) : 63;
+                & (retained ? 63 : cameraFaces(facing,x,y,z)) : 63;
         for (int i=0;i<mesh.quads.length;i++) {
             // The artwork IS the front face. Never submit housing underneath.
             if(light && (MESH_FACES[i]==EnumFacing.NORTH

@@ -65,7 +65,7 @@ public final class RenderGroundVehicle extends Render<EntityGroundVehicle> {
         final Map<Integer,BufferBuilder.State> translucent=new HashMap<>();
         double sortedX=Double.NaN,sortedY,sortedZ;
         List<VehicleStructure.Cell> cells=Collections.emptyList(),builtCells;
-        int generation,light,level,body;
+        int generation,light,level,body;long lightBuilt;
         net.minecraft.util.math.AxisAlignedBB bounds;
         Build pending;
         VertexFormat format;
@@ -158,7 +158,10 @@ public final class RenderGroundVehicle extends Render<EntityGroundVehicle> {
             TileEntitySpecialRenderer<TileEntity> renderer=TileEntityRendererDispatcher.instance.getRenderer(tile);
             if(renderer==null || tile instanceof com.vandorlabs.tiles.TileEntityProgrammableStorage)continue;
             if(tile instanceof com.vandorlabs.tiles.TileEntityCanopy && !((com.vandorlabs.tiles.TileEntityCanopy)tile).draws())continue;
-            if((Object)renderer instanceof TEAnimatedScreenSelector && (tile.getBlockType().getClass()==com.vandorlabs.blocks.BlockProgrammableBlock.class || tile.getBlockType() instanceof com.vandorlabs.blocks.BlockProgrammableSlab))continue;
+            // Block, slab and stair housings are part of the craft's block mesh, as HousingTileFilter
+            // treats them in the world; contained fluids draw in the liquid pass below.
+            if((Object)renderer instanceof TEAnimatedScreenSelector && (tile.getBlockType().getClass()==com.vandorlabs.blocks.BlockProgrammableBlock.class || tile.getBlockType() instanceof com.vandorlabs.blocks.BlockProgrammableSlab
+                    || tile.getBlockType() instanceof com.vandorlabs.blocks.BlockProgrammableStairs))continue;
             TileDraw draw=new TileDraw(tile,renderer);regions.tiles.add(draw);
             (glassRamp(tile)?regions.glazing:regions.opaque).add(draw);
         }
@@ -166,6 +169,11 @@ public final class RenderGroundVehicle extends Render<EntityGroundVehicle> {
         Map<BlockPos,List<TileEntity>> batches=new LinkedHashMap<>();
         for(TileDraw draw:regions.opaque)if(VehicleOpaqueTileBatch.eligible(draw.tile,draw.renderer))batches.computeIfAbsent(section(craft,draw.tile.getPos()),key->new ArrayList<>()).add(draw.tile);else regions.unbatchedOpaque.add(draw);
         for(Map.Entry<BlockPos,List<TileEntity>> entry:batches.entrySet())regions.opaqueBatches.put(entry.getKey(),new VehicleOpaqueTileBatch(entry.getValue()));
+        if(VehicleRenderProfile.enabled()){
+            Map<String,Integer> reasons=new TreeMap<>();
+            for(TileDraw draw:regions.tiles)if(draw.tile instanceof com.vandorlabs.tiles.TileEntityAnimatedScreenSelector||draw.tile instanceof com.vandorlabs.tiles.TileEntitySpaceDoor)reasons.merge((glassRamp(draw.tile)?"glazing/":"")+VehicleOpaqueTileCache.reason(draw.tile,draw.renderer),1,Integer::sum);
+            System.out.println("[vandorlabs] vehicle-render screen and door batching "+reasons+" batches="+regions.opaqueBatches.size()+" unbatched-opaque="+regions.unbatchedOpaque.size());
+        }
         regions.tileStructure=craft.structure;
         regions.tileRevision=craft.view.tileRevision;
     }
@@ -179,7 +187,10 @@ public final class RenderGroundVehicle extends Render<EntityGroundVehicle> {
         // OptiFine mutates the global BLOCK format when shaders toggle. Never draw
         // old records with new pointers, even while a replacement build is pending.
         if(mesh.format!=null&&!mesh.format.equals(DefaultVertexFormats.BLOCK)||mesh.pending!=null&&!mesh.pending.format.equals(DefaultVertexFormats.BLOCK)){mesh.delete();mesh.format=null;mesh.builtCells=null;}
-        if(mesh.builtCells==mesh.cells && mesh.generation==generation && mesh.light==light && (!propulsion || mesh.level==appearance))return mesh;
+        // Driving through shade changes the seat light continuously. A light-only rebuild renders
+        // every block again, so a built mesh keeps its light for a short while first.
+        boolean lightCurrent=mesh.light==light||mesh.builtCells!=null&&System.nanoTime()-mesh.lightBuilt<RampRenderMeshes.VEHICLE_LIGHT_HOLD_NANOS&&mesh.pending==null;
+        if(mesh.builtCells==mesh.cells && mesh.generation==generation && lightCurrent && (!propulsion || mesh.level==appearance))return mesh;
         if(mesh.pending==null) {
             if(buildCells<=0 || buildNanos<=0)return mesh;
             mesh.pending=new Build(mesh,light,appearance);
@@ -217,7 +228,7 @@ public final class RenderGroundVehicle extends Render<EntityGroundVehicle> {
         }
         if(job.layer==BlockRenderLayer.values().length) {
             mesh.pending=null;mesh.delete();mesh.buffers.addAll(job.result.buffers);mesh.layers.addAll(job.result.layers);mesh.translucent.putAll(job.result.translucent);
-            mesh.builtCells=mesh.cells;mesh.generation=generation;mesh.light=job.result.light;mesh.level=job.result.level;
+            mesh.builtCells=mesh.cells;mesh.generation=generation;mesh.light=job.result.light;mesh.level=job.result.level;mesh.lightBuilt=System.nanoTime();
             mesh.bounds=job.result.bounds;mesh.format=job.format;
         }
         return mesh;

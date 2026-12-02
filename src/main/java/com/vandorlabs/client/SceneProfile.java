@@ -32,7 +32,18 @@ import java.util.*;
 public final class SceneProfile {
     private static final boolean ENABLED=Boolean.getBoolean("vandorlabs.sceneProfile");
     private static final String SAVE=System.getProperty("vandorlabs.sceneProfileSave","benchmark-world");
-    private static final double[] CAMERA=parse(System.getProperty("vandorlabs.sceneProfileCamera","1317,118,-12147,142.4,4.8"));
+    private static double[] CAMERA=parse(System.getProperty("vandorlabs.sceneProfileCamera","1317,118,-12147,142.4,4.8"));
+    /**
+     * Optional camera sequence, "label@x,y,z,yaw,pitch;...": each camera is settled, measured and
+     * reported in turn within one client session, writing scene-profile-LABEL.txt per camera.
+     */
+    private static final List<String[]> CAMERAS=cameras(System.getProperty("vandorlabs.sceneProfileCameras",""));
+    private static int cameraIndex;
+    private static List<String[]> cameras(String spec){
+        List<String[]> out=new ArrayList<>();
+        for(String part:spec.split(";")){part=part.trim();if(part.isEmpty())continue;int at=part.indexOf('@');if(at<1)throw new IllegalArgumentException("Camera entries need label@x,y,z,yaw,pitch");out.add(new String[]{part.substring(0,at),part.substring(at+1)});}
+        return out;
+    }
     private static final long TIME=Long.getLong("vandorlabs.sceneProfileTime",1000);
     private static final int RENDER_DISTANCE=Integer.getInteger("vandorlabs.sceneProfileRenderDistance",0);
     private static final int SECONDS=Integer.getInteger("vandorlabs.sceneProfileSeconds",45);
@@ -42,9 +53,10 @@ public final class SceneProfile {
     private static final int LEAD_SECONDS=Integer.getInteger("vandorlabs.sceneProfileLeadSeconds",6);
     private static final int SETTLE_SECONDS=Integer.getInteger("vandorlabs.sceneProfileSettleSeconds",20);
     private static final int SETTLE_TIMEOUT=Integer.getInteger("vandorlabs.sceneProfileSettleTimeout",600);
-    private static final String LABEL=System.getProperty("vandorlabs.sceneProfileLabel","run");
+    private static String LABEL=System.getProperty("vandorlabs.sceneProfileLabel","run");
+    static {if(!CAMERAS.isEmpty()){LABEL=CAMERAS.get(0)[0];CAMERA=parse(CAMERAS.get(0)[1]);}}
 
-    private enum Stage{MENU,LOADING,SETTLE,LEAD,NATURAL,SAMPLE,TIMING,ABLATION,SHOTS,DONE}
+    private enum Stage{MENU,LOADING,SETTLE,LEAD,NATURAL,SAMPLE,TIMING,ABLATION,SHOTS,VEHICLE,DONE}
     /** Optional close-ups after profiling: "cameraX,Y,Z,targetX,Y,Z;..." each captured with door chunk baking on and off. */
     private static final String SHOTS=System.getProperty("vandorlabs.sceneProfileShots","");
     private static double[] camera;
@@ -52,7 +64,7 @@ public final class SceneProfile {
     private static final int SAMPLE_SECONDS=Integer.getInteger("vandorlabs.sceneProfileSampleSeconds",15);
     private static Stage stage=Stage.MENU;
     private static int menuTicks,serverPlacements;
-    private static long stageStart,lastFrame,noUpdatesSince,settleStart;
+    private static long stageStart,lastFrame,noUpdatesSince,settleStart,lastQuiet;
     private static File output;
     private static final StringBuilder report=new StringBuilder();
     private static final com.sun.management.ThreadMXBean BEAN=(com.sun.management.ThreadMXBean)ManagementFactory.getThreadMXBean();
@@ -105,6 +117,7 @@ public final class SceneProfile {
             int minWidth=Integer.getInteger("vandorlabs.sceneProfileMinWidth",0);
             if(mc.displayWidth<minWidth){System.out.println("[vandorlabs] scene-profile FAIL display "+mc.displayWidth+"x"+mc.displayHeight+" is narrower than "+minWidth);stage=Stage.DONE;mc.shutdown();return;}
         }
+        if(stage==Stage.VEHICLE){vehicleTick(mc);return;}
         // Re-send the camera to the integrated server until the player has arrived there.
         if(stage==Stage.SETTLE&&(serverPlacements==0||mc.player.getDistanceSq(CAMERA[0],CAMERA[1],CAMERA[2])>1&&serverPlacements<40&&mc.world.getTotalWorldTime()%20==0))place(mc);
         double[] c=camera==null?CAMERA:camera;
@@ -133,7 +146,7 @@ public final class SceneProfile {
         Minecraft mc=Minecraft.getMinecraft();
         if(mc.world==null)return;
         if(event.phase==TickEvent.Phase.START){
-            if(stage==Stage.NATURAL&&gpuTimers){int slot=gpuCursor%16;ARBTimerQuery.glQueryCounter(queries[slot*2],ARBTimerQuery.GL_TIMESTAMP);}
+            if((stage==Stage.NATURAL||vehicleGpuWindow())&&gpuTimers&&queries!=null){int slot=gpuCursor%16;ARBTimerQuery.glQueryCounter(queries[slot*2],ARBTimerQuery.GL_TIMESTAMP);}
             return;
         }
         long now=System.nanoTime();
@@ -146,6 +159,7 @@ public final class SceneProfile {
             case TIMING:Timed.frames++;if(now-stageStart>TIMING_SECONDS*1_000_000_000L)finishTiming(now);break;
             case ABLATION:ablation(mc,now,interval);break;
             case SHOTS:shots(mc,now);break;
+            case VEHICLE:vehicleFrame(mc,now,interval);break;
             default:break;
         }
     }
@@ -153,12 +167,16 @@ public final class SceneProfile {
     private static void settle(Minecraft mc,long now){
         int missing=missingChunks(mc);
         boolean quiet=missing==0&&mc.renderGlobal.hasNoChunkUpdates();
-        if(!quiet)noUpdatesSince=0;else if(noUpdatesSince==0)noUpdatesSince=now;
+        if(!quiet)noUpdatesSince=0;else{if(noUpdatesSince==0)noUpdatesSince=now;lastQuiet=now;}
         if(now-stageStart>10_000_000_000L){
             stageStart=now;
-            System.out.println("[vandorlabs] scene-profile settle missingChunks="+missing+" chunkUpdatesPending="+!mc.renderGlobal.hasNoChunkUpdates()+" "+mc.renderGlobal.getDebugInfoRenders()+" fps="+Minecraft.getDebugFPS());
+            System.out.println("[vandorlabs] scene-profile settle missingChunks="+missing+" chunkUpdatesPending="+!mc.renderGlobal.hasNoChunkUpdates()+" "+mc.renderGlobal.getDebugInfoRenders()+" fps="+Minecraft.getDebugFPS()+" "+WallChunkBake.diagnostics()+" "+DoorChunkBake.diagnostics());
         }
-        if(quiet&&now-noUpdatesSince>5_000_000_000L&&now-settleStart>SETTLE_SECONDS*1_000_000_000L){
+        // Periodic block updates (redstone clocks, lamps) can keep re-dirtying one section; after
+        // 90 seconds a scene whose chunks were quiet within the last two seconds counts as settled.
+        boolean steady=quiet&&now-noUpdatesSince>5_000_000_000L||missing==0&&now-settleStart>90_000_000_000L&&now-lastQuiet<2_000_000_000L;
+        if(steady&&now-settleStart>SETTLE_SECONDS*1_000_000_000L&&Boolean.getBoolean("vandorlabs.sceneProfileVehiclesOnly")&&!VEHICLES.isEmpty()){startVehicle(mc);return;}
+        if(steady&&now-settleStart>SETTLE_SECONDS*1_000_000_000L){
             stage=Stage.LEAD;stageStart=now;
             String pid=ManagementFactory.getRuntimeMXBean().getName().split("@")[0];
             line("label",LABEL);
@@ -168,7 +186,7 @@ public final class SceneProfile {
             line("entities",mc.renderGlobal.getDebugInfoEntities());
             line("gl_renderer",org.lwjgl.opengl.GL11.glGetString(org.lwjgl.opengl.GL11.GL_RENDERER));
             line("display",mc.displayWidth+"x"+mc.displayHeight);
-            System.out.println("[vandorlabs] scene-profile settled pid="+pid+" lead="+LEAD_SECONDS+" natural="+SECONDS);
+            System.out.println("[vandorlabs] scene-profile settled pid="+pid+" label="+LABEL+" lead="+LEAD_SECONDS+" natural="+SECONDS);
         }
         if(now-settleStart>SETTLE_TIMEOUT*1_000_000_000L){
             System.out.println("[vandorlabs] scene-profile FAIL settle timeout missingChunks="+missing+" "+mc.renderGlobal.getDebugInfoRenders());
@@ -196,18 +214,21 @@ public final class SceneProfile {
         System.out.println("[vandorlabs] scene-profile natural window start");
     }
 
+    /** Ends this frame's GPU timestamp pair and reads the oldest available pair; never waits. */
+    private static void gpuEnd(List<Long> sink){
+        if(!gpuTimers||queries==null)return;
+        int slot=gpuCursor%16;ARBTimerQuery.glQueryCounter(queries[slot*2+1],ARBTimerQuery.GL_TIMESTAMP);
+        gpuStartQ[slot]=1;gpuCursor++;
+        int old=gpuCursor%16;
+        if(gpuCursor>=16&&gpuStartQ[old]==1&&GL15.glGetQueryObjecti(queries[old*2+1],GL15.GL_QUERY_RESULT_AVAILABLE)!=0){
+            long a=ARBTimerQuery.glGetQueryObjectui64(queries[old*2],GL15.GL_QUERY_RESULT),b=ARBTimerQuery.glGetQueryObjectui64(queries[old*2+1],GL15.GL_QUERY_RESULT);
+            sink.add(b-a);gpuStartQ[old]=0;
+        }
+    }
+    private static boolean vehicleGpuWindow(){return stage==Stage.VEHICLE&&(vstep==VStep.STOPPED||vstep==VStep.MOVING||vstep==VStep.NATIVE);}
     private static void natural(Minecraft mc,long now,long interval){
         if(interval>0)intervals.add(interval);
-        if(gpuTimers){
-            int slot=gpuCursor%16;ARBTimerQuery.glQueryCounter(queries[slot*2+1],ARBTimerQuery.GL_TIMESTAMP);
-            gpuStartQ[slot]=1;gpuCursor++;
-            // Read the oldest pair once the driver reports it is available; never wait.
-            int old=gpuCursor%16;
-            if(gpuCursor>=16&&gpuStartQ[old]==1&&GL15.glGetQueryObjecti(queries[old*2+1],GL15.GL_QUERY_RESULT_AVAILABLE)!=0){
-                long a=ARBTimerQuery.glGetQueryObjectui64(queries[old*2],GL15.GL_QUERY_RESULT),b=ARBTimerQuery.glGetQueryObjectui64(queries[old*2+1],GL15.GL_QUERY_RESULT);
-                gpuFrames.add(b-a);gpuStartQ[old]=0;
-            }
-        }
+        gpuEnd(gpuFrames);
         if(now-stageStart<SECONDS*1_000_000_000L)return;
         long cpu=BEAN.getCurrentThreadCpuTime()-cpuStart,allocated=bytes()-bytesStart;
         double seconds=(now-stageStart)/1E9;
@@ -253,13 +274,15 @@ public final class SceneProfile {
             }
         }
         if(!vandor.isEmpty()){groups.add(vandor);groupNames.add("all-vandorlabs-tiles");}
+        // Atlas animation uploads: Vandor Labs' animated sprites are paused while this group is omitted.
+        groups.add(Collections.<Object>singleton(ANIMATIONS));groupNames.add("vandorlabs-animated-sprites");
         if(!modded.isEmpty()){groups.add(modded);groupNames.add("all-modded-tiles");}
         stage=Stage.ABLATION;ablationIndex=0;ablationOmitted=false;stageStart=now;windowNanos=windowFrames=0;
         System.out.println("[vandorlabs] scene-profile timing done groups="+groupNames);
     }
 
     private static void ablation(Minecraft mc,long now,long interval){
-        if(ablationIndex>=groups.size()){if(SHOTS.isEmpty())finish(mc);else{stage=Stage.SHOTS;shot=0;shotStep=0;stageStart=now;}return;}
+        if(ablationIndex>=groups.size()){if(SHOTS.isEmpty()||shotsDone)finish(mc);else{stage=Stage.SHOTS;shot=0;shotStep=0;stageStart=now;}return;}
         // Skip the first half second of each window so cached geometry settles.
         if(now-stageStart>500_000_000L&&interval>0){windowNanos+=interval;windowFrames++;}
         if(now-stageStart<ABLATE_SECONDS*1_000_000_000L)return;
@@ -267,9 +290,10 @@ public final class SceneProfile {
         if(!ablationOmitted){
             ablationResults.add(new double[]{meanMs,0});
             Timed.OMITTED.addAll(groups.get(ablationIndex));ablationOmitted=true;
+            if(groups.get(ablationIndex).contains(ANIMATIONS))pauseVandorAnimations(mc,true);
         }else{
             ablationResults.get(ablationIndex)[1]=meanMs;
-            Timed.OMITTED.clear();ablationOmitted=false;ablationIndex++;
+            Timed.OMITTED.clear();ablationOmitted=false;pauseVandorAnimations(mc,false);ablationIndex++;
         }
         stageStart=now;windowNanos=windowFrames=0;
     }
@@ -343,6 +367,208 @@ public final class SceneProfile {
         found.sort(Comparator.comparingDouble(p->p.distanceSq(centre)));
         return n<found.size()?found.get(n):null;
     }
+
+    // ---- Vehicle stage: Block -> Taxi conversion, riding still and moving, parking, native view ----
+    /** "name@x,y,z;..." Vehicle Controllers profiled after the cameras, each in a fresh run of steps. */
+    private static final List<String[]> VEHICLES=cameras(System.getProperty("vandorlabs.sceneProfileVehicles",""));
+    private static final int VEHICLE_WINDOW=Integer.getInteger("vandorlabs.sceneProfileVehicleSeconds",20);
+    private enum VStep{APPROACH,CONVERT,CONVERT_SETTLE,BOARD,STOPPED,STOPPED_SAMPLE,COMPARE_SHOTS,MOVING,MOVING_SAMPLE,STOPPING,PARK,PARK_SETTLE,NATIVE,NATIVE_SAMPLE,DONE}
+    private static int vehicleIndex;
+    private static VStep vstep;
+    private static String vname;
+    private static BlockPos vcontroller;
+    private static long vstart,vconvertStart;
+    private static double vmaxTick,vmoveX,vmoveZ;
+    private static boolean vreverse,vrequested;
+    private static double[] veye;
+    private static final List<Long> vintervals=new ArrayList<>();
+    /** Crafts present before this vehicle's conversion; only a new craft belongs to it. */
+    private static final Set<Integer> vbefore=new HashSet<>();
+    private static long vparkRequested;
+
+    private static void startVehicle(Minecraft mc){
+        uninstall();
+        gpuTimers=GLContext.getCapabilities().GL_ARB_timer_query;if(gpuTimers&&queries==null){queries=new int[32];for(int i=0;i<32;i++)queries[i]=GL15.glGenQueries();}
+        String[] entry=VEHICLES.get(vehicleIndex);vname=entry[0];
+        String[] p=entry[1].split(",");vcontroller=new BlockPos(Integer.parseInt(p[0].trim()),Integer.parseInt(p[1].trim()),Integer.parseInt(p[2].trim()));
+        report.setLength(0);line("vehicle",vname+" controller="+vcontroller);
+        stage=Stage.VEHICLE;vstep=VStep.APPROACH;vstart=System.nanoTime();vrequested=false;vintervals.clear();vmaxTick=0;
+        vbefore.clear();for(com.vandorlabs.vehicle.EntityGroundVehicle e:com.vandorlabs.vehicle.VehicleLookup.loaded(mc.world))vbefore.add(e.getEntityId());
+        EntityPlayerMP player=serverPlayer(mc);
+        mc.getIntegratedServer().addScheduledTask(()->{
+            EntityPlayerMP actor=serverPlayer(mc);if(actor==null)return;
+            actor.setGameType(GameType.CREATIVE);actor.capabilities.isFlying=true;actor.sendPlayerAbilities();
+            actor.setHeldItem(net.minecraft.util.EnumHand.MAIN_HAND,new net.minecraft.item.ItemStack(com.vandorlabs.items.ModItems.CONFIGURIZER));actor.sendContainerToPlayer(actor.inventoryContainer);
+            actor.connection.setPlayerLocation(vcontroller.getX()+.5,vcontroller.getY()+2,vcontroller.getZ()+.5,mc.player.rotationYaw,20);
+        });
+        System.out.println("[vandorlabs] scene-profile vehicle "+vname+" approach"+(player==null?" (no server player)":""));
+    }
+    private static EntityPlayerMP serverPlayer(Minecraft mc){
+        return mc.getIntegratedServer()==null?null:mc.getIntegratedServer().getPlayerList().getPlayerByUsername(mc.player.getName());
+    }
+    private static com.vandorlabs.vehicle.EntityGroundVehicle craft(net.minecraft.world.World world){
+        com.vandorlabs.vehicle.EntityGroundVehicle best=null;double nearest=Double.MAX_VALUE;
+        for(com.vandorlabs.vehicle.EntityGroundVehicle e:com.vandorlabs.vehicle.VehicleLookup.loaded(world)){
+            if(e.isDead||e.structure==null||world.isRemote&&vbefore.contains(e.getEntityId()))continue;double d=e.getDistanceSq(vcontroller);if(d<nearest){nearest=d;best=e;}
+        }
+        return best;
+    }
+    private static void vline(String key,String value){line(key,value);System.out.println("[vandorlabs] scene-profile vehicle "+vname+" "+key+"="+value);}
+    private static final List<Long> vgpu=new ArrayList<>();private static long vcpuStart;
+    private static void vnext(VStep step,long now){vstep=step;vstart=now;vintervals.clear();vmaxTick=0;vgpu.clear();gpuCursor=0;java.util.Arrays.fill(gpuStartQ,0);vcpuStart=BEAN.getCurrentThreadCpuTime();}
+    private static double serverTickMax(Minecraft mc){double m=0;for(long t:mc.getIntegratedServer().tickTimeArray)m=Math.max(m,t/1E6);return m;}
+    private static String frames(){long[] a=sorted(vintervals);double secs=0;for(long v:vintervals)secs+=v/1E9;
+        String gpu=vgpu.isEmpty()?"":" gpu_p50="+ms(pct(sorted(vgpu),.5))+" gpu_p90="+ms(pct(sorted(vgpu),.9));
+        String cpu=String.format(Locale.ROOT," client_cpu_ms_per_frame=%.2f",(BEAN.getCurrentThreadCpuTime()-vcpuStart)/1E6/Math.max(1,a.length));
+        return String.format(Locale.ROOT,"fps=%.2f p50=%s p90=%s p99=%s frames=%d",vintervals.size()/Math.max(1e-9,secs),ms(pct(a,.5)),ms(pct(a,.9)),ms(pct(a,.99)),a.length)+gpu+cpu;}
+
+    /** Client tick during the vehicle stage: driving input and the native-view camera. */
+    private static void vehicleTick(Minecraft mc){
+        boolean moving=vstep==VStep.MOVING||vstep==VStep.MOVING_SAMPLE;
+        com.vandorlabs.vehicle.EntityGroundVehicle e=craft(mc.world);
+        if(moving&&e!=null){
+            double yaw=Math.toRadians(e.rotationYaw),fx=e.structure.facing.getFrontOffsetX(),fz=e.structure.facing.getFrontOffsetZ();
+            double along=(e.posX-vmoveX)*(fx*Math.cos(yaw)-fz*Math.sin(yaw))+(e.posZ-vmoveZ)*(fx*Math.sin(yaw)+fz*Math.cos(yaw));
+            if(!vreverse&&along>8)vreverse=true;else if(vreverse&&along<1)vreverse=false;
+        }
+        net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindForward.getKeyCode(),moving&&!vreverse);
+        net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindBack.getKeyCode(),moving&&vreverse);
+        if((vstep==VStep.NATIVE||vstep==VStep.NATIVE_SAMPLE)&&veye!=null){
+            mc.player.setLocationAndAngles(veye[0],veye[1]-mc.player.getEyeHeight(),veye[2],(float)veye[3],(float)veye[4]);
+            mc.player.prevRotationYaw=mc.player.rotationYaw;mc.player.prevRotationPitch=mc.player.rotationPitch;mc.player.motionX=mc.player.motionY=mc.player.motionZ=0;
+        }
+    }
+
+    /** Render-frame driver of the vehicle steps; every server action is scheduled, never awaited. */
+    private static void vehicleFrame(Minecraft mc,long now,long interval){
+        long waited=now-vstart;
+        if(interval>0)vintervals.add(interval);
+        if(vehicleGpuWindow())gpuEnd(vgpu);
+        vmaxTick=Math.max(vmaxTick,serverTickMax(mc));
+        com.vandorlabs.vehicle.EntityGroundVehicle client=craft(mc.world);
+        switch(vstep){
+            case APPROACH:
+                if(waited>6_000_000_000L&&mc.renderGlobal.hasNoChunkUpdates()||waited>30_000_000_000L){
+                    vline("native_before",frames());
+                    vnext(VStep.CONVERT,now);vconvertStart=now;Sampler.start(Thread.currentThread());
+                    mc.getIntegratedServer().addScheduledTask(()->{EntityPlayerMP actor=serverPlayer(mc);if(actor!=null)
+                        try{com.vandorlabs.vehicle.VehicleService.screenMode(actor,vcontroller,null,1);}catch(RuntimeException refused){System.out.println("[vandorlabs] scene-profile vehicle "+vname+" refused: "+refused.getMessage());}});
+                }
+                break;
+            case CONVERT:
+                if(client!=null&&!client.transferInProgress){
+                    vline("convert_ms",String.format(Locale.ROOT,"%.0f",(now-vconvertStart)/1E6));
+                    vline("convert_frames",frames()+" server_tick_max_ms="+String.format(Locale.ROOT,"%.1f",vmaxTick));
+                    vline("craft",client.structure.cells.size()+" cells, "+client.view.tiles.size()+" tiles");
+                    vnext(VStep.CONVERT_SETTLE,now);
+                }else if(waited>90_000_000_000L){vline("convert_ms","TIMEOUT");Sampler.stop(output,"convert-"+vname);finishVehicle(mc);}
+                break;
+            case CONVERT_SETTLE:
+                if(mc.renderGlobal.hasNoChunkUpdates()&&waited>1_000_000_000L||waited>30_000_000_000L){
+                    vline("convert_settled_ms",String.format(Locale.ROOT,"%.0f",(now-vconvertStart)/1E6));
+                    Sampler.stop(output,"convert-"+vname);
+                    vnext(VStep.BOARD,now);vrequested=false;
+                }
+                break;
+            case BOARD:
+                if(!vrequested){vrequested=true;mc.getIntegratedServer().addScheduledTask(()->{EntityPlayerMP actor=serverPlayer(mc);com.vandorlabs.vehicle.EntityGroundVehicle server=craft(actor.world);
+                    if(server==null||!server.board(actor))System.out.println("[vandorlabs] scene-profile vehicle "+vname+" could not board");});}
+                if(mc.player.isRiding()&&waited>4_000_000_000L){
+                    net.minecraft.util.math.Vec3d eye=mc.player.getPositionEyes(1);veye=new double[]{eye.x,eye.y,eye.z,mc.player.rotationYaw,mc.player.rotationPitch};
+                    vnext(VStep.STOPPED,now);
+                }else if(waited>30_000_000_000L){vline("board","FAILED");finishVehicle(mc);}
+                break;
+            case STOPPED:
+                if(vintervals.size()==1)VehicleRenderProfile.begin();
+                if(waited>VEHICLE_WINDOW*1_000_000_000L){vline("taxi_stopped",frames()+" animated_sprites_paused="+AnimatedSpriteGate.paused());writeVehicleProfile("stopped");vnext(VStep.STOPPED_SAMPLE,now);Sampler.start(Thread.currentThread());}
+                break;
+            case STOPPED_SAMPLE:
+                if(waited>10_000_000_000L){Sampler.stop(output,"stopped-"+vname);vnext(VStep.COMPARE_SHOTS,now);}
+                break;
+            case COMPARE_SHOTS:{
+                // Batched tile artwork against live tile renderers, from the seat and from behind;
+                // the repeated batched third-person shot shows any camera drift between shots.
+                long[] at={1_000_000_000L,2_000_000_000L,3_000_000_000L,4_000_000_000L,5_000_000_000L,6_000_000_000L,7_000_000_000L,8_000_000_000L};
+                if(vshot<at.length&&waited>at[vshot]){
+                    switch(vshot){
+                        case 0:vehicleShot(mc,"seat-batched");batching(false);break;
+                        case 1:vehicleShot(mc,"seat-live");batching(true);mc.gameSettings.thirdPersonView=1;break;
+                        case 3:vehicleShot(mc,"third-batched");batching(false);break;
+                        case 5:vehicleShot(mc,"third-live");batching(true);break;
+                        case 7:vehicleShot(mc,"third-batched-again");mc.gameSettings.thirdPersonView=0;break;
+                        default:break;
+                    }
+                    vshot++;
+                }else if(vshot>=at.length){vshot=0;if(client!=null){vmoveX=client.posX;vmoveZ=client.posZ;}vreverse=false;vnext(VStep.MOVING,now);VehicleRenderProfile.begin();}
+                break;}
+            case MOVING:
+                if(waited>(VEHICLE_WINDOW+10)*1_000_000_000L){
+                    double travel=client==null?0:Math.hypot(client.posX-vmoveX,client.posZ-vmoveZ);
+                    vline("taxi_moving",frames()+" server_tick_max_ms="+String.format(Locale.ROOT,"%.1f",vmaxTick)+" offset_blocks="+String.format(Locale.ROOT,"%.1f",travel)+" predictions_confirmed="+com.vandorlabs.vehicle.EntityGroundVehicle.confirmedPredictions+" replayed="+com.vandorlabs.vehicle.EntityGroundVehicle.replayedPredictions);
+                    writeVehicleProfile("moving");
+                    vnext(VStep.MOVING_SAMPLE,now);Sampler.start(Thread.currentThread());
+                }
+                break;
+            case MOVING_SAMPLE:
+                if(waited>10_000_000_000L){Sampler.stop(output,"moving-"+vname);vnext(VStep.STOPPING,now);}
+                break;
+            case STOPPING:
+                if(client!=null&&client.stopped()&&waited>3_000_000_000L||waited>20_000_000_000L){
+                    vnext(VStep.PARK,now);vconvertStart=now;vrequested=false;vparkRequested=0;
+                }
+                break;
+            case PARK:
+                // Parking is refused while the craft still creeps; ask again every five seconds.
+                if(client!=null&&now-vparkRequested>5_000_000_000L){
+                    vparkRequested=now;
+                    mc.getIntegratedServer().addScheduledTask(()->{EntityPlayerMP actor=serverPlayer(mc);com.vandorlabs.vehicle.EntityGroundVehicle craft=craft(actor.world);
+                        if(craft==null||craft.structure.controller()==null){System.out.println("[vandorlabs] scene-profile vehicle "+vname+" park: no craft/controller");return;}
+                        try{com.vandorlabs.vehicle.VehicleService.screenMode(actor,craft.structure.controller().pos,craft,0);}catch(RuntimeException refused){System.out.println("[vandorlabs] scene-profile vehicle "+vname+" park refused: "+refused.getMessage());}});
+                }
+                if(client==null){vline("park_ms",String.format(Locale.ROOT,"%.0f",(now-vconvertStart)/1E6)+" server_tick_max_ms="+String.format(Locale.ROOT,"%.1f",vmaxTick));vnext(VStep.PARK_SETTLE,now);}
+                else if(waited>120_000_000_000L){vline("park_ms","TIMEOUT");finishVehicle(mc);}
+                break;
+            case PARK_SETTLE:
+                if(mc.renderGlobal.hasNoChunkUpdates()&&waited>1_000_000_000L||waited>30_000_000_000L){
+                    vline("park_settled_ms",String.format(Locale.ROOT,"%.0f",(now-vconvertStart)/1E6));
+                    mc.getIntegratedServer().addScheduledTask(()->{EntityPlayerMP actor=serverPlayer(mc);if(actor!=null){actor.dismountRidingEntity();actor.setGameType(GameType.SPECTATOR);}});
+                    vnext(VStep.NATIVE,now);
+                }
+                break;
+            case NATIVE:
+                if(waited<5_000_000_000L){vintervals.clear();vgpu.clear();vcpuStart=BEAN.getCurrentThreadCpuTime();break;}
+                if(waited>(VEHICLE_WINDOW+5)*1_000_000_000L){vline("native_seat_view",frames());vnext(VStep.NATIVE_SAMPLE,now);Sampler.start(Thread.currentThread());}
+                break;
+            case NATIVE_SAMPLE:
+                if(waited>10_000_000_000L){Sampler.stop(output,"native-"+vname);finishVehicle(mc);}
+                break;
+            default:break;
+        }
+    }
+    private static int vshot;
+    private static void batching(boolean on){
+        VehicleOpaqueTileBatch.batchLights=on&&!Boolean.getBoolean("vandorlabs.vehicleLightBatchOff");
+        VehicleOpaqueTileBatch.batchDoors=on&&!Boolean.getBoolean("vandorlabs.vehicleDoorBatchOff");
+    }
+    private static void vehicleShot(Minecraft mc,String kind){
+        net.minecraft.util.ScreenShotHelper.saveScreenshot(output,"vehicle-"+vname+"-"+kind+".png",mc.displayWidth,mc.displayHeight,mc.getFramebuffer());
+    }
+    private static void writeVehicleProfile(String window){
+        try{VehicleRenderProfile.write(output,vname+"-"+window,Math.max(1,vintervals.size()));}catch(IOException failure){System.out.println("[vandorlabs] scene-profile vehicle render profile: "+failure);}
+        VehicleRenderProfile.begin();
+    }
+    private static void finishVehicle(Minecraft mc){
+        net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindForward.getKeyCode(),false);
+        net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindBack.getKeyCode(),false);
+        try(PrintWriter out=new PrintWriter(new File(output,"scene-profile-vehicle-"+vname+".txt"),"UTF-8")){out.print(report);}
+        catch(IOException e){throw new IllegalStateException(e);}
+        vstep=VStep.DONE;
+        if(++vehicleIndex<VEHICLES.size()){startVehicle(mc);return;}
+        System.out.println("[vandorlabs] scene-profile PASS vehicles "+new File(output,"scene-profile-vehicle-"+vname+".txt").getAbsolutePath());
+        stage=Stage.DONE;
+        if(!Boolean.getBoolean("vandorlabs.sceneProfileStay"))mc.shutdown();
+    }
+
     private static void shot(Minecraft mc,String kind){
         line("shot_"+shot+"_"+kind,DoorChunkBake.diagnostics());
         net.minecraft.util.ScreenShotHelper.saveScreenshot(output,"shot-"+shot+"-"+kind+".png",mc.displayWidth,mc.displayHeight,mc.getFramebuffer());
@@ -356,11 +582,52 @@ public final class SceneProfile {
             report.append(String.format(Locale.ROOT,"%-40s %10.3f %10.3f %10.3f%n",groupNames.get(i),r[0],r[1],r[0]-r[1]));
         }
         inventory(mc);
+        if(cameraIndex==0)animatedSprites(mc);
         try(PrintWriter out=new PrintWriter(new File(output,"scene-profile-"+LABEL+".txt"),"UTF-8")){out.print(report);}
         catch(IOException e){throw new IllegalStateException(e);}
+        if(++cameraIndex<CAMERAS.size()){nextCamera(mc);return;}
+        if(!VEHICLES.isEmpty()&&vehicleIndex<VEHICLES.size()){startVehicle(mc);return;}
         System.out.println("[vandorlabs] scene-profile PASS "+new File(output,"scene-profile-"+LABEL+".txt").getAbsolutePath());
         stage=Stage.DONE;
         if(!Boolean.getBoolean("vandorlabs.sceneProfileStay"))mc.shutdown();
+    }
+    /** Reset per-camera measurements and settle at the next camera of the sequence. */
+    private static void nextCamera(Minecraft mc){
+        System.out.println("[vandorlabs] scene-profile camera done "+LABEL);
+        LABEL=CAMERAS.get(cameraIndex)[0];CAMERA=parse(CAMERAS.get(cameraIndex)[1]);
+        report.setLength(0);intervals.clear();gpuFrames.clear();groups.clear();groupNames.clear();ablationResults.clear();
+        ablationIndex=0;ablationOmitted=false;Timed.STATS.clear();Timed.OMITTED.clear();Timed.frames=0;Timed.timing=false;
+        serverPlacements=0;noUpdatesSince=0;lastFrame=0;camera=null;shotsDone=true;
+        settleStart=stageStart=System.nanoTime();stage=Stage.SETTLE;place(mc);
+        System.out.println("[vandorlabs] scene-profile settling "+LABEL);
+    }
+    private static boolean shotsDone;
+
+    private static final Object ANIMATIONS=new Object();
+    private static final List<net.minecraft.client.renderer.texture.TextureAtlasSprite> PAUSED=new ArrayList<>();
+    /** Diagnostic only: remove (or restore) Vandor Labs sprites from the atlas animation list. */
+    private static void pauseVandorAnimations(Minecraft mc,boolean pause){
+        try{
+            java.lang.reflect.Field field=net.minecraftforge.fml.relauncher.ReflectionHelper.findField(net.minecraft.client.renderer.texture.TextureMap.class,"listAnimatedSprites","field_94258_i");
+            @SuppressWarnings("unchecked") List<net.minecraft.client.renderer.texture.TextureAtlasSprite> sprites=(List<net.minecraft.client.renderer.texture.TextureAtlasSprite>)field.get(mc.getTextureMapBlocks());
+            if(pause){for(Iterator<net.minecraft.client.renderer.texture.TextureAtlasSprite> it=sprites.iterator();it.hasNext();){net.minecraft.client.renderer.texture.TextureAtlasSprite sprite=it.next();if(sprite.getIconName().startsWith("vandorlabs:")){PAUSED.add(sprite);it.remove();}}}
+            else{sprites.addAll(PAUSED);PAUSED.clear();}
+        }catch(ReflectiveOperationException|RuntimeException failure){System.out.println("[vandorlabs] scene-profile animation pause unavailable: "+failure);}
+    }
+    /** Animated atlas sprites per mod: each one is uploaded every tick unless culled by OptiFine Smart Animations. */
+    private static void animatedSprites(Minecraft mc){
+        try{
+            java.lang.reflect.Field field=net.minecraftforge.fml.relauncher.ReflectionHelper.findField(net.minecraft.client.renderer.texture.TextureMap.class,"listAnimatedSprites","field_94258_i");
+            @SuppressWarnings("unchecked") List<net.minecraft.client.renderer.texture.TextureAtlasSprite> sprites=(List<net.minecraft.client.renderer.texture.TextureAtlasSprite>)field.get(mc.getTextureMapBlocks());
+            Map<String,long[]> mods=new TreeMap<>();
+            for(net.minecraft.client.renderer.texture.TextureAtlasSprite sprite:sprites){
+                String name=sprite.getIconName();int colon=name.indexOf(':');String mod=colon<0?"minecraft":name.substring(0,colon);
+                long[] v=mods.computeIfAbsent(mod,k->new long[2]);v[0]++;v[1]+=(long)sprite.getIconWidth()*sprite.getIconHeight();
+            }
+            report.append("\n[animated atlas sprites: count, pixels per frame]\n");
+            mods.entrySet().stream().sorted((x,y)->Long.compare(y.getValue()[1],x.getValue()[1])).limit(20)
+                    .forEach(e->report.append(String.format(Locale.ROOT,"%-32s %8d %12d%n",e.getKey(),e.getValue()[0],e.getValue()[1])));
+        }catch(ReflectiveOperationException|RuntimeException failure){report.append("\n[animated atlas sprites unavailable: ").append(failure).append("]\n");}
     }
 
     /** Vandor Labs block and tile counts within render distance of the camera. */
@@ -444,6 +711,14 @@ public final class SceneProfile {
             Timed timed=new Timed(delegate);timed.setRendererDispatcher(dispatcher);e.setValue(timed);wrapped++;
         }
         System.out.println("[vandorlabs] scene-profile wrapped "+wrapped+" tile renderers");
+    }
+
+    /** Vehicle rendering selects batching and canopy paths by renderer type, so it must see the original renderers. */
+    private static void uninstall(){
+        int restored=0;
+        for(Map.Entry<Class<? extends TileEntity>,TileEntitySpecialRenderer<? extends TileEntity>> e:TileEntityRendererDispatcher.instance.renderers.entrySet())
+            if(e.getValue() instanceof Timed){e.setValue(((Timed)e.getValue()).delegate);restored++;}
+        System.out.println("[vandorlabs] scene-profile restored "+restored+" tile renderers");
     }
 
     static final class Timed extends TileEntitySpecialRenderer<TileEntity> {

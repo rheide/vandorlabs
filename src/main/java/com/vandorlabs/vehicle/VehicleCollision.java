@@ -369,10 +369,31 @@ public final class VehicleCollision {
     public int terrainQueries,candidateBoxes;
     /** Synchronous prediction only: world obstacles cannot tick between replayed inputs. */
     public void withTerrainCache(World world,net.minecraft.entity.Entity entity,Runnable replay){
-        Terrain previous=replayTerrain,active=terrain;replayTerrain=new Terrain(world,entity);
+        // Replays start from the server state; on the client they share prediction's cached sections.
+        Terrain previous=replayTerrain,active=terrain;replayTerrain=predictionTerrain(world,entity);
         try{replay.run();}finally{replayTerrain=previous;terrain=active;}
     }
-    public void begin(World world,net.minecraft.entity.Entity entity){terrain=replayTerrain!=null&&replayTerrain.world==world&&replayTerrain.entity==entity?replayTerrain:new Terrain(world,entity);terrainQueries=candidateBoxes=0;}
+    public void begin(World world,net.minecraft.entity.Entity entity){terrain=replayTerrain!=null&&replayTerrain.world==world&&replayTerrain.entity==entity?replayTerrain:predictionTerrain(world,entity);terrainQueries=candidateBoxes=0;}
+    /**
+     * Client prediction keeps terrain sections for a few ticks until a client block or chunk change.
+     * Stale entity or animated boxes only affect prediction: the server state is authoritative, and
+     * an acknowledgement that differs from the prediction replays it with fresh terrain.
+     */
+    private static final int CLIENT_TERRAIN_TICKS=10;
+    private static volatile int clientTerrainGeneration;
+    public static void clientTerrainChanged(){clientTerrainGeneration++;}
+    private Terrain clientTerrain;private long clientTerrainTick;private int clientTerrainSeen;
+    private Terrain predictionTerrain(World world,net.minecraft.entity.Entity entity){
+        // VehicleWorld is remote on both sides; only the physical client world reuses sections.
+        if(!world.isRemote||world instanceof VehicleWorld||terrainHorizontalBits!=-1||terrainVerticalBits!=-1||legacyTerrainGrid||legacyTerrainCollections)
+            return new Terrain(world,entity);
+        long tick=world.getTotalWorldTime();int generation=clientTerrainGeneration;
+        if(clientTerrain==null||clientTerrain.world!=world||clientTerrain.entity!=entity||clientTerrainSeen!=generation
+                ||tick<clientTerrainTick||tick-clientTerrainTick>=CLIENT_TERRAIN_TICKS){
+            clientTerrain=new Terrain(world,entity);clientTerrainTick=tick;clientTerrainSeen=generation;
+        }
+        return clientTerrain;
+    }
     public void end(){terrain=null;}
     /** Diagnostic reference path for exact clipping/allocation comparisons. */
     public static boolean legacyObstacleOffsets;
