@@ -598,6 +598,40 @@ public final class VehicleTransfer {
         // carried comparison freezes them. An exact native match is also safe to restore.
         if(!(nativeOriginal&&remaining.matchesExact(world,origin))&&!remaining.matches(world,origin))throw new RecoveryConflict("Recovery blocked by changed block contents; journal retained.");
     }
+    private static java.lang.reflect.Field processingTiles,addedTiles;
+    /**
+     * World.removeTileEntity, for many positions at once. Each vanilla call scans the
+     * world's loaded tile list, which made large crafts quadratic in loaded tiles.
+     */
+    private static void removeTiles(WorldServer world,Collection<BlockPos> positions){
+        List<TileEntity> added=null;boolean processing=true;
+        try{
+            if(processingTiles==null){processingTiles=net.minecraftforge.fml.common.ObfuscationReflectionHelper.findField(net.minecraft.world.World.class,"field_147481_N");
+                addedTiles=net.minecraftforge.fml.common.ObfuscationReflectionHelper.findField(net.minecraft.world.World.class,"field_147484_a");}
+            processing=processingTiles.getBoolean(world);@SuppressWarnings("unchecked") List<TileEntity> list=(List<TileEntity>)addedTiles.get(world);added=list;
+        }catch(ReflectiveOperationException|RuntimeException unavailable){processing=true;}
+        if(processing||added==null||positions.size()<16){
+            for(BlockPos p:positions){TileEntity detached=world.getTileEntity(p);world.removeTileEntity(p);VehicleForeignCompat.clearDetachedInventory(detached);}
+            return;
+        }
+        Map<BlockPos,TileEntity> detached=new LinkedHashMap<>();Set<TileEntity> gone=Collections.newSetFromMap(new IdentityHashMap<>());
+        for(BlockPos p:positions){TileEntity tile=world.getTileEntity(p);detached.put(p,tile);if(tile!=null)gone.add(tile);}
+        if(!gone.isEmpty()){
+            removeAll(added,gone,false);removeAll(world.loadedTileEntityList,gone,false);removeAll(world.tickableTileEntities,gone,true);
+        }
+        for(Map.Entry<BlockPos,TileEntity> entry:detached.entrySet()){
+            BlockPos p=entry.getKey();
+            world.getChunkFromBlockCoords(p).removeTileEntity(p);
+            world.updateComparatorOutputLevel(p,world.getBlockState(p).getBlock());
+            VehicleForeignCompat.clearDetachedInventory(entry.getValue());
+        }
+    }
+    /** Plain lists take one identity pass. Replacement lists from other mods keep their own remove. */
+    private static void removeAll(List<TileEntity> list,Set<TileEntity> gone,boolean tickableOnly){
+        if(list.isEmpty())return;
+        if(list.getClass()==ArrayList.class){list.removeIf(gone::contains);return;}
+        for(TileEntity tile:gone)if(!tickableOnly||tile instanceof net.minecraft.util.ITickable)list.remove(tile);
+    }
     public static void blocks(WorldServer world,VehicleStructure structure,BlockPos origin,boolean place) {
         long began=System.nanoTime();
         try(Transaction transaction=new Transaction(world)){
@@ -614,7 +648,7 @@ public final class VehicleTransfer {
         // Invalidation may inspect neighboring tile entities. Publish all final states
         // first, so an already removed tile cannot be recreated from its old block.
         // World.removeTileEntity also removes pending entries created during a tile tick.
-        for(BlockPos p:previous.keySet()){TileEntity detached=world.getTileEntity(p);world.removeTileEntity(p);VehicleForeignCompat.clearDetachedInventory(detached);}
+        removeTiles(world,previous.keySet());
         if(place)for(VehicleStructure.Cell cell:structure.cells) if(cell.tileData()!=null) {
             BlockPos p=origin.add(cell.pos);NBTTagCompound restoredTag=VehicleEscalators.parked(VehicleTileData.translated(VehiclePaintings.nativeTile(cell.tileData()),origin),world.getTotalWorldTime());
             TileEntity tile=BuildingBlockCompat.createTile(cell,world,restoredTag);
