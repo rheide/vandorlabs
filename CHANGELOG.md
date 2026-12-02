@@ -4,10 +4,13 @@
 
 - Piloted aircraft without Hover now slow into a shallow forward landing when thrust fails. A clear wheel touchdown carries speed into Taxi. On Forge, a cold cruise arrival eases forward within a bounded distance while terrain loads.
 
+- The parked Fuel and Battery display holds its last reading while rescanning a large craft.
+- Classic Maxwell Drives use the same recessed, heated liner as the Exposed and Armored bells inside their original casing. On Forge, all three emit the same gas jet at full thrust.
+
 - On Forge 1.12.2, enabled Thermal Fluid Servos can feed a Maxwell Drive during Flight through connected Fluiducts from an onboard Mekanism or Hexagonal Fuel Tank.
 
 - The new 7 × 7 × 9 Maxwell Drive supplies 12.25 thrust units and holds 3,063 mB on Forge and NeoForge.
-- Long-wheelbase vehicles can use up to 82 degrees of Taxi steering lock with one front wheel or 72 degrees with two or more through 2 blocks per second in forward or reverse on either loader. Forge modular landing wheels swivel toward the commanded turn.
+- Long-wheelbase vehicles can use up to 63 degrees of Taxi steering lock with one front wheel or 59 degrees with two or more at a standstill, easing back to 18 degrees by 2.4 blocks per second in forward or reverse on either loader. Forge modular landing wheels swivel toward the commanded turn.
 
 - On Forge 1.12.2, Safe Park preserves multi-block landing gear footprints when aligning a vehicle to a cardinal heading. If nearby flat ground is unavailable or slow to find, Safe Park can restore the craft as blocks in clear space at its current height or up to 16 blocks higher.
 

@@ -38,20 +38,20 @@ final class MaxwellModelChecks {
         if(mc.player==null||mc.world==null||mc.getIntegratedServer()==null)return false;
         if(pending!=null){if(!pending.isDone())return false;pending.get();pending=null;ticks=0;}
         if(glowFrame>=0){
-            int level=glowFrame*5;
+            int level=(glowFrame%4)*5;
             TileEntityConstructor engine=(TileEntityConstructor)mc.world.getTileEntity(ROOT);
             if(engine==null||engine.maxwellActiveLevel()!=level){
                 require(++ticks<250,"waiting for client thrust "+level);return false;
             }
-            if(gallery==null)gallery=new LiveGallery("maxwell-glow",ROOT)
+            if(gallery==null)gallery=new LiveGallery(glowFrame<4?"maxwell-glow":"maxwell-classic-glow",ROOT)
                     .shot("power-"+level,4.3,.65,8.1,151,6);
             if(!gallery.tick(mc,output))return false;
             gallery=null;
-            if(++glowFrame==4){
-                System.out.println("[vandorlabs] maxwell-models PASS model row and four measured Exposed Bell thrust levels");
+            if(++glowFrame==8){
+                System.out.println("[vandorlabs] maxwell-models PASS model row and four measured Exposed Bell and Classic thrust levels");
                 return true;
             }
-            pending=mc.getIntegratedServer().addScheduledTask(()->glow(mc,glowFrame*5));return false;
+            pending=mc.getIntegratedServer().addScheduledTask(()->glow(mc,(glowFrame%4)*5));return false;
         }
         if(model<0){
             mc.gameSettings.fovSetting=70;mc.gameSettings.clouds=0;mc.gameSettings.pauseOnLostFocus=false;
@@ -84,7 +84,7 @@ final class MaxwellModelChecks {
 
     private static void glow(Minecraft mc,int level){
         TileEntityConstructor drive=DRIVES.get(0);
-        drive.configureDrive(drive.driveSettings().withModel(MaxwellModels.EXPOSED_BELL).withLevels(true));
+        drive.configureDrive(drive.driveSettings().withModel(glowFrame<4?MaxwellModels.EXPOSED_BELL:MaxwellModels.CLASSIC).withLevels(true));
         WorldServer world=mc.getIntegratedServer().getWorld(0);
         BlockPos input=drive.getPos().down();
         world.setBlockState(input.down(),Blocks.STONE.getDefaultState(),3);

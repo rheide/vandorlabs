@@ -9,6 +9,10 @@ public final class MaxwellModels {
     private static final String[] LABELS={"Classic","Exposed Bell","Armored Bell"};
     private static final String[] FOLDERS={null,"01_exposed_bell","03_armored_bell"};
 
+    // Fit the shared fluted liner just inside Classic's octagonal lip and ahead of its rear bulkhead.
+    public static final double CLASSIC_LINER_WIDTH = .99, CLASSIC_LINER_DEPTH = .32;
+    public static final double CLASSIC_LINER_INSET = .005;
+
     private MaxwellModels(){}
 
     public static int clamp(int model){return model<0||model>=COUNT?CLASSIC:model;}

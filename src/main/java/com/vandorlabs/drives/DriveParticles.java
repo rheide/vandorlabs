@@ -15,7 +15,7 @@ public final class DriveParticles {
 
     public static Vec3d center(TileEntityConstructor tile) {
         int width = tile.structureWidth(), depth = tile.structureDepth();
-        Vec3d local = new Vec3d(width * .5, tile.structureHeight() * (tile.driveSettings().model==MaxwellModels.CLASSIC?.55:.5), depth - .05);
+        Vec3d local = new Vec3d(width * .5, tile.structureHeight() * .5, depth - .05);
         return MachineMountSurface.rotate(local, tile.facing(), width, depth).add(new Vec3d(tile.getPos().subtract(tile.pivot())));
     }
 
@@ -36,16 +36,7 @@ public final class DriveParticles {
             point = origin;
             world = craft.world;
         }
-        if(tile.driveSettings().model!=MaxwellModels.CLASSIC){
-            Vec3d axis=direction==null?new Vec3d(face.getDirectionVec()):direction;
-            for(int i=0;i<4;i++)VandorLabs.proxy.spawnMaxwellExhaust(world,point,axis,tile.structureWidth());
-            return;
-        }
-        float spread = .95F * tile.structureWidth() / 3;
-        for (int i = 0; i < 8; i++) {
-            int color = i % 3 == 0 ? 0xFFFFFF : 0xFFE29A;
-            if (craft == null) VandorLabs.proxy.spawnThrusterParticle(world, point.x, point.y, point.z, face, color, 0, .25F, spread);
-            else VandorLabs.proxy.spawnPosedThrusterParticle(world, point, face, direction, color, .25F, spread);
-        }
+        Vec3d axis = direction == null ? new Vec3d(face.getDirectionVec()) : direction;
+        for (int i = 0; i < 4; i++) VandorLabs.proxy.spawnMaxwellExhaust(world, point, axis, tile.structureWidth());
     }
 }

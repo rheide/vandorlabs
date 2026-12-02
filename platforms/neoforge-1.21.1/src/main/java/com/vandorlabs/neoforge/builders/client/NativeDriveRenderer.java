@@ -116,7 +116,7 @@ public final class NativeDriveRenderer {
             int overlay = net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
             if (drive == NativeDriveDesign.LONGBURN) {
                 meshes.get("maxwell_body").emit(poses.last(), target, light, overlay);
-                meshes.get("drive_lights").emitTinted(poses.last(), target, light, overlay, .35F);
+                classicLiner(poses, target, light, overlay, 0);
             } else if (drive == NativeDriveDesign.OCULUS) {
                 for (String part : List.of("static", "shutter_upper", "shutter_lower", "field"))
                     meshes.get("standby/parts/" + part).emit(poses.last(), target, light, overlay);
@@ -193,6 +193,19 @@ public final class NativeDriveRenderer {
         }
     }
 
+    private static void classicLiner(PoseStack poses, VertexConsumer out, int light, int overlay, int level) {
+        int width = MaxwellEngine.BASE_WIDTH;
+        double inset = width * (1 - MaxwellModels.CLASSIC_LINER_WIDTH) / 2;
+        poses.translate(inset, inset, MaxwellEngine.depth(width) *
+                (1 - MaxwellModels.CLASSIC_LINER_DEPTH - MaxwellModels.CLASSIC_LINER_INSET));
+        poses.scale((float)MaxwellModels.CLASSIC_LINER_WIDTH, (float)MaxwellModels.CLASSIC_LINER_WIDTH,
+                (float)MaxwellModels.CLASSIC_LINER_DEPTH);
+        var liner = bells[MaxwellModels.EXPOSED_BELL][width].lights;
+        if (level == 0) liner.emitTinted(poses.last(), out, light, overlay, .35F);
+        else liner.emitHeat(poses.last(), out, BRIGHT, overlay,
+                Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(BELL_HEAT), level);
+    }
+
     private static void renderMaxwell(NativeBuilderEntity tile, CoreLayout shape, Map<String, NativeBuilderModel> mesh,
                                       PoseStack poses, VertexConsumer out, int light, int overlay, int level) {
         var atlas = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS);
@@ -208,8 +221,7 @@ public final class NativeDriveRenderer {
             try {
                 poses.scale(widthScale, widthScale, depthScale);
                 mesh.get("maxwell_body").emit(poses.last(), out, light, overlay);
-                mesh.get(level == 0 ? "drive_lights" : "active/drive_lights").emitTinted(poses.last(), out,
-                        BRIGHT, overlay, level == 0 ? .35F : .4F + level * .04F);
+                classicLiner(poses, out, light, overlay, level);
             } finally {
                 poses.popPose();
             }
@@ -303,7 +315,7 @@ public final class NativeDriveRenderer {
         if (tile.maxwell() ? level != 15
                 : !DriveControlPolicy.plume(level > 0, settings.levels(), settings.particles(), settings.threshold(), level)) return;
         CoreLayout shape = tile.layout();
-        var point = NativeBuilderBindings.world(tile, shape.width * .5, shape.height * .55, shape.depth - .05);
+        var point = NativeBuilderBindings.world(tile, shape.width * .5, shape.height * (tile.maxwell() ? .5 : .55), shape.depth - .05);
         var camera = Minecraft.getInstance().getCameraEntity();
         if (camera != null && camera.distanceToSqr(point) <= 64 * 64) {
             float spread = tile.maxwell() ? .95F * shape.width / MaxwellEngine.BASE_WIDTH : .95F;

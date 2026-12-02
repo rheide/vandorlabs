@@ -112,7 +112,7 @@ On both loaders, regular and Large Iris doors have four to eight solid pivoting 
 
 ## Taxi steering for long craft
 
-On Forge and NeoForge, Taxi now recognizes common running-gear layouts: a tricycle nose wheel, a taildragger tail wheel, and two or more equal axles. The end axle steers and the craft turns about its fixed axles instead of its centre, so long aircraft and trucks no longer swing both ends. On long-wheelbase craft, up to 82 degrees of lock with one front wheel or 72 degrees with two or more is available through 2 blocks per second in forward and reverse. Only the steering wheels turn visibly. See [Taxi steering](../pilot-seat-taxi.md).
+On Forge and NeoForge, Taxi now recognizes common running-gear layouts: a tricycle nose wheel, a taildragger tail wheel, and two or more equal axles. The end axle steers and the craft turns about its fixed axles instead of its centre, so long aircraft and trucks no longer swing both ends. On long-wheelbase craft, up to 63 degrees of lock with one front wheel or 59 degrees with two or more is available at a standstill, easing back to 18 degrees by 2.4 blocks per second in forward and reverse. Only the steering wheels turn visibly. See [Taxi steering](../pilot-seat-taxi.md).
 
 ## Vehicle Status on glass
 
@@ -158,7 +158,7 @@ On Forge and NeoForge, running Maxwell Drives make a generated engine sound: **R
 
 ## Maxwell Drive models
 
-On Forge and NeoForge, the Maxwell Drive's Engine tab has a **Model** selector with two new looks besides the Classic housing: **Exposed Bell** and **Armored Bell**. Each is drawn for its exact size, from 3 × 3 × 4 to 9 × 9 × 12, so inlets, the fuel gauge and the mounting faces line up at every size. At full thrust the recessed throat glows white-hot, with copper and violet heat bands on the liner and a pale exhaust plume. The choice is cosmetic and is saved with the drive, on the ground and on vehicles. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).
+On Forge and NeoForge, the Maxwell Drive's Engine tab has a **Model** selector with two new looks besides the Classic housing: **Exposed Bell** and **Armored Bell**. Each is drawn for its exact size, from 3 × 3 × 4 to 9 × 9 × 12, so inlets, the fuel gauge and the mounting faces line up at every size. Classic now uses the same fluted liner inside its original rear lip. At full thrust the recessed throat glows white-hot, with copper and violet heat bands on the liner and a pale exhaust plume. The choice is cosmetic and is saved with the drive, on the ground and on vehicles. See [Maxwell Drive](../multiblocks/maxwell-drive/README.md#fuel-and-throttle).
 
 ![Exposed Bell at redstone levels 0, 5, 10 and 15](../images/gallery/version-3.1/maxwell-bell-thrust.gif)
 

@@ -16,8 +16,6 @@ import net.minecraft.util.math.BlockPos;
 /** Draws the selected body (Classic stretched, others exact-size) and mounts the instruments to individual cells. */
 final class MaxwellRenderer {
     private static final String BODY = "longburn_drive/maxwell_body.obj";
-    private static final String IDLE = "longburn_drive/drive_lights.obj";
-    private static final String ACTIVE = "longburn_drive/active/drive_lights.obj";
     private static final String INLET = "vandorlabs:blocks/resource_ports/fluid_in_off";
     private static final String GAUGE = "vandorlabs:blocks/longburn_drive/maxwell_gauge";
     private static final String BAR = "vandorlabs:blocks/longburn_drive/maxwell_gauge_bar";
@@ -55,11 +53,17 @@ final class MaxwellRenderer {
             UniversalConstructorModelCache.getByKey(LIGHTS[model][size]).emitScaled(buffer, x, y, z, front, shape.width, shape.depth,
                     level == 0 ? light : FULL_LIGHT, level == 0 ? .35F : 1F, 1, 1, 1, level);
         } else {
-        UniversalConstructorModelCache.getByKey(BODY).emitScaled(buffer, x, y, z, front, spec.width, spec.depth,
-                light, 1, widthScale, widthScale, depthScale);
-        UniversalConstructorModelCache.getByKey(level == 0 ? IDLE : ACTIVE).emitScaled(buffer, x, y, z, front,
-                spec.width, spec.depth, level == 0 ? light : FULL_LIGHT, level == 0 ? .35F : .4F + level * .04F,
-                widthScale, widthScale, depthScale);
+            UniversalConstructorModelCache.getByKey(BODY).emitScaled(buffer, x, y, z, front, spec.width, spec.depth,
+                    light, 1, widthScale, widthScale, depthScale);
+            double inset = shape.width * (1 - MaxwellModels.CLASSIC_LINER_WIDTH) / 2;
+            double back = shape.depth * (1 - MaxwellModels.CLASSIC_LINER_DEPTH - MaxwellModels.CLASSIC_LINER_INSET);
+            double near = shape.depth * MaxwellModels.CLASSIC_LINER_INSET;
+            double dx = front == EnumFacing.WEST ? back : front == EnumFacing.EAST ? near : inset;
+            double dz = front == EnumFacing.NORTH ? back : front == EnumFacing.SOUTH ? near : inset;
+            UniversalConstructorModelCache.getByKey(LIGHTS[MaxwellModels.EXPOSED_BELL][0]).emitScaled(buffer,
+                    x + dx, y + inset, z + dz, front, spec.width, spec.depth, level == 0 ? light : FULL_LIGHT,
+                    level == 0 ? .35F : 1F, widthScale * MaxwellModels.CLASSIC_LINER_WIDTH,
+                    widthScale * MaxwellModels.CLASSIC_LINER_WIDTH, depthScale * MaxwellModels.CLASSIC_LINER_DEPTH, level);
         }
 
         // The TESR is based at the rotated model origin; instruments use actual block positions.

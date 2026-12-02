@@ -338,7 +338,7 @@ public final class NativeGroundVehicleRenderer extends EntityRenderer<NativeGrou
         if (camera == null) return;
         var layout = builder.layout();
         var original = builder.getBlockPos();
-        var outlet = NativeBuilderBindings.world(builder, layout.width * .5, layout.height * .55, layout.depth - .05)
+        var outlet = NativeBuilderBindings.world(builder, layout.width * .5, layout.height * .5, layout.depth - .05)
                 .add(local.getX() - original.getX() - .5, local.getY() - original.getY(),
                         local.getZ() - original.getZ() - .5);
         var nozzle = origin.add(rotated(rotation, outlet));

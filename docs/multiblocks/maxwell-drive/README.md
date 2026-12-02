@@ -78,7 +78,7 @@ On Forge, a running drive makes a generated engine sound. **Sound** chooses **Ro
 
 - **Activation: Disabled** lets the drive run automatically during powered Flight and its takeoff roll.
 - **Activation: Redstone ON** uses the stronger of the physical input and any assigned receiving channel. **Activation: Redstone OFF** inverts that signal.
-- **Signal: Digital** applies full thrust when the effective signal is positive. **Signal: Analog** scales thrust and consumption from 0 to 15. At the takeoff limit, full throttle burns 100 mB per minute per thrust unit multiplied by the drive’s size factor. The 7 × 7 × 9 factor is 1.29. A lightly loaded craft uses less fuel. At full throttle the Classic drive emits yellow-white sparks. The Exposed and Armored bells emit a pale gas jet that breaks into warmer, fading bands downstream.
+- **Signal: Digital** applies full thrust when the effective signal is positive. **Signal: Analog** scales thrust and consumption from 0 to 15. At the takeoff limit, full throttle burns 100 mB per minute per thrust unit multiplied by the drive’s size factor. The 7 × 7 × 9 factor is 1.29. A lightly loaded craft uses less fuel. On Forge, all three models emit a pale gas jet that breaks into warmer, fading bands downstream.
 
 An active redstone input consumes fuel at the full-load rate in **Block** mode. At full throttle a placed 3 × 3 × 4 shows one whole millibucket less every 12 server ticks. The front bars show coarser changes in the tank level.
 
@@ -92,4 +92,4 @@ Sneak-right-click to dismantle, keeping the tank in its Core. Breaking the Core 
 
 [All multiblock guides](../README.md)
 
-A fueled drive in flight-demand control idles audibly in Block and Taxi modes. Redstone-controlled engines follow their activation signal. On Exposed Bell and Armored Bell, the deep throat goes white-hot at full power. Copper and violet bands follow the fluted liner toward the cooler metal lip.
+A fueled drive in flight-demand control idles audibly in Block and Taxi modes. Redstone-controlled engines follow their activation signal. On all three models, the deep throat goes white-hot at full power. Copper and violet bands follow the fluted liner toward the cooler metal lip.
