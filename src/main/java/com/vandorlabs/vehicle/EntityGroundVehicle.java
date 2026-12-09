@@ -343,13 +343,23 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         if(value)VehicleLandingGear.refreshSignals(this);
         return true;
     }
+    void selectHover(boolean value){
+        if(setHover(value))return;
+        if(flying()||takeoffRoll())throw new IllegalArgumentException("Change Flight mode on the Vehicle Status screen.");
+        if(view==null||structure==null)throw new IllegalArgumentException("Craft unavailable.");
+        VehicleMounts.requireAllowed(view,VehicleControlSettings.position(structure));
+        if(value)throw new IllegalArgumentException(hoverRequirement());
+        if(!VehicleSkiTraction.allowed(this))throw new IllegalArgumentException("Taxi requires wheels, or only skis over ice.");
+        // setHover measured clearance on this request before it refused the transition.
+        throw new IllegalArgumentException(VehicleFlight.landingRequirement(this,clearance));
+    }
     public void flightInput(EntityPlayerMP player,byte direction,boolean toggle){flightInput(player,direction,toggle,false);}
     public void flightInput(EntityPlayerMP player,byte direction,boolean toggle,boolean sprint){
         if(getControllingPassenger()!=player || direction< -1 || direction>1 || autopilot.enabled()||flying()||takeoffRoll())return;
         if(toggle||direction!=vertical||sprint!=flightSprint)VehicleCouplings.releaseControlsChanged(this);
         recordCurrentCouplingDriver();
         if(toggle&&!structure.hasDedicatedController()){VehicleNetwork.error(player,"Vehicle Controller missing");return;}
-        if(toggle && !setHover(!hover))VehicleNetwork.error(player,hover?(structure.activeNonWheeledGear()?"Taxi requires wheels, or only skis above ice; otherwise select Park near the ground.":"Extend the landing gear fully and descend to within three blocks of solid ground before selecting Taxi."):hoverRequirement());
+        if(toggle)try{selectHover(!hover);}catch(IllegalArgumentException denied){VehicleNetwork.error(player,denied.getMessage());}
         vertical=direction;flightSprint=sprint;verticalAt=world.getTotalWorldTime();
     }
     public void autopilotControls(byte f,byte s,boolean b){couplingInput(f,s,b);forward=f;strafe=s;brake=b;}

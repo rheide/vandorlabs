@@ -128,7 +128,8 @@ public final class VehicleStatus {
                 if (craft!=null && highModeLocked(craft,mode))
                     throw new IllegalArgumentException("Descend to Y=256 or below before selecting Taxi or Hover.");
                 // A parked inspection may predate a cargo change. Always remeasure a Hover request.
-                if((craft==null&&mode==VehicleStatusLayout.HOVER)||(availableModes(world,screen,player)&(1<<mode))!=0)
+                if((craft!=null&&(mode==VehicleStatusLayout.TAXI||mode==VehicleStatusLayout.PARK))
+                        ||(craft==null&&mode==VehicleStatusLayout.HOVER)||(availableModes(world,screen,player)&(1<<mode))!=0)
                     VehicleService.screenMode(player,screen,craft,mode);
                 return;
             }

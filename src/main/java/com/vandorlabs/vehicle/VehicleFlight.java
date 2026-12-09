@@ -77,6 +77,20 @@ public final class VehicleFlight {
         return structure.couplers.isEmpty()?"Hover requires three lift blocks and a Vehicle Thruster.":"Hover requires three lift blocks in each connected coupler section and a Vehicle Thruster.";
     }
     public static boolean canParkHover(EntityGroundVehicle craft){return craft.cruise.orbit() || VehicleLandingGear.extended(craft)&&clearance(craft)<=3;}
+    /** Server-side admission message for a pilot attempting to land from Hover. */
+    static String landingRequirement(EntityGroundVehicle craft,double clearance){
+        if(!VehicleLandingGear.extended(craft))return "Move the landing gear to its fully supported position.";
+        if(!Double.isFinite(clearance))return "No solid landing surface in range. Move over solid ground and descend to within 3 blocks.";
+        if(clearance<3.05)return "The craft is just above the 3-block landing limit. Please descend slightly.";
+        return String.format(java.util.Locale.ROOT,"To land, descend to within 3 blocks of solid ground. Current clearance: %.1f blocks.",clearance);
+    }
+    static String hoverParkingBlocker(EntityGroundVehicle craft){
+        if(!craft.hover||craft.cruise.orbit())return null;
+        double distance=clearance(craft);
+        if(distance>3||!VehicleLandingGear.extended(craft))
+            return landingRequirement(craft,distance);
+        return null;
+    }
     public static double clearance(EntityGroundVehicle craft){
         if(craft.collision==null||craft.flightAltitude()>=com.vandorlabs.physics.FlightEnvelope.WORLD_CEILING)return Double.POSITIVE_INFINITY;
         AxisAlignedBB box=craft.flightTilted()?craft.getEntityBoundingBox():craft.articulation.active()?craft.articulation.worldBounds(craft.posX,craft.posY,craft.posZ,craft.rotationYaw):craft.collision.bounds(craft.rotationYaw).offset(craft.posX,craft.posY,craft.posZ);

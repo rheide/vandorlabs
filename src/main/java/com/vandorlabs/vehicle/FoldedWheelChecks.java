@@ -85,6 +85,18 @@ public final class FoldedWheelChecks {
             throw new IllegalStateException("Expected "+supports+" steering wheels in Taxi");
         // Land the actual saved front/rear arm geometry, including the two folded wheel blocks.
         double runway=craft.posY;
+        craft.setPosition(craft.posX,runway+8,craft.posZ);
+        craft.hover=true;
+        try{
+            craft.selectHover(false);
+            throw new IllegalStateException("Taxi accepted a craft eight blocks above the runway");
+        }catch(IllegalArgumentException expected){
+            if(!expected.getMessage().contains("8.0 blocks"))throw expected;
+        }
+        craft.setPosition(craft.posX,runway+2,craft.posZ);
+        craft.selectHover(false);
+        if(craft.hover)throw new IllegalStateException("Supported folded wheels refused Taxi over the runway");
+        craft.setPosition(craft.posX,runway,craft.posZ);
         VehicleFlightMotion motion=new VehicleFlightMotion(craft);
         VehiclePose approach=new VehiclePose(craft.posX,runway+1.8,craft.posZ,0,-6,0,craft.structure.facing);
         craft.applyFlightPose(approach);

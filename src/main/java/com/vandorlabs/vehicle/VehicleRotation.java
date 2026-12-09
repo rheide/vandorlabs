@@ -27,8 +27,10 @@ public final class VehicleRotation {
     }
     public static int turns(float yaw) {
         int nearest=Math.round(yaw/90F);
-        if(!Float.isFinite(yaw) || Math.abs(MathHelper.wrapDegrees(yaw-nearest*90F))>12)
-            throw new IllegalArgumentException("Align the craft to a 90-degree heading before parking (within 12 degrees).");
+        if(!Float.isFinite(yaw))throw new IllegalArgumentException("The craft heading is unavailable.");
+        float offset=Math.abs(MathHelper.wrapDegrees(yaw-nearest*90F));
+        if(offset>12)throw new IllegalArgumentException(String.format(Locale.ROOT,
+                "Craft is %.1f degrees off the nearest cardinal heading. Turn within 12 degrees of it to park.",offset));
         return Math.floorMod(nearest,4);
     }
     public static Plan plan(EntityGroundVehicle craft) {

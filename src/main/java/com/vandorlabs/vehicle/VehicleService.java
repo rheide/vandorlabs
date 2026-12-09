@@ -48,8 +48,9 @@ public final class VehicleService {
         }
         require(!craft.cruise.active()&&(!craft.flying()||craft.flightLanded())&&!craft.takeoffRoll(),"Land the craft before parking.");
         require(mode!=1 || VehicleSkiTraction.allowed(craft),"Taxi requires wheels, or only skis over ice.");
-        if(mode!=0){VehicleMounts.requireAllowed(craft.view,VehicleControlSettings.position(craft.structure));require(craft.setHover(mode==2),mode==2?craft.hoverRequirement():"Extend the landing gear fully and descend to within three blocks of solid ground before selecting Taxi.");VehicleNetwork.state(craft);return;}
-        require(!craft.hover || VehicleFlight.canParkHover(craft),"Extend the landing gear and descend within three blocks of ground before parking.");
+        if(mode!=0){craft.selectHover(mode==2);VehicleNetwork.state(craft);return;}
+        String landingBlocker=VehicleFlight.hoverParkingBlocker(craft);
+        require(landingBlocker==null,landingBlocker);
         require(craft.stopped(),"Stop before parking.");
         VehicleTransfer.submit(player.getServerWorld(),()->{
             require(validCaptured(player,craft),"Craft unavailable.");
@@ -295,10 +296,7 @@ public final class VehicleService {
             if(preview.entity==null || packet.sequence==0){confirm(player,packet.token,packet.sequence);return;}
             require(validCaptured(player,preview.entity),"Craft unavailable; inspect it again.");
             require(!preview.entity.flying()&&!preview.entity.takeoffRoll(),"Change Flight mode on the Vehicle Status screen.");
-            VehicleMounts.requireAllowed(preview.entity.view,VehicleControlSettings.position(preview.entity.structure));
-            require(preview.entity.setHover(packet.sequence==2),packet.sequence==2?
-                    preview.entity.hoverRequirement():
-                    "Extend the landing gear fully and descend to within three blocks of solid ground before selecting Taxi.");
+            preview.entity.selectHover(packet.sequence==2);
             previews.remove(player.getUniqueID());
             VehicleNetwork.state(preview.entity);
         }catch(Exception denied){VehicleNetwork.error(player,denied.getMessage()==null?"Vehicle mode change failed.":denied.getMessage());}
@@ -492,7 +490,8 @@ public final class VehicleService {
     static void validateParking(EntityPlayerMP player,EntityGroundVehicle entity,BlockPos origin,boolean events,boolean reach) {
         require(!entity.isDead && entity.world==player.world && (!reach || distance(player,entity.getEntityBoundingBox())<=64),"Move closer to the craft.");
         require(!entity.cruise.active()&&(!entity.flying()||entity.flightLanded())&&!entity.takeoffRoll(),"Land the craft before parking.");
-        require(!entity.hover || VehicleFlight.canParkHover(entity),"Extend the landing gear and descend within three blocks of ground before parking.");
+        String landingBlocker=VehicleFlight.hoverParkingBlocker(entity);
+        require(landingBlocker==null,landingBlocker);
         require(entity.stopped(),"Stop before parking.");
         VehicleRotation.Plan plan=VehicleRotation.plan(entity);
         require(plan.origin.equals(origin),"Craft moved; open a new parking preview.");

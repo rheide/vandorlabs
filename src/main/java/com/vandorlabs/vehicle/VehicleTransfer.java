@@ -399,7 +399,8 @@ public final class VehicleTransfer {
         park(world,entity,origin,player,true);
     }
     public static void park(WorldServer world,EntityGroundVehicle entity,BlockPos origin,net.minecraft.entity.player.EntityPlayer player,boolean keepSeated)throws Exception {
-        if(entity.hover && !VehicleFlight.canParkHover(entity))throw new IOException("Extend the landing gear and descend within three blocks of ground before parking.");
+        String landingBlocker=VehicleFlight.hoverParkingBlocker(entity);
+        if(landingBlocker!=null)throw new IOException(landingBlocker);
         if(pending(world))throw new IOException("A previous vehicle transfer needs recovery.");
         VehicleRotation.Plan prepared=VehicleRotation.plan(entity);
         parkPrepared(world,entity,origin,player,keepSeated,prepared.structure,VehicleRotation.turns(entity.rotationYaw),prepared.seatPositions);
