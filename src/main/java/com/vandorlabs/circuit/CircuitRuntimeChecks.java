@@ -58,6 +58,7 @@ public final class CircuitRuntimeChecks {
         }
         logic(owner);
         mechanics(owner,player);
+        if("1".equals(System.getenv("VANDOR_LABS_CIRCUIT_BENCHMARK")))CircuitBenchmark.run(player);
         for(int stage=1;stage<=3;stage++){
             BlockPos origin=ROOT.north(8*stage);
             for(int x=-2;x<5;x++)for(int z=-2;z<5;z++)world.setBlockState(origin.add(x,-1,z),Blocks.DOUBLE_STONE_SLAB.getDefaultState());

@@ -26,7 +26,7 @@ Right-click the Core to form the workbench. Aim down into the red square. Right-
 
 ![Assembled board with four red input and output edges](step-4.png)
 
-- Use redstone dust, repeaters and comparators directly from your hotbar. Repeatedly click a fitted repeater with a repeater to change its delay. Do the same with a comparator to switch modes.
+- Use redstone dust, repeaters and comparators directly from your hotbar. Repeatedly click a fitted repeater with a repeater to change its delay. Do the same with a comparator to switch modes. Click a hopper, dispenser, observer or piston again with its block to cycle the facing.
 - Place directional components while facing the desired direction. Sneak while placing a redstone torch to mount it against a horizontal support in the design.
 - To configure a Vandor Redstone Transmitter Block or Receiver Block, hold a configured handheld Redstone Transmitter in your off hand when adding the block. Its channel selection and transmitter range are copied into the design. The face you look toward becomes the wired port.
 - To preload an internal hopper, dropper, dispenser or chest, put a sample stack in your off hand while adding the container. The copy stays inside the simulated circuit.

@@ -64,9 +64,15 @@ public final class CircuitEditing {
                     for(int i=0;i<turns;i++)top=top.rotateYCCW();
                     tile.circuitBoard.orient(index,top);
                 }
-                if(!edited && (b instanceof net.minecraft.block.BlockRedstoneRepeater || b instanceof net.minecraft.block.BlockRedstoneComparator)){
-                    IBlockState prev=tile.circuitBoard.state(index);
-                    if(prev.getBlock()==b){tile.circuitBoard.erase(index);tile.circuitBoard.put(index,b instanceof net.minecraft.block.BlockRedstoneRepeater?prev.cycleProperty(net.minecraft.block.BlockRedstoneRepeater.DELAY):prev.cycleProperty(net.minecraft.block.BlockRedstoneComparator.MODE),stack);edited=true;}
+                if(!edited&&tile.circuitBoard.state(index).getBlock()==b){
+                    IBlockState previous=tile.circuitBoard.state(index);
+                    IBlockState next=previous;
+                    if(b instanceof net.minecraft.block.BlockRedstoneRepeater)next=previous.cycleProperty(net.minecraft.block.BlockRedstoneRepeater.DELAY);
+                    else if(b instanceof net.minecraft.block.BlockRedstoneComparator)next=previous.cycleProperty(net.minecraft.block.BlockRedstoneComparator.MODE);
+                    else if(b instanceof net.minecraft.block.BlockHopper)next=previous.cycleProperty(net.minecraft.block.BlockHopper.FACING);
+                    else if(previous.getPropertyKeys().contains(net.minecraft.block.BlockDirectional.FACING))next=previous.cycleProperty(net.minecraft.block.BlockDirectional.FACING);
+                    else if(b instanceof net.minecraft.block.BlockPistonBase)next=previous.cycleProperty(net.minecraft.block.BlockPistonBase.FACING);
+                    edited=tile.circuitBoard.changeState(index,next);
                 }
             }
         }

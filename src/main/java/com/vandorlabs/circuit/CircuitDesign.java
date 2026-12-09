@@ -50,6 +50,10 @@ public final class CircuitDesign {
         cells[index]=cell;states[index]=state;revision++;
         return true;
     }
+    boolean changeState(int index,IBlockState next){
+        if(states[index]==null||states[index]==next||next.getBlock()!=states[index].getBlock())return false;
+        NBTUtil.writeBlockState(cells[index],next);states[index]=next;revision++;return true;
+    }
     public boolean erase(int i){boolean occupied=cells[i]!=null;cells[i]=null;states[i]=null;if(occupied)revision++;return occupied;}
     public NBTTagCompound write(){
         NBTTagCompound tag=new NBTTagCompound();

@@ -1032,7 +1032,8 @@ PYIMAGE
         exit 0
     fi
     if [ "$TARGET" = circuit-builder ]; then
-        grep -q "circuit-builder PASS" "$RUN_OUT/client.log"
+        grep "circuit-builder PASS" "$RUN_OUT/client.log"
+        if [ "${VANDOR_LABS_CIRCUIT_BENCHMARK:-0}" = 1 ]; then grep "circuit-performance" "$RUN_OUT/client.log"; fi
         exit 0
     fi
     if [ "$TARGET" = synthesis-tower ]; then

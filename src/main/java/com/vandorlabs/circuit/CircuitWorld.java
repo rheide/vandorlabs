@@ -85,6 +85,11 @@ final class CircuitWorld extends World {
             for(int age:tag.getIntArray("Ages"))if(age>=0&&age<=60)history.add(getTotalWorldTime()-age);
             torchHistory.put(position(tag.getByte("Cell")&255),history);
         }
+        NBTTagList savedEvents=saved.getTagList("Events",10);
+        for(int i=0;i<savedEvents.tagCount();i++){
+            NBTTagCompound e=savedEvents.getCompoundTagAt(i);Block b=Block.getBlockFromName(e.getString("Block"));
+            if(b!=null)addBlockEvent(position(e.getByte("Cell")&255),b,e.getInteger("Id"),e.getInteger("Param"));
+        }
         initialized=true;
         for(CircuitWireless endpoint:wireless.values())endpoint.open();
         if(!restore)for(int i=0;i<256;i++){
@@ -193,7 +198,11 @@ final class CircuitWorld extends World {
         int i=index(p);if(i<0)return;
         CircuitWireless endpoint=wireless.get(p);
         if(endpoint!=null){endpoint.sample();return;}
-        IBlockState s=states[i];if(s.getBlock()!=Blocks.AIR && reacts(s.getBlock()))s.neighborChanged(this,p,block,from);
+        IBlockState s=states[i];
+        if(s.getBlock() instanceof BlockDoor){
+            boolean powered=isBlockPowered(p);
+            if(s.getValue(BlockDoor.POWERED)!=powered)setBlockState(p,s.withProperty(BlockDoor.POWERED,powered).withProperty(BlockDoor.OPEN,powered),3);
+        }else if(s.getBlock()!=Blocks.AIR&&reacts(s.getBlock()))s.neighborChanged(this,p,block,from);
     }
     public void notifyNeighborsOfStateChange(BlockPos p,Block block,boolean observers){
         for(EnumFacing f:NOTIFY)neighborChanged(p.offset(f),block,p);
@@ -225,7 +234,7 @@ final class CircuitWorld extends World {
             TileEntity child=getTileEntity(p);return child instanceof CircuitTile&&((CircuitTile)child).activate(u,.125,v,player);
         }
         if(!(b instanceof BlockLever||b instanceof BlockButton||b instanceof BlockRedstoneDiode||b instanceof BlockDaylightDetector
-                ||b instanceof BlockTrapDoor||b instanceof BlockFenceGate||b instanceof com.vandorlabs.blocks.BlockVandorSwitch||b instanceof com.vandorlabs.blocks.BlockIndustrialLever))return false;
+                ||b instanceof BlockTrapDoor||b instanceof BlockDoor||b instanceof BlockFenceGate||b instanceof com.vandorlabs.blocks.BlockVandorSwitch||b instanceof com.vandorlabs.blocks.BlockIndustrialLever))return false;
         return b.onBlockActivated(this,p,state,player,EnumHand.MAIN_HAND,EnumFacing.UP,(float)u,.5f,(float)v);
     }
     @Override public boolean checkLight(BlockPos p){return false;}
@@ -288,6 +297,12 @@ final class CircuitWorld extends World {
             int[] ages=entry.getValue().stream().mapToInt(t->(int)(getTotalWorldTime()-t)).filter(age->age>=0&&age<=60).toArray();
             if(ages.length!=0){NBTTagCompound toggle=new NBTTagCompound();toggle.setByte("Cell",(byte)index(entry.getKey()));toggle.setIntArray("Ages",ages);toggles.appendTag(toggle);}
         }
+        NBTTagList eventList=new NBTTagList();
+        for(BlockEventData event:events){
+            NBTTagCompound e=new NBTTagCompound();e.setByte("Cell",(byte)index(event.getPosition()));e.setString("Block",event.getBlock().getRegistryName().toString());
+            e.setInteger("Id",event.getEventID());e.setInteger("Param",event.getEventParameter());eventList.appendTag(e);
+        }
+        tag.setTag("Events",eventList);
         tag.setTag("TorchHistory",toggles);
         tag.setTag("States",cells);tag.setTag("Tiles",data);tag.setTag("Ticks",pending);tag.setTag("Entities",entities);tag.setIntArray("Inputs",inputs);
         return tag;

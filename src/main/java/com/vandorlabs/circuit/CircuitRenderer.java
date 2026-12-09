@@ -25,16 +25,20 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
     private static int[] raster(CircuitDesign design,int size) {
         int[] result=new int[size*size];Arrays.fill(result,0xff244331);
         int stampSize=Math.max(1,size/16);
+        CircuitModelAccess access=new CircuitModelAccess(design);
         Map<IBlockState,int[]> stamps=new IdentityHashMap<>();
         for(int row=0;row<16;row++)for(int col=0;col<16;col++){
             int i=row*16+col;
-            IBlockState state=design.state(i);if(state.getBlock()==Blocks.AIR)continue;
-            int[] stamp;
+            IBlockState state=access.appearance(i);if(state.getBlock()==Blocks.AIR)continue;
+            int[] stamp;int turns=0;
             if(stampSize>1 && design.nested(i)!=null){
                 CircuitDesign child=new CircuitDesign();child.read(design.nested(i));stamp=raster(child,stampSize);
+                turns=(design.top(i).getHorizontalIndex()-EnumFacing.NORTH.getHorizontalIndex()+4)%4;
             }else stamp=stamps.computeIfAbsent(state,key->com.vandorlabs.client.constructors.BuilderItemGeometry.topView(key,stampSize));
             for(int y=0;y<stampSize;y++)for(int x=0;x<stampSize;x++){
-                int color=stamp[y*stampSize+x];
+                int u=x,v=y;
+                for(int turn=0;turn<turns;turn++){int old=u;u=v;v=stampSize-1-old;}
+                int color=stamp[v*stampSize+u];
                 if((color>>>24)>63)result[(row*size/16+y)*size+col*size/16+x]=color;
             }
         }
@@ -86,8 +90,9 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
     public static void renderCells(CircuitDesign design){
         GlStateManager.pushMatrix();
         GlStateManager.scale(1/16f,1/16f,1/16f);
+        CircuitModelAccess access=new CircuitModelAccess(design);
         for(int i=0;i<256;i++){
-            IBlockState state=design.state(i);
+            IBlockState state=access.appearance(i);
             if(state.getBlock()==Blocks.AIR)continue;
             GlStateManager.pushMatrix();GlStateManager.translate(i%16,0,i/16);GlStateManager.rotate(-90,0,1,0);
             Minecraft.getMinecraft().getBlockRendererDispatcher().renderBlockBrightness(state,1);
