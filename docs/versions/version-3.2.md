@@ -28,7 +28,7 @@ Mount a [Robot Arm](../robot-arm.md) on any face. Hold Use with the Alignifier t
 
 Use a card or chip on the top of a solid support to lay it down at a slight angle. Its company artwork follows the direction you face. Mine the token in Survival or remove its support to recover the programmed item.
 
-Right-click a written Vehicle Chip, Catalog Chip or Circuit Design Chip to turn its hologram on or off. Vehicle projections use the saved hull. Catalog projections rotate through their blueprints, including digitized blocks. Circuit projections show the component layout. The projection setting survives a world reload.
+Right-click a written Vehicle Chip, Catalog Chip or Circuit Design Chip to turn its hologram on or off. The translucent, blue-tinted model floats about eleven pixels above the chip. Vehicle projections use the saved hull. Catalog projections rotate through their blueprints, including digitized blocks. Circuit projections show the component layout. The projection setting survives a world reload.
 
 ## Circuit Builder
 

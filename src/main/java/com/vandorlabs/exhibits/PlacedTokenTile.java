@@ -23,6 +23,8 @@ public final class PlacedTokenTile extends TileEntity {
     private boolean sendAppearance;
     public float angle() { return angle; }
     public boolean projecting() { return projecting; }
+    @Override @net.minecraftforge.fml.relauncher.SideOnly(net.minecraftforge.fml.relauncher.Side.CLIENT)
+    public boolean shouldRenderInPass(int pass) { return pass == 0 || (pass == 1 && projecting); }
     public ItemStack appearance() { return appearance; }
     public List<String> designs() { return designs; }
     public boolean canProject() { return vehicle || !designs.isEmpty() || circuit != null; }
