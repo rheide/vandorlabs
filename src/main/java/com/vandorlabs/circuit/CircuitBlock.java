@@ -17,17 +17,14 @@ public final class CircuitBlock extends BlockVandor {
     public IBlockState getStateFromMeta(int meta){return getDefaultState().withProperty(NORMAL,EnumFacing.getFront(meta));}
     public int getMetaFromState(IBlockState state){return state.getValue(NORMAL).getIndex();}
     public IBlockState getStateForPlacement(World world,BlockPos pos,EnumFacing face,float x,float y,float z,int meta,EntityLivingBase player){return getDefaultState().withProperty(NORMAL,face);}
-    public void onBlockPlacedBy(World world,BlockPos pos,IBlockState state,EntityLivingBase player,ItemStack stack){
-        CircuitTile tile=(CircuitTile)world.getTileEntity(pos);
-        if(tile==null)return;
-        EnumFacing normal=state.getValue(NORMAL);
-        Vec3d look=player.getLookVec();
-        EnumFacing top=null;double best=-Double.MAX_VALUE;
-        for(EnumFacing face:EnumFacing.values())if(face.getAxis()!=normal.getAxis()){
-            double dot=look.dotProduct(new Vec3d(face.getDirectionVec()));
-            if(dot>best){best=dot;top=face;}
-        }
-        tile.place(top,stack);
+    @Override public boolean canConnectRedstone(IBlockState state,IBlockAccess world,BlockPos pos,EnumFacing side){
+        return side!=null&&side.getAxis()!=state.getValue(NORMAL).getAxis();
+    }
+    @Override public boolean shouldCheckWeakPower(IBlockState state,IBlockAccess world,BlockPos pos,EnumFacing side){return false;}
+    @Override public ItemStack getPickBlock(IBlockState state,RayTraceResult hit,World world,BlockPos pos,net.minecraft.entity.player.EntityPlayer player){
+        ItemStack stack=new ItemStack(this);TileEntity tile=world.getTileEntity(pos);
+        if(tile instanceof CircuitTile)((CircuitTile)tile).design.store(stack);
+        return stack;
     }
     public AxisAlignedBB getBoundingBox(IBlockState s,IBlockAccess w,BlockPos p){
         EnumFacing n=s.getValue(NORMAL);double h=.125;

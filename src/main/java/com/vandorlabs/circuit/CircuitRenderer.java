@@ -13,8 +13,10 @@ import net.minecraft.util.*;
 import net.minecraft.util.math.Vec3i;
 import java.util.*;
 
+@net.minecraftforge.fml.relauncher.SideOnly(net.minecraftforge.fml.relauncher.Side.CLIENT)
 public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile> {
     private static final Map<CircuitDesign,Image> images=new LinkedHashMap<>(32,.75f,true);
+    @net.minecraftforge.fml.relauncher.SideOnly(net.minecraftforge.fml.relauncher.Side.CLIENT)
     private static final class Image {
         final DynamicTexture pixels=new DynamicTexture(128,128);
         final ResourceLocation id=Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation("circuit",pixels);
@@ -64,9 +66,14 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
     public static void board(TileEntityConstructor tile){
         GlStateManager.pushMatrix();
         GlStateManager.translate(1,1,1);
+        renderCells(tile.circuitBoard);
+        GlStateManager.popMatrix();
+    }
+    public static void renderCells(CircuitDesign design){
+        GlStateManager.pushMatrix();
         GlStateManager.scale(1/16f,1/16f,1/16f);
         for(int i=0;i<256;i++){
-            IBlockState state=tile.circuitBoard.state(i);
+            IBlockState state=design.state(i);
             if(state.getBlock()==Blocks.AIR)continue;
             GlStateManager.pushMatrix();GlStateManager.translate(i%16+.5,.5,i/16+.5);
             Minecraft.getMinecraft().getBlockRendererDispatcher().renderBlockBrightness(state,1);

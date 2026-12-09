@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["rcr","imi","rcr"],
+  "key": {
+    "r":{"item":"minecraft:redstone"},
+    "c":{"item":"minecraft:comparator"},
+    "i":{"item":"vandorlabs:programmable_matter_ingot"},
+    "m":{"item":"vandorlabs:programmable_block"}
+  },
+  "result":{"item":"vandorlabs:circuit_builder_core"}
+}

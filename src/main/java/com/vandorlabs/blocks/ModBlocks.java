@@ -498,6 +498,7 @@ public class ModBlocks {
             if (!NO_ITEM.contains(block)) {
                 ItemBlock item = block == PROGRAMMABLE_INPUT || block == PROGRAMMABLE_FULL_INPUT
                         ? new ItemProgrammableInput((BlockProgrammableInput) block)
+                        : block instanceof com.vandorlabs.circuit.CircuitBlock ? new com.vandorlabs.circuit.CircuitItem(block)
                         : block == PROGRAMMABLE_DISPLAY_ARM ? new com.vandorlabs.items.ItemDisplayArm(block)
                         : block instanceof BlockCockpit || block instanceof BlockCockpitPeripheral ? new com.vandorlabs.items.ItemCockpit(block)
                         : block instanceof com.vandorlabs.programmer.ProgrammerBlock ? new com.vandorlabs.programmer.ProgrammerBlock.BlockItem(block)

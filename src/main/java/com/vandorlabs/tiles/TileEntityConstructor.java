@@ -224,8 +224,9 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
     public boolean circuitBuilder(){return core()!=null && "circuit_builder".equals(core().design);}
     public boolean exchangeCircuit(boolean write){
         net.minecraft.item.ItemStack chip=getStackInSlot(0);
-        if(!circuitBuilder()||processing()||!com.vandorlabs.circuit.CircuitDesign.chip(chip))return false;
-        if(write){net.minecraft.item.ItemStack copy=chip.copy();circuitBoard.store(copy);setInventorySlotContents(0,copy);}
+        boolean blank=chip.getItem()==com.vandorlabs.items.ModItems.DATA_CHIP&&chip.getMetadata()==0&&com.vandorlabs.items.ItemDesignToken.chipType(chip).isEmpty();
+        if(!circuitBuilder()||processing()||!(write&&blank)&&!com.vandorlabs.circuit.CircuitDesign.chip(chip))return false;
+        if(write){net.minecraft.item.ItemStack copy=chip.copy();copy.setTagInfo("ChipType",new net.minecraft.nbt.NBTTagString("circuit"));circuitBoard.store(copy);setInventorySlotContents(0,copy);}
         else if(chip.getTagCompound().hasKey(com.vandorlabs.circuit.CircuitDesign.KEY,10))circuitBoard.read(chip.getTagCompound().getCompoundTag(com.vandorlabs.circuit.CircuitDesign.KEY));
         else return false;
         publish();return true;

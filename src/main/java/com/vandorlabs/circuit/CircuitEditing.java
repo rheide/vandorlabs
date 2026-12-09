@@ -29,11 +29,19 @@ public final class CircuitEditing {
                 item==Items.COMPARATOR?Blocks.UNPOWERED_COMPARATOR:Block.getBlockFromItem(item);
             if(b!=Blocks.AIR){
                 IBlockState state=b.getStateForPlacement(tile.getWorld(),tile.cell(1,1,1),EnumFacing.UP,hitX,0,hitZ,item.getMetadata(stack.getMetadata()),player,hand);
+                if(b instanceof net.minecraft.block.BlockRedstoneTorch && player.isSneaking())state=state.withProperty(net.minecraft.block.BlockTorch.FACING,player.getHorizontalFacing());
+                if(b instanceof com.vandorlabs.blocks.BlockWirelessRedstone)state=state.withProperty(com.vandorlabs.blocks.BlockWirelessRedstone.FACING,player.getHorizontalFacing());
                 for(int i=0;i<turns;i++)state=state.withRotation(Rotation.COUNTERCLOCKWISE_90);
                 edited=tile.circuitBoard.put(index,state,stack);
-                if(!edited && b instanceof net.minecraft.block.BlockRedstoneRepeater){
+                if(edited && b instanceof com.vandorlabs.blocks.BlockWirelessRedstone)tile.circuitBoard.tune(index,player.getHeldItemOffhand());
+                if(edited && b instanceof CircuitBlock){
+                    EnumFacing top=player.getHorizontalFacing();
+                    for(int i=0;i<turns;i++)top=top.rotateYCCW();
+                    tile.circuitBoard.orient(index,top);
+                }
+                if(!edited && (b instanceof net.minecraft.block.BlockRedstoneRepeater || b instanceof net.minecraft.block.BlockRedstoneComparator)){
                     IBlockState prev=tile.circuitBoard.state(index);
-                    if(prev.getBlock()==b){tile.circuitBoard.erase(index);tile.circuitBoard.put(index,prev.cycleProperty(net.minecraft.block.BlockRedstoneRepeater.DELAY),stack);edited=true;}
+                    if(prev.getBlock()==b){tile.circuitBoard.erase(index);tile.circuitBoard.put(index,b instanceof net.minecraft.block.BlockRedstoneRepeater?prev.cycleProperty(net.minecraft.block.BlockRedstoneRepeater.DELAY):prev.cycleProperty(net.minecraft.block.BlockRedstoneComparator.MODE),stack);edited=true;}
                 }
             }
         }

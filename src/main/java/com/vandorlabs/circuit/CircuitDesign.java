@@ -13,7 +13,16 @@ import net.minecraft.util.ResourceLocation;
 public final class CircuitDesign {
     public static final String KEY="CircuitDesign";
     private final NBTTagCompound[] cells=new NBTTagCompound[256];
+    private final IBlockState[] states=new IBlockState[256];
     private long revision;
+    NBTTagCompound cell(int i){return cells[i]==null?new NBTTagCompound():cells[i];}
+    net.minecraft.util.EnumFacing top(int i){return cell(i).hasKey("Top")?net.minecraft.util.EnumFacing.getFront(cell(i).getByte("Top")):net.minecraft.util.EnumFacing.NORTH;}
+    void orient(int i,net.minecraft.util.EnumFacing facing){cells[i].setByte("Top",(byte)facing.getIndex());revision++;}
+    void tune(int i,ItemStack remote){
+        if(!com.vandorlabs.items.ItemRedstoneTransmitter.valid(remote))return;
+        com.vandorlabs.redstone.ChannelData.write(cells[i],com.vandorlabs.items.ItemRedstoneTransmitter.channels(remote));
+        cells[i].setInteger("Range",com.vandorlabs.items.ItemRedstoneTransmitter.range(remote));revision++;
+    }
     public long revision(){return revision;}
     public static boolean chip(ItemStack stack){
         return stack.getItem()==ModItems.DATA_CHIP && "circuit".equals(com.vandorlabs.items.ItemDesignToken.chipType(stack));
@@ -27,8 +36,7 @@ public final class CircuitDesign {
     }
     public boolean empty(){for(NBTTagCompound cell:cells)if(cell!=null)return false;return true;}
     public IBlockState state(int i){
-        NBTTagCompound cell=cells[i];
-        return cell==null?Blocks.AIR.getDefaultState():NBTUtil.readBlockState(cell);
+        return states[i]==null?Blocks.AIR.getDefaultState():states[i];
     }
     public NBTTagCompound nested(int i){return cells[i]!=null && cells[i].hasKey(KEY,10)?cells[i].getCompoundTag(KEY):null;}
     public boolean put(int index,IBlockState state,ItemStack stack){
@@ -36,10 +44,10 @@ public final class CircuitDesign {
         NBTTagCompound cell=NBTUtil.writeBlockState(new NBTTagCompound(),state);
         if(state.getBlock() instanceof CircuitBlock && stack.hasTagCompound() && stack.getTagCompound().hasKey(KEY,10))
             cell.setTag(KEY,stack.getTagCompound().getCompoundTag(KEY).copy());
-        cells[index]=cell;revision++;
+        cells[index]=cell;states[index]=state;revision++;
         return true;
     }
-    public boolean erase(int i){boolean occupied=cells[i]!=null;cells[i]=null;if(occupied)revision++;return occupied;}
+    public boolean erase(int i){boolean occupied=cells[i]!=null;cells[i]=null;states[i]=null;if(occupied)revision++;return occupied;}
     public NBTTagCompound write(){
         NBTTagCompound tag=new NBTTagCompound();
         NBTTagList list=new NBTTagList();
@@ -50,11 +58,11 @@ public final class CircuitDesign {
         return tag;
     }
     public void read(NBTTagCompound tag){
-        revision++;java.util.Arrays.fill(cells,null);
+        revision++;java.util.Arrays.fill(cells,null);java.util.Arrays.fill(states,null);
         NBTTagList list=tag.getTagList("Cells",10);
         for(int j=0;j<Math.min(256,list.tagCount());j++){
             NBTTagCompound entry=list.getCompoundTagAt(j);
-            cells[entry.getByte("Pixel")&255]=entry.copy();
+            int index=entry.getByte("Pixel")&255;cells[index]=entry.copy();states[index]=NBTUtil.readBlockState(entry);
         }
     }
     public void store(ItemStack stack){stack.setTagInfo(KEY,write());}
