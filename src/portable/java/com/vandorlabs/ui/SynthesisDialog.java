@@ -32,6 +32,13 @@ public final class SynthesisDialog {
   }else if(tower)page.add(MODE,BUTTON,left+120,top+3,112,20,modeLabel(digitize),true);
   return page.build();
  }
+ public static final int READ_CIRCUIT=90,WRITE_CIRCUIT=91;
+ public static DialogPage circuitChip(Layout layout,int left,int top){
+  DialogPage.Builder page=new DialogPage.Builder();
+  page.add(READ_CIRCUIT,BUTTON,left+layout.listLeft,top+layout.listBottom-40,76,18,"Read chip",true);
+  page.add(WRITE_CIRCUIT,BUTTON,left+layout.listLeft,top+layout.listBottom-20,76,18,"Write chip",true);
+  return page.build();
+ }
  public static String activationLabel(int activation){return "Activation: "+RedstoneActivation.label(activation);}
  public static String modeLabel(boolean digitize){return "Mode: "+(digitize?"Digitize":"Synthesize");}
  public static final class Layout {

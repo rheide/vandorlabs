@@ -26,6 +26,7 @@ final class CircuitWorld extends World {
     private final Set<NextTickListEntry> scheduled=new HashSet<>();
     private final Set<NextTickListEntry> ready=new LinkedHashSet<>();
     private final Map<BlockPos,CircuitWireless> wireless=new HashMap<>();
+    private final Map<BlockPos,ArrayDeque<Long>> torchHistory=new HashMap<>();
     private final List<BlockEventData> events=new ArrayList<>();
     private final int[] inputs=new int[4];
     private boolean outputsDirty=true;
@@ -70,6 +71,12 @@ final class CircuitWorld extends World {
         for(int i=0;i<pending.tagCount();i++){
             NBTTagCompound tag=pending.getCompoundTagAt(i);Block b=Block.getBlockFromName(tag.getString("Block"));
             if(b!=null)updateBlockTick(position(tag.getByte("Cell")&255),b,Math.max(0,tag.getInteger("Delay")),tag.getInteger("Priority"));
+        }
+        NBTTagList toggles=saved.getTagList("TorchHistory",10);
+        for(int i=0;i<toggles.tagCount();i++){
+            NBTTagCompound tag=toggles.getCompoundTagAt(i);ArrayDeque<Long> history=new ArrayDeque<>();
+            for(int age:tag.getIntArray("Ages"))if(age>=0&&age<=60)history.add(getTotalWorldTime()-age);
+            torchHistory.put(position(tag.getByte("Cell")&255),history);
         }
         initialized=true;
         for(CircuitWireless endpoint:wireless.values())endpoint.open();
@@ -118,6 +125,7 @@ final class CircuitWorld extends World {
             BlockPos p=edge(side,i),from=p.offset(SIDES[side]);
             neighborChanged(p,Blocks.REDSTONE_BLOCK,from);
             observedNeighborChanged(p,Blocks.REDSTONE_BLOCK,from);
+            if(getBlockState(p).isNormalCube())notifyNeighborsOfStateChange(p,Blocks.REDSTONE_BLOCK,false);
         }
         changed();
     }
@@ -198,7 +206,10 @@ final class CircuitWorld extends World {
         while(!ready.isEmpty()){
             Iterator<NextTickListEntry> it=ready.iterator();NextTickListEntry t=it.next();it.remove();
             IBlockState state=getBlockState(t.position);
-            if(Block.isEqualTo(state.getBlock(),t.getBlock()))state.getBlock().updateTick(this,t.position,state,rand);
+            if(Block.isEqualTo(state.getBlock(),t.getBlock())){
+                if(state.getBlock() instanceof BlockRedstoneTorch)torchTick(t.position,state);
+                else state.getBlock().updateTick(this,t.position,state,rand);
+            }
             owner.markDirty();
         }
         if(!ticking.isEmpty())for(ITickable t:new ArrayList<>(ticking))if(!((TileEntity)t).isInvalid())t.update();
@@ -211,6 +222,23 @@ final class CircuitWorld extends World {
             if(e.isDead){loadedEntityList.remove(e);if(chunk!=null)chunk.removeEntity(e);}
         }
     }
+    // Same 60-tick window, eighth-off threshold and 160-tick retry as BlockRedstoneTorch.
+    // The native weak-keyed World table is transient; our window travels with the board.
+    private void torchTick(BlockPos p,IBlockState state){
+        EnumFacing facing=state.getValue(BlockTorch.FACING),support=facing.getOpposite();
+        boolean powered=isSidePowered(p.offset(support),support);
+        ArrayDeque<Long> history=torchHistory.get(p);
+        long now=getTotalWorldTime();
+        if(history!=null)while(!history.isEmpty()&&now-history.peekFirst()>60)history.removeFirst();
+        if(state.getBlock()==Blocks.REDSTONE_TORCH&&powered){
+            setBlockState(p,Blocks.UNLIT_REDSTONE_TORCH.getDefaultState().withProperty(BlockTorch.FACING,facing),3);
+            if(history==null){history=new ArrayDeque<>();torchHistory.put(p.toImmutable(),history);}
+            history.addLast(now);
+            if(history.size()>=8)scheduleUpdate(p,Blocks.UNLIT_REDSTONE_TORCH,160);
+        }else if(state.getBlock()==Blocks.UNLIT_REDSTONE_TORCH&&!powered&&(history==null||history.size()<8)){
+            setBlockState(p,Blocks.REDSTONE_TORCH.getDefaultState().withProperty(BlockTorch.FACING,facing),3);
+        }
+    }
     NBTTagCompound save(){
         NBTTagCompound tag=new NBTTagCompound();
         NBTTagList cells=new NBTTagList(),data=new NBTTagList(),pending=new NBTTagList(),entities=new NBTTagList();
@@ -221,6 +249,12 @@ final class CircuitWorld extends World {
             tick.setInteger("Delay",(int)Math.max(0,t.scheduledTime-getTotalWorldTime()));tick.setInteger("Priority",t.priority);pending.appendTag(tick);
         }
         for(Entity e:loadedEntityList){NBTTagCompound entity=new NBTTagCompound();if(e.writeToNBTOptional(entity))entities.appendTag(entity);}
+        NBTTagList toggles=new NBTTagList();
+        for(Map.Entry<BlockPos,ArrayDeque<Long>> entry:torchHistory.entrySet()){
+            int[] ages=entry.getValue().stream().mapToInt(t->(int)(getTotalWorldTime()-t)).filter(age->age>=0&&age<=60).toArray();
+            if(ages.length!=0){NBTTagCompound toggle=new NBTTagCompound();toggle.setByte("Cell",(byte)index(entry.getKey()));toggle.setIntArray("Ages",ages);toggles.appendTag(toggle);}
+        }
+        tag.setTag("TorchHistory",toggles);
         tag.setTag("States",cells);tag.setTag("Tiles",data);tag.setTag("Ticks",pending);tag.setTag("Entities",entities);tag.setIntArray("Inputs",inputs);
         return tag;
     }

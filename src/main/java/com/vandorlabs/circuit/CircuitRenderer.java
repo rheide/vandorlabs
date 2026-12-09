@@ -75,11 +75,18 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
         for(int i=0;i<256;i++){
             IBlockState state=design.state(i);
             if(state.getBlock()==Blocks.AIR)continue;
-            GlStateManager.pushMatrix();GlStateManager.translate(i%16+.5,.5,i/16+.5);
+            GlStateManager.pushMatrix();GlStateManager.translate(i%16,0,i/16);GlStateManager.rotate(-90,0,1,0);
             Minecraft.getMinecraft().getBlockRendererDispatcher().renderBlockBrightness(state,1);
             GlStateManager.popMatrix();
         }
         GlStateManager.popMatrix();
+    }
+    public static void renderPreview(CircuitDesign design){
+        bind(design);GlStateManager.color(1,1,1,1);
+        BufferBuilder b=Tessellator.getInstance().getBuffer();b.begin(7,DefaultVertexFormats.POSITION_TEX);
+        b.pos(0,.001,0).tex(0,0).endVertex();b.pos(0,.001,1).tex(0,1).endVertex();
+        b.pos(1,.001,1).tex(1,1).endVertex();b.pos(1,.001,0).tex(1,0).endVertex();
+        Tessellator.getInstance().draw();
     }
     public void render(CircuitTile tile,double x,double y,double z,float partial,int stage,float alpha){
         EnumFacing normal=tile.normal(),up=tile.edge(0),right=tile.edge(1);

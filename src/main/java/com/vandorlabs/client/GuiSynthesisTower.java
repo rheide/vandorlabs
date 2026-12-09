@@ -61,8 +61,9 @@ public final class GuiSynthesisTower extends GuiContainer {
         modeButton=tower?ForgeDialogWidgets.button(production.control(SynthesisDialog.MODE)):null;
         if(modeButton!=null)buttonList.add(modeButton);
         if(container.tile.circuitBuilder()){
-            buttonList.add(new GuiButton(90,guiLeft+layout.listLeft,guiTop+layout.listBottom-40,76,18,"Read chip"));
-            buttonList.add(new GuiButton(91,guiLeft+layout.listLeft,guiTop+layout.listBottom-20,76,18,"Write chip"));
+            DialogPage chip=SynthesisDialog.circuitChip(layout,guiLeft,guiTop);
+            buttonList.add(ForgeDialogWidgets.button(chip.control(SynthesisDialog.READ_CIRCUIT)));
+            buttonList.add(ForgeDialogWidgets.button(chip.control(SynthesisDialog.WRITE_CIRCUIT)));
         }
         updatePage();
     }
@@ -134,7 +135,10 @@ public final class GuiSynthesisTower extends GuiContainer {
         try{
             GlStateManager.translate(guiLeft+(layout.previewLeft+layout.previewRight)/2,guiTop+(layout.previewTop+12+layout.previewBottom)/2,90);
             double previewScale=Math.min(layout.previewRight-layout.previewLeft,layout.previewBottom-layout.previewTop-12)*.8/com.vandorlabs.client.constructors.BuilderRecipePreview.extent(blueprint,container.tile.getStackInSlot(0));GlStateManager.scale(previewScale,-previewScale,previewScale);GlStateManager.rotate(17,1,0,0);
-            com.vandorlabs.client.constructors.BuilderRecipePreview.render(blueprint,container.tile.getStackInSlot(0),(float)(clock.sample(System.nanoTime(),mc.isGamePaused())*1.5));
+            if(container.tile.circuitBuilder()){
+                GlStateManager.rotate(55,1,0,0);GlStateManager.translate(-.5,0,-.5);
+                com.vandorlabs.circuit.CircuitRenderer.renderPreview(container.tile.circuitBoard);
+            }else com.vandorlabs.client.constructors.BuilderRecipePreview.render(blueprint,container.tile.getStackInSlot(0),(float)(clock.sample(System.nanoTime(),mc.isGamePaused())*1.5));
         }finally{GlStateManager.popMatrix();GlStateManager.color(1,1,1,1);RenderHelper.enableGUIStandardItemLighting();}
         }
         if(page==0){for(int i=0;i<7;i++)if(!(digitize()&&i==1))slot(layout.slotX(i,digitize()),layout.slotY(i));
