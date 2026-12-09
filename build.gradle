@@ -43,8 +43,10 @@ if (!declaredModVersion.find() || declaredModVersion.group(1) != version.toStrin
 group = 'com.vandorlabs' // http://maven.apache.org/guides/mini/guide-naming-conventions.html
 archivesBaseName = 'vandorlabs'
 
+def runtimeJar = file("$buildDir/libs/${archivesBaseName}-${version}.jar")
+
 // Explicit candidates are read by every packaged-asset check without rebuilding.
-def validationJar = { file(System.getenv('VANDOR_LABS_TEST_JAR') ?: jar.archivePath.absolutePath) }
+def validationJar = { file(System.getenv('VANDOR_LABS_TEST_JAR') ?: runtimeJar.absolutePath) }
 
 task compileKitSpriteChecks(type: JavaCompile) {
     dependsOn compileJava
@@ -58,7 +60,7 @@ task compileKitSpriteChecks(type: JavaCompile) {
 task testKitSpriteFormats(type: JavaExec) {
     group = 'verification'
     description = 'Validate packaged canopy textures and removed machinery assets with the Minecraft sprite loader'
-    dependsOn compileKitSpriteChecks, jar
+    dependsOn compileKitSpriteChecks, 'reobfJar'
     classpath = sourceSets.main.runtimeClasspath + files(compileKitSpriteChecks.destinationDir)
     main = 'com.vandorlabs.client.KitSpriteFormatChecks'
     doFirst { args validationJar().absolutePath }
@@ -661,7 +663,7 @@ task testUnifiedItemLookup(type: JavaExec) {
 check.dependsOn testUnifiedItemLookup
 
 task testUnusedRuntimeAssets(type: Exec) {
-    dependsOn jar
+    dependsOn 'reobfJar'
     workingDir projectDir
     commandLine pythonExecutable, 'tools/prune_unused_runtime_assets.py', '--check-jar', validationJar()
 }
@@ -823,21 +825,21 @@ jar.dependsOn installDefaultTextures
 jar.includeEmptyDirs = false
 
 task testPackagedTexturePruning(type: Exec) {
-    dependsOn jar
+    dependsOn 'reobfJar'
     workingDir projectDir
     commandLine pythonExecutable, 'tools/prune_retired_textures.py', '--check-jar', validationJar()
 }
 check.dependsOn testPackagedTexturePruning
 
 task testPackagedAssetCompaction(type: Exec) {
-    dependsOn jar
+    dependsOn 'reobfJar'
     workingDir projectDir
     commandLine pythonExecutable, 'tools/test_compact_assets.py', validationJar()
 }
 check.dependsOn testPackagedAssetCompaction
 
 task testSharedRuntimeTextures(type: Exec) {
-    dependsOn jar
+    dependsOn 'reobfJar'
     workingDir projectDir
     commandLine pythonExecutable, 'tools/deduplicate_runtime_textures.py', '--check-jar', validationJar()
 }
@@ -845,7 +847,7 @@ check.dependsOn testSharedRuntimeTextures
 
 task testScreenCatalog(type: Exec) {
     group = 'verification'
-    dependsOn jar, testUnusedRuntimeAssets
+    dependsOn 'reobfJar', testUnusedRuntimeAssets
     doFirst { exec { commandLine pythonExecutable, 'tools/test_unused_runtime_assets.py' }; exec { commandLine pythonExecutable, 'tools/prune_unlisted_screen_artwork.py', '--check-jar', validationJar() } }
     doFirst { exec { commandLine pythonExecutable, 'tools/test_display_expansion.py', '--jar', validationJar() } }
     doFirst { for (style in ['Cool', 'Gold']) { exec { commandLine pythonExecutable, 'tools/test_cool_screens.py', '--style', style, '--jar', validationJar() } } }
@@ -854,7 +856,7 @@ task testScreenCatalog(type: Exec) {
 check.dependsOn testScreenCatalog
 
 task testPbrMaterials(type: Exec) {
-    dependsOn jar
+    dependsOn 'reobfJar'
     workingDir projectDir
     commandLine pythonExecutable, 'tools/generate_pbr_materials.py', '--check-jar', validationJar()
 }
@@ -964,6 +966,8 @@ processResources {
 }
 
 jar {
+    // ForgeGradle remaps this archive in place after the jar task finishes.
+    destinationDir = file("$buildDir/tmp/forge-packaging")
     from('LICENSE') { into 'META-INF' }
     from('THIRD_PARTY_NOTICES.md') { into 'META-INF' }
     manifest {
@@ -981,16 +985,29 @@ jar {
     }
 }
 
-// Example configuration to allow publishing using the maven-publish task
-// This is the preferred method to reobfuscate your jar file
 jar.finalizedBy('reobfJar')
-// However if you are in a multi-project build, dev time needs unobfed jar files, so you can delay the obfuscation until publishing by doing
-//publish.dependsOn('reobfJar')
+tasks.matching { it.name == 'reobfJar' }.all {
+    outputs.file runtimeJar
+    doLast {
+        // Preserve the previous playable build until the complete remapped file is ready.
+        if (jar.state.failure != null) throw new GradleException('Cannot publish a failed Forge JAR build')
+        def target = runtimeJar.toPath()
+        java.nio.file.Files.createDirectories(target.parent)
+        def ready = java.nio.file.Files.createTempFile(target.parent, '.vandorlabs-', '.tmp')
+        try {
+            java.nio.file.Files.copy(jar.archivePath.toPath(), ready, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            java.nio.file.Files.move(ready, target, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            java.nio.file.Files.deleteIfExists(ready)
+        }
+    }
+}
 
 publishing {
     publications {
         mavenJava(MavenPublication) {
-            artifact jar
+            artifact(runtimeJar) { builtBy 'reobfJar' }
         }
     }
     repositories {
@@ -1135,7 +1152,7 @@ task testBridgeModelBounds(type: Exec) {
 }
 
 task testBridgeModelAssets(type: Exec) {
-    dependsOn jar, testBridgeModelBounds
+    dependsOn 'reobfJar', testBridgeModelBounds
     doFirst { commandLine pythonExecutable, 'tools/test_bridge_models.py', validationJar().absolutePath }
 }
 check.dependsOn testBridgeModelAssets
@@ -1146,7 +1163,7 @@ task testOculusRadarAssets(type: Exec) {
 check.dependsOn testOculusRadarAssets
 
 task testUtility26Assets(type: Exec) {
-    dependsOn jar
+    dependsOn 'reobfJar'
     doFirst { commandLine pythonExecutable, 'tools/test_utility26_assets.py', validationJar().absolutePath }
 }
 check.dependsOn testUtility26Assets
@@ -1156,7 +1173,7 @@ check.dependsOn testUtility26Assets
 task testShaderStartup(type: Exec) {
     group = 'verification'
     description = 'Start the exact JAR with required OptiFine and shaderpack, then reload the atlas'
-    dependsOn jar
+    dependsOn 'reobfJar'
     doFirst { environment 'VANDOR_LABS_TEST_JAR', validationJar().absolutePath }
     commandLine pythonExecutable, 'testclient/test_shader_startup.py'
 }
