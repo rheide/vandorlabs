@@ -32,6 +32,8 @@ Right-click the Core to form the workbench. Aim down into the red square. Right-
 - To preload an internal hopper, dropper, dispenser or chest, put a sample stack in your off hand while adding the container. The copy stays inside the simulated circuit.
 - Use a previously printed Circuit as a component to nest its design. Its four ports connect to the neighboring cells, and its face occupies one 8 × 8 tile in the finished artwork.
 
+![Components occupying individual pixels in the workbench](pixels.png)
+
 ## Save and print
 
 Use the chip mount to insert a blank unbranded Data Chip or a Circuit Design Chip. Open the machine's Production dialog and choose **Write chip** to save the board or **Read chip** to restore a saved board. An empty board can be saved. The chip is optional for printing.
@@ -44,4 +46,10 @@ Place the plate against the floor, ceiling or a wall. The edge of the mounting f
 
 Each edge shares one analog signal among its border cells. An output uses the strongest signal that reaches that edge. Connect dust or directional redstone to the corresponding side. Empty-hand right-click on a fitted manual control operates it. Pistons, inventories and dispensed entities operate inside the plate. Wireless components use the channel network at the plate's location. The placed plate needs no RF.
 
+![A placed Circuit with its component colors retained on the face](plate.png)
+
+A configured Battery or Hexagonal Fuel Tank can report its stored amount over a wired edge or its configured wireless channel. The builder copies the settings and contents carried by the held block item. A Programmable Screen can also carry its configured redstone controls. Aim at a row on an upward-facing miniature screen to operate it.
+
 The plate saves its running state with the chunk. The fabricated item and a saved chip carry the construction design for a fresh instance. Dust-only boards compile their paths and attenuation when placed. Timed boards retain component delays and torch burnout.
+
+The simulation runs in one layer. Server commands and machines that require a physical vehicle or an assembled manufacturing frame have no host to operate on inside the plate.
