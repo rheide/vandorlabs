@@ -10,7 +10,7 @@
 
 - Added the Forge 1.12.2 [Robot Arm](docs/robot-arm.md). Drag its gripper with the Alignifier and fit a block or item at the tip. Its dialog sets reach, base swivel, shoulder and each of up to four elbows. The held object has independent yaw, pitch and roll. Choose Foundry, Prism or Cyber styling.
 
-- Place Access Cards and Data Chips on solid surfaces in Forge 1.12.2. Written vehicle, catalog and circuit chips project their designs when activated.
+- Place Access Cards and Data Chips on solid surfaces in Forge 1.12.2. Written vehicle, catalog and circuit chips project their designs just above the chip with a translucent blue tint.
 
 - Forge 1.12.2 aircraft can enter Overworld orbit above the existing High Flight ceiling and descend to return with their crew. Orbit supports Hover, parking and releasing Couplers inside the build band, and preserves unmodified void space without writing empty chunk records. See [Overworld orbit](docs/versions/version-3.2.md) for heights and world mapping settings.
 
