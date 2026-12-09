@@ -39,6 +39,7 @@ final class GlassVehicleDisplayChecks {
 
     static boolean tick(Minecraft mc,File output)throws Exception{
         if(mc.player==null||mc.world==null||mc.getIntegratedServer()==null)return false;
+        if(!CanopyDirectionScene.tick(mc,output))return false;
         if(pending!=null){if(!pending.isDone())return false;pending.get();pending=null;}
         if(stage==0){
             mc.gameSettings.fovSetting=70;mc.gameSettings.clouds=0;mc.gameSettings.pauseOnLostFocus=false;

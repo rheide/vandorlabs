@@ -393,7 +393,7 @@ final class CanopyDisplayRuntimeChecks {
         throw new IllegalStateException("Missing canopy tab "+id);
     }
 
-    private static void click(GuiLargeCanopy gui,int id)throws Exception{
+    static void click(GuiLargeCanopy gui,int id)throws Exception{
         GuiButton button=button(gui,id);
         gui.mouseClicked(button.x+button.width/2,button.y+button.height/2,0);
     }

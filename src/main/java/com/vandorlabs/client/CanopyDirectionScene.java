@@ -1,0 +1,67 @@
+package com.vandorlabs.client;
+
+import com.vandorlabs.GuiHandler;
+import com.vandorlabs.VandorLabs;
+import com.vandorlabs.blocks.BlockCanopy;
+import com.vandorlabs.tiles.TileEntityCanopy;
+import java.io.File;
+import java.util.concurrent.Future;
+import net.minecraft.block.Block;
+import net.minecraft.client.Minecraft;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumFacing;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.GameType;
+import net.minecraft.world.WorldServer;
+
+/** Exercise the editor packet and its visible world result from one fixed camera. */
+final class CanopyDirectionScene {
+    private static final BlockPos ROOT=new BlockPos(95,125,88);
+    private static Future<?> setup;
+    private static int stage,ticks;
+    private static LiveGallery gallery;
+
+    static boolean tick(Minecraft mc,File directory)throws Exception{
+        if(stage==5)return true;
+        if(++ticks>600)throw new IllegalStateException("Canopy Placement editor timeout stage="+stage+" player="+mc.player.getPosition());
+        if(stage==0){
+            setup=mc.getIntegratedServer().addScheduledTask(()->{
+                EntityPlayerMP actor=mc.getIntegratedServer().getPlayerList().getPlayers().get(0);
+                WorldServer world=actor.getServerWorld();
+                world.setWorldTime(6000);world.getGameRules().setOrCreateGameRule("doDaylightCycle","false");
+                actor.setGameType(GameType.CREATIVE);
+                world.setBlockState(ROOT.down(),Blocks.STONE.getDefaultState(),2);
+                actor.rotationYaw=0;
+                Block block=Block.getBlockFromName("vandorlabs:long_canopy");
+                if(!LiveGallery.place(world,actor,new ItemStack(block),ROOT.down(),EnumFacing.UP,.5F,1,.5F))throw new IllegalStateException("Long Canopy placement");
+            });
+            gallery=view("horizontal");stage=1;return false;
+        }
+        if(setup!=null){if(!setup.isDone())return false;setup.get();setup=null;}
+        if(stage==1){
+            if(!gallery.tick(mc,directory))return false;
+            setup=mc.getIntegratedServer().addScheduledTask(()->{
+                EntityPlayerMP actor=mc.getIntegratedServer().getPlayerList().getPlayers().get(0);
+                actor.openGui(VandorLabs.instance,GuiHandler.GUI_LARGE_CANOPY,actor.world,ROOT.getX(),ROOT.getY(),ROOT.getZ());
+            });
+            stage=2;return false;
+        }
+        if(stage==2){
+            if(!(mc.currentScreen instanceof GuiLargeCanopy))return false;
+            GuiLargeCanopy gui=(GuiLargeCanopy)mc.currentScreen;
+            CanopyDisplayRuntimeChecks.click(gui,13);stage=3;return false;
+        }
+        TileEntityCanopy tile=TileEntityCanopy.at(mc.world,ROOT);
+        if(stage==3){
+            if(tile==null||tile.large.mount!=2||!tile.cells().contains(ROOT.up(2)))return false;
+            mc.player.closeScreen();gallery=view("vertical");stage=4;return false;
+        }
+        if(!gallery.tick(mc,directory))return false;
+        if(tile.selectionBounds().maxY-tile.selectionBounds().minY<2.75)throw new IllegalStateException("upright canopy selection bounds");
+        System.out.println("[vandorlabs] canopy-direction-scene PASS real editor packet rotates three-cell selection and synchronized footprint");
+        stage=5;return true;
+    }
+    private static LiveGallery view(String name){return new LiveGallery("canopy-direction",ROOT).shot(name,3.7,1.6,-3.4,35,14);}
+}
