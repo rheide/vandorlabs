@@ -24,6 +24,8 @@ Place two more blocks beside it to make a single straight row of three. Leave th
 
 Right-click the Core to form the workbench. Stand on the deck and aim at the green grid. Its 16 × 16 cells span **1½ × 1½ blocks**. Right-click an empty cell with a block to copy it there. Click an occupied cell with a block or an empty hand to erase it. The held sample stays in your hotbar.
 
+An already assembled full-rim builder gains the new board and walkable deck. Dismantling it restores its original frame blocks. Remove the five surplus upper blocks before reassembling.
+
 ![Assembled workbench and its four centered red contacts](step-4.png)
 
 - Redstone dust, repeaters and comparators can go directly from your hotbar onto the board. Sneak-right-click a fitted repeater with another repeater to change its delay, or a comparator with a comparator to switch modes. Use the same gesture to cycle a hopper, dispenser, observer or piston through its facings.
