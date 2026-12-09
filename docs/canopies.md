@@ -47,6 +47,8 @@ The base recipe has three glass blocks across the top, Programmable Matter Ingot
 
 Click a wall to mount an angled nose or Canopy with its rear against that wall. Long noses extend outward instead of requiring space inside the support. Click the underside of a ceiling to place either angled nose or Canopy upside down. The large windows mount against any of the six block faces: their broad rear opening stays centered on the clicked location and their smaller front projects outward, towards the player.
 
+On Forge 1.12.2, use **Placement** in the editor to switch between horizontal and vertical at the current anchor. Close a moving canopy and clear room for its new orientation first. To extend it, hold another canopy and shift-right-click the existing canopy. The new component inherits the clicked one’s facing and mounting orientation.
+
 Placement checks the complete owned footprint and editing permissions before writing blocks. Breaking an owned cell removes its component and returns one configured item in survival. Joined Canopies lose only the broken constituent and reconnect the survivors where possible. Pistons cannot move these assemblies. Aim at the constituent you want to remove; picking follows that column even when the shared shell is open.
 
 Removing an open Front Canopy Glass or Large Front Canopy Glass releases its closed placement cells as well as its moved collision surfaces. Unrelated blocks and Ramp Controller sections remain intact. Older orphan canopy cells become removable targets, and loaded followers with a missing owner are cleared within twenty world ticks. A remaining `controlled_ramp` cell belongs to a Ramp Controller: retract or remove its controller to restore that platform.
