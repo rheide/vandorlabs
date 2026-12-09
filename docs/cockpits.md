@@ -100,6 +100,8 @@ craft's physical propulsion or lift requirements.
 
 The cockpit’s casing page offers **Throttles: Single / Twin**. Single uses one centered throttle; Twin retains the two independent controls. Existing cockpits default to Twin. Switching to Single suppresses the hidden right throttle’s output while retaining its saved settings for a later return to Twin. The choice survives saving, configured item drops and vehicle conversion. Left-click advances the option; right-click selects the previous value.
 
+While seated at the controls of a Forge vehicle, aim at a mode button on a Vehicle Status screen or touch panel. The mode name appears below the crosshair. Right-click to request that mode. Clicking bare casing keeps the pilot’s view open. Use the Configurizer to open the cockpit settings.
+
 Vehicle Status only shows Autopilot and departure controls when an Autopilot Controller is available. Block, Taxi and Hover controls require a connected Vehicle Controller. Without it the screen reports **Vehicle Controller missing**.
 
 On Forge and NeoForge, Programmable Glass and Programmable Diagonal Glass can show Status, flight instruments and Fuel and Battery. Open the glass dialog and pick an entry from the **Vehicle Status** folder at the end of its texture list. The panel covers the pane on both sides and reads correctly from each side. Status buttons respond to right-clicks. Forge also offers the interactive Autopilot panel. Choosing a glass finish again removes the panel. Diagonal Glass shows panels on straight, full-height, unfilled slopes. Half-height, filled and corner sections keep their glass only.
