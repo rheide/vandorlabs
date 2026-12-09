@@ -11,7 +11,28 @@ import net.minecraft.item.*;
 import net.minecraft.util.*;
 import net.minecraft.util.math.*;
 
+@net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid=com.vandorlabs.VandorLabs.MODID)
 public final class CircuitEditing {
+    private static boolean isBoard(net.minecraft.world.World world,BlockPos pos){
+        if(!world.isBlockLoaded(pos)||!(world.getBlockState(pos).getBlock() instanceof com.vandorlabs.blocks.BlockConstructorPart))return false;
+        net.minecraft.tileentity.TileEntity part=world.getTileEntity(pos);
+        if(!(part instanceof com.vandorlabs.tiles.TileEntityConstructorPart))return false;
+        BlockPos core=((com.vandorlabs.tiles.TileEntityConstructorPart)part).owner();
+        if(!world.isBlockLoaded(core))return false;
+        net.minecraft.tileentity.TileEntity root=world.getTileEntity(core);
+        if(!(root instanceof TileEntityConstructor))return false;
+        TileEntityConstructor tile=(TileEntityConstructor)root;
+        return tile.formed()&&tile.circuitBuilder()&&pos.equals(tile.cell(1,0,1));
+    }
+    @net.minecraftforge.fml.common.eventhandler.SubscribeEvent(priority=net.minecraftforge.fml.common.eventhandler.EventPriority.LOW)
+    public static void editOnSneak(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event){
+        if(event.getEntityPlayer().isSneaking()&&event.getFace()==EnumFacing.UP&&event.getUseBlock()!=net.minecraftforge.fml.common.eventhandler.Event.Result.DENY&&isBoard(event.getWorld(),event.getPos()))
+            event.setUseBlock(net.minecraftforge.fml.common.eventhandler.Event.Result.ALLOW);
+    }
+    @net.minecraftforge.fml.common.eventhandler.SubscribeEvent
+    public static void keepWorkAreaOpen(net.minecraftforge.event.world.BlockEvent.PlaceEvent event){
+        if(isBoard(event.getWorld(),event.getPos().down()))event.setCanceled(true);
+    }
     private CircuitEditing(){}
     public static boolean click(TileEntityConstructor tile,EntityPlayer player,EnumHand hand,float hitX,float hitZ){
         if(tile.getWorld().isRemote)return true;
@@ -26,7 +47,8 @@ public final class CircuitEditing {
         else{
             Item item=stack.getItem();
             Block b=item==Items.REDSTONE?Blocks.REDSTONE_WIRE:item==Items.REPEATER?Blocks.UNPOWERED_REPEATER:
-                item==Items.COMPARATOR?Blocks.UNPOWERED_COMPARATOR:Block.getBlockFromItem(item);
+                item==Items.COMPARATOR?Blocks.UNPOWERED_COMPARATOR:item==Items.STRING?Blocks.TRIPWIRE:
+                item==Items.IRON_DOOR?Blocks.IRON_DOOR:item==Items.OAK_DOOR?Blocks.OAK_DOOR:Block.getBlockFromItem(item);
             if(b!=Blocks.AIR){
                 IBlockState state=b.getStateForPlacement(tile.getWorld(),tile.cell(1,1,1),EnumFacing.UP,hitX,0,hitZ,item.getMetadata(stack.getMetadata()),player,hand);
                 if(b instanceof net.minecraft.block.BlockRedstoneTorch && player.isSneaking())state=state.withProperty(net.minecraft.block.BlockTorch.FACING,player.getHorizontalFacing());
@@ -34,6 +56,9 @@ public final class CircuitEditing {
                 for(int i=0;i<turns;i++)state=state.withRotation(Rotation.COUNTERCLOCKWISE_90);
                 edited=tile.circuitBoard.put(index,state,stack);
                 if(edited && b instanceof com.vandorlabs.blocks.BlockWirelessRedstone)tile.circuitBoard.tune(index,player.getHeldItemOffhand());
+                if(edited&&(b instanceof net.minecraft.block.BlockHopper||b instanceof net.minecraft.block.BlockDispenser||b instanceof net.minecraft.block.BlockChest)&&!player.getHeldItemOffhand().isEmpty()){
+                    tile.circuitBoard.stock(index,player.getHeldItemOffhand());
+                }
                 if(edited && b instanceof CircuitBlock){
                     EnumFacing top=player.getHorizontalFacing();
                     for(int i=0;i<turns;i++)top=top.rotateYCCW();

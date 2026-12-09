@@ -26,6 +26,12 @@ public final class CircuitBlock extends BlockVandor {
         if(tile instanceof CircuitTile)((CircuitTile)tile).design.store(stack);
         return stack;
     }
+    @Override public boolean onBlockActivated(World world,BlockPos pos,IBlockState state,net.minecraft.entity.player.EntityPlayer player,EnumHand hand,EnumFacing face,float x,float y,float z){
+        if(hand!=EnumHand.MAIN_HAND||face!=state.getValue(NORMAL)||!player.getHeldItem(hand).isEmpty()||player.isSneaking())return false;
+        if(world.isRemote)return true;
+        TileEntity tile=world.getTileEntity(pos);
+        return tile instanceof CircuitTile&&com.vandorlabs.items.ConfigurationAccess.canEditDialog(player,world,pos)&&((CircuitTile)tile).activate(x,y,z,player);
+    }
     public AxisAlignedBB getBoundingBox(IBlockState s,IBlockAccess w,BlockPos p){
         EnumFacing n=s.getValue(NORMAL);double h=.125;
         return new AxisAlignedBB(n==EnumFacing.WEST?1-h:0,n==EnumFacing.DOWN?1-h:0,n==EnumFacing.NORTH?1-h:0,

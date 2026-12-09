@@ -9,7 +9,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.*;
 import net.minecraft.util.ResourceLocation;
 
-/** One editable layer. Designs carry placement states, never copies of an item's inventory. */
+/** One editable layer of placement states, nested layouts and intentional container samples. */
 public final class CircuitDesign {
     public static final String KEY="CircuitDesign";
     private final NBTTagCompound[] cells=new NBTTagCompound[256];
@@ -18,6 +18,9 @@ public final class CircuitDesign {
     NBTTagCompound cell(int i){return cells[i]==null?new NBTTagCompound():cells[i];}
     net.minecraft.util.EnumFacing top(int i){return cell(i).hasKey("Top")?net.minecraft.util.EnumFacing.getFront(cell(i).getByte("Top")):net.minecraft.util.EnumFacing.NORTH;}
     void orient(int i,net.minecraft.util.EnumFacing facing){cells[i].setByte("Top",(byte)facing.getIndex());revision++;}
+    void stock(int index,ItemStack sample){
+        cells[index].setTag("Sample",sample.writeToNBT(new NBTTagCompound()));revision++;
+    }
     void tune(int i,ItemStack remote){
         if(!com.vandorlabs.items.ItemRedstoneTransmitter.valid(remote))return;
         com.vandorlabs.redstone.ChannelData.write(cells[i],com.vandorlabs.items.ItemRedstoneTransmitter.channels(remote));

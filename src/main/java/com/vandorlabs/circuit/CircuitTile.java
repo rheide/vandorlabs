@@ -16,6 +16,8 @@ public final class CircuitTile extends TileEntity implements net.minecraft.util.
     private PassiveCircuit passive;
     private final int[] inputs=new int[4];
     private boolean sampling;
+    private EnumFacing readingEdge;
+    private final boolean[] dustNeighbor=new boolean[4];
     private NBTTagCompound pending=new NBTTagCompound();
     private boolean dirty=true,ready;
     public void onLoad(){com.vandorlabs.tiles.DeferredTileLoad.schedule(this,()->{ready=true;dirty=true;});}
@@ -38,15 +40,23 @@ public final class CircuitTile extends TileEntity implements net.minecraft.util.
     private void sample(){
         if(sampling)return;
         sampling=true;dirty=false;
-        try{for(int i=0;i<4;i++){
-            EnumFacing side=edge(i);
-            inputs[i]=(world instanceof CircuitWorld || world.isBlockLoaded(pos.offset(side)))?world.getRedstonePower(pos.offset(side),side):0;
-            if(simulation!=null)simulation.input(i,inputs[i]);
-        }if(passive!=null)publishOutputs();}finally{sampling=false;}
+        try{
+            for(int i=0;i<4;i++){
+                EnumFacing side=edge(i);readingEdge=side;
+                net.minecraft.util.math.BlockPos neighbor=pos.offset(side);
+                boolean available=world instanceof CircuitWorld||world.isBlockLoaded(neighbor);
+                dustNeighbor[i]=available&&world.getBlockState(neighbor).getBlock()==net.minecraft.init.Blocks.REDSTONE_WIRE;
+                int level=available?world.getRedstonePower(neighbor,side):0;
+                inputs[i]=dustNeighbor[i]?Math.max(0,level-1):level;
+                if(simulation!=null)simulation.input(i,level,dustNeighbor[i]);
+            }
+            readingEdge=null;
+            if(passive!=null)publishOutputs();
+        }finally{readingEdge=null;sampling=false;}
     }
     private void publishOutputs(){
         boolean changed=false;
-        for(int i=0;i<4;i++){int next=passive==null?simulation.output(i):passive.output(i,inputs);if(next!=outputs[i]){outputs[i]=next;changed=true;}}
+        for(int i=0;i<4;i++){int next=passive==null?simulation.output(i):passive.output(i,inputs,dustNeighbor[i]);if(next!=outputs[i]){outputs[i]=next;changed=true;}}
         if(changed){markDirty();world.notifyNeighborsOfStateChange(pos,getBlockType(),true);}
     }
     public EnumFacing normal(){return world.getBlockState(pos).getValue(CircuitBlock.NORMAL);}
@@ -56,12 +66,20 @@ public final class CircuitTile extends TileEntity implements net.minecraft.util.
         EnumFacing side=EnumFacing.getFacingFromVector(right.getX(),right.getY(),right.getZ());
         return i==1?side.getOpposite():side;
     }
-    public int power(EnumFacing side){for(int i=0;i<4;i++)if(edge(i)==side)return outputs[i];return 0;}
+    public int power(EnumFacing side){if(readingEdge==side)return 0;for(int i=0;i<4;i++)if(edge(i)==side)return outputs[i];return 0;}
     public void changed(){dirty=true;if((passive!=null||simulation!=null)&&!world.isRemote&&!sampling){sample();if(simulation!=null&&simulation.takeChanges())publishOutputs();}}
     void place(EnumFacing facing,ItemStack stack){
         top=facing;
         if(stack.hasTagCompound())design.read(stack.getTagCompound().getCompoundTag(CircuitDesign.KEY));
         markDirty();world.notifyBlockUpdate(pos,world.getBlockState(pos),world.getBlockState(pos),3);changed();
+    }
+    boolean activate(double x,double y,double z,net.minecraft.entity.player.EntityPlayer player){
+        if(simulation==null)return false;
+        net.minecraft.util.math.Vec3d d=new net.minecraft.util.math.Vec3d(x-.5,y-.5,z-.5);
+        double col=Math.max(0,Math.min(15.999999,16*(.5+d.dotProduct(new net.minecraft.util.math.Vec3d(edge(1).getDirectionVec())))));
+        double row=Math.max(0,Math.min(15.999999,16*(.5+d.dotProduct(new net.minecraft.util.math.Vec3d(edge(2).getDirectionVec())))));
+        boolean used=simulation.activate((int)row*16+(int)col,col-(int)col,row-(int)row,player);
+        if(used&&simulation.takeChanges())publishOutputs();return used;
     }
     public void readFromNBT(NBTTagCompound tag){
         super.readFromNBT(tag);close();pending=tag.getCompoundTag("Runtime");dirty=true;top=EnumFacing.getFront(tag.getByte("Top"));design.read(tag.getCompoundTag(CircuitDesign.KEY));

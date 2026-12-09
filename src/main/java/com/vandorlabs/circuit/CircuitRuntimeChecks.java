@@ -40,7 +40,7 @@ public final class CircuitRuntimeChecks {
         tile.synthesisInventory().insertItem(0,new ItemStack(ModItems.PROGRAMMABLE_MATTER_INGOT),false);
         net.minecraftforge.energy.IEnergyStorage energy=tile.synthesisCapability(CapabilityEnergy.ENERGY,tile.synthesisPowerPort(),EnumFacing.DOWN);
         check(energy!=null,"RF port");
-        for(int i=0;i<402;i++){world.setTotalWorldTime(world.getTotalWorldTime()+1);tile.update();energy.receiveEnergy(20,false);}
+        for(int i=0;i<402;i++){world.getWorldInfo().setWorldTotalTime(world.getTotalWorldTime()+1);tile.update();energy.receiveEnergy(20,false);}
         ItemStack product=tile.synthesisInventory().getStackInSlot(1);
         check(!product.isEmpty()&&product.getItem() instanceof CircuitItem&&product.getTagCompound().hasKey(CircuitDesign.KEY),"powered output with design");
         BlockPos mount=ROOT.east(5);
@@ -57,13 +57,51 @@ public final class CircuitRuntimeChecks {
             check(plate.edge(0).getAxis()!=face.getAxis()&&plate.edge(1).getAxis()!=face.getAxis()&&plate.edge(0).getAxis()!=plate.edge(1).getAxis(),"placement frame "+face);
         }
         logic(owner);
+        mechanics(owner,player);
+        for(int stage=1;stage<=3;stage++){
+            BlockPos origin=ROOT.north(8*stage);
+            for(int x=-2;x<5;x++)for(int z=-2;z<5;z++)world.setBlockState(origin.add(x,-1,z),Blocks.DOUBLE_STONE_SLAB.getDefaultState());
+            for(int x=0;x<3;x++)for(int z=0;z<3;z++){
+                BlockPos p=origin.add(x,0,z);
+                world.setBlockState(p,x==0&&z==0?core.getDefaultState():matter.getDefaultState());
+                if(stage>=2&&(x==0||x==2)&&(z==0||z==2)||stage==3&&(x==0||x==2||z==0||z==2))world.setBlockState(p.up(),matter.getDefaultState());
+            }
+        }
+        world.setWorldTime(6000);
+        for(int x=-2;x<7;x++)for(int z=-2;z<5;z++)world.setBlockState(ROOT.add(x,-1,z),Blocks.DOUBLE_STONE_SLAB.getDefaultState());
         tile.circuitBoard.put(6,Blocks.UNPOWERED_REPEATER.getDefaultState(),ItemStack.EMPTY);
         for(int i=1;i<8;i++)tile.circuitBoard.put(16*i+6,Blocks.REDSTONE_WIRE.getDefaultState(),ItemStack.EMPTY);
         tile.circuitBoard.put(8*16+6,Blocks.REDSTONE_BLOCK.getDefaultState(),ItemStack.EMPTY);
         world.notifyBlockUpdate(ROOT,world.getBlockState(ROOT),world.getBlockState(ROOT),3);
     }
     private static void ticks(CircuitWorld board,World host,int count){
-        for(int i=0;i<count;i++){host.setTotalWorldTime(host.getTotalWorldTime()+1);board.advance();}
+        for(int i=0;i<count;i++){host.getWorldInfo().setWorldTotalTime(host.getTotalWorldTime()+1);board.advance();}
+    }
+    private static void mechanics(CircuitTile owner,EntityPlayerMP player){
+        World host=owner.getWorld();CircuitDesign design=new CircuitDesign();
+        design.put(128,Blocks.PISTON.getDefaultState().withProperty(BlockPistonBase.FACING,EnumFacing.EAST),ItemStack.EMPTY);
+        design.put(129,Blocks.DIRT.getDefaultState(),ItemStack.EMPTY);
+        design.put(176,Blocks.DROPPER.getDefaultState().withProperty(BlockDispenser.FACING,EnumFacing.EAST),ItemStack.EMPTY);
+        design.stock(176,new ItemStack(Blocks.COBBLESTONE,3));design.put(177,Blocks.CHEST.getDefaultState(),ItemStack.EMPTY);
+        CircuitWorld board=new CircuitWorld(owner);board.initialize(design,new NBTTagCompound());
+        board.input(3,15);ticks(board,host,8);
+        check(board.getBlockState(CircuitWorld.position(130)).getBlock()==Blocks.DIRT,"local piston pushes dirt");
+        net.minecraft.inventory.IInventory inv=(net.minecraft.inventory.IInventory)board.getTileEntity(CircuitWorld.position(177));
+        check(inv.getStackInSlot(0).getCount()==1,"local dropper inserts into local chest");
+        board.close();
+        CircuitDesign child=new CircuitDesign();child.put(15,Blocks.REDSTONE_BLOCK.getDefaultState(),ItemStack.EMPTY);
+        CircuitDesign parent=new CircuitDesign();parent.put(15,net.minecraft.block.Block.getBlockFromName("vandorlabs:circuit").getDefaultState(),child.product());
+        board=new CircuitWorld(owner);board.initialize(parent,new NBTTagCompound());ticks(board,host,1);
+        check(board.output(0)==15&&board.output(1)==15&&board.output(3)==0,"nested circuit ports");board.close();
+        CircuitDesign radio=new CircuitDesign();
+        net.minecraft.block.Block tx=Block.getBlockFromName("vandorlabs:redstone_transmitter_block"),rx=Block.getBlockFromName("vandorlabs:redstone_receiver_block");
+        ItemStack remote=new ItemStack(Item.getByNameOrId("vandorlabs:redstone_transmitter"),1,3);
+        com.vandorlabs.items.ItemRedstoneTransmitter.configure(remote,com.vandorlabs.redstone.ChannelList.of(319));
+        radio.put(128,tx.getDefaultState().withProperty(BlockWirelessRedstone.FACING,EnumFacing.WEST),ItemStack.EMPTY);
+        radio.put(47,rx.getDefaultState().withProperty(BlockWirelessRedstone.FACING,EnumFacing.EAST),ItemStack.EMPTY);
+        radio.tune(128,remote);radio.tune(47,remote);board=new CircuitWorld(owner);board.initialize(radio,new NBTTagCompound());board.input(3,9);
+        check(board.output(1)==9 && com.vandorlabs.redstone.RedstoneChannels.level(host,319)==9,"physical channel and local receiver");
+        board.close();check(com.vandorlabs.redstone.RedstoneChannels.level(host,319)==0,"unsubscribe circuit radio");
     }
     private static void logic(CircuitTile owner){
         World host=owner.getWorld();
@@ -76,6 +114,16 @@ public final class CircuitRuntimeChecks {
             reference.input(3,strength);int[] levels={0,0,0,strength};
             check(reference.output(0)==Math.max(0,strength-5)&&reference.output(0)==compiled.output(0,levels),"dust transfer "+strength);
         }
+        BlockPos mount=ROOT.west(5),wire=mount.west();
+        host.setBlockState(wire.down(),Blocks.STONE.getDefaultState());
+        host.setBlockState(wire,Blocks.REDSTONE_WIRE.getDefaultState());
+        CircuitItem item=(CircuitItem)dust.product().getItem();
+        item.placeBlockAt(dust.product(),((net.minecraft.world.WorldServer)host).getMinecraftServer().getPlayerList().getPlayers().get(0),host,mount,EnumFacing.UP,.5f,1,.1f,item.getBlock().getDefaultState());
+        DeferredTileLoad.flush(host);CircuitTile plate=(CircuitTile)host.getTileEntity(mount);plate.update();
+        host.setBlockState(wire.west(),Blocks.REDSTONE_BLOCK.getDefaultState());
+        check(plate.power(EnumFacing.NORTH)==9,"external dust attenuates into board");
+        host.setBlockToAir(wire.west());for(int i=0;i<20;i++)plate.update();
+        check(plate.power(EnumFacing.NORTH)==0&&host.getBlockState(wire).getValue(BlockRedstoneWire.POWER)==0,"unpowered external dust clears feedback");
         reference.close();
         CircuitDesign chain=new CircuitDesign();
         for(int stage=0;stage<3;stage++){

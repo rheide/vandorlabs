@@ -29,12 +29,14 @@ final class CircuitWorld extends World {
     private final Map<BlockPos,ArrayDeque<Long>> torchHistory=new HashMap<>();
     private final List<BlockEventData> events=new ArrayList<>();
     private final int[] inputs=new int[4];
+    private final boolean[] dustNeighbor=new boolean[4];
     private boolean outputsDirty=true;
     private Chunk chunk;
     private boolean initialized;
     CircuitWorld(CircuitTile owner) {
-        super(null,new WorldInfo(owner.getWorld().getWorldInfo()),owner.getWorld().provider,new net.minecraft.profiler.Profiler(),false);
+        super(null,new WorldInfo(owner.getWorld().getWorldInfo()),new WorldProviderSurface(),new net.minecraft.profiler.Profiler(),false);
         this.owner=owner;
+        this.provider.setWorld(this);
         this.chunkProvider=createChunkProvider();
         Arrays.fill(states,Blocks.AIR.getDefaultState());
     }
@@ -54,6 +56,10 @@ final class CircuitWorld extends World {
                 wireless.put(p,port);
             }
             TileEntity tile=tiles.get(p);
+            if(!restore&&tile instanceof net.minecraft.inventory.IInventory&&design.cell(i).hasKey("Sample",10)){
+                net.minecraft.inventory.IInventory inv=(net.minecraft.inventory.IInventory)tile;
+                if(inv.getSizeInventory()>0)inv.setInventorySlotContents(0,new net.minecraft.item.ItemStack(design.cell(i).getCompoundTag("Sample")));
+            }
             if(tile instanceof CircuitTile && design.nested(i)!=null){
                 ((CircuitTile)tile).design.read(design.nested(i));
                 ((CircuitTile)tile).top=design.top(i);
@@ -110,7 +116,13 @@ final class CircuitWorld extends World {
         return p.getY()==63 && inside(p)?Blocks.GLOWSTONE.getDefaultState():Blocks.AIR.getDefaultState();
     }
     public int getRedstonePower(BlockPos p,EnumFacing side){
-        int edge=terminal(p);if(edge>=0)return side==SIDES[edge]?inputs[edge]:0;
+        int edge=terminal(p);
+        if(edge>=0){
+            if(side!=SIDES[edge])return 0;
+            boolean attenuate=dustNeighbor[edge] && !Blocks.REDSTONE_WIRE.canProvidePower(Blocks.REDSTONE_WIRE.getDefaultState())
+                    && getBlockState(p.offset(side.getOpposite())).getBlock()==Blocks.REDSTONE_WIRE;
+            return Math.max(0,inputs[edge]-(attenuate?1:0));
+        }
         CircuitWireless w=wireless.get(p);if(w!=null)return w.power(side);
         return super.getRedstonePower(p,side);
     }
@@ -118,8 +130,10 @@ final class CircuitWorld extends World {
         int edge=terminal(p);if(edge>=0)return side==SIDES[edge]?inputs[edge]:0;
         CircuitWireless w=wireless.get(p);return w==null?super.getStrongPower(p,side):w.power(side);
     }
-    void input(int side,int value){
-        if(inputs[side]==value)return;
+    void input(int side,int value){input(side,value,false);}
+    void input(int side,int value,boolean dust){
+        if(inputs[side]==value&&dustNeighbor[side]==dust)return;
+        dustNeighbor[side]=dust;
         inputs[side]=value;
         for(int i=0;i<16;i++){
             BlockPos p=edge(side,i),from=p.offset(SIDES[side]);
@@ -133,7 +147,7 @@ final class CircuitWorld extends World {
         int level=0;
         for(int i=0;i<16 && level<15;i++){
             BlockPos p=edge(side,i);IBlockState state=getBlockState(p);
-            if(state.getBlock()==Blocks.REDSTONE_WIRE)level=Math.max(level,state.getValue(BlockRedstoneWire.POWER));
+            if(state.getBlock()==Blocks.REDSTONE_WIRE)level=Math.max(level,state.getValue(BlockRedstoneWire.POWER)-(dustNeighbor[side]?1:0));
             else if(state.getBlock()!=Blocks.AIR)level=Math.max(level,getRedstonePower(p,SIDES[side].getOpposite()));
         }
         return level;
@@ -141,7 +155,10 @@ final class CircuitWorld extends World {
     void changed(){outputsDirty=true;owner.markDirty();}
     boolean takeChanges(){boolean dirty=outputsDirty;outputsDirty=false;return dirty;}
     private static boolean nativeBlock(Block b){return b.getRegistryName()!=null&&"minecraft".equals(b.getRegistryName().getResourceDomain());}
-    private static boolean reacts(Block b){return nativeBlock(b)&&!(b instanceof BlockCommandBlock)&&b!=Blocks.STRUCTURE_BLOCK&&b!=Blocks.MOB_SPAWNER&&b!=Blocks.END_GATEWAY||b instanceof CircuitBlock;}
+    private static boolean vandorControl(Block b){
+        return b instanceof com.vandorlabs.blocks.BlockVandorSwitch || b instanceof com.vandorlabs.blocks.BlockIndustrialLever || b instanceof com.vandorlabs.plate.PlateBlock;
+    }
+    private static boolean reacts(Block b){return nativeBlock(b)&&!(b instanceof BlockCommandBlock)&&b!=Blocks.STRUCTURE_BLOCK&&b!=Blocks.MOB_SPAWNER&&b!=Blocks.END_GATEWAY||b instanceof CircuitBlock||vandorControl(b);}
     private void newTile(BlockPos p,IBlockState state){
         Block b=state.getBlock();
         if(!reacts(b)||!b.hasTileEntity(state))return;
@@ -198,7 +215,20 @@ final class CircuitWorld extends World {
         BlockEventData event=new BlockEventData(p,b,id,param);
         if(!events.contains(event))events.add(event);
     }
+    boolean activate(int index,double u,double v,net.minecraft.entity.player.EntityPlayer player){
+        BlockPos p=position(index);IBlockState state=getBlockState(p);Block b=state.getBlock();
+        if(b instanceof CircuitBlock){
+            TileEntity child=getTileEntity(p);return child instanceof CircuitTile&&((CircuitTile)child).activate(u,.125,v,player);
+        }
+        if(!(b instanceof BlockLever||b instanceof BlockButton||b instanceof BlockRedstoneDiode||b instanceof BlockDaylightDetector
+                ||b instanceof BlockTrapDoor||b instanceof BlockFenceGate||b instanceof com.vandorlabs.blocks.BlockVandorSwitch||b instanceof com.vandorlabs.blocks.BlockIndustrialLever))return false;
+        return b.onBlockActivated(this,p,state,player,EnumHand.MAIN_HAND,EnumFacing.UP,(float)u,.5f,(float)v);
+    }
+    @Override public boolean checkLight(BlockPos p){return false;}
+    @Override public int getLightFor(EnumSkyBlock type,BlockPos p){return type==EnumSkyBlock.SKY?15:0;}
+    @Override public boolean canSeeSky(BlockPos p){return true;}
     void advance(){
+        if(queue.isEmpty()&&ticking.isEmpty()&&events.isEmpty()&&loadedEntityList.isEmpty())return;
         long now=getTotalWorldTime();
         while(!queue.isEmpty()&&queue.first().scheduledTime<=now){
             NextTickListEntry t=queue.pollFirst();scheduled.remove(t);ready.add(t);

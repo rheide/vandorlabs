@@ -10,6 +10,7 @@ import javax.imageio.ImageIO;
 final class CircuitBuilderLiveChecks {
     private static Future<?> setup;
     private static int ticks;
+    private static LiveGallery gallery;
     static boolean tick(Minecraft mc,File output)throws Exception{
         if(mc.getIntegratedServer()==null||mc.getIntegratedServer().getPlayerList().getPlayers().isEmpty())return false;
         if(setup==null){
@@ -22,10 +23,17 @@ final class CircuitBuilderLiveChecks {
         if(!(mc.world.getTileEntity(CircuitRuntimeChecks.ROOT) instanceof TileEntityConstructor))return false;
         TileEntityConstructor tile=(TileEntityConstructor)mc.world.getTileEntity(CircuitRuntimeChecks.ROOT);
         if(!tile.renderReady()||tile.circuitBoard.empty()||ticks<15)return false;
+        if(gallery!=null)return gallery.tick(mc,output)&&finished();
         ImageIO.write(SynthesisTowerLiveChecks.tower(mc,tile,30,145),"png",new File(output,"circuit-builder-assembled.png"));
         GuiSynthesisTower gui=new GuiSynthesisTower(mc.player.inventory,tile);mc.displayGuiScreen(gui);
         SynthesisTowerLiveChecks.captureGui(mc,gui,output,"circuit-builder-dialog.png");
         mc.displayGuiScreen(null);
+        gallery=new LiveGallery("circuit-builder",CircuitRuntimeChecks.ROOT);
+        for(int stage=1;stage<=3;stage++)gallery.shot("step-"+stage,4.4,3.4,-1.7-stage*8,42,37);
+        gallery.shot("step-4",4.4,3.4,-1.7,42,37);
+        return false;
+    }
+    private static boolean finished(){
         System.out.println("[vandorlabs] circuit-builder PASS fabrication chip transfer six mounts passive analog propagation torch chain saved delay and burnout");
         return true;
     }
