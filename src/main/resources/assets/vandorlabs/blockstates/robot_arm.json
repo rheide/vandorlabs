@@ -1,0 +1,5 @@
+{
+  "forge_marker": 1,
+  "defaults": {"model": "vandorlabs:robot_arm"},
+  "variants": {"face": {"up": {}, "down": {}, "north": {}, "south": {}, "east": {}, "west": {}}, "inventory": [{}]}
+}

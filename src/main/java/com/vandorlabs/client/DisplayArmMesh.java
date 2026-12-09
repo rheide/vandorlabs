@@ -18,7 +18,22 @@ public final class DisplayArmMesh {
     /** Emit model-pixel geometry into an already-started buffer, without changing GL state. */
     public static void draw(BufferBuilder buffer, DisplayArmGeometry geometry,
             TextureAtlasSprite housing, TextureAtlasSprite white, int combinedLight) {
-        for (Part part : mesh(geometry)) {
+        emit(buffer,mesh(geometry),housing,white,combinedLight);
+    }
+
+    private static final Map<com.vandorlabs.display.RobotArmPose,Part[]> ROBOTS=new WeakHashMap<>();
+    public static void robot(BufferBuilder buffer,com.vandorlabs.display.RobotArmPose pose,TextureAtlasSprite metal,int light){
+        Part[] parts=ROBOTS.get(pose);
+        if(parts==null){
+            parts=new Part[pose.boxes.size()];
+            for(int i=0;i<parts.length;i++)parts[i]=new Part(pose.boxes.get(i));
+            ROBOTS.put(pose,parts);
+        }
+        emit(buffer,parts,metal,metal,light);
+    }
+
+    private static void emit(BufferBuilder buffer,Part[] parts,TextureAtlasSprite housing,TextureAtlasSprite white,int combinedLight){
+        for (Part part : parts) {
             TextureAtlasSprite sprite = part.housing ? housing : white;
             double[] v = part.vertices;
             for (int i = 0; i < v.length; i += 11)
@@ -74,7 +89,11 @@ public final class DisplayArmMesh {
         final double[] vertices = new double[24 * 11];
         Part(Box box) {
             housing = box.kind == DisplayArmGeometry.HOUSING;
-            int color = box.kind == DisplayArmGeometry.ARM ? 0xa3adb5
+            int color = box.kind == com.vandorlabs.display.RobotArmPose.BODY ? 0xed8c22
+                    : box.kind == com.vandorlabs.display.RobotArmPose.JOINT ? 0x404956
+                    : box.kind == com.vandorlabs.display.RobotArmPose.STRIPE ? 0xf7ca64
+                    : box.kind == com.vandorlabs.display.RobotArmPose.STEEL ? 0xc5d4db
+                    : box.kind == DisplayArmGeometry.ARM ? 0xa3adb5
                     : box.kind == DisplayArmGeometry.BASE ? 0x596269
                     : box.kind == DisplayArmGeometry.DETAIL ? 0x29353d : 0xffffff;
             Vec[] corners = box.corners();

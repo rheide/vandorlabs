@@ -189,6 +189,7 @@ public class ClientProxy extends CommonProxy {
         ClientRegistry.bindTileEntitySpecialRenderer(com.vandorlabs.segmented.SegmentedDoorTile.class,new com.vandorlabs.client.segmented.SegmentedDoorRenderer());
         ClientRegistry.bindTileEntitySpecialRenderer(com.vandorlabs.tiles.TileEntityControlledRamp.class, new TEControlledRamp());
         ClientRegistry.bindTileEntitySpecialRenderer(TileEntityAnimatedScreenSelector.class, new TEAnimatedScreenSelector());
+        ClientRegistry.bindTileEntitySpecialRenderer(com.vandorlabs.robot.RobotArmTile.class,new com.vandorlabs.client.RobotArmRenderer());
         ClientRegistry.bindTileEntitySpecialRenderer(com.vandorlabs.tiles.TileEntityDisplayArm.class, new TEAnimatedScreenSelector());
         ClientRegistry.bindTileEntitySpecialRenderer(com.vandorlabs.tiles.TileEntityHexTank.class,new com.vandorlabs.client.TEHexTank());
         ClientRegistry.bindTileEntitySpecialRenderer(com.vandorlabs.tiles.TileEntityBattery.class,new com.vandorlabs.client.TEBattery());

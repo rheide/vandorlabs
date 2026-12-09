@@ -13,17 +13,20 @@ import java.util.List;
 
 /** Exact component picking and small collision slices, cached with the tile's pose. */
 public final class DisplayArmShape {
-    public final DisplayArmGeometry geometry;
+    private final List<DisplayArmGeometry.Box> parts;
     public final AxisAlignedBB bounds;
     public final List<AxisAlignedBB> collision;
 
     public DisplayArmShape(DisplayArmGeometry geometry) {
-        this.geometry = geometry;
-        DisplayArmGeometry.Bounds b = geometry.bounds;
+        this(geometry.boxes,geometry.bounds);
+    }
+
+    public DisplayArmShape(List<DisplayArmGeometry.Box> parts,DisplayArmGeometry.Bounds b) {
+        this.parts = parts;
         bounds = new AxisAlignedBB(b.minX / 16, b.minY / 16, b.minZ / 16,
                 b.maxX / 16, b.maxY / 16, b.maxZ / 16);
         List<AxisAlignedBB> boxes = new ArrayList<>();
-        for (DisplayArmGeometry.Bounds box : geometry.collisionSlices())
+        for (DisplayArmGeometry.Bounds box : DisplayArmGeometry.collisionSlices(parts))
             boxes.add(new AxisAlignedBB(box.minX / 16, box.minY / 16, box.minZ / 16, box.maxX / 16, box.maxY / 16, box.maxZ / 16));
         collision = Collections.unmodifiableList(boxes);
     }
@@ -41,7 +44,7 @@ public final class DisplayArmShape {
                 (start.z - pos.getZ()) * 16);
         Vec b = new Vec((end.x - pos.getX()) * 16, (end.y - pos.getY()) * 16,
                 (end.z - pos.getZ()) * 16);
-        DisplayArmGeometry.Hit hit = geometry.trace(a, b);
+        DisplayArmGeometry.Hit hit = DisplayArmGeometry.trace(parts,a,b);
         if (hit == null) return null;
         Vec normal = hit.normal;
         EnumFacing face = EnumFacing.getFacingFromVector((float) normal.x, (float) normal.y, (float) normal.z);

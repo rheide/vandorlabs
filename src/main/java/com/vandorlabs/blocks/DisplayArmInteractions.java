@@ -20,7 +20,7 @@ public final class DisplayArmInteractions {
 
     public static RayTraceResult trace(World world, Vec3d start, Vec3d end) {
         AxisAlignedBB search = new AxisAlignedBB(start.x, start.y, start.z, end.x, end.y, end.z).grow(EXTENT);
-        RayTraceResult nearest = null;
+        RayTraceResult nearest = com.vandorlabs.robot.RobotArmBlock.trace(world,start,end);
         for (TileEntityDisplayArm tile : INDEX.query(world, search)) {
             RayTraceResult hit = tile.shape().trace(tile.getPos(), start, end);
             if (hit != null && (nearest == null || start.squareDistanceTo(hit.hitVec)

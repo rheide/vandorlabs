@@ -73,6 +73,8 @@ public final class ItemAlignifier extends Item {
             RayTraceResult wall=p.world.rayTraceBlocks(eye,end,false,true,false);
             if(wall==null||wall.getBlockPos().equals(armHit.getBlockPos())||eye.squareDistanceTo(wall.hitVec)>=eye.squareDistanceTo(armHit.hitVec)){
                 TileEntity raw=p.world.getTileEntity(armHit.getBlockPos());
+                if(raw instanceof com.vandorlabs.robot.RobotArmTile)
+                    return grabRobot(p,hand,(com.vandorlabs.robot.RobotArmTile)raw,armHit.hitVec,eye);
                 if(raw instanceof TileEntityDisplayArm)return grabArm(p,hand,(TileEntityDisplayArm)raw,eye,eye.distanceTo(armHit.hitVec));
             }
         }
@@ -90,6 +92,19 @@ public final class ItemAlignifier extends Item {
             drags.put(p,new Drag(fixture.tile,fixture.motion(motion,mode)));
         }
         p.setActiveHand(hand);
+        return EnumActionResult.SUCCESS;
+    }
+    private EnumActionResult grabRobot(EntityPlayer player,EnumHand hand,com.vandorlabs.robot.RobotArmTile arm,Vec3d hit,Vec3d eye){
+        if(!ConfigurationAccess.canEditDialog(player,player.world,arm.getPos()))return EnumActionResult.FAIL;
+        if(!player.world.isRemote){
+            double distance=eye.distanceTo(hit);
+            Vec start=arm.pose().tip;
+            drags.put(player,new Drag(arm,p->{
+                Vec3d observed=p.getPositionEyes(1).add(p.getLookVec().scale(distance));
+                arm.move(start.add(vector(observed.subtract(hit)).scale(16)));
+            }));
+        }
+        player.setActiveHand(hand);
         return EnumActionResult.SUCCESS;
     }
     private EnumActionResult grabArm(EntityPlayer player,EnumHand hand,TileEntityDisplayArm arm,Vec3d eye,double distance){

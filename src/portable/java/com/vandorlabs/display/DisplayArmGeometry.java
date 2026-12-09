@@ -136,7 +136,9 @@ public final class DisplayArmGeometry {
     }
 
     /** Pick the nearest actual component and retain its outward normal. */
-    public Hit trace(Vec start, Vec end) {
+    public Hit trace(Vec start, Vec end) { return trace(boxes,start,end); }
+
+    public static Hit trace(List<Box> boxes, Vec start, Vec end) {
         double nearest = Double.POSITIVE_INFINITY;
         Box selected = null;
         for (Box box : boxes) {
@@ -161,7 +163,9 @@ public final class DisplayArmGeometry {
     }
 
     /** Small axis-aligned slices approximate rotated solids without filling their empty bounding volume. */
-    public List<Bounds> collisionSlices() {
+    public List<Bounds> collisionSlices() { return collisionSlices(boxes); }
+
+    public static List<Bounds> collisionSlices(List<Box> boxes) {
         List<Bounds> slices = new ArrayList<>();
         for (Box part : boxes) {
             if (part.kind == DETAIL) continue;
@@ -248,7 +252,7 @@ public final class DisplayArmGeometry {
         public final int kind;
         public final Vec center, xAxis, yAxis, zAxis;
         public final double halfX, halfY, halfZ;
-        private Box(int kind, Vec center, Vec xAxis, Vec yAxis, Vec zAxis,
+        public Box(int kind, Vec center, Vec xAxis, Vec yAxis, Vec zAxis,
                 double halfX, double halfY, double halfZ) {
             this.kind = kind; this.center = center;
             this.xAxis = xAxis; this.yAxis = yAxis; this.zAxis = zAxis;

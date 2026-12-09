@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [" BS", " AP", "AAA"],
+  "key": {
+    "B": {"item": "minecraft:iron_bars"},
+    "S": {"item": "minecraft:shears"},
+    "A": {"item": "vandorlabs:industrial_alloy_ingot"},
+    "P": {"item": "minecraft:piston"}
+  },
+  "result": {"item": "vandorlabs:robot_arm"}
+}

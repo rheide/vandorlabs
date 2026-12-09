@@ -219,6 +219,7 @@ public class ModBlocks {
         add(PROGRAMMABLE_CONSOLE);
         PROGRAMMABLE_DISPLAY_ARM = new BlockDisplayArm();
         add(PROGRAMMABLE_DISPLAY_ARM);
+        add(new com.vandorlabs.robot.RobotArmBlock());
         PROGRAMMABLE_WALL = add(new BlockProgrammableWall("programmable_wall",
                 BlockProgrammableWall.Shape.PLAIN));
         PROGRAMMABLE_BLOCK = add(new BlockProgrammableBlock());

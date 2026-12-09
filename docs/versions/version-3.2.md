@@ -13,3 +13,7 @@ On Forge 1.12.2, close the canopy, open its editor and select **Placement** to s
 ## Vehicle Status displays
 
 Open the display picker, expand **Vehicle Status**, and select the instrument in **Cool** or **Gold**. Both use the corresponding Programmable Screen bridge artwork. Each display surface stores its own choice, including each half of a split screen. Existing instruments use Cool. The controls and telemetry work the same in both styles.
+
+## Robot Arm
+
+Mount a [Robot Arm](../robot-arm.md) on any face. Hold Use with the Alignifier to pose its elbow and gripper. Right-click to attach a block or item, then use an empty hand to retrieve it.
