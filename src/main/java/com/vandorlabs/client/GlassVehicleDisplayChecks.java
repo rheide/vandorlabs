@@ -61,7 +61,9 @@ final class GlassVehicleDisplayChecks {
             if(!after.tick(mc,output))return false;
             net.minecraft.tileentity.TileEntity client=mc.world.getTileEntity(FLAT);
             System.out.println("[vandorlabs] glass-status client flat="+(client instanceof TileEntityProgrammableGlass?((TileEntityProgrammableGlass)client).getVehicleDisplay()+" fast="+client.hasFastRenderer()+" pass0="+client.shouldRenderInPass(0):String.valueOf(client)));
-            double changed=difference(ImageIO.read(new File(output,"glass_status_none-flat-front.png")),ImageIO.read(new File(output,"glass_status-flat-front.png")));
+            BufferedImage blank=ImageIO.read(new File(output,"glass_status_none-flat-front.png"));
+            double changed=difference(blank,ImageIO.read(new File(output,"glass_status-flat-front.png")),
+                    blank.getHeight()*43/100,blank.getHeight()*53/100);
             System.out.println(String.format(Locale.ROOT,"[vandorlabs] glass-status measured flat-front difference=%.2f",changed));
             require(changed>8,"the Status panel appears on the glass: mean difference "+changed);
             stage=20;return false;

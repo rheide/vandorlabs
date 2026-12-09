@@ -4,7 +4,9 @@ import com.vandorlabs.GuiHandler;
 import com.vandorlabs.VandorLabs;
 import com.vandorlabs.blocks.BlockCanopy;
 import com.vandorlabs.tiles.TileEntityCanopy;
+import java.awt.image.BufferedImage;
 import java.io.File;
+import javax.imageio.ImageIO;
 import java.util.concurrent.Future;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
@@ -47,7 +49,7 @@ final class CanopyDirectionScene {
         if(setup!=null){if(!setup.isDone())return false;setup.get();setup=null;}
         if(stage==1){
             if(!mc.player.capabilities.isCreativeMode)return false;
-            if(!gallery.tick(mc,directory))return false;
+            if(!capture(mc,directory,"horizontal"))return false;
             setup=mc.getIntegratedServer().addScheduledTask(()->{
                 EntityPlayerMP actor=mc.getIntegratedServer().getPlayerList().getPlayers().get(0);
                 actor.openGui(VandorLabs.instance,GuiHandler.GUI_LARGE_CANOPY,actor.world,ROOT.getX(),ROOT.getY(),ROOT.getZ());
@@ -64,10 +66,26 @@ final class CanopyDirectionScene {
             if(tile==null||tile.large.mount!=2||!tile.cells().contains(ROOT.up(2)))return false;
             mc.player.closeScreen();gallery=view("vertical");stage=4;return false;
         }
-        if(!gallery.tick(mc,directory))return false;
+        if(!capture(mc,directory,"vertical"))return false;
         if(tile.selectionBounds().maxY-tile.selectionBounds().minY<2.75)throw new IllegalStateException("upright canopy selection bounds");
         System.out.println("[vandorlabs] canopy-direction-scene PASS real editor packet rotates three-cell selection and synchronized footprint");
         stage=5;return true;
+    }
+    private static boolean capture(Minecraft mc,File directory,String direction)throws Exception{
+        if(!gallery.tick(mc,directory))return false;
+        // Shader chunk uploads can finish after the camera settles. Both poses place the
+        // canopy anchor and its stone plinth in this central patch against the sky.
+        BufferedImage frame=ImageIO.read(new File(directory,"canopy-direction-"+direction+".png"));
+        int darkest=255,lightest=0;
+        for(int y=frame.getHeight()/2;y<frame.getHeight()*63/100;y+=2){
+            for(int x=frame.getWidth()*43/100;x<frame.getWidth()*55/100;x+=2){
+                int pixel=frame.getRGB(x,y);
+                int luma=(((pixel>>16)&255)*54+((pixel>>8)&255)*183+(pixel&255)*19)>>8;
+                darkest=Math.min(darkest,luma);lightest=Math.max(lightest,luma);
+            }
+        }
+        if(lightest-darkest>60)return true;
+        gallery=view(direction);return false;
     }
     private static LiveGallery view(String name){return new LiveGallery("canopy-direction",ROOT).shot(name,3.7,1,-3.4,35,14);}
 }
