@@ -2,6 +2,8 @@ package com.vandorlabs.client;
 
 import com.vandorlabs.display.RobotArmPose;
 import com.vandorlabs.robot.RobotArmContainer;
+import com.vandorlabs.network.PacketHandler;
+import com.vandorlabs.network.MessageRobotArmAngle;
 import com.vandorlabs.ui.DialogControl;
 import com.vandorlabs.ui.RobotArmDialog;
 import net.minecraft.client.gui.GuiButton;
@@ -13,6 +15,8 @@ public final class GuiRobotArm extends GuiContainer {
     private final RobotArmContainer controls;
     private GuiButton joints,style;
     private GuiSlider length;
+    private final GuiSlider[] sliders=new GuiSlider[RobotArmDialog.AXES];
+    private final int[] values=new int[RobotArmDialog.AXES],serverValues=new int[RobotArmDialog.AXES];
     private int elbows,quarters,appearance,lastJoints,lastLength,lastStyle;
 
     public GuiRobotArm(RobotArmContainer controls){
@@ -20,7 +24,7 @@ public final class GuiRobotArm extends GuiContainer {
         elbows=lastJoints=controls.tile.joints();quarters=lastLength=controls.tile.length();appearance=lastStyle=controls.tile.style();
     }
     @Override public void initGui(){
-        ProgrammableDialogLayout layout=new ProgrammableDialogLayout(width,height,250,144);
+        ProgrammableDialogLayout layout=new ProgrammableDialogLayout(width,height,394,205);
         xSize=layout.width;ySize=layout.height;super.initGui();buttonList.clear();
         for(DialogControl c:RobotArmDialog.page(layout.shared(),elbows,quarters,appearance).controls()){
             GuiButton button;
@@ -30,6 +34,17 @@ public final class GuiRobotArm extends GuiContainer {
                     if(length!=null)length.displayString=RobotArmDialog.length(n);
                 });
                 button=length;
+            }else if(c.id>=RobotArmDialog.FIRST_ANGLE){
+                int axis=c.id-RobotArmDialog.FIRST_ANGLE;
+                values[axis]=serverValues[axis]=RobotArmDialog.validAxis(axis,controls.tile.joints())?controls.tile.angle(axis):0;
+                sliders[axis]=ForgeDialogWidgets.slider(c,-180,180,values[axis],"",n->{
+                    if(values[axis]!=n){
+                        values[axis]=n;
+                        PacketHandler.INSTANCE.sendToServer(new MessageRobotArmAngle(inventorySlots.windowId,axis,n));
+                    }
+                    if(sliders[axis]!=null)sliders[axis].displayString=RobotArmDialog.angle(axis,n);
+                });
+                button=sliders[axis];
             }else button=ForgeDialogWidgets.button(c);
             if(c.id==RobotArmDialog.JOINTS)joints=button;
             if(c.id==RobotArmDialog.STYLE)style=button;
@@ -41,6 +56,10 @@ public final class GuiRobotArm extends GuiContainer {
         joints.displayString=RobotArmDialog.joints(elbows);
         style.displayString=RobotArmDialog.style(appearance);
         length.displayString=RobotArmDialog.length(quarters);
+        for(int axis=0;axis<sliders.length;axis++){
+            sliders[axis].visible=RobotArmDialog.validAxis(axis,elbows);
+            sliders[axis].displayString=RobotArmDialog.angle(axis,values[axis]);
+        }
     }
     private void send(int action){mc.playerController.sendEnchantPacket(inventorySlots.windowId,action);}
     @Override public void updateScreen(){
@@ -50,6 +69,14 @@ public final class GuiRobotArm extends GuiContainer {
         if(lastLength!=controls.tile.length()&&!length.dragging){
             quarters=lastLength=controls.tile.length();length.setValue(quarters);
         }
+        for(int axis=0;axis<sliders.length;axis++){
+            if(!RobotArmDialog.validAxis(axis,controls.tile.joints())||sliders[axis].dragging)continue;
+            int latest=controls.tile.angle(axis);
+            if(serverValues[axis]!=latest){
+                values[axis]=serverValues[axis]=latest;
+                sliders[axis].setValue(latest);
+            }
+        }
         labels();
     }
     @Override protected void actionPerformed(GuiButton button){
@@ -57,7 +84,7 @@ public final class GuiRobotArm extends GuiContainer {
             elbows=GuiOptionCycle.next(elbows,RobotArmPose.MIN_JOINTS,RobotArmPose.MAX_JOINTS);
             send(RobotArmContainer.SET_JOINTS+elbows);
         }else if(button.id==RobotArmDialog.STYLE){
-            appearance=GuiOptionCycle.next(appearance,2);
+            appearance=GuiOptionCycle.next(appearance,3);
             send(RobotArmContainer.SET_STYLE+appearance);
         }else if(button.id==RobotArmDialog.DONE)mc.player.closeScreen();
         labels();

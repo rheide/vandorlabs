@@ -31,7 +31,7 @@ public final class RobotArmContainer extends Container {
             tile.configure(action-SET_JOINTS,tile.length(),tile.style());
         else if(action>=SET_LENGTH+RobotArmPose.MIN_LENGTH&&action<=SET_LENGTH+RobotArmPose.MAX_LENGTH)
             tile.configure(tile.joints(),action-SET_LENGTH,tile.style());
-        else if(action==SET_STYLE+RobotArmPose.FOUNDRY||action==SET_STYLE+RobotArmPose.PRISM)
+        else if(action>=SET_STYLE+RobotArmPose.FOUNDRY&&action<=SET_STYLE+RobotArmPose.CYBER)
             tile.configure(tile.joints(),tile.length(),action-SET_STYLE);
         else return false;
         return true;

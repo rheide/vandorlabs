@@ -1,6 +1,7 @@
 package com.vandorlabs.client;
 
 import com.vandorlabs.robot.RobotArmTile;
+import com.vandorlabs.ui.RobotArmDialog;
 import com.vandorlabs.display.RobotArmPose;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
@@ -26,6 +27,9 @@ public final class RobotArmRenderer extends TileEntitySpecialRenderer<RobotArmTi
             Tessellator.getInstance().draw();
             if(!arm.payload().isEmpty()){
                 GlStateManager.translate(pose.attachment.x,pose.attachment.y,pose.attachment.z);
+                GlStateManager.rotate(arm.angle(RobotArmDialog.PAYLOAD_YAW),0,1,0);
+                GlStateManager.rotate(arm.angle(RobotArmDialog.PAYLOAD_PITCH),1,0,0);
+                GlStateManager.rotate(arm.angle(RobotArmDialog.PAYLOAD_ROLL),0,0,1);
                 GlStateManager.enableLighting();GlStateManager.enableRescaleNormal();
                 GlStateManager.scale(8,8,8);
                 mc.getRenderItem().renderItem(arm.payload(),ItemCameraTransforms.TransformType.NONE);

@@ -12,6 +12,9 @@ import net.minecraft.block.state.IBlockState;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagDouble;
+import net.minecraft.nbt.NBTTagList;
+import com.vandorlabs.ui.RobotArmDialog;
 import net.minecraft.network.NetworkManager;
 import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.tileentity.TileEntity;
@@ -23,6 +26,25 @@ public final class RobotArmTile extends TileEntity {
     public static final LoadedTileIndex<RobotArmTile> INDEX=new LoadedTileIndex<>(RobotArmTile.class);
     private Vec target;
     private int joints=RobotArmPose.MIN_JOINTS,length=RobotArmPose.DEFAULT_LENGTH,style=RobotArmPose.FOUNDRY;
+    private double[] manual;
+    private final int[] payloadAngles=new int[3];
+
+    public int angle(int axis){
+        return axis>=RobotArmDialog.PAYLOAD_YAW?payloadAngles[axis-RobotArmDialog.PAYLOAD_YAW]:(int)Math.round(pose().angle(axis));
+    }
+    public void setAngle(int axis,int degrees){
+        if(!RobotArmDialog.validAxis(axis,joints)||degrees< -180||degrees>180||angle(axis)==degrees)return;
+        if(axis>=RobotArmDialog.PAYLOAD_YAW){
+            payloadAngles[axis-RobotArmDialog.PAYLOAD_YAW]=degrees;
+        }else{
+            RobotArmPose current=pose();
+            manual=current.angles();
+            manual[axis]=degrees;
+            pose=new RobotArmPose(poseFace,current.tip,joints,length,style,manual);
+            target=pose.tip;
+        }
+        shape=null;changed();
+    }
     public int joints(){return joints;}
     public int length(){return length;}
     public int style(){return style;}
@@ -30,8 +52,9 @@ public final class RobotArmTile extends TileEntity {
     void configure(int nextJoints,int nextLength,int nextStyle){
         if(joints==nextJoints&&length==nextLength&&style==nextStyle)return;
         Vec previous=pose().tip;
+        if(nextJoints!=joints)manual=null;
         joints=nextJoints;length=nextLength;style=nextStyle;
-        pose=new RobotArmPose(poseFace,previous,joints,length,style);
+        pose=new RobotArmPose(poseFace,previous,joints,length,style,manual);
         target=pose.tip;shape=null;changed();
     }
     private RobotArmPose pose;
@@ -44,7 +67,7 @@ public final class RobotArmTile extends TileEntity {
         int face=state.getBlock() instanceof RobotArmBlock?state.getValue(RobotArmBlock.FACE).getIndex():1;
         if(pose==null||poseFace!=face){
             poseFace=face;
-            pose=new RobotArmPose(face,target==null?RobotArmPose.home(face):target,joints,length,style);
+            pose=new RobotArmPose(face,target==null?RobotArmPose.home(face):target,joints,length,style,manual);
             shape=null;
         }
         return pose;
@@ -56,7 +79,7 @@ public final class RobotArmTile extends TileEntity {
             if(payload.isEmpty())shape=new DisplayArmShape(arm.boxes,arm.bounds);
             else{
                 List<Box> parts=new ArrayList<>(arm.boxes);
-                Box held=new Box(RobotArmPose.STEEL,arm.attachment,RobotArmPose.X,RobotArmPose.Y,RobotArmPose.Z,4,4,4);
+                Box held=new Box(RobotArmPose.STEEL,arm.attachment,payloadAxis(RobotArmPose.X),payloadAxis(RobotArmPose.Y),payloadAxis(RobotArmPose.Z),4,4,4);
                 parts.add(held);
                 shape=new DisplayArmShape(parts,arm.bounds.union(held.bounds()));
             }
@@ -64,13 +87,18 @@ public final class RobotArmTile extends TileEntity {
         return shape;
     }
 
+    private Vec payloadAxis(Vec axis){
+        return RobotArmPose.payloadAxis(axis,payloadAngles[0],payloadAngles[1],payloadAngles[2]);
+    }
+
     public void move(Vec goal){
         if(!Double.isFinite(goal.x)||!Double.isFinite(goal.y)||!Double.isFinite(goal.z))return;
         // Quantizing only the input avoids useless saves and packets from idle hand movement.
         Vec next=new Vec(Math.rint(goal.x*4)/4,Math.rint(goal.y*4)/4,Math.rint(goal.z*4)/4);
         if(target!=null&&next.subtract(target).length()<1e-8)return;
-        RobotArmPose before=pose(),after=new RobotArmPose(poseFace,next,joints,length,style);
+        RobotArmPose before=pose(),after=manual==null?new RobotArmPose(poseFace,next,joints,length,style):before.dragged(poseFace,next,joints,length,style);
         if(before.tip.subtract(after.tip).length()<.01)return;
+        if(manual!=null)manual=after.angles();
         pose=after;target=after.tip;shape=null;changed();
     }
 
@@ -100,6 +128,12 @@ public final class RobotArmTile extends TileEntity {
         super.writeToNBT(tag);
         tag.setByte("Elbows",(byte)joints);tag.setByte("QuarterBlocks",(byte)length);tag.setByte("Style",(byte)style);
         if(target!=null){tag.setDouble("TipX",target.x);tag.setDouble("TipY",target.y);tag.setDouble("TipZ",target.z);}
+        if(manual!=null){
+            NBTTagList angles=new NBTTagList();
+            for(double degrees:manual)angles.appendTag(new NBTTagDouble(degrees));
+            tag.setTag("JointAngles",angles);
+        }
+        tag.setIntArray("PayloadAngles",payloadAngles.clone());
         if(!payload.isEmpty())tag.setTag("Payload",payload.writeToNBT(new NBTTagCompound()));
         return tag;
     }
@@ -107,7 +141,19 @@ public final class RobotArmTile extends TileEntity {
         super.readFromNBT(tag);
         joints=net.minecraft.util.math.MathHelper.clamp(tag.getInteger("Elbows"),RobotArmPose.MIN_JOINTS,RobotArmPose.MAX_JOINTS);
         length=tag.hasKey("QuarterBlocks",99)?net.minecraft.util.math.MathHelper.clamp(tag.getInteger("QuarterBlocks"),RobotArmPose.MIN_LENGTH,RobotArmPose.MAX_LENGTH):RobotArmPose.DEFAULT_LENGTH;
-        style=tag.getByte("Style")==RobotArmPose.PRISM?RobotArmPose.PRISM:RobotArmPose.FOUNDRY;
+        style=net.minecraft.util.math.MathHelper.clamp(tag.getByte("Style"),RobotArmPose.FOUNDRY,RobotArmPose.CYBER);
+        manual=null;
+        NBTTagList angles=tag.getTagList("JointAngles",6);
+        if(angles.tagCount()==joints+2){
+            manual=new double[angles.tagCount()];
+            for(int i=0;i<manual.length;i++){
+                double degrees=angles.getDoubleAt(i);
+                if(!Double.isFinite(degrees)||Math.abs(degrees)>180){manual=null;break;}
+                manual[i]=degrees;
+            }
+        }
+        int[] stored=tag.getIntArray("PayloadAngles");
+        for(int i=0;i<3;i++)payloadAngles[i]=stored.length==3?net.minecraft.util.math.MathHelper.clamp(stored[i],-180,180):0;
         double x=tag.getDouble("TipX"),y=tag.getDouble("TipY"),z=tag.getDouble("TipZ");
         target=tag.hasKey("TipX",99)&&tag.hasKey("TipY",99)&&tag.hasKey("TipZ",99)
                 &&Math.abs(x)<96&&Math.abs(y)<96&&Math.abs(z)<96?new Vec(x,y,z):null;

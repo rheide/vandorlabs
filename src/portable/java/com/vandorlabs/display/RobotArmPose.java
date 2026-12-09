@@ -10,12 +10,13 @@ import java.util.List;
 /** Equal-length links sweep a planar arc from the swivelling shoulder to the wrist. Model units are pixels. */
 public final class RobotArmPose {
     public static final int BODY=4, JOINT=5, STEEL=6, STRIPE=7;
-    public static final int SHELL=8, GRAPHITE=9, FILAMENT=10;
+    public static final int SHELL=8, GRAPHITE=9, FILAMENT=10, OBSIDIAN=11, VIOLET=12, PLASMA=13;
     public static final int MIN_JOINTS=1, MAX_JOINTS=4, MIN_LENGTH=4, MAX_LENGTH=16, DEFAULT_LENGTH=5;
-    public static final int FOUNDRY=0, PRISM=1;
+    public static final int FOUNDRY=0, PRISM=1, CYBER=2;
     public static final Vec X=new Vec(1,0,0), Y=new Vec(0,1,0), Z=new Vec(0,0,1);
     private static final Vec[] NORMALS={Y.scale(-1),Y,Z.scale(-1),Z,X.scale(-1),X};
     public final Vec tip,attachment,shoulder,elbow,wrist,normal;
+    private final double[] angles; // Base swivel, shoulder elevation, then relative elbow bends.
     public final List<Box> boxes;
     public final List<Vec> pivots;
     public final Bounds bounds;
@@ -31,26 +32,53 @@ public final class RobotArmPose {
 
     /** Length is specified in quarter blocks. Each articulation is an independent elbow between rigid links. */
     public RobotArmPose(int face,Vec target,int joints,int length,int style) {
+        this(face,target,joints,length,style,null);
+    }
+
+    public RobotArmPose(int face,Vec target,int joints,int length,int style,double[] manual){
         int links=joints+1;
         double total=4.0*length;
         normal=NORMALS[face];
         Vec base=new Vec(8,8,8).subtract(normal.scale(8));
         shoulder=base.add(normal.scale(5));
         // The gripper points back toward the mounting plane. Keep it above that plane.
-        Vec requested=target.subtract(shoulder);
-        Vec flat=requested.subtract(normal.scale(requested.dot(normal)));
-        Vec radial=flat.length()<1e-9?(Math.abs(normal.z)>.5?X:Z):flat.unit();
+        Vec front=Math.abs(normal.z)>.5?X:Z;
+        Vec side=normal.cross(front);
+        Vec radial;
+        if(manual==null){
+            Vec requested=target.subtract(shoulder);
+            Vec flat=requested.subtract(normal.scale(requested.dot(normal)));
+            radial=flat.length()<1e-9?front:flat.unit();
+            double height=Math.max(2,Math.min(total,requested.dot(normal)+3));
+            double reach=Math.min(flat.length(),Math.sqrt(total*total-height*height));
+            Vec end=shoulder.add(radial.scale(reach)).add(normal.scale(height));
+            pivots=articulate(shoulder,end,normal.cross(radial),normal,links,total);
+            angles=measure(pivots,normal,radial,Math.toDegrees(Math.atan2(radial.dot(side),radial.dot(front))));
+        }else{
+            if(manual.length!=links+1)throw new IllegalArgumentException("Wrong Robot Arm joint count");
+            angles=manual.clone();
+            double yaw=Math.toRadians(angles[0]);
+            radial=front.scale(Math.cos(yaw)).add(side.scale(Math.sin(yaw)));
+            List<Vec> chain=new ArrayList<>(links+1);
+            Vec pivot=shoulder;
+            chain.add(pivot);
+            double pitch=0;
+            for(int i=1;i<angles.length;i++){
+                pitch+=Math.toRadians(angles[i]);
+                Vec direction=radial.scale(Math.cos(pitch)).add(normal.scale(Math.sin(pitch)));
+                pivot=pivot.add(direction.scale(total/links));
+                chain.add(pivot);
+            }
+            pivots=Collections.unmodifiableList(chain);
+        }
         Vec axle=normal.cross(radial);
-        double height=Math.max(2,Math.min(total,requested.dot(normal)+3));
-        double reach=Math.min(flat.length(),Math.sqrt(total*total-height*height));
-        Vec shoulderToWrist=radial.scale(reach).add(normal.scale(height));
-        wrist=shoulder.add(shoulderToWrist);
+        wrist=pivots.get(links);
         tip=wrist.subtract(normal.scale(3));
         attachment=tip.subtract(normal.scale(3));
-        pivots=articulate(shoulder,wrist,axle,normal,links,total);
         elbow=pivots.get(1);
         List<Box> parts=new ArrayList<>();
-        if(style==PRISM)prism(parts,base,radial,axle);
+        if(style==CYBER)cyber(parts,base,radial,axle);
+        else if(style==PRISM)prism(parts,base,radial,axle);
         else foundry(parts,base,radial,axle);
         parts.add(DisplayArmGeometry.beam(wrist,tip.add(normal.scale(1)),.55,STEEL));
         for(int s:new int[]{-1,1}){
@@ -61,6 +89,67 @@ public final class RobotArmPose {
         Bounds result=parts.get(0).bounds();
         for(Box part:parts) result=result.union(part.bounds());
         bounds=result;
+    }
+
+    public double[] angles(){return angles.clone();}
+    public double angle(int index){return angles[index];}
+
+    private static double[] measure(List<Vec> chain,Vec normal,Vec radial,double yaw){
+        double[] measured=new double[chain.size()];
+        measured[0]=yaw;
+        double previous=0;
+        for(int i=1;i<chain.size();i++){
+            Vec link=chain.get(i).subtract(chain.get(i-1));
+            double pitch=Math.toDegrees(Math.atan2(link.dot(normal),link.dot(radial)));
+            measured[i]=Math.IEEEremainder(pitch-previous,360);
+            previous=pitch;
+        }
+        return measured;
+    }
+
+    /** Keep the current bend solution when dragging a hand-posed chain. */
+    public RobotArmPose dragged(int face,Vec goal,int joints,int length,int style){
+        RobotArmPose targetPose=new RobotArmPose(face,goal,joints,length,style);
+        Vec delta=targetPose.wrist.subtract(shoulder);
+        Vec flat=delta.subtract(normal.scale(delta.dot(normal)));
+        double yaw=flat.length()<1e-8?angles[0]:targetPose.angles[0];
+        // The same bending plane can be reached from either side of the swivel.
+        if(Math.abs(Math.IEEEremainder(yaw-angles[0],360))>90)yaw=Math.IEEEremainder(yaw+180,360);
+        double[] next=angles();
+        next[0]=yaw;
+        Vec front=Math.abs(normal.z)>.5?X:Z;
+        double turn=Math.toRadians(yaw);
+        Vec radial=front.scale(Math.cos(turn)).add(normal.cross(front).scale(Math.sin(turn)));
+        RobotArmPose seed=new RobotArmPose(face,goal,joints,length,style,next);
+        List<Vec> chain=new ArrayList<>(seed.pivots);
+        double segment=4.0*length/(joints+1);
+        for(int pass=0;pass<32;pass++){
+            int last=chain.size()-1;
+            if(chain.get(last).subtract(targetPose.wrist).length()<.025){
+                return new RobotArmPose(face,goal,joints,length,style,measure(chain,normal,radial,yaw));
+            }
+            chain.set(last,targetPose.wrist);
+            for(int i=last-1;i>=0;i--)
+                chain.set(i,atDistance(chain.get(i+1),chain.get(i),segment,normal));
+            chain.set(0,shoulder);
+            for(int i=1;i<=last;i++)
+                chain.set(i,atDistance(chain.get(i-1),chain.get(i),segment,normal));
+        }
+        return targetPose;
+    }
+
+    private static Vec atDistance(Vec fixed,Vec moving,double distance,Vec fallback){
+        Vec delta=moving.subtract(fixed);
+        return fixed.add((delta.length()<1e-8?fallback:delta.unit()).scale(distance));
+    }
+
+    /** Matches the renderer's Y (yaw), X (pitch), Z (roll) transforms. */
+    public static Vec payloadAxis(Vec axis,int yaw,int pitch,int roll){
+        return rotated(rotated(rotated(axis,Z,roll),X,pitch),Y,yaw);
+    }
+    private static Vec rotated(Vec v,Vec axis,int degrees){
+        double radians=Math.toRadians(degrees),cos=Math.cos(radians);
+        return v.scale(cos).add(axis.cross(v).scale(Math.sin(radians))).add(axis.scale(axis.dot(v)*(1-cos)));
     }
 
     private static List<Vec> articulate(Vec start,Vec end,Vec axle,Vec normal,int links,double total){
@@ -144,6 +233,29 @@ public final class RobotArmPose {
             plate(parts,GRAPHITE,joint,radial,axle,normal,1.18,1.6,1.18);
             for(int sign:new int[]{-1,1})
                 plate(parts,FILAMENT,joint.add(axle.scale(1.75*sign)),radial,axle,normal,.74,.15,.74);
+        }
+    }
+
+    /** Split violet link shells frame a magenta core. Cyan pins run through diamond-shaped bearings. */
+    private void cyber(List<Box> parts,Vec base,Vec radial,Vec axle){
+        plate(parts,OBSIDIAN,base.add(normal.scale(.8)),radial,axle,normal,5,4,.8);
+        plate(parts,PLASMA,base.add(normal.scale(1.8)),radial,axle,normal,4.2,3.3,.3);
+        plate(parts,VIOLET,base.add(normal.scale(2.65)),radial,axle,normal,3.5,2.7,.6);
+        for(int i=1;i<pivots.size();i++){
+            Vec a=pivots.get(i-1),b=pivots.get(i),link=b.subtract(a);
+            double width=2.2-.25*(i-1);
+            parts.add(DisplayArmGeometry.beam(a,b,.5,PLASMA));
+            for(int sign:new int[]{-1,1}){
+                Vec crown=a.add(link.scale(.40)).add(axle.scale(width*sign));
+                parts.add(DisplayArmGeometry.beam(a.add(link.scale(.06)),crown,.72,VIOLET));
+                parts.add(DisplayArmGeometry.beam(crown,b.subtract(link.scale(.08)),.48,OBSIDIAN));
+            }
+        }
+        Vec diagonal=radial.add(normal).unit(),other=normal.subtract(radial).unit();
+        for(Vec joint:pivots){
+            plate(parts,OBSIDIAN,joint,diagonal,axle,other,1.55,1.75,1.55);
+            for(int sign:new int[]{-1,1})
+                plate(parts,FILAMENT,joint.add(axle.scale(1.84*sign)),diagonal,axle,other,.82,.15,.82);
         }
     }
 
