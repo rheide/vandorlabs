@@ -15,7 +15,8 @@ final class OrbitChunks implements IChunkGenerator {
     public Chunk generateChunk(int x, int z) {
         Chunk chunk = new OrbitStorage.FreshChunk(world, x, z);
         Arrays.fill(chunk.getBiomeArray(), (byte)Biome.getIdForBiome(Biomes.VOID));
-        chunk.generateSkylightMap();
+        // New chunks contain no storage sections. Their zero height map and full sky
+        // light are already correct. Vanilla initializes the light arrays on the first block edit.
         chunk.setLightPopulated(true);
         chunk.setTerrainPopulated(true);
         return chunk;

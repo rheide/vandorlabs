@@ -26,14 +26,15 @@ public final class OrbitSurface {
     private static final List<Tile> order=new ArrayList<>();
     private static World world;
     private static boolean entering;
+    private static final Map<Tile,int[]> uploads=new LinkedHashMap<>();
     static void beginCrossing() {
         World current=Minecraft.getMinecraft().world;
-        entering=current!=null && current.provider.getDimension()==0;
-        if(entering) {
+        if(current!=null && current.provider.getDimension()==0){
             reset(current);
+            entering=true;
             CruiseSky.releaseTiles(cache);
             rebuildOrder();
-        }
+        }else entering=false;
     }
     private static void rebuildOrder() {
         order.clear(); order.addAll(cache.keySet());
@@ -56,13 +57,13 @@ public final class OrbitSurface {
         return count>=3 && cache.size()<=CruiseAtlas.RESIDENT_TILES;
     }
     private static void reset(World next) {
-        if(world==next)return;
+        if(world==next || entering&&next==null)return;
         if(entering && next!=null && next.provider instanceof OrbitProvider) {
             world=next;entering=false;return;
         }
         entering=false;
         for(ResourceLocation id:cache.values())Minecraft.getMinecraft().getTextureManager().deleteTexture(id);
-        cache.clear(); order.clear(); world=next;
+        uploads.clear();cache.clear(); order.clear(); world=next;
     }
     public static boolean receive(MessageCruiseTerrain msg) {
         Minecraft mc=Minecraft.getMinecraft();
@@ -70,8 +71,19 @@ public final class OrbitSurface {
         reset(mc.world);
         Tile tile=new Tile(msg.x,msg.z,msg.step);
         if(cache.containsKey(tile)){ResourceLocation previous=cache.remove(tile);cache.put(tile,previous);return true;}
+        uploads.put(tile,msg.pixels);
+        if(uploads.size()>CruiseAtlas.RESIDENT_TILES)uploads.remove(uploads.keySet().iterator().next());
+        return true;
+    }
+    private static void uploadTile(Minecraft mc){
+        Iterator<Map.Entry<Tile,int[]>> it=uploads.entrySet().iterator();
+        if(!it.hasNext())return;
+        Map.Entry<Tile,int[]> entry=it.next();
+        Tile tile=entry.getKey();
+        int[] pixels=entry.getValue();
+        it.remove();
         DynamicTexture tex=new DynamicTexture(CruiseAtlas.SIZE,CruiseAtlas.SIZE);
-        System.arraycopy(msg.pixels,0,tex.getTextureData(),0,msg.pixels.length);
+        System.arraycopy(pixels,0,tex.getTextureData(),0,pixels.length);
         cache.put(tile,mc.getTextureManager().getDynamicTextureLocation("orbit_biomes",tex));
         tex.updateDynamicTexture(); tex.setBlurMipmap(true,false);
         if(cache.size()>CruiseAtlas.RESIDENT_TILES) {
@@ -79,12 +91,12 @@ public final class OrbitSurface {
             mc.getTextureManager().deleteTexture(cache.remove(oldest));
         }
         rebuildOrder();
-        return true;
     }
     @SubscribeEvent public static void render(RenderWorldLastEvent event) {
         Minecraft mc=Minecraft.getMinecraft();
         reset(mc.world);
         if(world==null || !(world.provider instanceof OrbitProvider))return;
+        uploadTile(mc);
         OrbitMapping map=OrbitPlanet.mapping(world);
         RenderManagerView view=new RenderManagerView(mc,map,event.getPartialTicks());
         GlStateManager.matrixMode(GL11.GL_PROJECTION);
@@ -176,7 +188,10 @@ public final class OrbitSurface {
         boolean north=detail&&!cache.containsKey(new Tile(tile.x,tile.z-span,tile.step));
         boolean south=detail&&!cache.containsKey(new Tile(tile.x,tile.z+span,tile.step));
         int cells=Math.min(64,Math.max(8,(int)Math.ceil(span/(v.horizon/32))));
-        for(int i=0;i<cells;i++)for(int j=0;j<cells;j++) {
+        double size=(double)span/cells;
+        int startX=Math.max(0,(int)Math.floor((-v.horizon-dx)/size)), endX=Math.min(cells,(int)Math.ceil((v.horizon-dx)/size));
+        int startZ=Math.max(0,(int)Math.floor((-v.horizon-dz)/size)), endZ=Math.min(cells,(int)Math.ceil((v.horizon-dz)/size));
+        for(int i=startX;i<endX;i++)for(int j=startZ;j<endZ;j++) {
             for(int corner=0;corner<4;corner++) {
                 double u=(i+(corner==1||corner==2?1:0))/(double)cells,w=(j+(corner>=2?1:0))/(double)cells;
                 double x=dx+u*span,z=dz+w*span,r2=x*x+z*z;

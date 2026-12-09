@@ -6,7 +6,7 @@ On Forge 1.12.2, climb past geographic Y=10,000 in a High Flight craft to enter 
 
 Above Y=256, the speed limit is 50 blocks per second at 20 TPS. In orbit, select Hover to hold position even below zero. Bring the entire hull into Y=0–255 to park it as world blocks or release a stationary, aligned Coupler section. Gravity follows the radial gradient around the geostationary orbit, so an object released at rest near entry floats beside the craft. Empty, untouched orbit chunks can be recreated from the dimension generator. Occupied chunks are saved.
 
-The planet below follows the Overworld seed and biome settings. The surface view shows a biome overview with drifting clouds. In the default mapping, a block travelled east in orbit is a block travelled east over the surface.
+The planet below follows the Overworld seed and biome settings. A shaded globe and drifting clouds appear immediately. Available High Flight tiles carry over at the boundary, and the view fills in with seed-map detail as it arrives. In the default mapping, a block travelled east in orbit is a block travelled east over the surface.
 
 Server settings are in `config/vandorlabs/orbit.cfg`. The default dimension ID is 132. Set `horizontalScale` and `entryY` before the world's first orbit mapping is created. The save records those values. For example, with scale 2, Overworld X=−75, Z=120 corresponds to orbit X=−150, Z=240 at every altitude.
 

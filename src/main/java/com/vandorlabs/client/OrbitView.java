@@ -13,7 +13,8 @@ import net.minecraftforge.fml.relauncher.Side;
 @Mod.EventBusSubscriber(modid="vandorlabs", value=Side.CLIENT)
 public final class OrbitView {
     private static OrbitMapping mapping;
-    private static long suppressUntil;
+    private static long suppressUntil, crossingStart;
+    private static Integer expectedDimension;
     private static net.minecraft.util.math.Vec3d surfaceSky, surfaceFog;
     private static net.minecraft.client.LoadingScreenRenderer loading;
     @SubscribeEvent public static void unload(net.minecraftforge.event.world.WorldEvent.Unload event) {
@@ -29,8 +30,10 @@ public final class OrbitView {
     public static void accept(MessageOrbit msg) {
         mapping = msg.mapping;
         if (msg.crossing) {
-            suppressUntil = System.nanoTime() + 5_000_000_000L;
+            crossingStart=System.nanoTime();
+            suppressUntil = crossingStart + 5_000_000_000L;
             Minecraft mc=Minecraft.getMinecraft();
+            expectedDimension=mc.world!=null&&mc.world.provider instanceof OrbitProvider?0:OrbitPlanet.dimension;
             if(mc.world!=null && mc.world.provider.getDimension()==0 && mc.player!=null){
                 float partial=mc.getRenderPartialTicks();
                 surfaceSky=mc.world.getSkyColor(mc.player,partial);
@@ -39,6 +42,22 @@ public final class OrbitView {
             OrbitSurface.beginCrossing();
         }
         apply();
+    }
+    public static int shaderDimension(int dimension,java.util.List<Integer> packDimensions){
+        return OrbitPlanet.type!=null && dimension==OrbitPlanet.dimension && !packDimensions.contains(dimension)
+                && packDimensions.contains(0)?0:dimension;
+    }
+    public static void worldLoadCollection(net.minecraft.client.multiplayer.WorldClient destination){
+        boolean crossing=destination!=null && expectedDimension!=null &&
+                destination.provider.getDimension()==expectedDimension && System.nanoTime()-crossingStart<30_000_000_000L;
+        expectedDimension=null;
+        if(!crossing){System.gc();return;}
+        if(Boolean.getBoolean("vandorlabs.orbitChecks")){
+            long before=System.nanoTime();
+            if(Boolean.getBoolean("vandorlabs.measureVanillaOrbitCollection"))System.gc();
+            com.vandorlabs.VandorLabs.logger.info("Orbit client world loaded in {} ms; explicit collection {} ms",
+                    (before-crossingStart)/1_000_000,(System.nanoTime()-before)/1_000_000);
+        }
     }
     private static void apply() {
         Minecraft mc = Minecraft.getMinecraft();
