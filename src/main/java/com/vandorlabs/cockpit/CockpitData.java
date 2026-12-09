@@ -101,11 +101,13 @@ public final class CockpitData {
             return halves[bottom?1:0];
         }
         public Vec3d point(double x,double y){return origin.add(u.scale(x)).add(v.scale(y)).add(normal.scale(offset));}
-        /** Returns normalized artwork coordinates for a front-side ray hit. */
+        /** Controls sit a little above the backing texture to prevent depth fighting. */
+        public Vec3d controlPoint(double x,double y){return point(x,y).add(normal.scale(.0005));}
+        /** Returns normalized control coordinates for a front-side ray hit. */
         public double[] hit(Vec3d start,Vec3d end){
             Vec3d delta=end.subtract(start);double dot=delta.dotProduct(normal);if(dot>=-1e-9)return null;
-            double t=origin.subtract(start).dotProduct(normal)/dot;if(t<0 || t>1)return null;
-            Vec3d p=start.add(delta.scale(t)).subtract(origin);double x=p.dotProduct(u)/u.lengthSquared(),y=p.dotProduct(v)/v.lengthSquared();
+            Vec3d anchor=controlPoint(0,0);double t=anchor.subtract(start).dotProduct(normal)/dot;if(t<0 || t>1)return null;
+            Vec3d p=start.add(delta.scale(t)).subtract(anchor);double x=p.dotProduct(u)/u.lengthSquared(),y=p.dotProduct(v)/v.lengthSquared();
             return x>=0 && x<=1 && y>=0 && y<=1?new double[]{x,y,t}:null;
         }
     }

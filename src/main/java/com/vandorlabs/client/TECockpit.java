@@ -28,7 +28,7 @@ public final class TECockpit extends TileEntitySpecialRenderer<TileEntityCockpit
     private static FloatBuffer matrix(CockpitData.Surface plane,int width,int height){
         PlaneCache cache=PLANES.computeIfAbsent(plane,PlaneCache::new);int key=width*65536+height;
         FloatBuffer matrix=cache.matrices.get(key);
-        if(matrix==null){Vec3d o=plane.point(0,1).add(plane.normal.scale(.0005)),u=plane.u.scale(1D/width),v=plane.v.scale(-1D/height),n=plane.normal.scale(1D/width);matrix=org.lwjgl.BufferUtils.createFloatBuffer(16);matrix.put(new float[]{(float)u.x,(float)u.y,(float)u.z,0,(float)v.x,(float)v.y,(float)v.z,0,(float)n.x,(float)n.y,(float)n.z,0,(float)o.x,(float)o.y,(float)o.z,1}).flip();cache.matrices.put(key,matrix);}
+        if(matrix==null){Vec3d o=plane.controlPoint(0,1),u=plane.u.scale(1D/width),v=plane.v.scale(-1D/height),n=plane.normal.scale(1D/width);matrix=org.lwjgl.BufferUtils.createFloatBuffer(16);matrix.put(new float[]{(float)u.x,(float)u.y,(float)u.z,0,(float)v.x,(float)v.y,(float)v.z,0,(float)n.x,(float)n.y,(float)n.z,0,(float)o.x,(float)o.y,(float)o.z,1}).flip();cache.matrices.put(key,matrix);}
         matrix.rewind();return matrix;
     }
 

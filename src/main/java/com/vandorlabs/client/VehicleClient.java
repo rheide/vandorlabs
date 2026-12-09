@@ -55,6 +55,11 @@ public final class VehicleClient {
         VehicleNetwork.Packet packet=new VehicleNetwork.Packet(VehicleNetwork.INTERACT);
         packet.entity=target.craft.getEntityId();packet.token=target.craft.getUniqueID();packet.origin=target.hit.cell.pos;packet.flag=reverse;
         if(!reverse)com.vandorlabs.navigation.NavigationVehicle.predict(mc.player,target.craft,target.hit.cell.pos);
+        // Mouse input is processed before the player's normal movement packet. The server
+        // retraces the cockpit face, so publish the look used for this click first.
+        if(target.hit.action==VehicleSelection.Action.COCKPIT)
+            mc.player.connection.sendPacket(new net.minecraft.network.play.client.CPacketPlayer.Rotation(
+                    mc.player.rotationYaw,mc.player.rotationPitch,mc.player.onGround));
         PacketHandler.INSTANCE.sendToServer(packet);return true;
     }
     /** Consume the physical click before vanilla can emit duplicate main/offhand use packets. */
