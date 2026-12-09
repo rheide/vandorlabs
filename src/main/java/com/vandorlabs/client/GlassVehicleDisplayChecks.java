@@ -51,6 +51,7 @@ final class GlassVehicleDisplayChecks {
         }
         if(stage==1){
             if(!before.tick(mc,output))return false;
+            if(!VehicleStatusRenderChecks.borderMotion(mc,mc.world,FLAT))return false;
             pending=mc.getIntegratedServer().addScheduledTask(()->show(mc));
             after=gallery("glass_status")
                     .shot("flat-front",.5,1.5-EYE,-1.6,0,0).shot("flat-back",.5,1.5-EYE,2.6,180,0)
@@ -146,6 +147,7 @@ final class GlassVehicleDisplayChecks {
                 com.vandorlabs.vehicle.EntityGroundVehicle craft=(com.vandorlabs.vehicle.EntityGroundVehicle)entity;
                 for(net.minecraft.tileentity.TileEntity tile:craft.view.tiles.values()){
                     if(tile instanceof TileEntityAnimatedScreenSelector && ((TileEntityAnimatedScreenSelector)tile).getGlassVehicleDisplay()==VehicleInstrument.COMPASS.choice){
+                        if(!VehicleStatusRenderChecks.borderMotion(mc,craft.view,tile.getPos()))return false;
                         ((TileEntityAnimatedScreenSelector)tile).setGlassVehicleDisplay(0);
                         found=true;
                     }

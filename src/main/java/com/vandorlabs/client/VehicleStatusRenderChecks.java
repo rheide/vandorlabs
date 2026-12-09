@@ -78,6 +78,48 @@ final class VehicleStatusRenderChecks {
         }
         System.out.println("[vandorlabs] vehicle-panel-styles PASS nine instruments, both palettes, full and half sizes");
     }
+    private static int[] firstMarkers;
+    private static double sampledAt;
+    private static int attempts;
+
+    /** Compare actual pixels from four renderer paths at two times, on the parked glass and then in its vehicle view. */
+    static boolean borderMotion(Minecraft mc,net.minecraft.world.World world,BlockPos pos)throws Exception{
+        if(firstMarkers!=null && VehicleShapeRenderer.ticks()-sampledAt<7)return false;
+        VehicleInstrument[] faces={VehicleInstrument.STATUS,VehicleInstrument.AUTOPILOT,VehicleInstrument.RESERVES,VehicleInstrument.COMPASS};
+        int[] markers=new int[faces.length*2];
+        boolean carried=world instanceof VehicleWorld;
+        for(int i=0;i<markers.length;i++){
+            boolean gold=i>=faces.length;
+            int height=gold?64:128;
+            VehicleInstrument face=faces[i%faces.length];
+            int choice=gold?face.goldChoice():face.choice;
+            VehiclePanelSkin skin=gold?VehiclePanelSkin.GOLD:VehiclePanelSkin.COOL;
+            BufferedImage frame=instrumentFrame(mc,height,()->RedstoneScreenRenderer.drawVehicleSelection(choice,world,pos,height));
+            markers[i]=topMarker(frame,skin.color(skin.accent));
+            require(markers[i]>=0 && (carried||markers[i]==0),face.label+" carried="+carried+" height="+height+" edge position="+markers[i]);
+        }
+        sampledAt=VehicleShapeRenderer.ticks();
+        if(firstMarkers==null){firstMarkers=markers;attempts=0;return false;}
+        for(int i=0;i<markers.length;i++){
+            if(carried&&markers[i]==firstMarkers[i]){
+                require(++attempts<8,"carried edge lights did not advance: "+java.util.Arrays.toString(markers));
+                return false;
+            }
+        }
+        System.out.println("[vandorlabs] vehicle-panel-border PASS carried="+carried+" first="+java.util.Arrays.toString(firstMarkers)+" next="+java.util.Arrays.toString(markers));
+        firstMarkers=null;
+        return true;
+    }
+
+    private static int topMarker(BufferedImage frame,int accent){
+        // The four-pixel LED travels left along the top edge in six-pixel increments.
+        for(int station=0;station<18;station++){
+            int left=116-station*6;
+            if(frame.getRGB((left+1)*4+2,10)==accent && frame.getRGB((left+2)*4+2,10)==accent)return station;
+        }
+        return -1;
+    }
+
     private static BufferedImage instrumentFrame(Minecraft mc,int height,Runnable render){
         Framebuffer frame=new Framebuffer(512,height*4,true);
         GlStateManager.matrixMode(5889);GlStateManager.pushMatrix();GlStateManager.loadIdentity();
