@@ -40,20 +40,21 @@ public final class SynthesisRuntime {
         @Override protected void onContentsChanged(int slot){owner.synthesisSlotChanged(slot);}
     };
     public static Item ingredient(String machine){
-        return Item.REGISTRY.getObject(new ResourceLocation("vandorlabs:"+BuilderRecipeCatalog.input(machine)));
+        return "circuit_builder".equals(machine)?com.vandorlabs.items.ModItems.PROGRAMMABLE_MATTER_INGOT:Item.REGISTRY.getObject(new ResourceLocation("vandorlabs:"+BuilderRecipeCatalog.input(machine)));
     }
     public static boolean matter(ItemStack stack){return !stack.isEmpty()&&stack.getItem()==ingredient("synthesis_tower");}
     public static ItemStack result(int design){return new ItemStack(Item.REGISTRY.getObject(new ResourceLocation("vandorlabs:"+DESIGNS[Math.max(0,Math.min(2,design))]+"_core")));}
     public String machine(){return owner.core()==null?"synthesis_tower":owner.core().design;}
-    public java.util.List<String> recipes(){String machine=machine();ItemStack chip=owner.getStackInSlot(0);if(!machine.equals(cachedMachine)||!ItemStack.areItemStacksEqual(chip,cachedChip)){cachedMachine=machine;cachedChip=chip.copy();cachedBlock=BlockRecipeData.read(chip);cachedRecipes=BuilderRecipeCatalog.available(machine,com.vandorlabs.programmer.CatalogChipData.designs(chip,machine));}return cachedRecipes;}
+    public java.util.List<String> recipes(){if(owner.circuitBuilder())return known();String machine=machine();ItemStack chip=owner.getStackInSlot(0);if(!machine.equals(cachedMachine)||!ItemStack.areItemStacksEqual(chip,cachedChip)){cachedMachine=machine;cachedChip=chip.copy();cachedBlock=BlockRecipeData.read(chip);cachedRecipes=BuilderRecipeCatalog.available(machine,com.vandorlabs.programmer.CatalogChipData.designs(chip,machine));}return cachedRecipes;}
     private void resolveSavedRecipes(){if(owner.core()==null)return;java.util.List<String> ids=known();if(loadedSelected!=null&&!loadedSelected.isEmpty()){int index=ids.indexOf(loadedSelected);if(index<0){unknownRecipe=true;return;}selected=index;loadedSelected=null;}if(loadedBuilding!=null&&!loadedBuilding.isEmpty()){int index=ids.indexOf(loadedBuilding);if(index<0){unknownRecipe=true;return;}building=index;loadedBuilding=null;}}
-    public boolean input(ItemStack stack){if(digitizing)return BlockRecipeData.eligible(stack);return "assembly_press".equals(machine())?stack.getItem()==ingredient(machine()):com.vandorlabs.copier.CopyMaterials.programmableFeedstock(stack);}
-    private java.util.List<String> known(){return BuilderRecipeCatalog.known(machine());}
+    public boolean input(ItemStack stack){if(digitizing)return BlockRecipeData.eligible(stack);return owner.circuitBuilder()?stack.getItem()==com.vandorlabs.items.ModItems.PROGRAMMABLE_MATTER_INGOT:"assembly_press".equals(machine())?stack.getItem()==ingredient(machine()):com.vandorlabs.copier.CopyMaterials.programmableFeedstock(stack);}
+    private java.util.List<String> known(){if(owner.circuitBuilder())return java.util.Collections.singletonList("circuit");return BuilderRecipeCatalog.known(machine());}
     public String recipe(int index){java.util.List<String> all=known();return all.isEmpty()?"":all.get(index>=0&&index<all.size()?index:0);}
     public int index(String id){return known().indexOf(id);}
     public ItemStack output(int index){
         if(index<0||index>=known().size())return ItemStack.EMPTY;
         String id=recipe(index);
+        if("circuit".equals(id))return active?productionTemplate.copy():owner.circuitBoard.product();
         if(!BlockRecipeData.ID.equals(id))return new ItemStack(Item.REGISTRY.getObject(new ResourceLocation("vandorlabs:"+id)));
         if(active&&!digitizing&&index==building&&!productionTemplate.isEmpty())return productionTemplate.copy();
         recipes();
@@ -70,7 +71,7 @@ public final class SynthesisRuntime {
             owner.synthesisChanged();
         }
         ItemStack output=inventory.getStackInSlot(1),result=output(building);return !result.isEmpty()&&(output.isEmpty()||ItemStack.areItemsEqual(output,result)&&ItemStack.areItemStackTagsEqual(output,result)&&output.getCount()<output.getMaxStackSize());}
-    private void start(){if(failedData!=null)return;if(digitizing){if(!owner.synthesisEnabled()||active||!inventory.getStackInSlot(1).isEmpty()||inventory.getStackInSlot(0).getCount()!=1||!BlockRecipeData.eligible(inventory.getStackInSlot(0))||!BlockRecipeData.canDigitizeChip(owner.getStackInSlot(0)))return;digitizeBlock=inventory.getStackInSlot(0).copy();digitizeChipHash=chipHash(owner.getStackInSlot(0));scanChip=owner.getStackInSlot(0).copy();active=true;work=0;workCost=REQUIRED_RF;lastWorked=Long.MIN_VALUE;owner.synthesisChanged();return;}resolveSavedRecipes();if(unknownRecipe||!owner.synthesisEnabled()||active||!inventory.getStackInSlot(1).isEmpty()||!input(inventory.getStackInSlot(0))||!permitted())return;building=selected;loadedBuilding=null;workCost=selectedCost();productionTemplate=BlockRecipeData.ID.equals(recipe(building))?cachedBlock.copy():ItemStack.EMPTY;ItemStack consumed=inventory.extractItem(0,1,false);ingredientEscrow=matter(consumed)&&consumed.hasTagCompound()?consumed:ItemStack.EMPTY;active=true;work=0;lastWorked=Long.MIN_VALUE;owner.synthesisChanged();}
+    private void start(){if(failedData!=null)return;if(digitizing){if(!owner.synthesisEnabled()||active||!inventory.getStackInSlot(1).isEmpty()||inventory.getStackInSlot(0).getCount()!=1||!BlockRecipeData.eligible(inventory.getStackInSlot(0))||!BlockRecipeData.canDigitizeChip(owner.getStackInSlot(0)))return;digitizeBlock=inventory.getStackInSlot(0).copy();digitizeChipHash=chipHash(owner.getStackInSlot(0));scanChip=owner.getStackInSlot(0).copy();active=true;work=0;workCost=REQUIRED_RF;lastWorked=Long.MIN_VALUE;owner.synthesisChanged();return;}resolveSavedRecipes();if(unknownRecipe||!owner.synthesisEnabled()||active||!inventory.getStackInSlot(1).isEmpty()||!input(inventory.getStackInSlot(0))||!permitted())return;building=selected;loadedBuilding=null;workCost=selectedCost();productionTemplate=owner.circuitBuilder()?owner.circuitBoard.product():BlockRecipeData.ID.equals(recipe(building))?cachedBlock.copy():ItemStack.EMPTY;ItemStack consumed=inventory.extractItem(0,1,false);ingredientEscrow=matter(consumed)&&consumed.hasTagCompound()?consumed:ItemStack.EMPTY;active=true;work=0;lastWorked=Long.MIN_VALUE;owner.synthesisChanged();}
     public int selectedCost(){
         if(digitizing)return REQUIRED_RF;
         String design=recipe(selected());
@@ -112,6 +113,7 @@ public final class SynthesisRuntime {
             if(!active||digitizing||saved.getCount()!=1||!com.vandorlabs.copier.CopyMaterials.programmableFeedstock(saved)){failedData=data.copy();active=false;unknownRecipe=true;}
             else ingredientEscrow=saved;
         }
+        if(active&&!digitizing&&"circuit".equals(loadedBuilding))productionTemplate=new ItemStack(data.getCompoundTag("ProductionTemplate"));
         if(active&&!digitizing&&BlockRecipeData.ID.equals(loadedBuilding)){
             // Earlier builds stored the in-progress design only on the inserted chip.
             productionTemplate=data.hasKey("ProductionTemplate")?new ItemStack(data.getCompoundTag("ProductionTemplate")):BlockRecipeData.read(owner.getStackInSlot(0));

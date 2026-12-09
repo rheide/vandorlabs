@@ -13,6 +13,8 @@ import net.minecraft.util.ResourceLocation;
 public final class CircuitDesign {
     public static final String KEY="CircuitDesign";
     private final NBTTagCompound[] cells=new NBTTagCompound[256];
+    private long revision;
+    public long revision(){return revision;}
     public static boolean chip(ItemStack stack){
         return stack.getItem()==ModItems.DATA_CHIP && "circuit".equals(com.vandorlabs.items.ItemDesignToken.chipType(stack));
     }
@@ -34,10 +36,10 @@ public final class CircuitDesign {
         NBTTagCompound cell=NBTUtil.writeBlockState(new NBTTagCompound(),state);
         if(state.getBlock() instanceof CircuitBlock && stack.hasTagCompound() && stack.getTagCompound().hasKey(KEY,10))
             cell.setTag(KEY,stack.getTagCompound().getCompoundTag(KEY).copy());
-        cells[index]=cell;
+        cells[index]=cell;revision++;
         return true;
     }
-    public boolean erase(int i){boolean occupied=cells[i]!=null;cells[i]=null;return occupied;}
+    public boolean erase(int i){boolean occupied=cells[i]!=null;cells[i]=null;if(occupied)revision++;return occupied;}
     public NBTTagCompound write(){
         NBTTagCompound tag=new NBTTagCompound();
         NBTTagList list=new NBTTagList();
@@ -48,7 +50,7 @@ public final class CircuitDesign {
         return tag;
     }
     public void read(NBTTagCompound tag){
-        java.util.Arrays.fill(cells,null);
+        revision++;java.util.Arrays.fill(cells,null);
         NBTTagList list=tag.getTagList("Cells",10);
         for(int j=0;j<Math.min(256,list.tagCount());j++){
             NBTTagCompound entry=list.getCompoundTagAt(j);

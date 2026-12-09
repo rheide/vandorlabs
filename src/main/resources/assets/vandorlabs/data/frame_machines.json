@@ -462,5 +462,27 @@
       0.135,
       1.5
     ]
+  },
+  {
+    "design": "circuit_builder",
+    "block": "circuit_builder_core",
+    "width": 3,
+    "height": 2,
+    "depth": 3,
+    "model": "universal_constructor/circuit_builder",
+    "chip_anchor": [
+      0.5,
+      1.5,
+      0.35
+    ],
+    "chip_size": [
+      6,
+      6
+    ],
+    "state_models": [
+      "complete.obj",
+      "complete.obj",
+      "complete.obj"
+    ]
   }
 ]

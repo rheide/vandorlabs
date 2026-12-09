@@ -1,0 +1,12 @@
+newmtl casing
+Kd 1 1 1
+map_Kd vandorlabs:blocks/universal_constructor/synthesis_casing
+
+newmtl rim
+Kd 1 1 1
+map_Kd minecraft:blocks/redstone_block
+
+newmtl board
+Kd 1 1 1
+map_Kd minecraft:blocks/coal_block
+

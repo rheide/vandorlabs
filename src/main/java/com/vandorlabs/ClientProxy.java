@@ -159,6 +159,7 @@ public class ClientProxy extends CommonProxy {
         com.vandorlabs.client.ModuleRackAnimation.registerRenderer();
         net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new com.vandorlabs.client.CommandGlassProfile());
         MinecraftForge.EVENT_BUS.register(new com.vandorlabs.client.ConnectedFluidRenderer.Installer());
+        ClientRegistry.bindTileEntitySpecialRenderer(com.vandorlabs.circuit.CircuitTile.class,new com.vandorlabs.circuit.CircuitRenderer());
         ClientRegistry.bindTileEntitySpecialRenderer(com.vandorlabs.tiles.TileEntityCockpit.class,new com.vandorlabs.client.TECockpit());
         ClientRegistry.bindTileEntitySpecialRenderer(com.vandorlabs.tiles.TileEntityTurntableSurface.class,new com.vandorlabs.client.TETurntableSurface());
         ClientRegistry.bindTileEntitySpecialRenderer(com.vandorlabs.tiles.TileEntityChipAppliance.class,new com.vandorlabs.client.TEChipAppliance());

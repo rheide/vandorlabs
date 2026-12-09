@@ -37,7 +37,7 @@ public final class SynthesisPresentation {
         public double rackFront(){return rackZ+1-ModuleRackGeometry.FASCIA_DEPTH/16;}
         public double previewScale(double width,double height,double depth){return screenSize*.875/Math.sqrt(width*width+height*height+depth*depth);}
     }
-    private static final Spec TOWER=new Spec(3,true),PRESS=new Spec(4,false),GANTRY=new Spec(5,false);
-    public static Spec forMachine(String machine){if("synthesis_tower".equals(machine))return TOWER;if("assembly_press".equals(machine))return PRESS;if("enclosed_gantry".equals(machine))return GANTRY;throw new IllegalArgumentException("Not a builder: "+machine);}
+    private static final Spec TOWER=new Spec(3,true),CIRCUIT=new Spec(3,false),PRESS=new Spec(4,false),GANTRY=new Spec(5,false);
+    public static Spec forMachine(String machine){if("circuit_builder".equals(machine))return CIRCUIT;if("synthesis_tower".equals(machine))return TOWER;if("assembly_press".equals(machine))return PRESS;if("enclosed_gantry".equals(machine))return GANTRY;throw new IllegalArgumentException("Not a builder: "+machine);}
     private SynthesisPresentation(){}
 }

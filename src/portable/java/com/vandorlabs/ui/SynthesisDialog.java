@@ -7,8 +7,8 @@ public final class SynthesisDialog {
  public static final int PRODUCTION=100, REDSTONE=101, MODE=102, ACTIVATION=10, RECEIVE=40;
  public static final int RECEIVE_LABEL=103, REDSTONE_HELP=104, PAUSE_HELP=105;
  public static final String CATALOG_CHIP_TOOLTIP="Insert Catalog Chip to load designs";
- public static String inputLabel(String machine){return "assembly_press".equals(machine)?"Ingot":"Block";}
- public static String inputTooltip(String machine){return "assembly_press".equals(machine)?"Programmable Matter Ingots":"Programmable Matter Blocks";}
+ public static String inputLabel(String machine){return ("assembly_press".equals(machine)||"circuit_builder".equals(machine))?"Ingot":"Block";}
+ public static String inputTooltip(String machine){return ("assembly_press".equals(machine)||"circuit_builder".equals(machine))?"Programmable Matter Ingots":"Programmable Matter Blocks";}
  public static final String[] DESIGNS={"synthesis_tower","assembly_press","enclosed_gantry"};
  public static final String[] NAMES={"Synthesis Tower","Assembly Press","Enclosed Gantry"};
  public static final DialogStyle.Shell STYLE=DialogStyle.SYNTHESIS;

@@ -60,9 +60,14 @@ public final class GuiSynthesisTower extends GuiContainer {
         buttonList.add(activationButton);
         modeButton=tower?ForgeDialogWidgets.button(production.control(SynthesisDialog.MODE)):null;
         if(modeButton!=null)buttonList.add(modeButton);
+        if(container.tile.circuitBuilder()){
+            buttonList.add(new GuiButton(90,guiLeft+layout.listLeft,guiTop+layout.listBottom-40,76,18,"Read chip"));
+            buttonList.add(new GuiButton(91,guiLeft+layout.listLeft,guiTop+layout.listBottom-20,76,18,"Write chip"));
+        }
         updatePage();
     }
     private void updatePage(){
+        for(GuiButton button:buttonList)if(button.id==90||button.id==91)button.visible=page==0;
         displayedMode=container.values[6];
         for(int i=0;i<inventorySlots.inventorySlots.size();i++){
             net.minecraft.inventory.Slot slot=inventorySlots.inventorySlots.get(i);
@@ -85,6 +90,7 @@ public final class GuiSynthesisTower extends GuiContainer {
         channels=parsed;PacketHandler.INSTANCE.sendToServer(new MessageSynthesisRedstone(inventorySlots.windowId,container.tile.getPos(),activation,channels));return true;
     }
     @Override protected void actionPerformed(GuiButton button){
+        if(button.id==90||button.id==91){mc.playerController.sendEnchantPacket(inventorySlots.windowId,button.id);return;}
         if(button.id==SynthesisDialog.PRODUCTION||button.id==SynthesisDialog.REDSTONE){
             if(page==1&&!saveRedstone())return;
             page=button.id==SynthesisDialog.PRODUCTION?0:1;
@@ -145,7 +151,7 @@ public final class GuiSynthesisTower extends GuiContainer {
     }
     private void slot(int x,int y){drawRect(guiLeft+x-1,guiTop+y-1,guiLeft+x+17,guiTop+y+17,0xFF67727E);drawRect(guiLeft+x,guiTop+y,guiLeft+x+16,guiTop+y+16,0xFF0B1017);}
     @Override protected void drawGuiContainerForegroundLayer(int mouseX,int mouseY){
-        fontRenderer.drawString(container.tile.builderMachine().equals("assembly_press")?"Assembly Press":container.tile.builderMachine().equals("enclosed_gantry")?"Enclosed Gantry":"Synthesis Tower",12,10,0xFFFFFF);
+        fontRenderer.drawString(container.tile.circuitBuilder()?"Circuit Builder":container.tile.builderMachine().equals("assembly_press")?"Assembly Press":container.tile.builderMachine().equals("enclosed_gantry")?"Enclosed Gantry":"Synthesis Tower",12,10,0xFFFFFF);
         if(page==0){
             String cost=String.format(java.util.Locale.ROOT,digitize()?"Scan: %,d RF":"Cost: %,d RF",container.values[7]);
             fontRenderer.drawString(cost,layout.previewLeft+4,layout.previewTop+3,0xA9E6D4);
@@ -162,6 +168,7 @@ public final class GuiSynthesisTower extends GuiContainer {
         if(page==0&&GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,SynthesisDialog.MODE))return;
         if(page==1){receive.mouseClicked(x,y,button);if(GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,SynthesisDialog.ACTIVATION))return;}
         if(page==0&&button==0&&recipes().size()>rows()&&x>=guiLeft+layout.listRight-6&&x<guiLeft+layout.listRight&&y>=guiTop+layout.listTop&&y<guiTop+layout.listBottom){draggingRecipes=true;scrollAt(y);return;}
+        if(page==0&&container.tile.circuitBuilder()&&y>=guiTop+layout.listBottom-40){super.mouseClicked(x,y,button);return;}
         if(page==0&&(button==0||button==1)&&x>=guiLeft+layout.listLeft&&x<guiLeft+layout.listRight-6&&y>=guiTop+layout.listTop&&y<guiTop+layout.listTop+rows()*layout.rowHeight){
             int choice=(y-guiTop-layout.listTop)/layout.rowHeight+recipeScroll;
             if(choice<recipes().size())PacketHandler.INSTANCE.sendToServer(new MessageSynthesisTower(inventorySlots.windowId,container.tile.getPos(),container.tile.builderRecipeIndex(recipes().get(choice))));return;

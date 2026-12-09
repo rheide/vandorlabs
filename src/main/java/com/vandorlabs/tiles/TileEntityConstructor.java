@@ -220,7 +220,17 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
     // Old captured Cores and recovery receipts compare their own NBT exactly.
     // Preserve absent 2.10 fields until the corresponding state is actually edited.
     private boolean synthesisDataPresent=true,synthesisSequencesPresent=true,synthesisActivationPresent=true;
-    public boolean builder(){return core()!=null&&com.vandorlabs.machines.BuilderRecipeCatalog.machine(core().design);}
+    public final com.vandorlabs.circuit.CircuitDesign circuitBoard=new com.vandorlabs.circuit.CircuitDesign();
+    public boolean circuitBuilder(){return core()!=null && "circuit_builder".equals(core().design);}
+    public boolean exchangeCircuit(boolean write){
+        net.minecraft.item.ItemStack chip=getStackInSlot(0);
+        if(!circuitBuilder()||processing()||!com.vandorlabs.circuit.CircuitDesign.chip(chip))return false;
+        if(write){net.minecraft.item.ItemStack copy=chip.copy();circuitBoard.store(copy);setInventorySlotContents(0,copy);}
+        else if(chip.getTagCompound().hasKey(com.vandorlabs.circuit.CircuitDesign.KEY,10))circuitBoard.read(chip.getTagCompound().getCompoundTag(com.vandorlabs.circuit.CircuitDesign.KEY));
+        else return false;
+        publish();return true;
+    }
+    public boolean builder(){return circuitBuilder()||core()!=null&&com.vandorlabs.machines.BuilderRecipeCatalog.machine(core().design);}
     public String builderMachine(){return core()==null?"synthesis_tower":core().design;}
     public java.util.List<String> builderRecipes(){return synthesisRuntime.recipes();}
     public String builderRecipe(int index){return synthesisRuntime.recipe(index);}
@@ -473,7 +483,7 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
             world.setBlockState(pos,world.getBlockState(pos).withProperty(BlockVandorDirectional.FACING,selected),2);
             Block part=Block.REGISTRY.getObject(new ResourceLocation("vandorlabs:constructor_part"));
             for(int y=0;y<structureHeight();y++)for(int x=0;x<structureWidth();x++)for(int z=0;z<structureDepth();z++){
-                BlockPos p=cell(x,y,z);if(p.equals(pos))continue;
+                BlockPos p=cell(x,y,z);if(p.equals(pos)||circuitBuilder()&&x==1&&y==1&&z==1)continue;
                 world.setBlockState(p,part.getDefaultState(),2);
                 ((TileEntityConstructorPart)world.getTileEntity(p)).owner(pos,frames.get(p));
             }
@@ -551,7 +561,7 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
         if(synthesisActivationPresent)tag.setInteger("SynthesisActivation",synthesisActivation);
         else tag.removeTag("SynthesisActivation");
     }
-    @Override public NBTTagCompound writeToNBT(NBTTagCompound tag){if(observerSnapshot!=null&&!observerDataValid())return observerSnapshot.copy();super.writeToNBT(tag);if(observerWidth!=0&&observerWidth!=(observer()?core().width:0))tag.setInteger(com.vandorlabs.navigation.ObserverScale.WIDTH_TAG,observerWidth);writeSynthesisData(tag);if(observerInverted)tag.setBoolean("ObserverInverted",true);tag.setInteger("ConstructorCoreX",coreX);tag.setInteger("ConstructorCoreZ",coreZ);tag.setInteger("MachineActivity",observer()?(activity==1?1:2):activity());tag.setIntArray("MachineSurfaceTextures",surfaceTextures);
+    @Override public NBTTagCompound writeToNBT(NBTTagCompound tag){if(observerSnapshot!=null&&!observerDataValid())return observerSnapshot.copy();super.writeToNBT(tag);if(observerWidth!=0&&observerWidth!=(observer()?core().width:0))tag.setInteger(com.vandorlabs.navigation.ObserverScale.WIDTH_TAG,observerWidth);writeSynthesisData(tag);if(!circuitBoard.empty())tag.setTag("CircuitBoard",circuitBoard.write());if(observerInverted)tag.setBoolean("ObserverInverted",true);tag.setInteger("ConstructorCoreX",coreX);tag.setInteger("ConstructorCoreZ",coreZ);tag.setInteger("MachineActivity",observer()?(activity==1?1:2):activity());tag.setIntArray("MachineSurfaceTextures",surfaceTextures);
         // Recovery validates the tile before placing its block.
         if(maxwellWidth!=0&&maxwellWidth!=MaxwellEngine.BASE_WIDTH)tag.setInteger(MaxwellEngine.WIDTH_TAG,maxwellWidth);
         if(maxwellActiveLevel!=0)tag.setInteger("MaxwellActiveLevel",maxwellActiveLevel);else tag.removeTag("MaxwellActiveLevel");
@@ -568,7 +578,7 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
         }
         return tag;
     }
-    @Override public void readFromNBT(NBTTagCompound tag){readingSynthesis=true;synthesisInputsReady=false;renderAppearance=false;super.readFromNBT(tag);synthesisDataPresent=tag.hasKey("Synthesis");synthesisSequencesPresent=tag.hasKey("SynthesisBatterySequences");synthesisActivationPresent=tag.hasKey("SynthesisActivation");synthesisRuntime.read(tag);java.util.Arrays.fill(batterySequences,0);NBTTagCompound sequences=tag.getCompoundTag("SynthesisBatterySequences");for(int bay=0;bay<4;bay++)batterySequences[bay]=Math.max(0,sequences.getLong("Bay"+bay));synthesisActivation=Math.max(0,Math.min(2,tag.getInteger("SynthesisActivation")));driveConfigPresent=tag.hasKey("DriveParticles",3);drive=com.vandorlabs.drives.DriveSettings.read(tag);driveLevel=com.vandorlabs.drives.DriveSettings.clamp(tag.hasKey("DriveLevel",3)?tag.getInteger("DriveLevel"):15);maxwellWidth=tag.getInteger(MaxwellEngine.WIDTH_TAG);
+    @Override public void readFromNBT(NBTTagCompound tag){circuitBoard.read(tag.getCompoundTag("CircuitBoard"));readingSynthesis=true;synthesisInputsReady=false;renderAppearance=false;super.readFromNBT(tag);synthesisDataPresent=tag.hasKey("Synthesis");synthesisSequencesPresent=tag.hasKey("SynthesisBatterySequences");synthesisActivationPresent=tag.hasKey("SynthesisActivation");synthesisRuntime.read(tag);java.util.Arrays.fill(batterySequences,0);NBTTagCompound sequences=tag.getCompoundTag("SynthesisBatterySequences");for(int bay=0;bay<4;bay++)batterySequences[bay]=Math.max(0,sequences.getLong("Bay"+bay));synthesisActivation=Math.max(0,Math.min(2,tag.getInteger("SynthesisActivation")));driveConfigPresent=tag.hasKey("DriveParticles",3);drive=com.vandorlabs.drives.DriveSettings.read(tag);driveLevel=com.vandorlabs.drives.DriveSettings.clamp(tag.hasKey("DriveLevel",3)?tag.getInteger("DriveLevel"):15);maxwellWidth=tag.getInteger(MaxwellEngine.WIDTH_TAG);
         if(maxwellWidth!=0)try{MaxwellEngine.depth(maxwellWidth);}catch(IllegalArgumentException invalid){maxwellWidth=0;}
         maxwellActiveLevel=com.vandorlabs.drives.DriveSettings.clamp(tag.getInteger("MaxwellActiveLevel"));maxwellTank.read(tag);
         readCarriedObserverState(tag);
