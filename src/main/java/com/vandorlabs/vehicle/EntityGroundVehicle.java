@@ -198,7 +198,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         com.vandorlabs.tiles.TileEntityVehicleController controller=raw instanceof com.vandorlabs.tiles.TileEntityVehicleController?(com.vandorlabs.tiles.TileEntityVehicleController)raw:null;
         double prior=controller==null?0:Math.max(0,controller.vehicleWeight);
         flightReadout=flightSampler.sample(view,world.getTotalWorldTime(),prior,controller!=null&&controller.vehicleWeightIncomplete);
-        dataManager.set(HOVER_LIFT_READY,flightReadout.mass>0&&VehicleFlight.canHover(structure,flightReadout.mass)&&structure.activeThruster());
+        dataManager.set(HOVER_LIFT_READY,(cruise.orbit()&&flightReadout.canFly()) || (flightReadout.mass>0&&VehicleFlight.canHover(structure,flightReadout.mass)&&structure.activeThruster()));
     }
 
     public boolean hoverAvailable(){return dataManager.get(HOVER_LIFT_READY);}
@@ -206,6 +206,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     String hoverRequirement(){return VehicleFlight.hoverRequirement(structure,hoverAdmissionMass);}
     private boolean checkHoverAdmission(){
         hoverAdmissionMass=-1;
+        if(cruise.orbit() && flightReadout.canFly())return true;
         if(structure==null||view==null||structure.liftCells.size()<3||!structure.activeThruster())return false;
         if(world.isRemote)return hoverAvailable();
         hoverAdmissionMass=VehicleFlight.measure(structure,view);
@@ -307,13 +308,35 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     private double clearance=Double.POSITIVE_INFINITY;
     public final VehicleAutopilot autopilot=new VehicleAutopilot(this);
     public double groundClearance(){if(flightAltitude()>=FlightEnvelope.WORLD_CEILING)return Double.POSITIVE_INFINITY;if(world.getTotalWorldTime()-clearanceAt>=5){clearance=VehicleFlight.clearance(this);clearanceAt=world.getTotalWorldTime();}return clearance;}
+    public boolean withinOrbitBuildBand(){
+        if(!cruise.orbit()||structure==null)return false;
+        AxisAlignedBB box=getEntityBoundingBox();
+        return posY>=0 && posY+structure.bounds.maxY<=world.getHeight() && box.minY>=0 && box.maxY<=world.getHeight();
+    }
+    void prepareOrbitParking(){
+        if(!withinOrbitBuildBand())throw new IllegalArgumentException("Bring the whole craft into orbit Y=0–255 before parking.");
+        if(autopilot.enabled())throw new IllegalArgumentException("Turn off Autonavigation before parking.");
+        float aligned=Math.round(rotationYaw/90F)*90F;
+        if(flightMotion.move(0,0,0,aligned,0,0)!=VehicleFlightMotion.Result.MOVED)
+            throw new IllegalArgumentException("Clear the space around the hull so it can align for parking.");
+        finishFlight(false);
+        hover=true;
+        view.hover=true;
+        holdHoverPosition();
+    }
+    void resumeCruiseFromOrbit(){
+        if(!flying()){
+            flightPhase=flightReadout.canFly()?POWERED_FLIGHT:RECOVER_FLIGHT;
+            flightViewYaw=rotationYaw;
+        }
+    }
     public boolean setHover(boolean value){
         if(flying()||takeoffRoll())return false;
         if(view!=null&&structure!=null&&structure.controller()!=null&&!VehicleMounts.allowed(view,structure.controller().pos))return false;
         if(!value && structure!=null && !VehicleSkiTraction.allowed(this))return false;
         if(value && !checkHoverAdmission())return false;
         if(value==hover)return true;
-        if(value)try{VehicleFlight.requireThruster(structure);}catch(IllegalArgumentException unavailable){return false;}
+        if(value && !(cruise.orbit()&&flightReadout.canFly()))try{VehicleFlight.requireThruster(structure);}catch(IllegalArgumentException unavailable){return false;}
         if(!value){clearance=VehicleFlight.clearance(this);clearanceAt=world.getTotalWorldTime();if(clearance>3 || !VehicleLandingGear.extended(this))return false;}
         hover=value;serverInputs.clear();flightKeyboard.clear();hoverTarget=posY;motionY=0;vertical=0;taxiReturnPending=false;
         if(view!=null)view.hover=hover;
@@ -979,6 +1002,11 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
             if(!hasPilot)beginFlightRecovery(RECOVER_FLIGHT);
             else if(powered){flightPhase=POWERED_FLIGHT;cruisingRecovery=false;}
         }
+        if(cruise.orbit() && (flightPhase==RECOVER_FLIGHT || flightPhase==GLIDING_FLIGHT)){
+            motionY-=com.vandorlabs.orbit.OrbitGravity.downward(posY-com.vandorlabs.orbit.OrbitPlanet.mapping(world).entry);
+            if(moveFlight(motionX,motionY,motionZ,rotationYaw,flightPitch,flightBank)!=VehicleFlightMotion.Result.MOVED)stopForParking();
+            return;
+        }
         if(descendingFromFlight()&&flightPhase!=GLIDING_FLIGHT){advanceFlightDescent();return;}
 
         double altitude=flightAltitude();
@@ -1105,7 +1133,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         flightRollRate=0;
         boolean resumeHover=flightPhase!=RETURN_TAXI&&canResumeHover();
         double target=resumeHover?(cruisingRecovery?FlightEnvelope.REENTRY_ALTITUDE:altitude):0;
-        if(flightPhase==RETURN_HOVER&&resumeHover&&!cruise.active()&&altitude<=target+.01){
+        if(flightPhase==RETURN_HOVER&&resumeHover&&!cruise.active()&&(cruise.orbit()||altitude<=target+.01)){
             advanceHoverApproach();
             return;
         }
@@ -1156,7 +1184,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         EnumFacing front=structure.facing;
         motionX=(front.getFrontOffsetX()*cos-front.getFrontOffsetZ()*sin)*driveSpeed;
         motionZ=(front.getFrontOffsetX()*sin+front.getFrontOffsetZ()*cos)*driveSpeed;
-        double rise=Math.max(0,world.getActualHeight()-structure.bounds.maxY-posY);
+        double rise=cruise.orbit()?Double.POSITIVE_INFINITY:Math.max(0,world.getActualHeight()-structure.bounds.maxY-posY);
         motionY=Math.min(rise,approach(motionY,0,.08));
         if(motionY<0)motionY=Math.max(motionY,-groundClearance());
         float pitch=(float)approach(flightPitch,0,1.5);
@@ -1249,7 +1277,9 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         if(hover){
             int command=active&&!autopilot.enabled()&&world.getTotalWorldTime()-verticalAt<=10?vertical:0;
             advanceHoverHeight(command);
-        }else motionY=Math.max(-.5,motionY-.04);
+        }else if(this.cruise.orbit())motionY-=com.vandorlabs.orbit.OrbitGravity.downward(posY-com.vandorlabs.orbit.OrbitPlanet.mapping(world).entry);
+        else motionY=Math.max(-.5,motionY-.04);
+        if(hover && this.cruise.orbit() && !world.isRemote && OrbitCrossing.move(this,motionX,motionY,motionZ,rotationYaw,0,0))return;
         if(!(articulation.active()?articulation.loaded(posX,posY,posZ,motionX,motionY,motionZ,rotationYaw):collision.loaded(world,posX,posY,posZ,motionX,motionY,motionZ,rotationYaw))){motionX=motionY=motionZ=0;return;}
         double y=collision.clip(world,this,posX,posY,posZ,motionY,1,rotationYaw);
         onGround=motionY<0 && y!=motionY;
@@ -1276,6 +1306,19 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         double mass=flightReadout.mass>0?flightReadout.mass:hoverAdmissionMass;
         double load=capacity>0&&mass>0?Math.min(1,mass/capacity):1;
         double acceleration=FlightTuning.HOVER_VERTICAL_ACCELERATION_MIN+FlightTuning.HOVER_VERTICAL_ACCELERATION_RANGE*(1-load);
+        if(cruise.orbit()){
+            if(command!=0){
+                motionY=approach(motionY,command*HOVER_VERTICAL_SPEED,acceleration);
+                int stopTicks=(int)Math.ceil(Math.abs(motionY)/acceleration);
+                hoverTarget=posY+motionY+Math.copySign(stopTicks*(Math.abs(motionY)-acceleration*(stopTicks-1)*.5),motionY);
+            }else{
+                double delta=hoverTarget-posY;
+                int ticks=Math.max(1,(int)Math.ceil((Math.sqrt(1+8*Math.abs(delta)/acceleration)-1)*.5));
+                double speed=Math.min(HOVER_VERTICAL_SPEED,Math.abs(delta)/ticks+acceleration*(ticks-1)*.5);
+                motionY=approach(motionY,Math.copySign(speed,delta),acceleration);
+            }
+            return;
+        }
         double top=world.getHeight()-structure.bounds.maxY;
         if(command!=0)hoverTarget=command>0?top:1;
         hoverTarget=MathHelper.clamp(hoverTarget,1,top);

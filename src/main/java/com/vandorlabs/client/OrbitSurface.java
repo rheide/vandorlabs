@@ -21,7 +21,7 @@ import org.lwjgl.opengl.GL11;
 @Mod.EventBusSubscriber(modid="vandorlabs",value=Side.CLIENT)
 public final class OrbitSurface {
     private static final double RADIUS=1_000_000;
-    private static final ResourceLocation CLOUDS=new ResourceLocation("textures/environment/clouds.png");
+    private static final ResourceLocation CLOUDS=new ResourceLocation("vandorlabs","textures/environment/orbit_clouds.png");
     private static final Map<Tile,ResourceLocation> cache=new LinkedHashMap<>();
     private static final List<Tile> order=new ArrayList<>();
     private static World world;
@@ -116,6 +116,8 @@ public final class OrbitSurface {
                 mesh(view,tile,x,z,span);
             }
             mc.getTextureManager().bindTexture(CLOUDS);
+            GlStateManager.glTexParameteri(GL11.GL_TEXTURE_2D,GL11.GL_TEXTURE_MIN_FILTER,GL11.GL_LINEAR);
+            GlStateManager.glTexParameteri(GL11.GL_TEXTURE_2D,GL11.GL_TEXTURE_MAG_FILTER,GL11.GL_LINEAR);
             shell(view,true);
         } finally {
             if(alpha)GlStateManager.enableAlpha();
@@ -137,7 +139,8 @@ public final class OrbitSurface {
             horizon=RADIUS*Math.sqrt(1-Math.pow(RADIUS/(RADIUS+height),2));
             scale=mc.gameSettings.renderDistanceChunks*10/Math.hypot(height+horizon*horizon/RADIUS,horizon);
             light=.12f+.88f*mc.world.getSunBrightness(partial);
-            drift=(mc.world.getTotalWorldTime()+partial)*.4;
+            // Wrap on a full repeat to retain subpixel drift in long-running worlds.
+            drift=(Math.floorMod(mc.world.getTotalWorldTime(),1_048_576L)+partial)/8;
         }
     }
     /** One continuous limb and cloud mesh, independent of streamed tile boundaries. */
@@ -154,8 +157,8 @@ public final class OrbitSurface {
                     double sag=distance*distance/(RADIUS+Math.sqrt(Math.max(0,RADIUS*RADIUS-distance*distance)));
                     float haze=(float)Math.pow(fraction,6);
                     float light=v.light;
-                    float alpha=clouds?(float)((1-fraction*fraction)*.28):1;
-                    b.pos(x,-v.height-sag+(clouds?120:0),z).tex((x+v.x+v.drift)/65536,(z+v.z)/65536)
+                    float alpha=clouds?(float)((1-fraction*fraction)*.68):1;
+                    b.pos(x,-v.height-sag+(clouds?120:0),z).tex((x+v.x+v.drift)/65536,(z+v.z+v.drift*.5)/65536)
                         .color(clouds?light:light*(.09f+.38f*haze),clouds?light:light*(.21f+.46f*haze),
                             clouds?light:light*(.32f+.65f*haze),alpha).endVertex();
                 }

@@ -19,7 +19,9 @@ final class OrbitCrossing {
                 craft.flightAltitude() + dy <= FlightEnvelope.MAX_ALTITUDE)) return false;
         OrbitMapping map = OrbitPlanet.mapping(craft.world);
         if (orbit && (dy >= 0 || craft.posY + dy >= map.entry - 2)) return false;
+        long start=System.nanoTime();
         WorldServer target = craft.world.getMinecraftServer().getWorld(orbit ? 0 : OrbitPlanet.dimension);
+        long opened=System.nanoTime();
         double x = orbit ? map.ground(craft.posX + dx) : map.orbit(craft.cruise.x() + dx);
         double z = orbit ? map.ground(craft.posZ + dz) : map.orbit(craft.cruise.z() + dz);
         double routeX=x, routeZ=z;
@@ -37,6 +39,7 @@ final class OrbitCrossing {
             for (int cz=MathHelper.floor(box.minZ)>>4; cz<=MathHelper.floor(box.maxZ)>>4; cz++)
                 target.getChunkProvider().provideChunk(cx,cz);
         if (target.getEntityFromUuid(craft.getUniqueID())!=null) return true;
+        long loaded=System.nanoTime();
         NBTTagCompound state = craft.writeToNBT(new NBTTagCompound());
         state.removeTag("Passengers");
         state.removeTag("CruiseRouteX");
@@ -48,6 +51,7 @@ final class OrbitCrossing {
         next.snapPosition(x,y,z,yaw);
         next.applyFlightPose(new VehiclePose(x,y,z,yaw,pitch,bank,next.structure.facing));
         if (orbit) {
+            next.resumeCruiseFromOrbit();
             next.cruise.restoreOrbitArrival(routeX,routeZ,x,z);
             next.getEntityData().removeTag("OrbitAnchorX");
             next.getEntityData().removeTag("OrbitAnchorZ");
@@ -57,6 +61,7 @@ final class OrbitCrossing {
         }
         next.inheritFlightMotion(craft);
         if (!target.spawnEntity(next)) { next.setDead(); return true; }
+        long spawned=System.nanoTime();
         final double arrivalX=x,arrivalZ=z;
         for (Entity rider : new ArrayList<>(craft.getPassengers())) {
             float riderYaw=rider.rotationYaw, riderPitch=rider.rotationPitch;
@@ -81,8 +86,14 @@ final class OrbitCrossing {
                 }
             }
         }
+        long crew=System.nanoTime();
         craft.setDead();
         VehicleNetwork.state(next,true);
+        long end=System.nanoTime();
+        if(end-start>50_000_000L||Boolean.getBoolean("vandorlabs.orbitChecks"))
+            com.vandorlabs.VandorLabs.logger.info("Orbit transfer to {} in {} ms (open dimension {}, load hull chunks {}, reconstruct vehicle {}, transfer crew {}, publish {})",
+                    next.dimension,(end-start)/1_000_000,(opened-start)/1_000_000,(loaded-opened)/1_000_000,
+                    (spawned-loaded)/1_000_000,(crew-spawned)/1_000_000,(end-crew)/1_000_000);
         return true;
     }
 }

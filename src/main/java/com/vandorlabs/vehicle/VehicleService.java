@@ -40,6 +40,7 @@ public final class VehicleService {
         require(validCaptured(player,craft)&&!craft.transferInProgress,"Craft unavailable during transfer.");
         VehicleStructure.Cell controller=craft.structure.controller();require(mode==0||craft.structure.hasDedicatedController(),"Vehicle Controller missing");
         carriedPermission(player,craft,new BlockPos(craft.toWorld(new Vec3d(controller==null?craft.structure.seat:controller.pos).addVector(.5,.5,.5))));
+        if(mode==0 && craft.cruise.orbit())craft.prepareOrbitParking();
         if(mode==3){VehicleMounts.requireAllowed(craft.view,VehicleControlSettings.position(craft.structure));craft.requestFlight(player);VehicleNetwork.state(craft);return;}
         if(mode!=0&&(craft.flying()||craft.takeoffRoll())){
             VehicleMounts.requireAllowed(craft.view,VehicleControlSettings.position(craft.structure));
@@ -286,6 +287,11 @@ public final class VehicleService {
             require(packet.sequence==0||preview.structure.hasDedicatedController(),"Vehicle Controller missing");
             require(packet.sequence!=1 || (preview.entity==null?VehicleSkiTraction.canStart(preview.world,preview.structure,preview.origin):VehicleSkiTraction.allowed(preview.entity)),"Taxi requires wheels, or only skis over ice.");
             require(preview.entity!=null||packet.sequence!=0,"Craft is already parked as blocks.");
+            if(preview.entity!=null && preview.entity.cruise.orbit() && (packet.sequence==0 || packet.sequence==2)){
+                screenMode(player,preview.selected,preview.entity,packet.sequence);
+                previews.remove(player.getUniqueID());
+                return;
+            }
             if(preview.entity==null || packet.sequence==0){confirm(player,packet.token,packet.sequence);return;}
             require(validCaptured(player,preview.entity),"Craft unavailable; inspect it again.");
             require(!preview.entity.flying()&&!preview.entity.takeoffRoll(),"Change Flight mode on the Vehicle Status screen.");
@@ -479,7 +485,7 @@ public final class VehicleService {
     static void carriedPermission(EntityPlayerMP player,EntityGroundVehicle craft,BlockPos point){
         if(craft.cruise.projected())point=new BlockPos(point.getX()+craft.cruise.anchorX()-craft.posX,
                 point.getY(),point.getZ()+craft.cruise.anchorZ()-craft.posZ);
-        if(craft.flying()||craft.cruise.active())point=new BlockPos(point.getX(),MathHelper.clamp(point.getY(),0,player.world.getHeight()-1),point.getZ());
+        if(craft.flying()||craft.cruise.active()||craft.cruise.orbit())point=new BlockPos(point.getX(),MathHelper.clamp(point.getY(),0,player.world.getHeight()-1),point.getZ());
         permission(player,point);
     }
     private static void validateParking(EntityPlayerMP player,EntityGroundVehicle entity,BlockPos origin,boolean events) {validateParking(player,entity,origin,events,true);}

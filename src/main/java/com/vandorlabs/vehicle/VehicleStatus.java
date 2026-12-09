@@ -141,7 +141,7 @@ public final class VehicleStatus {
         }catch(IllegalArgumentException denied){VehicleNetwork.error(player,denied.getMessage());}
     }
     static boolean highModeLocked(EntityGroundVehicle craft,int mode) {
-        return (mode==VehicleStatusLayout.TAXI || mode==VehicleStatusLayout.HOVER) && craft.flying()
+        return (mode==VehicleStatusLayout.TAXI || mode==VehicleStatusLayout.HOVER) && craft.flying() && !(craft.cruise.orbit()&&mode==VehicleStatusLayout.HOVER)
                 && craft.flightAltitude()>com.vandorlabs.physics.FlightEnvelope.WORLD_CEILING;
     }
     public static int availableModes(World world,BlockPos screen,net.minecraft.entity.player.EntityPlayer player){
@@ -160,11 +160,16 @@ public final class VehicleStatus {
         if(craft.hoverAvailable())modes|=1<<VehicleStatusLayout.HOVER;
         if(!transitioning&&flightBlocker(craft,player)==null)modes|=1<<VehicleStatusLayout.FLIGHT;
         if((!transitioning||craft.flightLanded())&&!craft.cruise.active()&&craft.stopped()
-                &&(!craft.hover||craft.groundClearance()<=3&&VehicleLandingGear.extended(craft))
+                &&(!craft.hover||VehicleFlight.canParkHover(craft))
                 &&Math.abs(net.minecraft.util.math.MathHelper.wrapDegrees(craft.rotationYaw-Math.round(craft.rotationYaw/90F)*90F))<=12)
             modes|=1<<VehicleStatusLayout.PARK;
+        if(craft.cruise.orbit()){
+            if(craft.withinOrbitBuildBand())modes|=1<<VehicleStatusLayout.PARK;
+            else modes&=~(1<<VehicleStatusLayout.PARK);
+        }
         if (highModeLocked(craft,VehicleStatusLayout.TAXI))
-            modes &= ~((1<<VehicleStatusLayout.TAXI)|(1<<VehicleStatusLayout.HOVER));
+            modes &= ~(1<<VehicleStatusLayout.TAXI);
+        if(highModeLocked(craft,VehicleStatusLayout.HOVER))modes &= ~(1<<VehicleStatusLayout.HOVER);
         return modes;
     }
     /**

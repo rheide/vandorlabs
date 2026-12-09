@@ -47,6 +47,11 @@ public final class VehicleCouplings {
     private static void status(EntityGroundVehicle craft,BlockPos at,String text){TileCoupler tile=craft.view==null?null:tile(craft,at);if(tile!=null)tile.status(text);}
     private static void start(EntityGroundVehicle craft){
         if(craft.structure==null||craft.view==null||craft.isDead||craft.ownershipBlocked||craft.transferInProgress||VehicleCouplingTransfer.busy(craft)||craft.flying()||craft.takeoffRoll())return;
+        if(craft.cruise.orbit()&&!craft.withinOrbitBuildBand()){
+            BlockPos requested=RELEASE.remove(craft);
+            if(requested!=null)status(craft,requested,"Bring the whole craft into orbit Y=0–255 before releasing a section");
+            return;
+        }
         if(VehicleArmReleaseRuntime.start(craft))return;
         BlockPos release=null;List<BlockPos> candidates=new ArrayList<>();
         for(VehicleStructure.Cell cell:craft.structure.couplers){TileCoupler tile=tile(craft,cell.pos);if(tile==null)continue;tile.sample();
@@ -113,7 +118,7 @@ public final class VehicleCouplings {
                 if(!job.scan.step(256))continue;if(job.scan.error!=null)throw new IllegalArgumentException(job.scan.error);
                 if(!job.attach&&job.scan.result.cells.size()==job.before.cells.size()){iterator.remove();physical(craft,job.proposed);RELEASE.remove(craft);status(craft,job.primary,"Released coupler; section remains joined through another connection");continue;}
                 if(!job.attach&&job.retainedVehicle==null){Set<BlockPos> kept=new HashSet<>();for(VehicleStructure.Cell cell:job.scan.result.cells)kept.add(cell.pos.add(job.scan.origin));BlockPos seat=null,controller=null;for(VehicleStructure.Cell cell:job.proposed.cells)if(!kept.contains(cell.pos)){if(cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockPilotSeat&&!cell.state.getValue(com.vandorlabs.blocks.BlockPilotSeat.UPPER)&&seat==null)seat=cell.pos;if(cell.state.getBlock() instanceof com.vandorlabs.blocks.BlockVehicleController&&controller==null)controller=cell.pos;}
-                    if(seat!=null&&controller!=null){VehicleWorld view=new VehicleWorld(world,job.proposed,VehicleArmCouplerNativeRelease.scope(craft));view.hover=craft.hover;job.retainedVehicle=new VehicleScan(view,craft.structure.seat);job.detachedVehicle=new VehicleScan(view,controller);continue;}
+                    if(seat!=null&&controller!=null&&!craft.cruise.orbit()){VehicleWorld view=new VehicleWorld(world,job.proposed,VehicleArmCouplerNativeRelease.scope(craft));view.hover=craft.hover;job.retainedVehicle=new VehicleScan(view,craft.structure.seat);job.detachedVehicle=new VehicleScan(view,controller);continue;}
                 }
                 if(job.retainedVehicle!=null){boolean left=job.retainedVehicle.step(128),right=job.detachedVehicle.step(128);if(!left||!right){continue;}VehicleCouplingPlan.require(job.retainedVehicle.result!=null&&job.detachedVehicle.result!=null,"Both halves must remain valid vehicles: "+(job.retainedVehicle.error!=null?job.retainedVehicle.error:job.detachedVehicle.error));}
                 iterator.remove();VehicleCouplingPlan plan=job.attach?VehicleCouplingPlan.attach(craft,job.actor,job.primary,job.scan):job.retainedVehicle!=null?VehicleCouplingPlan.split(craft,job.actor,job.primary,job.proposed,job.retainedVehicle,job.detachedVehicle):VehicleCouplingPlan.detach(craft,job.actor,job.primary,job.proposed,job.scan);

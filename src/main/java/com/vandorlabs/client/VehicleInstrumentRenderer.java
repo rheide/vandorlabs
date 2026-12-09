@@ -54,7 +54,7 @@ final class VehicleInstrumentRenderer {
             return;
         }
         VehiclePose pose = craft.visualPose(Minecraft.getMinecraft().getRenderPartialTicks());
-        double ceiling = craft.dimension == 0 ? FlightEnvelope.MAX_ALTITUDE
+        double ceiling = craft.dimension == 0 || craft.cruise.orbit() ? FlightEnvelope.MAX_ALTITUDE
                 : ((VehicleWorld)world).parent.getActualHeight() - craft.structure.bounds.maxY - 1;
         double projected = craft.flightReadout().projectedSpeed(ceiling) * 72;
         drawFace(instrument,height,pose.pitch,pose.bank,heading(craft.structure.facing,pose.yaw),

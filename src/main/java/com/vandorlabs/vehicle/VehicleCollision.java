@@ -346,7 +346,7 @@ public final class VehicleCollision {
     public boolean loaded(World world,double x,double y,double z,double dx,double dy,double dz){return loaded(world,x,y,z,dx,dy,dz,0);}
     public boolean loaded(World world,double x,double y,double z,double dx,double dy,double dz,float yaw) {
         AxisAlignedBB b=bounds(yaw).offset(x,y,z).expand(dx,dy,dz).grow(1);
-        if(b.minY<0 || b.maxY>=world.getHeight())return false;
+        if(!(world.provider instanceof com.vandorlabs.orbit.OrbitProvider)&&(b.minY<0 || b.maxY>=world.getHeight()))return false;
         if(!world.getWorldBorder().contains(new BlockPos(b.minX,b.minY,b.minZ)) || !world.getWorldBorder().contains(new BlockPos(b.maxX,b.maxY,b.maxZ)))return false;
         for(int cx=MathHelper.floor(b.minX)>>4;cx<=MathHelper.floor(b.maxX)>>4;cx++)
             for(int cz=MathHelper.floor(b.minZ)>>4;cz<=MathHelper.floor(b.maxZ)>>4;cz++)

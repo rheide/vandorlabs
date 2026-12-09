@@ -76,7 +76,7 @@ public final class VehicleFlight {
         if(mass>capacity)return String.format(java.util.Locale.ROOT,"Hover lift supports %d weight units. This craft weighs %.1f.",capacity,mass);
         return structure.couplers.isEmpty()?"Hover requires three lift blocks and a Vehicle Thruster.":"Hover requires three lift blocks in each connected coupler section and a Vehicle Thruster.";
     }
-    public static boolean canParkHover(EntityGroundVehicle craft){return VehicleLandingGear.extended(craft)&&clearance(craft)<=3;}
+    public static boolean canParkHover(EntityGroundVehicle craft){return craft.cruise.orbit() || VehicleLandingGear.extended(craft)&&clearance(craft)<=3;}
     public static double clearance(EntityGroundVehicle craft){
         if(craft.collision==null||craft.flightAltitude()>=com.vandorlabs.physics.FlightEnvelope.WORLD_CEILING)return Double.POSITIVE_INFINITY;
         AxisAlignedBB box=craft.flightTilted()?craft.getEntityBoundingBox():craft.articulation.active()?craft.articulation.worldBounds(craft.posX,craft.posY,craft.posZ,craft.rotationYaw):craft.collision.bounds(craft.rotationYaw).offset(craft.posX,craft.posY,craft.posZ);
