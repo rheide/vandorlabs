@@ -1,4 +1,6 @@
-# Version 3.2.0 · Overworld orbit
+# Version 3.2.0
+
+## Overworld orbit
 
 On Forge 1.12.2, climb past geographic Y=10,000 in a High Flight craft to enter Overworld orbit. The default arrival height is Y=−128 plus the distance flown past the boundary. Continue upwards through zero or past build height. To return to High Flight, descend more than two blocks below the entry height. Ordinary block placement uses the usual Minecraft height range.
 
@@ -23,3 +25,7 @@ Mount a [Robot Arm](../robot-arm.md) on any face. Hold Use with the Alignifier t
 Use a card or chip on the top of a solid support to lay it down at a slight angle. Its company artwork follows the direction you face. Mine the token in Survival or remove its support to recover the programmed item.
 
 Right-click a written Vehicle Chip, Catalog Chip or Circuit Design Chip to turn its hologram on or off. Vehicle projections use the saved hull. Catalog projections rotate through their blueprints, including digitized blocks. Circuit projections show the component layout. The projection setting survives a world reload.
+
+## Circuit Builder
+
+The Forge Circuit Builder uses 8,000 RF and one Programmable Matter Ingot to print a 16 × 16 component board onto a two-pixel plate. Mount the plate on any face, wire its four edges, or use it inside another design. Store layouts on Circuit Design Chips. [Construction and operating guide](../multiblocks/circuit-builder/README.md)

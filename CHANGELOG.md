@@ -2,6 +2,8 @@
 
 ## 3.2.0 (in development)
 
+- Added the Forge [Circuit Builder](docs/multiblocks/circuit-builder/README.md), Circuit Design Chips and directional miniature redstone circuits.
+
 - Forge Vehicle Status instruments offer Cool and Gold bridge-console styles on full and half-size displays, including cockpit, glass and canopy panels.
 - Forge Canopies have a horizontal/vertical placement control. Placing against a canopy inherits its orientation.
 

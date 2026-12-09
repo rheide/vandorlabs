@@ -3,7 +3,7 @@ import argparse,hashlib,json,re,shutil
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-TITLES={'assembly_press':'Assembly Press','synthesis_tower':'Synthesis Tower','enclosed_gantry':'Enclosed Gantry',
+TITLES={'circuit_builder':'Circuit Builder','assembly_press':'Assembly Press','synthesis_tower':'Synthesis Tower','enclosed_gantry':'Enclosed Gantry',
         'meridian_core':'Seyr Meridian Drive','vector_fold_array':'Pinnacle Vector Fold Array','longburn_drive':'Maxwell Drive',
         'paladyne_navigation_computer':'Paladyne Navigation Computer','seyr_navigation_computer':'Seyr Navigation Computer',
         'oculus_drive':'Pinnacle Oculus Drive','survey_dish':'Survey Dish','sentinel_array':'Sentinel Array',
@@ -73,6 +73,10 @@ def main():
     for spec in specs:
         if args.design and spec['design']!=args.design:continue
         design=spec['design']
+        if design=='circuit_builder':
+            assert (root/'circuit-builder'/'README.md').is_file()
+            rows.append('| [Circuit Builder (Forge 1.12.2)](circuit-builder/README.md) | 3 × 3 × 2 | 16 + one Core |')
+            continue
         if design=='longburn_drive':
             folder=root/'maxwell-drive'
             assert (folder/'README.md').is_file()

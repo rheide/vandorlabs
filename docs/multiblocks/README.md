@@ -7,6 +7,7 @@ Build the frame with **Programmable Blocks** in any finish. The frame blocks kee
 | Assembly | Width × depth × height | Frame Blocks |
 | --- | --- | --- |
 | [Assembly Press](assembly-press/README.md) | 4 × 3 × 3 | 25 + one Core |
+| [Circuit Builder (Forge 1.12.2)](circuit-builder/README.md) | 3 × 3 × 2 | 16 + one Core |
 | [Synthesis Tower](synthesis-tower/README.md) | 3 × 3 × 5 | 28 + one Core |
 | [Enclosed Gantry](enclosed-gantry/README.md) | 5 × 3 × 4 | 34 + one Core |
 | [Maxwell Drive](maxwell-drive/README.md) | 3 × 4 × 3 and four larger sizes | See guide |
