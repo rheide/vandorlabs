@@ -155,7 +155,9 @@ final class GlassVehicleDisplayChecks {
         }
         if(!carried.tick(mc,output))return false;
         BufferedImage blank=ImageIO.read(new File(output,"glass_status_carried_blank-diagonal-front.png"));
-        double delta=difference(blank,ImageIO.read(new File(output,"glass_status_carried-diagonal-front.png")));
+        // The parked craft lowers the projected dial into the middle of the frame.
+        double delta=difference(blank,ImageIO.read(new File(output,"glass_status_carried-diagonal-front.png")),
+                blank.getHeight()*47/100,blank.getHeight()*68/100);
         System.out.println("[vandorlabs] Wide / Half Height carried Compass difference="+delta);
         require(delta>4,"Wide / Half Height carried Compass visible, difference="+delta);
         System.out.println("[vandorlabs] glass-status PASS Status panel on both faces of Programmable Glass and Diagonal Glass, parked and carried, saved choice round trip, mode button clicks");
@@ -250,9 +252,11 @@ final class GlassVehicleDisplayChecks {
     }
 
     private static double difference(BufferedImage a,BufferedImage b){
+        return difference(a,b,a.getHeight()/4,a.getHeight()/2);
+    }
+    private static double difference(BufferedImage a,BufferedImage b,int top,int bottom){
         long total=0;int count=0;
-        // The flat pane fills the middle of the frame straight ahead; the diagonal pane is off to the left.
-        for(int y=a.getHeight()/4;y<a.getHeight()/2;y+=2)for(int x=a.getWidth()*2/5;x<a.getWidth()*3/5;x+=2){
+        for(int y=top;y<bottom;y+=2)for(int x=a.getWidth()*2/5;x<a.getWidth()*3/5;x+=2){
             int p=a.getRGB(x,y),q=b.getRGB(x,y);
             total+=Math.abs((p>>16&255)-(q>>16&255))+Math.abs((p>>8&255)-(q>>8&255))+Math.abs((p&255)-(q&255));count+=3;
         }
