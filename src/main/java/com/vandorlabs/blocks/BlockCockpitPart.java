@@ -23,7 +23,7 @@ public final class BlockCockpitPart extends BlockVandor {
     @Override public AxisAlignedBB getCollisionBoundingBox(IBlockState state,IBlockAccess world,BlockPos pos){return null;}
     @Override public void addCollisionBoxToList(IBlockState state,World world,BlockPos pos,AxisAlignedBB query,List<AxisAlignedBB> boxes,Entity entity,boolean actual){CockpitAssembly.collision(world,pos,query,boxes);}
     @Override public RayTraceResult collisionRayTrace(IBlockState state,World world,BlockPos pos,Vec3d start,Vec3d end){return CockpitAssembly.ray(world,pos,start,end);}
-    @Override public boolean onBlockActivated(World world,BlockPos pos,IBlockState state,EntityPlayer player,EnumHand hand,EnumFacing side,float x,float y,float z){return CockpitAssembly.activate(world,pos,player,hand);}
+    @Override public boolean onBlockActivated(World world,BlockPos pos,IBlockState state,EntityPlayer player,EnumHand hand,EnumFacing side,float x,float y,float z){return CockpitAssembly.activate(world,pos,player,hand,new Vec3d(pos).addVector(x,y,z));}
     @Override public void breakBlock(World world,BlockPos pos,IBlockState state){if(!(world.getBlockState(pos).getBlock() instanceof BlockCanopy && CockpitAssembly.shares(world,pos,(BlockCanopy)world.getBlockState(pos).getBlock())))CockpitAssembly.remove(world,pos);super.breakBlock(world,pos,state);}
     @Override public void neighborChanged(IBlockState state,World world,BlockPos pos,net.minecraft.block.Block block,BlockPos from){CockpitAssembly.restoreAbove(world,pos);}
     @Override public void getDrops(NonNullList<ItemStack> drops,IBlockAccess world,BlockPos pos,IBlockState state,int fortune){}

@@ -26,7 +26,7 @@ public final class BlockCockpitPeripheral extends BlockVandorDirectional {
     @Override public void addCollisionBoxToList(IBlockState state,World world,BlockPos pos,AxisAlignedBB query,List<AxisAlignedBB> boxes,Entity entity,boolean actual){CockpitAssembly.collision(world,pos,query,boxes);}
     @Override public RayTraceResult collisionRayTrace(IBlockState state,World world,BlockPos pos,Vec3d start,Vec3d end){return CockpitAssembly.ray(world,pos,start,end);}
     @Override public void onBlockPlacedBy(World world,BlockPos pos,IBlockState state,EntityLivingBase placer,ItemStack stack){if(!world.isRemote)CockpitAssembly.install(world,pos,placer instanceof EntityPlayer?(EntityPlayer)placer:null);}
-    @Override public boolean onBlockActivated(World world,BlockPos pos,IBlockState state,EntityPlayer player,EnumHand hand,EnumFacing side,float x,float y,float z){return CockpitAssembly.activate(world,pos,player,hand);}
+    @Override public boolean onBlockActivated(World world,BlockPos pos,IBlockState state,EntityPlayer player,EnumHand hand,EnumFacing side,float x,float y,float z){return CockpitAssembly.activate(world,pos,player,hand,new Vec3d(pos).addVector(x,y,z));}
     @Override public void getDrops(NonNullList<ItemStack> drops,IBlockAccess world,BlockPos pos,IBlockState state,int fortune){ItemStack item=new ItemStack(this);TileEntity tile=world.getTileEntity(pos);if(tile instanceof TileEntityCockpit)item.setTagInfo("BlockEntityTag",tile.writeToNBT(new net.minecraft.nbt.NBTTagCompound()));drops.add(item);}
     @Override public ItemStack getPickBlock(IBlockState state,RayTraceResult hit,World world,BlockPos pos,EntityPlayer player){NonNullList<ItemStack> drops=NonNullList.create();getDrops(drops,world,pos,state,0);return drops.get(0);}
 }

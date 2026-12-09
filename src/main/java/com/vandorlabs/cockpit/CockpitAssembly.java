@@ -44,9 +44,12 @@ public final class CockpitAssembly {
     }
     /** Shared cells route to the visible surface before resolving any canopy owner. */
     public static TileEntityCockpit pointed(World world,BlockPos pos,EntityPlayer player){
+        return pointed(world,pos,player,null);
+    }
+    public static TileEntityCockpit pointed(World world,BlockPos pos,EntityPlayer player,Vec3d contact){
         TileEntityCockpit cockpit=root(world,pos);TileEntityCanopy canopy=TileEntityCanopy.at(world,pos);
         if(cockpit==null||canopy==null)return cockpit;
-        Vec3d eye=player.getPositionEyes(1),end=eye.add(player.getLook(1).scale(8));
+        Vec3d eye=player.getPositionEyes(1),end=clickEnd(player,eye,contact);
         RayTraceResult body=ray(world,pos,eye,end),shell=canopy.owner().trace(eye,end);
         return body!=null&&(shell==null||eye.squareDistanceTo(body.hitVec)<eye.squareDistanceTo(shell.hitVec))?cockpit:null;
     }
@@ -110,13 +113,24 @@ public final class CockpitAssembly {
             }
         }finally{active.remove(root);if(active.isEmpty())REMOVING.remove(world);}
     }
+    private static Vec3d clickEnd(EntityPlayer player,Vec3d eye,Vec3d contact){
+        // The block-use packet already carries the point under the crosshair. A quick
+        // mouse turn can precede the movement packet containing the new camera angles.
+        Vec3d direction=contact==null?player.getLook(1):contact.subtract(eye);
+        if(!Double.isFinite(direction.lengthSquared())||direction.lengthSquared()<1e-12)direction=player.getLook(1);
+        else direction=direction.normalize();
+        return eye.add(direction.scale(8));
+    }
     public static boolean activate(World world,BlockPos pos,EntityPlayer player,EnumHand hand){
+        return activate(world,pos,player,hand,null);
+    }
+    public static boolean activate(World world,BlockPos pos,EntityPlayer player,EnumHand hand,Vec3d contact){
         if(hand!=EnumHand.MAIN_HAND)return false;TileEntityCockpit root=root(world,pos);if(root==null)return false;
         if(player.getHeldItem(hand).getItem() instanceof net.minecraft.item.ItemBlock&&((net.minecraft.item.ItemBlock)player.getHeldItem(hand).getItem()).getBlock() instanceof com.vandorlabs.blocks.BlockCanopy)return false;
         if(world.isRemote)return true;
         if(player.isSneaking() || player.getHeldItemMainhand().getItem()==com.vandorlabs.items.ModItems.CONFIGURIZER){com.vandorlabs.container.ContainerCockpit.open(player,root);return true;}
-        Vec3d eye=player.getPositionEyes(1).subtract(new Vec3d(root.getPos())),end=eye.add(Vec3d.fromPitchYaw(player.rotationPitch,player.rotationYaw).scale(8));
-        if(root.use(eye,end,player))return true;
+        Vec3d origin=new Vec3d(root.getPos()),eye=player.getPositionEyes(1),end=clickEnd(player,eye,contact);
+        if(root.use(eye.subtract(origin),end.subtract(origin),player))return true;
         if(root.data().seat==null){com.vandorlabs.container.ContainerCockpit.open(player,root);return true;}
         for(com.vandorlabs.entity.EntityChairSeat mount:world.getEntitiesWithinAABB(com.vandorlabs.entity.EntityChairSeat.class,new AxisAlignedBB(root.getPos()).grow(2)))if(root.getPos().equals(mount.getChairPos()) && !mount.isDead){if(mount.getPassengers().isEmpty() && player.startRiding(mount,true))com.vandorlabs.vehicle.VehicleService.taxiAssembly((net.minecraft.entity.player.EntityPlayerMP)player,root.getPos());return true;}
         com.vandorlabs.entity.EntityChairSeat mount=new com.vandorlabs.entity.EntityChairSeat(world,root.getPos(),root.seatHeight());Vec3d seat=CockpitData.rotate(root.seatLocation(),root.facing());mount.setPosition(root.getPos().getX()+seat.x,mount.posY,root.getPos().getZ()+seat.z);mount.rotationYaw=root.facing().getHorizontalAngle();

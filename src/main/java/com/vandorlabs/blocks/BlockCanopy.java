@@ -205,8 +205,11 @@ public class BlockCanopy extends Block {
         // Let the held canopy use the actual clicked surface, including the rear follower cell.
         if(player!=null && player.getHeldItem(hand).getItem() instanceof CanopyItem)return false;
         TileEntityCanopy selected=TileEntityCanopy.at(w,p);
-        if(player!=null && selected!=null && com.vandorlabs.cockpit.CockpitAssembly.pointed(w,p,player)!=null)
-            return com.vandorlabs.cockpit.CockpitAssembly.activate(w,p,player,hand);
+        if(player!=null && selected!=null){
+            Vec3d contact=new Vec3d(p).addVector(x,y,z);
+            if(com.vandorlabs.cockpit.CockpitAssembly.pointed(w,p,player,contact)!=null)
+                return com.vandorlabs.cockpit.CockpitAssembly.activate(w,p,player,hand,contact);
+        }
         if(player!=null && selected!=null && selected.owner().configurable() && player.isSneaking()) {
             if(!w.isRemote && com.vandorlabs.items.ConfigurationAccess.canConfigure(player)){BlockPos owner=selected.owner().getPos();player.openGui(VandorLabs.instance,com.vandorlabs.GuiHandler.GUI_LARGE_CANOPY,w,owner.getX(),owner.getY(),owner.getZ());}return true;
         }
