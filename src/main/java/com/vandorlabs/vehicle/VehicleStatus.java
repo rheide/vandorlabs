@@ -123,7 +123,7 @@ public final class VehicleStatus {
                 if(craft!=null&&craft.getControllingPassenger()==player)craft.speedControl(action);
                 return;
             }
-            int mode=action==FLIGHT_ACTION?VehicleStatusLayout.FLIGHT:action>=1&&action<=3?action-1:-1;
+            int mode=modeForAction(action);
             if(mode>=0){
                 if (craft!=null && highModeLocked(craft,mode))
                     throw new IllegalArgumentException("Descend to Y=256 or below before selecting Taxi or Hover.");
@@ -194,6 +194,9 @@ public final class VehicleStatus {
         EntityGroundVehicle craft=world instanceof VehicleWorld?((VehicleWorld)world).craft:null;
         return craft!=null&&!craft.transferInProgress&&!craft.cruise.active()&&player!=null&&player.capabilities.isCreativeMode
                 &&player.getHeldItemMainhand().getItem() instanceof com.vandorlabs.items.ItemConfigurizer;
+    }
+    public static int modeForAction(int action){
+        return action==FLIGHT_ACTION?VehicleStatusLayout.FLIGHT:action>=1&&action<=3?action-1:-1;
     }
     public static int panelAction(int choice,int height,double x,double y){
         if(!com.vandorlabs.screen.VehicleInstrument.interactive(choice))return -1;

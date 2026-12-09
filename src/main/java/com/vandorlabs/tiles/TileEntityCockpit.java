@@ -159,36 +159,86 @@ public class TileEntityCockpit extends TileEntityVehicleController {
     }
     private boolean use(Vec3d start,Vec3d end,net.minecraft.entity.player.EntityPlayer actor,boolean emergencyOnly){
         prepare();start=CockpitData.unrotate(start,facing());end=CockpitData.unrotate(end,facing());
-        if(!emergencyOnly&&design.equals("cockpit")){
-            Vec3d buttonStart=start.addVector(0,0,-seatSlide(0)),buttonEnd=end.addVector(0,0,-seatSlide(0));
-            if(new AxisAlignedBB(26.35/16,10.45/16,1.3/16,28.65/16,11.0/16,2.8/16).calculateIntercept(buttonStart,buttonEnd)!=null){toggleScreens();return true;}
-            if(new AxisAlignedBB(2.8/16,10.45/16,9.6/16,5.1/16,11.0/16,11.1/16).calculateIntercept(buttonStart,buttonEnd)!=null){toggleSeat(actor);return true;}
+        int button=emergencyOnly?0:mechanismButton(start,end);
+        if(button==1){toggleScreens();return true;}
+        if(button==2){toggleSeat(actor);return true;}
+        Touch hit=touch(start,end);
+        if(hit==null)return false;
+        if(hit.lever!=null){
+            if(emergencyOnly)return false;
+            Control c=control(hit.lever.id);c.activate(c.nextColumn());return true;
         }
-        CockpitData.Surface nearest=null;double[] uv=null;
-        for(CockpitData.Surface surface:data().surfaces)if(display(surface.id).active && (display(surface.id).split||"touch".equals(surface.role)&&display(surface.id).texture>=0||display(surface.id).texture<=TileEntityAnimatedScreenSelector.REDSTONE_SURFACE)){double offset="screen".equals(surface.role)?-.75*screens(0):0;double slide=design.equals("cockpit")&&surface.id.equals("touch_right_keyboard")?seatSlide(0):0;double[] hit=surface.hit(start.addVector(0,-offset,-slide),end.addVector(0,-offset,-slide));if(hit!=null&&"screen".equals(surface.role)&&surface.origin.y+surface.u.y*hit[0]+surface.v.y*hit[1]+offset<10.5/16)hit=null;if(hit!=null && (uv==null || hit[2]<uv[2])){nearest=surface;uv=hit;}}
-        ControlHit lever=controlHitLocal(start,end);
-        if(lever!=null&&(uv==null||lever.distance<start.squareDistanceTo(start.add(end.subtract(start).scale(uv[2]))))){if(emergencyOnly)return false;Control c=control(lever.id);c.activate(c.nextColumn());return true;}
-        if(nearest==null)return false;
+        CockpitData.Surface nearest=hit.plane;
         Display screen=display(nearest.id);
-        boolean bottom=screen.split&&uv[1]<.5;
-        if(screen.split){nearest=nearest.half(bottom);uv[1]=uv[1]*2-(bottom?0:1);}
-        int choice=screen.choice(bottom);
+        int choice=hit.choice;
         if(com.vandorlabs.screen.VehicleInstrument.interactive(choice)){
-            int height=com.vandorlabs.screen.VehicleInstrument.forChoice(choice).cockpitHeight(screen.split,"touch".equals(nearest.role),0);
-            int action=com.vandorlabs.vehicle.VehicleStatus.panelAction(choice,height,uv[0]*128,(1-uv[1])*height);
+            int action=hit.action;
             if(emergencyOnly!=(action==com.vandorlabs.vehicle.VehicleStatus.EMERGENCY_PARK_ACTION))return false;
             if(action>=0)com.vandorlabs.vehicle.VehicleStatus.activate(world,pos,actor,action);
             return true;
         }
         if(com.vandorlabs.screen.VehicleInstrument.includes(choice))return !emergencyOnly;
         if(!emergencyOnly&&(choice==TileEntityAnimatedScreenSelector.REDSTONE_SURFACE||"touch".equals(nearest.role)&&choice>=0)){
-            com.vandorlabs.cockpit.CockpitScreenLayout layout=new com.vandorlabs.cockpit.CockpitScreenLayout(nearest,screen.count(bottom));
+            com.vandorlabs.cockpit.CockpitScreenLayout layout=new com.vandorlabs.cockpit.CockpitScreenLayout(nearest,screen.count(hit.bottom));
             if(layout.rows==0)return true;
-            Control c=control(nearest.id+"/"+((bottom?3:0)+layout.row(uv[1])));
-            c.activate(c.kind==1?layout.sliderColumn(uv[0]):uv[0]);
+            Control c=control(nearest.id+"/"+((hit.bottom?3:0)+layout.row(hit.v)));
+            c.activate(c.kind==1?layout.sliderColumn(hit.u):hit.u);
             return true;
         }
         return false;
+    }
+    private int mechanismButton(Vec3d start,Vec3d end){
+        if(!design.equals("cockpit"))return 0;
+        double slide=seatSlide(0);
+        Vec3d a=start.addVector(0,0,-slide),b=end.addVector(0,0,-slide);
+        if(new AxisAlignedBB(26.35/16,10.45/16,1.3/16,28.65/16,11.0/16,2.8/16).calculateIntercept(a,b)!=null)return 1;
+        return new AxisAlignedBB(2.8/16,10.45/16,9.6/16,5.1/16,11.0/16,11.1/16).calculateIntercept(a,b)!=null?2:0;
+    }
+    private static final class Touch {
+        CockpitData.Surface plane;
+        ControlHit lever;
+        boolean bottom;
+        double u,v;
+        int choice,action=-1;
+    }
+    /** Resolve the same visible control for the pilot's crosshair and for activation. */
+    private Touch touch(Vec3d start,Vec3d end){
+        CockpitData.Surface nearest=null;
+        double[] uv=null;
+        for(CockpitData.Surface plane:data().surfaces){
+            Display d=display(plane.id);
+            boolean touch="touch".equals(plane.role);
+            if(!d.active||!(d.split||touch&&d.texture>=0||d.texture<=TileEntityAnimatedScreenSelector.REDSTONE_SURFACE))continue;
+            double lift="screen".equals(plane.role)?-.75*screens(0):0;
+            double slide=design.equals("cockpit")&&plane.id.equals("touch_right_keyboard")?seatSlide(0):0;
+            double[] candidate=plane.hit(start.addVector(0,-lift,-slide),end.addVector(0,-lift,-slide));
+            if(candidate==null||uv!=null&&candidate[2]>=uv[2])continue;
+            if("screen".equals(plane.role)&&plane.origin.y+plane.u.y*candidate[0]+plane.v.y*candidate[1]+lift<10.5/16)continue;
+            nearest=plane;uv=candidate;
+        }
+        ControlHit lever=controlHitLocal(start,end);
+        if(lever!=null&&(uv==null||lever.distance<start.squareDistanceTo(end)*uv[2]*uv[2])){
+            Touch hit=new Touch();hit.lever=lever;return hit;
+        }
+        if(nearest==null)return null;
+        Touch hit=new Touch();
+        Display d=display(nearest.id);
+        hit.bottom=d.split&&uv[1]<.5;
+        hit.plane=d.split?nearest.half(hit.bottom):nearest;
+        hit.u=uv[0];hit.v=d.split?uv[1]*2-(hit.bottom?0:1):uv[1];
+        hit.choice=d.choice(hit.bottom);
+        if(com.vandorlabs.screen.VehicleInstrument.interactive(hit.choice)){
+            int height=com.vandorlabs.screen.VehicleInstrument.forChoice(hit.choice).cockpitHeight(d.split,"touch".equals(nearest.role),0);
+            hit.action=com.vandorlabs.vehicle.VehicleStatus.panelAction(hit.choice,height,hit.u*128,(1-hit.v)*height);
+        }
+        return hit;
+    }
+    public int pointedMode(Vec3d start,Vec3d end){
+        prepare();start=CockpitData.unrotate(start,facing());end=CockpitData.unrotate(end,facing());
+        if(mechanismButton(start,end)!=0)return -1;
+        Touch hit=touch(start,end);
+        if(hit==null||hit.plane==null||com.vandorlabs.screen.VehicleInstrument.forChoice(hit.choice)!=com.vandorlabs.screen.VehicleInstrument.STATUS)return -1;
+        return com.vandorlabs.vehicle.VehicleStatus.modeForAction(hit.action);
     }
     /** Cosmetic dialog navigation uses the same posed screen planes and grip rays as interaction. */
     public int configurationPage(Vec3d start,Vec3d end){

@@ -75,6 +75,24 @@ public final class VehicleInteraction {
     public static boolean reversibleThruster(EntityPlayer player,Target target){
         return player.isCreative()&&target!=null&&target.craft.view!=null&&VehicleSignals.thruster(target.craft.view,target.hit.cell.pos);
     }
+    private static Vec3d[] cockpitRay(EntityPlayer player,EntityGroundVehicle craft,BlockPos seat){
+        Vec3d eye=eyes(player),origin=new Vec3d(seat);
+        return new Vec3d[]{craft.toLocal(eye,seat).subtract(origin),craft.toLocal(eye.add(look(player).scale(8)),seat).subtract(origin)};
+    }
+    public static int seatedMode(EntityPlayer player){
+        if(!(player.getRidingEntity() instanceof EntityGroundVehicle)||player.isSneaking()
+                ||player.getHeldItemMainhand().getItem()==ModItems.CONFIGURIZER)return -1;
+        EntityGroundVehicle craft=(EntityGroundVehicle)player.getRidingEntity();
+        if(craft.view==null||craft.walkingInCabin(player))return -1;
+        BlockPos seat=craft.seatForPassenger(player);
+        net.minecraft.tileentity.TileEntity tile=craft.view.getTileEntity(seat);
+        if(!(tile instanceof com.vandorlabs.tiles.TileEntityCockpit))return -1;
+        Vec3d[] ray=cockpitRay(player,craft,seat);
+        int mode=((com.vandorlabs.tiles.TileEntityCockpit)tile).pointedMode(ray[0],ray[1]);
+        if(mode<0)return -1;
+        Target target=pointed(player);
+        return target!=null&&target.craft==craft&&target.hit.action==VehicleSelection.Action.COCKPIT&&seat.equals(target.hit.cell.pos)?mode:-1;
+    }
     private static net.minecraft.tileentity.TileEntity doorTile(Target target){
         BlockPos pos=target.hit.cell.pos;
         VehicleWorld view=target.craft.view;
@@ -131,13 +149,18 @@ public final class VehicleInteraction {
         }
         if(target.hit.action==VehicleSelection.Action.COCKPIT){
             com.vandorlabs.tiles.TileEntityCockpit tile=com.vandorlabs.cockpit.CockpitAssembly.root(craft.view,target.hit.cell.pos);if(tile==null)return false;
-            Vec3d eye=eyes(player);
-            Vec3d start=craft.toLocal(eye,tile.getPos()).subtract(new Vec3d(tile.getPos())),end=craft.toLocal(eye.add(look(player).scale(8)),tile.getPos()).subtract(new Vec3d(tile.getPos()));
+            Vec3d[] ray=cockpitRay(player,craft,tile.getPos());
+            Vec3d start=ray[0],end=ray[1];
             if(player.isSneaking() || player.getHeldItemMainhand().getItem()==ModItems.CONFIGURIZER){if(!player.isSneaking()&&tile.useEmergencyPark(start,end,player))return true;com.vandorlabs.container.ContainerCockpit.open(player,tile);return true;}
             if(tile.use(start,end,player)){if(craft.view.getTileEntity(tile.getPos())==tile)craft.signals.cockpitChanged(tile);return true;}if(tile.data().seat!=null && (player.getRidingEntity()!=craft||craft.walkingInCabin(player)||!tile.getPos().equals(craft.seatForPassenger(player)))){
                 if(!craft.board(player,tile.getPos()))VehicleNetwork.error(server,"This cockpit seat is occupied or cannot be boarded.");
                 return true;
-            }com.vandorlabs.container.ContainerCockpit.open(player,tile);return true;
+            }
+            // A seated pilot can miss a small control. Keep their view on the controls;
+            // the Configurizer and deliberate sneak interaction above still open settings.
+            if(player.getRidingEntity()!=craft||!tile.getPos().equals(craft.seatForPassenger(player)))
+                com.vandorlabs.container.ContainerCockpit.open(player,tile);
+            return true;
         }
         if(player.getHeldItemMainhand().getItem()==ModItems.CONFIGURIZER) {
             if(target.hit.action==VehicleSelection.Action.SCREEN&&craft.signals.clickEmergencyPark(target.hit.cell.pos,player))return true;

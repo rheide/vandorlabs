@@ -62,6 +62,17 @@ public final class VehicleClient {
                     mc.player.rotationYaw,mc.player.rotationPitch,mc.player.onGround));
         PacketHandler.INSTANCE.sendToServer(packet);return true;
     }
+    @SubscribeEvent public void cockpitCrosshair(net.minecraftforge.client.event.RenderGameOverlayEvent.Post event){
+        if(event.getType()!=net.minecraftforge.client.event.RenderGameOverlayEvent.ElementType.CROSSHAIRS)return;
+        Minecraft mc=Minecraft.getMinecraft();
+        if(mc.currentScreen!=null||mc.player==null||mc.gameSettings.thirdPersonView!=0||mc.gameSettings.hideGUI
+                ||mc.getRenderViewEntity()!=mc.player)return;
+        int mode=VehicleInteraction.seatedMode(mc.player);
+        if(mode<0)return;
+        String label=com.vandorlabs.screen.VehicleStatusLayout.label(mode);
+        mc.fontRenderer.drawStringWithShadow(label,(event.getResolution().getScaledWidth()-mc.fontRenderer.getStringWidth(label))/2F,
+                event.getResolution().getScaledHeight()/2F+10,0xffffff);
+    }
     /** Consume the physical click before vanilla can emit duplicate main/offhand use packets. */
     @SubscribeEvent(priority=net.minecraftforge.fml.common.eventhandler.EventPriority.HIGHEST)
     public void interact(net.minecraftforge.client.event.MouseEvent event) {
