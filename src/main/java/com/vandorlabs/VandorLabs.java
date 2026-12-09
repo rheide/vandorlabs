@@ -39,6 +39,7 @@ public class VandorLabs {
     @EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         logger = event.getModLog();
+        com.vandorlabs.orbit.OrbitPlanet.register(event.getModConfigurationDirectory());
         com.vandorlabs.persistence.RetiredCockpitGlass.install();
         com.vandorlabs.config.BlockAvailability.initialize(event.getModConfigurationDirectory());
         com.vandorlabs.tiles.FilesystemTextures.initialize(event.getModConfigurationDirectory().toPath().resolve("vandorlabs/textures"));

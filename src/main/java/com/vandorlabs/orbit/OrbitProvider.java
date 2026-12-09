@@ -1,0 +1,31 @@
+package com.vandorlabs.orbit;
+
+import net.minecraft.init.Biomes;
+import net.minecraft.world.*;
+import net.minecraft.world.biome.BiomeProviderSingle;
+import net.minecraft.world.gen.*;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.entity.Entity;
+
+public final class OrbitProvider extends WorldProvider {
+    public OrbitMapping mapping = new OrbitMapping(1, -128);
+    protected void init() {
+        biomeProvider = new BiomeProviderSingle(Biomes.VOID);
+        hasSkyLight = true;
+    }
+    public DimensionType getDimensionType() { return OrbitPlanet.type; }
+    public IChunkGenerator createChunkGenerator() { return new OrbitChunks(world); }
+    public boolean canRespawnHere() { return false; }
+    public boolean canCoordinateBeSpawn(int x, int z) { return false; }
+    public boolean canDoRainSnowIce(net.minecraft.world.chunk.Chunk chunk) { return false; }
+    public double getHorizon() { return -1e9; }
+    public Vec3d getSkyColor(Entity eye, float partial) { return new Vec3d(.008,.013,.04); }
+    public Vec3d getFogColor(float time, float partial) { return new Vec3d(.14,.31,.55); }
+    public long getWorldTime() {
+        if (world.isRemote) return super.getWorldTime();
+        return world.getMinecraftServer().getWorld(0).getWorldTime();
+    }
+    public static double voidFloor(Entity entity) {
+        return entity.world.provider instanceof OrbitProvider ? Double.NEGATIVE_INFINITY : -64;
+    }
+}
