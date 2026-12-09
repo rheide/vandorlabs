@@ -848,7 +848,7 @@ public class TEAnimatedScreenSelector
                 continue;
             }
             if(FrameAppearance.vehicleSplit(choice)&&tile.hasSplitVehiclePanel(0)){
-                RedstoneScreenRenderer.drawVehicle(tile,part,com.vandorlabs.screen.ScreenControlLayout.HALF_HEIGHT,com.vandorlabs.screen.VehicleInstrument.forChoice(choice));
+                RedstoneScreenRenderer.drawVehicle(tile,part,com.vandorlabs.screen.ScreenControlLayout.HALF_HEIGHT,choice);
                 continue;
             }
             if(choice<0)choice=tile.getSurfaceTexture(0)>=0?tile.getSurfaceTexture(0):ScreenHousingTextures.screenIndex(tile.getSelectedScreen()+"_static");

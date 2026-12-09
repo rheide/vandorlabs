@@ -92,7 +92,7 @@ final class LongCanopyHudRenderer {
             altitude = craft.flightAltitude();
             speed = Math.abs(craft.driveSpeed) * 72;
         }
-        render(center, facing, unit, pitch, bank, heading, altitude, speed);
+        render(center, facing, unit, pitch, bank, heading, altitude, speed,VehicleInstrument.gold(tile.large.material)?0xffffd875:GREEN);
         return true;
     }
 
@@ -110,7 +110,7 @@ final class LongCanopyHudRenderer {
     }
 
     private static void render(Vec3d center, EnumFacing facing, double scale,
-                               double pitch, double bank, double heading, double altitude, double speed) {
+                               double pitch, double bank, double heading, double altitude, double speed,int ink) {
         Vec3d origin = CanopyMesh.rotate(center, facing);
         int x = facing.getFrontOffsetX(), z = facing.getFrontOffsetZ();
         RedstoneScreenRenderer.bindWhite();
@@ -128,7 +128,7 @@ final class LongCanopyHudRenderer {
             GlStateManager.enablePolygonOffset();
             GlStateManager.doPolygonOffset(-1, -1);
             buffer.begin(GL11.GL_QUADS, BlockSurfaceFormat.get());
-            PilotHudFace.draw((x1,y1,x2,y2,width) -> stroke(buffer, origin, x, z, scale, x1, y1, x2, y2, width, GREEN),
+            PilotHudFace.draw((x1,y1,x2,y2,width) -> stroke(buffer, origin, x, z, scale, x1, y1, x2, y2, width, ink),
                     pitch, bank, heading, altitude, speed);
             Tessellator.getInstance().draw();
         } finally {

@@ -94,21 +94,34 @@ final class RedstoneScreenRenderer {
     static void drawVehicle(com.vandorlabs.tiles.TileEntityAnimatedScreenSelector tile,IBlockState state,int slot){
         int height=RedstoneScreenInteractions.displayHeight(state.getBlock(),slot);
         ScreenSurface.Quad q=FrameSurfaceRenderer.content(tile,RedstoneScreenInteractions.surface(state,tile,slot));
-        drawVehicle(tile,q,height,VehicleInstrument.forChoice(tile.getSurfaceTexture(slot)));
+        drawVehicle(tile,q,height,tile.getSurfaceTexture(slot));
     }
-    static void drawVehicle(com.vandorlabs.tiles.TileEntityAnimatedScreenSelector tile,ScreenSurface.Quad q,int height,VehicleInstrument instrument){
+    static void drawVehicle(com.vandorlabs.tiles.TileEntityAnimatedScreenSelector tile,ScreenSurface.Quad q,int height,int choice){
         FloatBuffer transform=MATRICES.get(q);if(transform==null){transform=matrix(q,height);MATRICES.put(q,transform);}
         GlStateManager.pushMatrix();transform.rewind();GlStateManager.multMatrix(transform);
-        drawVehicleSelection(instrument,tile.getWorld(),tile.getPos(),height);
+        drawVehicleSelection(choice,tile.getWorld(),tile.getPos(),height);
         GlStateManager.popMatrix();
     }
     /** A Vehicle Status panel for any host block, on {@code q} in the caller's 1/16-block local frame. */
-    static void drawVehicle(net.minecraft.world.World world,net.minecraft.util.math.BlockPos pos,ScreenSurface.Quad q,int height,VehicleInstrument instrument,float alpha){
+    static void drawVehicle(net.minecraft.world.World world,net.minecraft.util.math.BlockPos pos,ScreenSurface.Quad q,int height,int choice,float alpha){
         FloatBuffer transform=MATRICES.get(q);if(transform==null){transform=matrix(q,height);MATRICES.put(q,transform);}
         GlStateManager.pushMatrix();transform.rewind();GlStateManager.multMatrix(transform);
         float previous=panelAlpha;panelAlpha=alpha;
-        try{drawVehicleSelection(instrument,world,pos,height);}
+        try{drawVehicleSelection(choice,world,pos,height);}
         finally{panelAlpha=previous;GlStateManager.popMatrix();}
+    }
+    private static VehiclePanelSkin skin=VehiclePanelSkin.COOL;
+    static VehiclePanelSkin skin(){return skin;}
+    static boolean opaquePanel(){return panelAlpha==1;}
+    static VehiclePanelSkin selectSkin(int choice){
+        VehiclePanelSkin before=skin;
+        skin=VehicleInstrument.gold(choice)?VehiclePanelSkin.GOLD:VehiclePanelSkin.COOL;
+        return before;
+    }
+    static void restoreSkin(VehiclePanelSkin before){skin=before;}
+    static void drawVehicleSelection(int choice,net.minecraft.world.World world,net.minecraft.util.math.BlockPos pos,int height){
+        VehiclePanelSkin before=selectSkin(choice);
+        try{drawVehicleSelection(VehicleInstrument.forChoice(choice),world,pos,height);}finally{restoreSkin(before);}
     }
     static void drawVehicleSelection(VehicleInstrument instrument, net.minecraft.world.World world,
                                      net.minecraft.util.math.BlockPos pos, int height){
@@ -120,11 +133,11 @@ final class RedstoneScreenRenderer {
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,240,240);
         GlStateManager.enableTexture2D();
         GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(770,771,1,0);
-        bindWhite();
+        skin.backdrop(height);bindWhite();
         BufferBuilder buffer=Tessellator.getInstance().getBuffer();
         buffer.begin(7,BlockSurfaceFormat.get());
         com.vandorlabs.screen.VehicleReservesPanel.background((x,y,right,bottom,z,color)->
-                rect(buffer,x,y,right,bottom,z,color),supply,height,panelAlpha==1);
+                rect(buffer,x,y,right,bottom,z,color),supply,height,false);
         Tessellator.getInstance().draw();
         FontRenderer font=Minecraft.getMinecraft().fontRenderer;
         com.vandorlabs.screen.VehicleReservesPanel.labels((label,x,y,width,color)->
@@ -138,12 +151,12 @@ final class RedstoneScreenRenderer {
         int speed=installed?craft.speedHoldSetting():0, heading=installed?craft.headingHoldSetting():0;
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,240,240);
         GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(770,771,1,0);
-        bindWhite();BufferBuilder buffer=Tessellator.getInstance().getBuffer();
-        buffer.begin(7,BlockSurfaceFormat.get());panelBackground(buffer,height,0xff14212e);
+        skin.backdrop(height);bindWhite();BufferBuilder buffer=Tessellator.getInstance().getBuffer();
+        buffer.begin(7,BlockSurfaceFormat.get());
         for(int action=SpeedAutopilotPanel.TOGGLE;action<=SpeedAutopilotPanel.HEADING_INCREASE;action++){
             boolean on=action==SpeedAutopilotPanel.TOGGLE&&speed>0 || action==SpeedAutopilotPanel.HEADING_TOGGLE&&heading>0;
-            rect(buffer,SpeedAutopilotPanel.left(action),SpeedAutopilotPanel.top(action,height),
-                    SpeedAutopilotPanel.right(action),SpeedAutopilotPanel.bottom(action,height),.01,
+            button(buffer,SpeedAutopilotPanel.left(action),SpeedAutopilotPanel.top(action,height),
+                    SpeedAutopilotPanel.right(action),SpeedAutopilotPanel.bottom(action,height),
                     !available?0xff3c4148:on?0xff26886c:0xff345d74);
         }
         Tessellator.getInstance().draw();
@@ -181,19 +194,23 @@ final class RedstoneScreenRenderer {
         int available=missing||busy?0:VehicleStatus.availableModes(world,pos,Minecraft.getMinecraft().player);
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,240,240);
         GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(770,771,1,0);GlStateManager.enableTexture2D();
-        bindWhite();
+        skin.backdrop(height);bindWhite();
         BufferBuilder buffer=Tessellator.getInstance().getBuffer();buffer.begin(org.lwjgl.opengl.GL11.GL_QUADS,BlockSurfaceFormat.get());
-        panelBackground(buffer,height,craft==null||missing?0xFF362B19:craft.flying()?0xFF222947:hover?0xFF152D48:0xFF153A29);
+        if(opaquePanel()){
+            int state=craft==null||missing?0xff362b19:craft.flying()?0xff222947:hover?0xff152d48:0xff153a29;
+            rect(buffer,5,layout.autopilotTop,123,layout.autopilotBottom,.004,state);
+            rect(buffer,5,layout.footerTop,123,layout.footerBottom,.004,state);
+        }
         if(busy){
             int progress=(int)(VehicleShapeRenderer.ticks()*3)%90;
             rect(buffer,6,layout.footerTop,122,layout.footerBottom,.01,VehicleStatusLayout.ENABLED_COLOR);
             rect(buffer,6+progress,layout.footerTop,32+progress,layout.footerBottom,.02,VehicleStatusLayout.ACTIVE_COLOR);
         }
-        if(autopilot!=null)rect(buffer,6,layout.autopilotTop,122,layout.autopilotBottom,.01,on?VehicleStatusLayout.ACTIVE_COLOR:VehicleStatusLayout.ENABLED_COLOR);
-        for(int mode=0;mode<VehicleStatusLayout.MODE_COUNT;mode++)rect(buffer,layout.left(mode),layout.top(mode),
-                layout.right(mode),layout.bottom(mode),.01,layout.buttonColor(available,mode,selected));
-        if(autopilot!=null)rect(buffer,6,layout.footerTop,48,layout.footerBottom,.01,VehicleStatusLayout.ENABLED_COLOR);
-        if(emergency)rect(buffer,52,layout.footerTop,122,layout.footerBottom,.01,0xFF883C41);
+        if(autopilot!=null)button(buffer,6,layout.autopilotTop,122,layout.autopilotBottom,on?VehicleStatusLayout.ACTIVE_COLOR:VehicleStatusLayout.ENABLED_COLOR);
+        for(int mode=0;mode<VehicleStatusLayout.MODE_COUNT;mode++)button(buffer,layout.left(mode),layout.top(mode),
+                layout.right(mode),layout.bottom(mode),layout.buttonColor(available,mode,selected));
+        if(autopilot!=null)button(buffer,6,layout.footerTop,48,layout.footerBottom,VehicleStatusLayout.ENABLED_COLOR);
+        if(emergency)button(buffer,52,layout.footerTop,122,layout.footerBottom,0xFF883C41);
         Tessellator.getInstance().draw();
         FontRenderer font=Minecraft.getMinecraft().fontRenderer;
         String name=missing?"Vehicle Controller missing":controller==null||controller.vehicleName.isEmpty()?"VEHICLE STATUS":controller.vehicleName;
@@ -257,16 +274,22 @@ final class RedstoneScreenRenderer {
     // Scoped to the current render-thread call for both font and mesh primitives.
     private static float panelAlpha=1;
     static int alpha(int a){return Math.round(a*panelAlpha);}
-    static void panelBackground(BufferBuilder buffer,int height,int color){
-        if(panelAlpha==1)rect(buffer,0,0,128,height,0,color);
+    private static void button(BufferBuilder buffer,int x,int y,int right,int bottom,int color){
+        // Stepped corners and illuminated registration marks echo the bridge panels.
+        rect(buffer,x+1,y,right-1,bottom,.01,color);
+        rect(buffer,x,y+1,x+1,bottom-1,.01,color);rect(buffer,right-1,y+1,right,bottom-1,.01,color);
+        rect(buffer,x+1,y,x+6,y+1,.02,skin.accent);
+        rect(buffer,right-6,bottom-1,right-1,bottom,.02,skin.accent);
     }
     static void rect(BufferBuilder b,int left,int top,int right,int bottom,double z,int color){
+        color=skin.color(color);
         int r=color>>16&255,g=color>>8&255,blue=color&255,a=alpha(color>>>24);
         b.pos(left,bottom,z).color(r,g,blue,a).tex(.5,.5).lightmap(240,240).normal(0,0,1).endVertex();b.pos(right,bottom,z).color(r,g,blue,a).tex(.5,.5).lightmap(240,240).normal(0,0,1).endVertex();
         b.pos(right,top,z).color(r,g,blue,a).tex(.5,.5).lightmap(240,240).normal(0,0,1).endVertex();b.pos(left,top,z).color(r,g,blue,a).tex(.5,.5).lightmap(240,240).normal(0,0,1).endVertex();
     }
     static void text(FontRenderer font,String value,int x,int y,int color){
         GlStateManager.pushMatrix();GlStateManager.translate(0,0,.04F);
+        color=skin.color(color);
         font.drawString(value,x,y,panelAlpha==1?color:(color&0xffffff)|(alpha(255)<<24));GlStateManager.popMatrix();
     }
     private RedstoneScreenRenderer(){}

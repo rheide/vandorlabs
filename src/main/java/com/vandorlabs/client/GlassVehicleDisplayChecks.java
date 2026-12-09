@@ -43,6 +43,7 @@ final class GlassVehicleDisplayChecks {
         if(stage==0){
             mc.gameSettings.fovSetting=70;mc.gameSettings.clouds=0;mc.gameSettings.pauseOnLostFocus=false;
             mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);mc.getToastGui().clear();
+            VehicleStatusRenderChecks.styles(mc,output);
             pending=mc.getIntegratedServer().addScheduledTask(()->build(mc));
             before=gallery("glass_status_none").shot("flat-front",.5,1.5-EYE,-1.6,0,0);
             stage=1;return false;
@@ -184,13 +185,13 @@ final class GlassVehicleDisplayChecks {
         WorldServer world=player(mc).getServerWorld();
         TileEntityProgrammableGlass flat=(TileEntityProgrammableGlass)world.getTileEntity(FLAT);
         TileEntityAnimatedScreenSelector diagonal=(TileEntityAnimatedScreenSelector)world.getTileEntity(DIAGONAL);
-        flat.setVehicleDisplay(VehicleInstrument.STATUS.choice);diagonal.setGlassVehicleDisplay(VehicleInstrument.STATUS.choice);
+        flat.setVehicleDisplay(VehicleInstrument.STATUS.choice);diagonal.setGlassVehicleDisplay(VehicleInstrument.STATUS.goldChoice());
         require(flat.showsVehicleDisplay()&&diagonal.showsGlassVehicleDisplay(),"both panes keep the Status choice");
         // Saved data: a copy of each tile reads the same choice; a cleared choice writes no tag.
         TileEntityProgrammableGlass copy=new TileEntityProgrammableGlass();copy.readFromNBT(flat.writeToNBT(new net.minecraft.nbt.NBTTagCompound()));
         require(copy.getVehicleDisplay()==VehicleInstrument.STATUS.choice,"Programmable Glass saves its panel");
         net.minecraft.nbt.NBTTagCompound saved=diagonal.writeToNBT(new net.minecraft.nbt.NBTTagCompound());
-        require(saved.getInteger(GlassVehicleDisplay.TAG)==VehicleInstrument.STATUS.choice,"Diagonal Glass saves its panel");
+        require(saved.getInteger(GlassVehicleDisplay.TAG)==VehicleInstrument.STATUS.goldChoice(),"Diagonal Glass saves its panel");
         TileEntityProgrammableGlass plain=new TileEntityProgrammableGlass();
         require(!plain.writeToNBT(new net.minecraft.nbt.NBTTagCompound()).hasKey(GlassVehicleDisplay.TAG),"glass without a panel writes no panel tag");
     }

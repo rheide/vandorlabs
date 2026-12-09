@@ -7,6 +7,8 @@ public final class VehicleStatusLayoutTest {
             com.vandorlabs.ui.ScreenEditorDialog.vehicleChoices(split,(instrument,label)->{
                 need(label.equals(instrument.label+(split?" (Half)":"")), "cockpit picker label matches bank");
                 need(VehicleInstrument.forChoice(instrument.choice)==instrument, "instrument has its own stable choice");
+                need(VehicleInstrument.forChoice(instrument.goldChoice())==instrument && VehicleInstrument.gold(instrument.goldChoice()),"gold theme retains its instrument");
+                need(!VehicleInstrument.gold(instrument.choice)&&VehicleInstrument.interactive(instrument.choice)==VehicleInstrument.interactive(instrument.goldChoice()),"both themes share hit targets");
                 choices.add(instrument);
                 for (boolean touch : new boolean[]{false,true}) {
                     int expected = instrument==VehicleInstrument.STATUS||instrument==VehicleInstrument.AUTOPILOT

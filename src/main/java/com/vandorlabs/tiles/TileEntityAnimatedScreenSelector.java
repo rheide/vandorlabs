@@ -45,7 +45,7 @@ public class TileEntityAnimatedScreenSelector extends TileEntity implements Reds
     public int chipPage;private int pendingChipPage;
     public com.vandorlabs.programmer.ProgrammerJournalView chipDisplay(){net.minecraft.item.ItemStack stack=com.vandorlabs.blocks.ScreenChipSupport.stack(this);if(chipViewStack!=stack){chipViewStack=stack;chipView=com.vandorlabs.programmer.ProgrammerJournalView.from(stack);chipPage=chipView==null?0:Math.max(0,Math.min(pendingChipPage,chipView.pages.size()-1));pendingChipPage=0;}return chipView;}
 
-    public boolean hasVehicleStatus(int slot){return getSurfaceTexture(slot)==VEHICLE_SURFACE;}
+    public boolean hasVehicleStatus(int slot){return VehicleInstrument.forChoice(getSurfaceTexture(slot))==VehicleInstrument.STATUS;}
     public boolean hasVehiclePanel(int slot){return VehicleInstrument.includes(getSurfaceTexture(slot));}
     public boolean hasSplitVehiclePanel(int slot){
         return slot==0&&com.vandorlabs.blocks.RedstoneScreenInteractions.supportsSplitVehiclePanel(getBlockType())

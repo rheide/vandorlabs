@@ -72,7 +72,7 @@ final class GlassVehicleDisplayRenderer {
 
     private static void drawFace(TileEntity tile,ScreenSurface.Quad face,int choice,float alpha){
         if(choice==NavigationMap.SURFACE)NavigationMapRenderer.glass(tile,face,alpha);
-        else RedstoneScreenRenderer.drawVehicle(tile.getWorld(),tile.getPos(),face,GlassVehicleDisplay.HEIGHT,VehicleInstrument.forChoice(choice),alpha);
+        else RedstoneScreenRenderer.drawVehicle(tile.getWorld(),tile.getPos(),face,GlassVehicleDisplay.HEIGHT,choice,alpha);
     }
 
     private static final java.nio.FloatBuffer MODEL=org.lwjgl.BufferUtils.createFloatBuffer(16);

@@ -74,6 +74,7 @@ final class VehicleInstrumentRenderer {
     private static void drawFace(VehicleInstrument instrument,int height,double pitch,double bank,double heading,
                                  double altitude,double speed,double projectedMax,boolean frontGlass,boolean longSlope,boolean longCanopy){
         if(!instrument.isHud()){GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(770,771,1,0);}
+        if(!instrument.isHud())RedstoneScreenRenderer.skin().backdrop(height);
         com.vandorlabs.screen.FlightInstrumentFace.draw(CANVAS,instrument,height,pitch,bank,heading,altitude,speed,projectedMax,frontGlass,longSlope,longCanopy);
         GlStateManager.color(1,1,1,1);
         if(!instrument.isHud())GlStateManager.disableBlend();
@@ -87,12 +88,13 @@ final class VehicleInstrumentRenderer {
             buffer=Tessellator.getInstance().getBuffer();buffer.begin(7,BlockSurfaceFormat.get());
         }
         public void end(){Tessellator.getInstance().draw();}
-        public void background(int height,int color){RedstoneScreenRenderer.panelBackground(buffer,height,color);}
+        public void background(int height,int color){/* Textured skin was drawn before the dial geometry. */}
         public void pushHud(float scale,double x,double y,double originX,double originY){
             GlStateManager.pushMatrix();GlStateManager.translate(x,y,0);GlStateManager.scale(scale,scale,1);GlStateManager.translate(-originX,-originY,0);
         }
         public void popHud(){GlStateManager.popMatrix();}
         public void vertex(double x,double y,double z,int color){
+            color=RedstoneScreenRenderer.skin().color(color);
             buffer.pos(x,y,z).color(color>>16&255,color>>8&255,color&255,RedstoneScreenRenderer.alpha(color>>>24)).tex(.5,.5).lightmap(240,240).normal(0,0,1).endVertex();
         }
         public void label(String text,double x,double y,double width,float scale,int color){

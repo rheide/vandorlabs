@@ -109,7 +109,7 @@ public final class ProgrammableTooltip {
             if (choice == TileEntityAnimatedScreenSelector.VEHICLE_SURFACE)
                 return I18n.format("tooltip.vandorlabs.vehicle_display");
             com.vandorlabs.screen.VehicleInstrument instrument=com.vandorlabs.screen.VehicleInstrument.forChoice(choice);
-            if(instrument!=null)return instrument.label;
+            if(instrument!=null)return instrument.label+(com.vandorlabs.screen.VehicleInstrument.gold(choice)?" · Gold":" · Cool");
             return HousingTextureList.name(choice);
         }
         return HousingTextureList.name(panel.getHousingTexture());

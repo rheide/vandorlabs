@@ -27,7 +27,10 @@ final class HousingTextureList {
         vehicleAction=action;vehicleOpen=VehicleInstrument.includes(selected);setSelected(selected());return this;
     }
     HousingTextureList vehicleHalf(java.util.function.IntConsumer action){vehicleHalf=true;return vehicle(action);}
-    private String vehicleLabel(VehicleInstrument instrument){return instrument.pickerLabel(vehicleHalf);}
+    private String vehicleLabel(int choice){
+        VehicleInstrument face=VehicleInstrument.forChoice(choice);
+        return face.pickerLabel(vehicleHalf)+(VehicleInstrument.gold(choice)?" · Gold":" · Cool");
+    }
     private Runnable redstoneAction;
     private boolean redstoneHalf;
     HousingTextureList redstone(Runnable action){redstoneAction=action;setSelected(selected());return this;}
@@ -248,7 +251,8 @@ final class HousingTextureList {
         if(vehicleAction!=null){
             rows.add(VEHICLE_ROW);
             com.vandorlabs.ui.ScreenEditorDialog.vehicleChoices(vehicleHalf,(instrument,label)->{
-                if(query.isEmpty()?vehicleOpen:TextureListLayout.matches(query,label,com.vandorlabs.ui.ScreenEditorDialog.INSTRUMENT_FOLDER,""))rows.add(instrument.choice);
+                for(int choice:new int[]{instrument.choice,instrument.goldChoice()})
+                    if(query.isEmpty()?vehicleOpen:TextureListLayout.matches(query,vehicleLabel(choice),com.vandorlabs.ui.ScreenEditorDialog.INSTRUMENT_FOLDER,""))rows.add(choice);
             });
         }
         if(chipAction!=null)rows.add(CHIP_ROW);
@@ -361,7 +365,7 @@ final class HousingTextureList {
             else if(choice==CHIP_ROW){font.drawStringWithShadow("Chip",x+3,yy+7,choice==selected?0xFFFFE08A:0xFFABCFE8);}
             else if(choice==VEHICLE_ROW){font.drawStringWithShadow((vehicleOpen||!query.isEmpty()?"- ":"+ ")+com.vandorlabs.ui.ScreenEditorDialog.INSTRUMENT_FOLDER,x+3,yy+7,0xFFABCFE8);}
             else if(VehicleInstrument.includes(choice)){
-                font.drawStringWithShadow(vehicleLabel(VehicleInstrument.forChoice(choice)),x+11,yy+7,choice==selected?0xFFFFE08A:0xFFD8D8D8);
+                font.drawStringWithShadow(vehicleLabel(choice),x+11,yy+7,choice==selected?0xFFFFE08A:0xFFD8D8D8);
             }
             else if(choice==REDSTONE_ROW){font.drawStringWithShadow(redstoneHalf?com.vandorlabs.ui.ScreenEditorDialog.SPLIT_REDSTONE_LABEL:"Redstone...",x+3,yy+7,choice==selected?0xFFFFE08A:0xFFABCFE8);}
             else if(choice==CUSTOM_ROW){

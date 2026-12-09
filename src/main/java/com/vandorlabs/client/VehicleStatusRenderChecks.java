@@ -51,6 +51,32 @@ final class VehicleStatusRenderChecks {
         }
         javax.imageio.ImageIO.write(image,"png",new File(output,"shot_autopilot-"+height+".png"));
     }
+    static void styles(Minecraft mc,File output)throws Exception{
+        int height=128;
+        BlockPos at=mc.player.getPosition();
+        for(int size:new int[]{64,height}){
+            BufferedImage sheet=new BufferedImage(128*6,size*3,BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D graphics=sheet.createGraphics();
+            try{
+                for(VehicleInstrument face:VehicleInstrument.CHOICES){
+                    BufferedImage cool=instrumentFrame(mc,size,()->RedstoneScreenRenderer.drawVehicleSelection(face.choice,mc.world,at,size));
+                    BufferedImage gold=instrumentFrame(mc,size,()->RedstoneScreenRenderer.drawVehicleSelection(face.goldChoice(),mc.world,at,size));
+                    int warm=0,changed=0;
+                    for(int y=0;y<gold.getHeight();y+=2)for(int x=0;x<gold.getWidth();x+=2){
+                        int pixel=gold.getRGB(x,y),r=(pixel>>16)&255,b=pixel&255;
+                        if(r>130&&r-b>48)warm++;
+                        if(pixel!=cool.getRGB(x,y))changed++;
+                    }
+                    require(changed>50&&warm>12,face.label+" styled face has distinct illuminated gold pixels: "+changed+"/"+warm);
+                    int column=face.ordinal()%3,row=face.ordinal()/3;
+                    graphics.drawImage(cool,column*128,row*size,128,size,null);
+                    graphics.drawImage(gold,(column+3)*128,row*size,128,size,null);
+                }
+            }finally{graphics.dispose();}
+            javax.imageio.ImageIO.write(sheet,"png",new File(output,"vehicle-panel-styles-"+size+".png"));
+        }
+        System.out.println("[vandorlabs] vehicle-panel-styles PASS nine instruments, both palettes, full and half sizes");
+    }
     private static BufferedImage instrumentFrame(Minecraft mc,int height,Runnable render){
         Framebuffer frame=new Framebuffer(512,height*4,true);
         GlStateManager.matrixMode(5889);GlStateManager.pushMatrix();GlStateManager.loadIdentity();

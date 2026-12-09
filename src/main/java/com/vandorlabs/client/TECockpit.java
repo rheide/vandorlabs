@@ -83,14 +83,14 @@ public final class TECockpit extends TileEntitySpecialRenderer<TileEntityCockpit
             GlStateManager.translate(0,lift,slide);
             if(choice==com.vandorlabs.tiles.TileEntityAnimatedScreenSelector.REDSTONE_SURFACE)rows(tile,plane,screen,bottom);
             VehicleInstrument instrument=VehicleInstrument.forChoice(choice);
-            if(instrument!=null)vehicle(tile,plane,instrument,screen.split,cache.authoredHeight);
+            if(instrument!=null)vehicle(tile,plane,choice,instrument,screen.split,cache.authoredHeight);
         }finally{GlStateManager.popMatrix();}
     }
-    private static void vehicle(TileEntityCockpit tile,CockpitData.Surface plane,VehicleInstrument instrument,boolean split,int authoredHeight){
+    private static void vehicle(TileEntityCockpit tile,CockpitData.Surface plane,int choice,VehicleInstrument instrument,boolean split,int authoredHeight){
         int height=instrument.cockpitHeight(split,"touch".equals(plane.role),authoredHeight);
         FloatBuffer matrix=matrix(plane,128,height);
         GlStateManager.pushMatrix();GlStateManager.multMatrix(matrix);
-        RedstoneScreenRenderer.drawVehicleSelection(instrument,tile.getWorld(),tile.getPos(),height);
+        RedstoneScreenRenderer.drawVehicleSelection(choice,tile.getWorld(),tile.getPos(),height);
         GlStateManager.popMatrix();
     }
     private static void rows(TileEntityCockpit tile,CockpitData.Surface plane,TileEntityCockpit.Display screen,boolean bottom){

@@ -40,6 +40,7 @@ public final class CanopyDisplayRenderer {
         final int height;
         Framebuffer frame;
         VehicleInstrument requested,rendered;
+        int choice,renderedChoice;
         long seen,updated;
         Display(TileEntityCanopy tile,int height){this.tile=tile;this.height=height;}
         void delete(){if(frame!=null)frame.deleteFramebuffer();}
@@ -65,7 +66,7 @@ public final class CanopyDisplayRenderer {
                 Display display=displays[side];
                 if(display==null)continue;
                 if(tick-display.seen>100){display.delete();displays[side]=null;continue;}
-                if(tick-display.seen<=2&&(display.rendered!=display.requested||tick-display.updated>=REFRESH_TICKS))ready.add(display);
+                if(tick-display.seen<=2&&(display.renderedChoice!=display.choice||tick-display.updated>=REFRESH_TICKS))ready.add(display);
             }
             if(displays[0]==null&&displays[1]==null)entries.remove();
         }
@@ -87,7 +88,7 @@ public final class CanopyDisplayRenderer {
         for(CanopyMesh.Face face:faces){
             int side=face.sideGlass?1:0;
             if(displays[side]==null)displays[side]=new Display(tile,CanopyDisplayHit.height(face));
-            displays[side].requested=face.display;displays[side].seen=tick;
+            displays[side].choice=tile.large.material(face.sideGlass);displays[side].requested=face.display;displays[side].seen=tick;
         }
         boolean drawn=false;
         for(int side=0;side<displays.length;side++){
@@ -161,12 +162,14 @@ public final class CanopyDisplayRenderer {
             GL11.glClearColor(0,0,0,hud?0:1);
             GlStateManager.depthMask(true);GlStateManager.clear(GL11.GL_COLOR_BUFFER_BIT|GL11.GL_DEPTH_BUFFER_BIT);
             GlStateManager.enableDepth();
-            if(hud&&tile.block()!=null&&"long_canopy".equals(tile.block().kind))
+            VehiclePanelSkin before=RedstoneScreenRenderer.selectSkin(display.choice);
+            try{if(hud&&tile.block()!=null&&"long_canopy".equals(tile.block().kind))
                 VehicleInstrumentRenderer.draw(display.requested,tile.getWorld(),tile.getPos(),height,false,height==128&&longSlope(tile),true);
             else if(hud&&tile.resizable()&&height==128)
                 VehicleInstrumentRenderer.draw(display.requested,tile.getWorld(),tile.getPos(),height,true);
             else RedstoneScreenRenderer.drawVehicleSelection(display.requested,tile.getWorld(),tile.getPos(),height);
-            display.rendered=display.requested;display.updated=tick;
+            }finally{RedstoneScreenRenderer.restoreSkin(before);}
+            display.renderedChoice=display.choice;display.rendered=display.requested;display.updated=tick;
         }finally{
             OpenGlHelper.glBindFramebuffer(OpenGlHelper.GL_FRAMEBUFFER,target);
             if(program!=0)GL20.glUseProgram(program);

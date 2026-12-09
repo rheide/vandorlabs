@@ -41,15 +41,18 @@ public enum VehicleInstrument {
         this.label = label;
     }
 
+    /** Second palette, encoded in the existing per-face choice so split screens can differ. */
+    public int goldChoice(){return choice-64;}
+    public static boolean gold(int choice){VehicleInstrument face=forChoice(choice);return face!=null&&choice==face.goldChoice();}
     public static VehicleInstrument forChoice(int choice) {
         if (choice >= 0) return null;
         for (VehicleInstrument instrument : CHOICES) {
-            if (instrument.choice == choice) return instrument;
+            if (instrument.choice == choice || instrument.goldChoice()==choice) return instrument;
         }
         return null;
     }
 
-    public static boolean interactive(int choice){return choice==STATUS.choice||choice==AUTOPILOT.choice;}
+    public static boolean interactive(int choice){VehicleInstrument face=forChoice(choice);return face==STATUS||face==AUTOPILOT;}
 
     public static boolean includes(int choice) {
         return forChoice(choice) != null;

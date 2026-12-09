@@ -191,7 +191,7 @@ public final class VehicleStatus {
     }
     public static int panelAction(int choice,int height,double x,double y){
         if(!com.vandorlabs.screen.VehicleInstrument.interactive(choice))return -1;
-        return choice==com.vandorlabs.screen.VehicleInstrument.AUTOPILOT.choice?com.vandorlabs.screen.SpeedAutopilotPanel.action(height,x,y):panelAction(height,x,y);
+        return com.vandorlabs.screen.VehicleInstrument.forChoice(choice)==com.vandorlabs.screen.VehicleInstrument.AUTOPILOT?com.vandorlabs.screen.SpeedAutopilotPanel.action(height,x,y):panelAction(height,x,y);
     }
     public static int panelAction(int height,double x,double y){
         int target=VehicleStatusLayout.forHeight(height).target(x,y);

@@ -9,3 +9,7 @@ Server settings are in `config/vandorlabs/orbit.cfg`. The default dimension ID i
 ## Canopy placement
 
 On Forge 1.12.2, close the canopy, open its editor and select **Placement** to switch between horizontal and vertical. The rotation uses the existing anchor. Clear space for the new footprint first. Hold another canopy and shift-right-click a face of the existing canopy to extend the assembly with the same orientation.
+
+## Vehicle Status displays
+
+Open the display picker, expand **Vehicle Status**, and select the instrument in **Cool** or **Gold**. Both use the corresponding Programmable Screen bridge artwork. Each display surface stores its own choice, including each half of a split screen. Existing instruments use Cool. The controls and telemetry work the same in both styles.
