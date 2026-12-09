@@ -1,13 +1,12 @@
-package com.vandorlabs.exhibits;
+package com.vandorlabs.client;
 
-import com.vandorlabs.client.TurntableRenderState;
-import com.vandorlabs.client.VehicleShapeRenderer;
+import com.vandorlabs.exhibits.PlacedTokenTile;
+
 import com.vandorlabs.client.constructors.BuilderRecipePreview;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.item.ItemStack;
 
 @net.minecraftforge.fml.relauncher.SideOnly(net.minecraftforge.fml.relauncher.Side.CLIENT)
@@ -34,6 +33,7 @@ public final class PlacedTokenRenderer extends TileEntitySpecialRenderer<PlacedT
             if (tile.circuit()!=null) {
                 GlStateManager.rotate(yaw,0,1,0);
                 GlStateManager.translate(-.5,0,-.5);
+                Minecraft.getMinecraft().getTextureManager().bindTexture(net.minecraft.client.renderer.texture.TextureMap.LOCATION_BLOCKS_TEXTURE);
                 com.vandorlabs.circuit.CircuitRenderer.renderCells(tile.circuit());
             } else if (tile.designs().isEmpty()) {
                 VehicleShapeRenderer.project(VehicleShapeRenderer.shape(stack.getTagCompound()), .85f, yaw, stack.getMetadata());
@@ -48,7 +48,7 @@ public final class PlacedTokenRenderer extends TileEntitySpecialRenderer<PlacedT
     }
     private static void beam(double ticks) {
         GlStateManager.disableLighting();
-        GlStateManager.disableTexture2D();
+        RedstoneScreenRenderer.bindWhite();
         GlStateManager.enableBlend();
         GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
         GlStateManager.disableCull();
@@ -56,7 +56,7 @@ public final class PlacedTokenRenderer extends TileEntitySpecialRenderer<PlacedT
         GlStateManager.depthMask(false);
         BufferBuilder b = Tessellator.getInstance().getBuffer();
         b.setTranslation(0,0,0);
-        b.begin(7,DefaultVertexFormats.POSITION_COLOR);
+        b.begin(7,BlockSurfaceFormat.get());
         double phase = ticks * .065;
         double scan = (ticks % 46) / 46;
         for (int i = 0; i < 32; i++) {
@@ -85,6 +85,6 @@ public final class PlacedTokenRenderer extends TileEntitySpecialRenderer<PlacedT
         vertex(b,a,radius,y,alpha);
     }
     private static void vertex(BufferBuilder b,double angle,double radius,double height,int alpha) {
-        b.pos(Math.cos(angle)*radius,height,Math.sin(angle)*radius).color(16,190,228,alpha).endVertex();
+        b.pos(Math.cos(angle)*radius,height,Math.sin(angle)*radius).color(16,190,228,alpha).tex(.5,.5).lightmap(240,240).normal(0,1,0).endVertex();
     }
 }

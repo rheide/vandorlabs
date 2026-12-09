@@ -61,37 +61,50 @@ public final class VehicleShapeRenderer {
             if(!world){GlStateManager.translate(cx,cy,.5);GlStateManager.scale(1,1,.005); }
             float span=detailed==null?20:detailed.span;float scale=Math.min(width/span,height/span);GlStateManager.scale(scale,world?scale:-scale,scale);
             if(!world)GlStateManager.rotate(22,1,0,0);GlStateManager.rotate((float)angle,0,1,0);GlStateManager.translate(detailed==null?-shape.centerX:-detailed.centerX,detailed==null?-shape.centerY:-detailed.centerY,detailed==null?-shape.centerZ:-detailed.centerZ);
-            GlStateManager.disableTexture2D();GlStateManager.disableLighting();GlStateManager.disableCull();GlStateManager.enableDepth();GlStateManager.depthMask(true);
+            if(world)RedstoneScreenRenderer.bindWhite();else GlStateManager.disableTexture2D();
+            GlStateManager.disableLighting();GlStateManager.disableCull();GlStateManager.enableDepth();GlStateManager.depthMask(true);
+            int variant=world?COLORS.length+company:company;
             Mesh[] variants=MESHES.get(shape);
-            Mesh mesh=variants==null?null:variants[company];
+            Mesh mesh=variants==null?null:variants[variant];
             if(mesh==null){
                 // Display lists retain immutable position/colour vertices; rotations only change the matrix.
                 int list=GLAllocation.generateDisplayLists(1);org.lwjgl.opengl.GL11.glNewList(list,org.lwjgl.opengl.GL11.GL_COMPILE);
-                int bytes;try{bytes=build(shape,COLORS[company],detailed);}finally{org.lwjgl.opengl.GL11.glEndList();}
+                int bytes;try{bytes=build(shape,COLORS[company],detailed,world);}finally{org.lwjgl.opengl.GL11.glEndList();}
                 mesh=new Mesh(list,bytes);meshBuilds++;
                 while(!MESHES.isEmpty()&&(MESHES.size()>=128||retained+bytes>8*1024*1024)){java.util.Iterator<Mesh[]> it=MESHES.values().iterator();Mesh[] removed=it.next();it.remove();for(Mesh old:removed)if(old!=null){retained-=old.bytes;GLAllocation.deleteDisplayLists(old.list);}}
-                variants=MESHES.get(shape);if(variants==null){variants=new Mesh[COLORS.length];MESHES.put(shape,variants);}variants[company]=mesh;retained+=bytes;
+                variants=MESHES.get(shape);if(variants==null){variants=new Mesh[2*COLORS.length];MESHES.put(shape,variants);}variants[variant]=mesh;retained+=bytes;
             }
             GlStateManager.callList(mesh.list);
         }finally{GlStateManager.popMatrix();}
     }
-    private static int build(VehicleShape shape,int fallbackColor,VehiclePreviewSampler.Sample detailed){
+    private static int build(VehicleShape shape,int fallbackColor,VehiclePreviewSampler.Sample detailed,boolean world){
             int width=detailed==null?VehicleShape.SIZE:detailed.width,height=detailed==null?VehicleShape.SIZE:detailed.height,depth=detailed==null?VehicleShape.SIZE:detailed.depth;
-            BufferBuilder b=Tessellator.getInstance().getBuffer();b.setTranslation(0,0,0);b.begin(7,DefaultVertexFormats.POSITION_COLOR);
+            BufferBuilder b=Tessellator.getInstance().getBuffer();b.setTranslation(0,0,0);b.begin(7,world?BlockSurfaceFormat.get():DefaultVertexFormats.POSITION_COLOR);
             for(int y=0;y<height;y++)for(int z=0;z<depth;z++)for(int x=0;x<width;x++)if(occupied(shape,detailed,x,y,z)){
                 int color=detailed==null?fallbackColor:detailed.color(x,y,z);
-                if(z==0||!occupied(shape,detailed,x,y,z-1))face(b,x,y,z,x,y+1,z,x+1,y+1,z,x+1,y,z,shade(color,85,165,16),shade(color,140,224,8),shade(color,165,230,0));
-                if(z==depth-1||!occupied(shape,detailed,x,y,z+1))face(b,x,y,z+1,x+1,y,z+1,x+1,y+1,z+1,x,y+1,z+1,shade(color,112,165,16),shade(color,181,224,8),shade(color,200,230,0));
-                if(x==0||!occupied(shape,detailed,x-1,y,z))face(b,x,y,z,x,y,z+1,x,y+1,z+1,x,y+1,z,shade(color,65,165,16),shade(color,119,224,8),shade(color,150,230,0));
-                if(x==width-1||!occupied(shape,detailed,x+1,y,z))face(b,x+1,y,z,x+1,y+1,z,x+1,y+1,z+1,x+1,y,z+1,shade(color,90,165,16),shade(color,156,224,8),shade(color,180,230,0));
-                if(y==height-1||!occupied(shape,detailed,x,y+1,z))face(b,x,y+1,z,x,y+1,z+1,x+1,y+1,z+1,x+1,y+1,z,shade(color,165,165,16),shade(color,224,224,8),shade(color,230,230,0));
-                if(y==0||!occupied(shape,detailed,x,y-1,z))face(b,x,y,z,x+1,y,z,x+1,y,z+1,x,y,z+1,shade(color,50,165,16),shade(color,90,224,8),shade(color,110,230,0));
+                if(z==0||!occupied(shape,detailed,x,y,z-1))face(b,world,x,y,z,x,y+1,z,x+1,y+1,z,x+1,y,z,shade(color,85,165,16),shade(color,140,224,8),shade(color,165,230,0));
+                if(z==depth-1||!occupied(shape,detailed,x,y,z+1))face(b,world,x,y,z+1,x+1,y,z+1,x+1,y+1,z+1,x,y+1,z+1,shade(color,112,165,16),shade(color,181,224,8),shade(color,200,230,0));
+                if(x==0||!occupied(shape,detailed,x-1,y,z))face(b,world,x,y,z,x,y,z+1,x,y+1,z+1,x,y+1,z,shade(color,65,165,16),shade(color,119,224,8),shade(color,150,230,0));
+                if(x==width-1||!occupied(shape,detailed,x+1,y,z))face(b,world,x+1,y,z,x+1,y+1,z,x+1,y+1,z+1,x+1,y,z+1,shade(color,90,165,16),shade(color,156,224,8),shade(color,180,230,0));
+                if(y==height-1||!occupied(shape,detailed,x,y+1,z))face(b,world,x,y+1,z,x,y+1,z+1,x+1,y+1,z+1,x+1,y+1,z,shade(color,165,165,16),shade(color,224,224,8),shade(color,230,230,0));
+                if(y==0||!occupied(shape,detailed,x,y-1,z))face(b,world,x,y,z,x+1,y,z,x+1,y,z+1,x,y,z+1,shade(color,50,165,16),shade(color,90,224,8),shade(color,110,230,0));
             }
-            int bytes=b.getVertexCount()*DefaultVertexFormats.POSITION_COLOR.getNextOffset();Tessellator.getInstance().draw();return bytes;
+            int bytes=b.getVertexCount()*b.getVertexFormat().getNextOffset();Tessellator.getInstance().draw();return bytes;
     }
     private static boolean occupied(VehicleShape shape,VehiclePreviewSampler.Sample detailed,int x,int y,int z){return detailed==null?shape.occupied(x,y,z):detailed.occupied(x,y,z);}
     private static int shade(int color,int light,int base,int shift){return Math.min(255,((color>>shift)&255)*light/base);}
-    private static void face(BufferBuilder b,double x,double y,double z,double a,double c,double d,double e,double f,double g,double h,double i,double j,int r,int green,int blue){
+    private static void face(BufferBuilder b,boolean world,double x,double y,double z,double a,double c,double d,double e,double f,double g,double h,double i,double j,int r,int green,int blue){
+        if(world){
+            float nx=(float)((c-y)*(g-z)-(d-z)*(f-y)),ny=(float)((d-z)*(e-x)-(a-x)*(g-z)),nz=(float)((a-x)*(f-y)-(c-y)*(e-x));
+            emitWorld(b,x,y,z,r,green,blue,nx,ny,nz);
+            emitWorld(b,a,c,d,r,green,blue,nx,ny,nz);
+            emitWorld(b,e,f,g,r,green,blue,nx,ny,nz);
+            emitWorld(b,h,i,j,r,green,blue,nx,ny,nz);
+            return;
+        }
         b.pos(x,y,z).color(r,green,blue,255).endVertex();b.pos(a,c,d).color(r,green,blue,255).endVertex();b.pos(e,f,g).color(r,green,blue,255).endVertex();b.pos(h,i,j).color(r,green,blue,255).endVertex();
+    }
+    private static void emitWorld(BufferBuilder b,double x,double y,double z,int red,int green,int blue,float nx,float ny,float nz){
+        b.pos(x,y,z).color(red,green,blue,255).tex(.5,.5).lightmap(240,240).normal(nx,ny,nz).endVertex();
     }
 }

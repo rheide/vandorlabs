@@ -130,7 +130,19 @@ final class PlacedTokenLiveChecks {
         }
         if (!client.projecting()) return false;
         if (!GALLERY.tick(mc,out)) return false;
+        // The final camera centers the tug over the chip. Exclude the orange chip and the adjacent catalog model.
+        java.awt.image.BufferedImage shot=javax.imageio.ImageIO.read(new File(out,"placed-token-vehicle.png"));
+        checkWarmMaterials(shot,42,60,"vehicle");
+        checkWarmMaterials(shot,0,18,"circuit");
         System.out.println("[vandorlabs][reprolab] placed-tokens PASS placement/stacks, three projectors, real toggle packets, save/load, bounded preview and exact drop");
         return true;
+    }
+    private static void checkWarmMaterials(java.awt.image.BufferedImage shot,int left,int right,String design) {
+        int w=shot.getWidth(),h=shot.getHeight(),materialPixels=0;
+        for(int y=30*h/100;y<54*h/100;y++)for(int x=left*w/100;x<right*w/100;x++){
+            int color=shot.getRGB(x,y), r=(color>>16)&255, g=(color>>8)&255, b=color&255;
+            if(r>45 && 10*r>11*g && 10*r>14*b)materialPixels++;
+        }
+        check(materialPixels>w*h/20000,"redstone or gold remains colored in projected "+design+": "+materialPixels+" pixels");
     }
 }
