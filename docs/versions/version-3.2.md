@@ -22,7 +22,7 @@ Open the display picker, expand **Vehicle Status**, and select the instrument in
 
 ## Robot Arm
 
-Mount a [Robot Arm](../robot-arm.md) on any face. Hold Use with the Alignifier to pose its elbow and gripper. Fit a block or item to the gripper and use an empty hand to retrieve it. The pedestal dialog controls elbow count, 1–4 block reach and Foundry or Prism construction.
+Mount a [Robot Arm](../robot-arm.md) on any face. Hold Use with the Alignifier to pose its elbow and gripper. Fit a block or item to the gripper and use an empty hand to retrieve it. The pedestal dialog controls elbow count, 1–4 block reach, base swivel, shoulder and each elbow. Set yaw, pitch and roll for the held object. Choose Foundry, Prism or Cyber construction.
 
 ## Placeable Access Cards and Data Chips
 
@@ -32,4 +32,4 @@ Right-click a written Vehicle Chip, Catalog Chip or Circuit Design Chip to turn 
 
 ## Circuit Builder
 
-A 3 × 3 deck and a single upper row of three form the workbench. Right-click the enlarged green grid with a block to add or remove a component. The etching head follows the design as the machine spends RF. The Forge Circuit Builder uses 8,000 RF and one Programmable Matter Ingot to print a 16 × 16 component board onto a two-pixel plate. Mount the plate on any face, wire the two central cells of each edge, or use it inside another design. Store layouts on Circuit Design Chips. [Construction and operating guide](../multiblocks/circuit-builder/README.md)
+A 3 × 3 deck and a single upper row of three form the workbench. Right-click the enlarged green grid with a block to add or remove a component. The etching head follows the design as the machine spends RF. The Forge Circuit Builder uses 8,000 RF and one Programmable Matter Ingot to print a 16 × 16 component board onto a two-pixel plate. Mount the plate on any face, wire the two central cells of each edge, or use it inside another design. The Redstone tab sets each edge to input (cyan), output (amber) or both (red). Place wall torches by clicking the miniature support face. The chip mount sits between the rear ports, and the powered indicator tracks external RF delivery. Store layouts on Circuit Design Chips. [Construction and operating guide](../multiblocks/circuit-builder/README.md)

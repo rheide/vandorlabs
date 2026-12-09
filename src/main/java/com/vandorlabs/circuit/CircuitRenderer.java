@@ -42,8 +42,14 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
                 if((color>>>24)>63)result[(row*size/16+y)*size+col*size/16+x]=color;
             }
         }
-        if(size>=16)for(int pixel=size*7/16;pixel<size*9/16;pixel++){
-            result[pixel]=result[(size-1)*size+pixel]=result[pixel*size]=result[pixel*size+size-1]=0xffbc392e;
+        if(size>=8){
+            int width=Math.max(1,size/8),start=(size-width)/2;
+            for(int pixel=start;pixel<start+width;pixel++)for(int inset=0;inset<Math.max(1,size/32);inset++){
+                result[inset*size+pixel]=0xff000000|design.port(0).color;
+                result[pixel*size+size-1-inset]=0xff000000|design.port(1).color;
+                result[(size-1-inset)*size+pixel]=0xff000000|design.port(2).color;
+                result[pixel*size+inset]=0xff000000|design.port(3).color;
+            }
         }
         return result;
     }
@@ -81,6 +87,7 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
                 GlStateManager.pushMatrix();GlStateManager.rotate(-90,0,1,0);
                 mc.getBlockRendererDispatcher().renderBlockBrightness(net.minecraft.block.Block.getBlockFromItem(stack.getItem()).getDefaultState(),1);
                 GlStateManager.popMatrix();GlStateManager.translate(0,.126,0);renderPreview(design);
+                contacts(design,EnumFacing.UP,EnumFacing.NORTH,.5,0,.5,0,false,15728880);
             }finally{GlStateManager.popMatrix();}
         }
     }
@@ -89,6 +96,7 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
         GlStateManager.translate(CircuitWorkbench.X,1,CircuitWorkbench.Z);
         GlStateManager.scale(CircuitWorkbench.WIDTH,CircuitWorkbench.WIDTH,CircuitWorkbench.WIDTH);
         renderCells(tile.circuitBoard);
+        contacts(tile.circuitBoard,EnumFacing.UP,EnumFacing.NORTH,.5,.001,.5,1./24,true,15728880);
         GlStateManager.popMatrix();
     }
     public static void renderCells(CircuitDesign design){
@@ -121,6 +129,32 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
         buffer.pos(x,y,z).color(255,255,255,255).tex(u,v).lightmap(light&65535,light>>>16)
                 .normal(normal.getFrontOffsetX(),normal.getFrontOffsetY(),normal.getFrontOffsetZ()).endVertex();
     }
+    /** Sample the same colored edge texel as the face, including on walls and in the item renderer. */
+    private static void contacts(CircuitDesign design,EnumFacing normal,EnumFacing top,double cx,double cy,double cz,
+                                 double extension,boolean board,int light){
+        bind(design);
+        EnumFacing right=CircuitTile.rightEdge(normal,top);
+        EnumFacing[] edges={top,right,top.getOpposite(),right.getOpposite()};
+        BufferBuilder b=Tessellator.getInstance().getBuffer();
+        b.begin(7,com.vandorlabs.client.BlockSurfaceFormat.get());
+        for(int side=0;side<4;side++){
+            EnumFacing edge=edges[side],tangent=edges[(side+1)%4];
+            double u=side==1?127.5/128:side==3?.5/128:.5;
+            double v=side==0?.5/128:side==2?127.5/128:.5;
+            for(int k=0;k<4;k++){
+                double across=(k==0||k==1?-.0625:.0625);
+                boolean inner=k==1||k==2;
+                double radius=board?.5+(inner?0:extension):.5004;
+                double height=board?0:(inner?0:-.125);
+                vertex(b,cx+radius*edge.getFrontOffsetX()+across*tangent.getFrontOffsetX()+height*normal.getFrontOffsetX(),
+                        cy+radius*edge.getFrontOffsetY()+across*tangent.getFrontOffsetY()+height*normal.getFrontOffsetY(),
+                        cz+radius*edge.getFrontOffsetZ()+across*tangent.getFrontOffsetZ()+height*normal.getFrontOffsetZ(),
+                        u,v,board?normal:edge,light);
+            }
+        }
+        Tessellator.getInstance().draw();
+        Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
+    }
     public void render(CircuitTile tile,double x,double y,double z,float partial,int stage,float alpha){
         EnumFacing normal=tile.normal(),up=tile.edge(0),right=tile.edge(1);
         Vec3i n=normal.getDirectionVec(),r=right.getDirectionVec(),t=up.getDirectionVec();
@@ -134,5 +168,6 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
             vertex(b,cx+(u-.5)*r.getX()+(.5-v)*t.getX(),cy+(u-.5)*r.getY()+(.5-v)*t.getY(),cz+(u-.5)*r.getZ()+(.5-v)*t.getZ(),u,v,normal,light);
         }
         Tessellator.getInstance().draw();
+        contacts(tile.design,normal,up,cx,cy,cz,0,false,light);
     }
 }

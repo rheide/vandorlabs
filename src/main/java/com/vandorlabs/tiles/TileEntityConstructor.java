@@ -244,6 +244,12 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
     public BlockPos synthesisItemPort(){return cell(0,0,core().depth-1);}
     public int selectedDesign(){return synthesisRuntime.selected();}
     public int buildDesign(){return synthesisRuntime.building();}
+    public boolean circuitPowered(){return synthesisRuntime.powered();}
+    public boolean cycleCircuitPort(int side,int direction){
+        if(!formed() || !circuitBuilder() || processing() || side<0 || side>=4)return false;
+        circuitBoard.cyclePort(side,direction);
+        publish();return true;
+    }
     public int selectedRecipeCost(){return synthesisRuntime.selectedCost();}
     public float buildProgress(){return synthesisRuntime.progress();}
     public boolean digitizing(){return synthesis()&&synthesisRuntime.digitizing();}
@@ -278,7 +284,7 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
     public boolean synthesisEnabled(){return synthesisInputsReady&&(synthesisActivation==0||synthesisActivation==1&&synthesisInput||synthesisActivation==2&&!synthesisInput);}
     public void configureSynthesisRedstone(int mode,com.vandorlabs.redstone.ChannelList channels){if(!authoritative()||!builder()||mode<0||mode>2||channels==null)return;synthesisActivationPresent=true;synthesisActivation=mode;setRedstoneChannels(channels);refreshInputs();publish();}
     public boolean synthesisModuleInteraction(net.minecraft.entity.player.EntityPlayer player,EnumHand hand){
-        if(!builder()||!formed()||!authoritative()||!isUsableByPlayer(player)||!com.vandorlabs.items.ConfigurationAccess.canEditDialog(player,world,pos))return false;
+        if(!builder()||circuitBuilder()||!formed()||!authoritative()||!isUsableByPlayer(player)||!com.vandorlabs.items.ConfigurationAccess.canEditDialog(player,world,pos))return false;
         com.vandorlabs.machines.SynthesisPresentation.Spec presentation=com.vandorlabs.machines.SynthesisPresentation.forMachine(builderMachine());
         Vec3d local=new Vec3d(presentation.rackX+.5,presentation.rackY+.5,presentation.rackFront());
         MachineMountSurface mount=new MachineMountSurface(MachineMountSurface.rotate(local,facing(),core().width,core().depth).add(new Vec3d(pos.subtract(pivot()))),facing(),1,1);
@@ -494,7 +500,21 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
         }finally{changing=false;}
         refreshInputs();
         if(maxwell)notifyMaxwellPorts();
+        if(builder())notifyBuilderPorts();
         return true;
+    }
+    private void notifyBuilderPorts(){
+        EnumFacing rear=facing().getOpposite();
+        BlockPos power=synthesisPowerPort(),items=synthesisItemPort();
+        notifyEndpoint(power,rear);
+        notifyEndpoint(power,EnumFacing.DOWN);
+        notifyEndpoint(items,rear);
+        notifyEndpoint(items,facing().rotateYCCW());
+        notifyEndpoint(items,EnumFacing.DOWN);
+    }
+    private void notifyEndpoint(BlockPos port,EnumFacing side){
+        BlockPos neighbor=port.offset(side);
+        if(world.isBlockLoaded(neighbor,false))world.neighborChanged(neighbor,world.getBlockState(port).getBlock(),port);
     }
     private void notifyMaxwellPorts(){
         EnumFacing front=facing();
@@ -507,7 +527,7 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
     public void dismantle(IBlockState state){removedState=state;try{dismantle();}finally{removedState=null;}}
     public void dismantle(){
         if(world==null || world.isRemote || changing || !formed())return;
-        boolean maxwell=maxwell();
+        boolean maxwell=maxwell(),wasBuilder=builder();
         changing=true;
         try{
             TokenSlotInteractions.drop(world,pos);if(builder())synthesisRuntime.drop();
@@ -519,6 +539,7 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
             if(removedState==null)world.setBlockState(pos,world.getBlockState(pos).withProperty(BlockConstructorCore.FORMED,false),3);markDirty();refresh();
         }finally{changing=false;}
         if(maxwell)notifyMaxwellPorts();
+        if(wasBuilder)notifyBuilderPorts();
     }
     @Override public boolean supportsSecurity(){return false;}
     private final java.util.Set<BlockPos> poweredInputs=new java.util.HashSet<>();
@@ -547,7 +568,7 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
         if(!renderReady()||!core().specification().hasChip())return null;FrameMachineDesign spec=core().specification();
         Vec3d local=synthesis()?new Vec3d(com.vandorlabs.machines.SynthesisPresentation.CHIP_X,com.vandorlabs.machines.SynthesisPresentation.CHIP_Y,com.vandorlabs.machines.SynthesisPresentation.CHIP_Z):new Vec3d(spec.chip_anchor[0],spec.chip_anchor[1],spec.chip_anchor[2]);
         Vec3d center=MachineMountSurface.rotate(local,facing(),core().width,core().depth).add(new Vec3d(pos.subtract(pivot())));
-        return new MachineMountSurface(center,facing(),TokenSlotGeometry.CHIP_SIZE,TokenSlotGeometry.CHIP_SIZE);
+        return new MachineMountSurface(center,circuitBuilder()?facing().getOpposite():facing(),TokenSlotGeometry.CHIP_SIZE,TokenSlotGeometry.CHIP_SIZE);
     }
     @Override public boolean isUsableByPlayer(net.minecraft.entity.player.EntityPlayer player){return formed()&&super.isUsableByPlayer(player);}
     @Override public AxisAlignedBB getRenderBoundingBox(){if(!formed())return new AxisAlignedBB(pos);BlockPos origin=pos.subtract(pivot());boolean turn=facing().getAxis()==EnumFacing.Axis.X;return new AxisAlignedBB(origin.getX()-.5,origin.getY()-.5,origin.getZ()-.5,origin.getX()+(turn?structureDepth():structureWidth())+.5,origin.getY()+structureHeight()+.5,origin.getZ()+(turn?structureWidth():structureDepth())+.5);}
@@ -563,7 +584,7 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
         if(synthesisActivationPresent)tag.setInteger("SynthesisActivation",synthesisActivation);
         else tag.removeTag("SynthesisActivation");
     }
-    @Override public NBTTagCompound writeToNBT(NBTTagCompound tag){if(observerSnapshot!=null&&!observerDataValid())return observerSnapshot.copy();super.writeToNBT(tag);if(observerWidth!=0&&observerWidth!=(observer()?core().width:0))tag.setInteger(com.vandorlabs.navigation.ObserverScale.WIDTH_TAG,observerWidth);writeSynthesisData(tag);if(!circuitBoard.empty())tag.setTag("CircuitBoard",circuitBoard.write());if(observerInverted)tag.setBoolean("ObserverInverted",true);tag.setInteger("ConstructorCoreX",coreX);tag.setInteger("ConstructorCoreZ",coreZ);tag.setInteger("MachineActivity",observer()?(activity==1?1:2):activity());tag.setIntArray("MachineSurfaceTextures",surfaceTextures);
+    @Override public NBTTagCompound writeToNBT(NBTTagCompound tag){if(observerSnapshot!=null&&!observerDataValid())return observerSnapshot.copy();super.writeToNBT(tag);if(observerWidth!=0&&observerWidth!=(observer()?core().width:0))tag.setInteger(com.vandorlabs.navigation.ObserverScale.WIDTH_TAG,observerWidth);writeSynthesisData(tag);if(!circuitBoard.empty()||circuitBoard.hasPortSettings())tag.setTag("CircuitBoard",circuitBoard.write());if(observerInverted)tag.setBoolean("ObserverInverted",true);tag.setInteger("ConstructorCoreX",coreX);tag.setInteger("ConstructorCoreZ",coreZ);tag.setInteger("MachineActivity",observer()?(activity==1?1:2):activity());tag.setIntArray("MachineSurfaceTextures",surfaceTextures);
         // Recovery validates the tile before placing its block.
         if(maxwellWidth!=0&&maxwellWidth!=MaxwellEngine.BASE_WIDTH)tag.setInteger(MaxwellEngine.WIDTH_TAG,maxwellWidth);
         if(maxwellActiveLevel!=0)tag.setInteger("MaxwellActiveLevel",maxwellActiveLevel);else tag.removeTag("MaxwellActiveLevel");

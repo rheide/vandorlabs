@@ -199,7 +199,7 @@ def main():
     if args.vehicle_preservation_mods:
         for name in ['Mekanism-1.12.2-9.8.2.389.jar','malisiscore-1.12.2-6.5.1.jar','malisisdoors-1.12.2-7.3.0.jar']:
             shutil.copyfile(args.vehicle_preservation_mods/name,game/'mods'/name)
-    if args.focus == 'copy-thermal' and not args.all_mods:
+    if args.focus in ('copy-thermal','circuit-builder') and not args.all_mods:
         for name in (
             'CoFHCore-1.12.2-4.6.3.27-universal.jar', 'CoFHWorld-1.12.2-1.3.1.7-universal.jar',
             'RedstoneFlux-1.12-2.1.0.6-universal.jar', 'ThermalFoundation-1.12.2-2.6.3.27-universal.jar',

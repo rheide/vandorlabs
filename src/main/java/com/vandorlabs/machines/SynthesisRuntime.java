@@ -33,7 +33,7 @@ public final class SynthesisRuntime {
     private void spent(int rf){if(rf>0){lastWorked=owner.getWorld().getTotalWorldTime();working(true);}}
     public SynthesisRuntime(TileEntityConstructor owner){this.owner=owner;}
     public final ItemStackHandler inventory=new ItemStackHandler(6){
-        @Override public boolean isItemValid(int slot,ItemStack stack){return failedData==null&&(slot==0?input(stack):slot>=2&&ModuleBatteryData.valid(stack));}
+        @Override public boolean isItemValid(int slot,ItemStack stack){return failedData==null&&(slot==0?input(stack):slot>=2&&!owner.circuitBuilder()&&ModuleBatteryData.valid(stack));}
         @Override public int getSlotLimit(int slot){return slot>=2||slot==0&&digitizing?1:64;}
         @Override public ItemStack insertItem(int slot,ItemStack stack,boolean simulate){return isItemValid(slot,stack)?super.insertItem(slot,stack,simulate):stack;}
         @Override public ItemStack extractItem(int slot,int count,boolean simulate){return failedData!=null||slot==1&&exporting?ItemStack.EMPTY:super.extractItem(slot,count,simulate);}
@@ -72,6 +72,10 @@ public final class SynthesisRuntime {
         }
         ItemStack output=inventory.getStackInSlot(1),result=output(building);return !result.isEmpty()&&(output.isEmpty()||ItemStack.areItemsEqual(output,result)&&ItemStack.areItemStackTagsEqual(output,result)&&output.getCount()<output.getMaxStackSize());}
     private void start(){if(failedData!=null)return;if(digitizing){if(!owner.synthesisEnabled()||active||!inventory.getStackInSlot(1).isEmpty()||inventory.getStackInSlot(0).getCount()!=1||!BlockRecipeData.eligible(inventory.getStackInSlot(0))||!BlockRecipeData.canDigitizeChip(owner.getStackInSlot(0)))return;digitizeBlock=inventory.getStackInSlot(0).copy();digitizeChipHash=chipHash(owner.getStackInSlot(0));scanChip=owner.getStackInSlot(0).copy();active=true;work=0;workCost=REQUIRED_RF;lastWorked=Long.MIN_VALUE;owner.synthesisChanged();return;}resolveSavedRecipes();if(unknownRecipe||!owner.synthesisEnabled()||active||!inventory.getStackInSlot(1).isEmpty()||!input(inventory.getStackInSlot(0))||!permitted())return;building=selected;loadedBuilding=null;workCost=selectedCost();productionTemplate=owner.circuitBuilder()?owner.circuitBoard.product():BlockRecipeData.ID.equals(recipe(building))?cachedBlock.copy():ItemStack.EMPTY;ItemStack consumed=inventory.extractItem(0,1,false);ingredientEscrow=matter(consumed)&&consumed.hasTagCompound()?consumed:ItemStack.EMPTY;active=true;work=0;lastWorked=Long.MIN_VALUE;owner.synthesisChanged();}
+    private long lastSupply=Long.MIN_VALUE;
+    public boolean powered(){
+        return owner.getWorld()!=null && lastSupply!=Long.MIN_VALUE && owner.getWorld().getTotalWorldTime()-lastSupply<=25;
+    }
     public int selectedCost(){
         if(digitizing)return REQUIRED_RF;
         String design=recipe(selected());
@@ -85,11 +89,32 @@ public final class SynthesisRuntime {
     private int rate(){return SynthesisRecipePolicy.rfPerTick(machine());}
     private void resetBudget(){long tick=owner.getWorld().getTotalWorldTime();if(tick!=transferTick){transferTick=tick;received=0;worked=0;}}
     private boolean installed(){return owner.getWorld()!=null&&!owner.getWorld().isRemote&&owner.getWorld().isBlockLoaded(owner.getPos())&&owner.getWorld().getTileEntity(owner.getPos())==owner&&owner.formed()&&!com.vandorlabs.gear.ArmTransactions.locked(owner.getWorld(),owner.getPos());}
-    private int accept(int amount,boolean simulate){if(!installed()||!owner.builder())return 0;resetBudget();int available=Math.max(0,Math.min(amount,rate()-received));if(!simulate)start();boolean canStart=owner.synthesisEnabled()&&!active&&inventory.getStackInSlot(1).isEmpty()&&input(inventory.getStackInSlot(0))&&(digitizing?BlockRecipeData.canDigitizeChip(owner.getStackInSlot(0)):permitted());int recipe=(owner.synthesisEnabled()&&active&&outputFits()||simulate&&canStart)?Math.min(Math.min(available,rate()-worked),active?workCost-work:selectedCost()):0;int charge=owner.receiveBatteryEnergy(available-recipe,true);if(!simulate){received+=recipe+charge;worked+=recipe;work+=recipe;spent(recipe);owner.receiveBatteryEnergy(charge,false);if(recipe+charge>0)owner.synthesisChanged();finish();}return recipe+charge;}
+    private int accept(int amount,boolean simulate){if(!installed()||!owner.builder())return 0;resetBudget();int available=Math.max(0,Math.min(amount,rate()-received));if(!simulate)start();boolean canStart=owner.synthesisEnabled()&&!active&&inventory.getStackInSlot(1).isEmpty()&&input(inventory.getStackInSlot(0))&&(digitizing?BlockRecipeData.canDigitizeChip(owner.getStackInSlot(0)):permitted());int recipe=(owner.synthesisEnabled()&&active&&outputFits()||simulate&&canStart)?Math.min(Math.min(available,rate()-worked),active?workCost-work:selectedCost()):0;int charge=0;
+        if(owner.circuitBuilder()){
+            // A push-only Forge Energy cable has no voltage signal. Sample idle supply once a second.
+            if(recipe==0 && available>0 && (lastSupply==Long.MIN_VALUE||transferTick-lastSupply>=20))charge=1;
+            if(!simulate && recipe+charge>0)lastSupply=transferTick;
+        }else charge=owner.receiveBatteryEnergy(available-recipe,true);
+        if(!simulate){
+            received+=recipe+charge;worked+=recipe;work+=recipe;spent(recipe);
+            if(!owner.circuitBuilder())owner.receiveBatteryEnergy(charge,false);
+            if(recipe>0 || charge>0&&!owner.circuitBuilder())owner.synthesisChanged();
+            finish();
+        }
+        return recipe+charge;
+    }
     private void finish(){if(active&&work>=workCost&&outputFits()){if(digitizing){ItemStack written=owner.getStackInSlot(0).copy();BlockRecipeData.write(written,digitizeBlock);ItemStack input=inventory.extractItem(0,1,false);owner.setInventorySlotContents(0,written);if(!ItemStack.areItemStacksEqual(written,owner.getStackInSlot(0))){inventory.setStackInSlot(0,input);return;}active=false;work=0;digitizeBlock=ItemStack.EMPTY;scanChip=ItemStack.EMPTY;digitizeChipHash=new byte[0];working(false);owner.synthesisChanged();return;}ItemStack out=inventory.getStackInSlot(1);if(out.isEmpty())inventory.setStackInSlot(1,output(building));else{out.grow(1);inventory.setStackInSlot(1,out);}active=false;work=0;productionTemplate=ingredientEscrow=ItemStack.EMPTY;working(false);nextExport=0;owner.synthesisChanged();}}
     public final IEnergyStorage energy=new IEnergyStorage(){public int receiveEnergy(int max,boolean simulate){return accept(Math.max(0,max),simulate);}public int extractEnergy(int max,boolean simulate){return 0;}public int getEnergyStored(){return work+owner.batteryEnergy();}public int getMaxEnergyStored(){return (active?workCost:selectedCost())+owner.batteryCapacity();}public boolean canExtract(){return false;}public boolean canReceive(){return true;}};
-    public void tick(){if(!installed()){working(false);return;}if(digitizing&&active&&!outputFits()){active=false;work=0;digitizeBlock=ItemStack.EMPTY;scanChip=ItemStack.EMPTY;digitizeChipHash=new byte[0];working(false);owner.synthesisChanged();}export();start();resetBudget();if(owner.synthesisEnabled()&&active&&outputFits()){int used=owner.extractBatteryEnergy(Math.min(rate()-worked,workCost-work),false);if(used>0){worked+=used;work+=used;spent(used);owner.synthesisChanged();finish();}}working(active&&owner.synthesisEnabled()&&lastWorked>=owner.getWorld().getTotalWorldTime()-1);if(owner.getWorld().getTotalWorldTime()%5==0)owner.refreshSynthesisConnections();}
+    public void tick(){if(!installed()){working(false);return;}if(digitizing&&active&&!outputFits()){active=false;work=0;digitizeBlock=ItemStack.EMPTY;scanChip=ItemStack.EMPTY;digitizeChipHash=new byte[0];working(false);owner.synthesisChanged();}if(owner.circuitBuilder())returnLegacyModules();export();start();resetBudget();if(!owner.circuitBuilder()&&owner.synthesisEnabled()&&active&&outputFits()){int used=owner.extractBatteryEnergy(Math.min(rate()-worked,workCost-work),false);if(used>0){worked+=used;work+=used;spent(used);owner.synthesisChanged();finish();}}working(active&&owner.synthesisEnabled()&&lastWorked>=owner.getWorld().getTotalWorldTime()-1);if(owner.getWorld().getTotalWorldTime()%5==0)owner.refreshSynthesisConnections();}
 
+    private void returnLegacyModules(){
+        for(int slot=2;slot<6;slot++){
+            if(inventory.getStackInSlot(slot).isEmpty())continue;
+            ItemStack module=inventory.extractItem(slot,Integer.MAX_VALUE,false);
+            net.minecraft.inventory.InventoryHelper.spawnItemStack(owner.getWorld(),owner.getPos().getX()+.5,
+                    owner.getPos().getY()+1,owner.getPos().getZ()+.5,module);
+        }
+    }
     /** Ordinary inventory insertion: the target owns the accepted count; retain its remainder once. */
     private void export(){
         if(digitizing)return;long now=owner.getWorld().getTotalWorldTime();if(exporting||now<nextExport||!owner.synthesisReady()||inventory.getStackInSlot(1).isEmpty())return;
@@ -120,7 +145,7 @@ public final class SynthesisRuntime {
             if(data.hasKey("ProductionTemplate")&&(productionTemplate.getCount()!=1||!BlockRecipeData.eligible(productionTemplate))){failedData=data.copy();active=false;unknownRecipe=true;}
         }
         scanChip=digitizing&&active&&java.util.Arrays.equals(digitizeChipHash,chipHash(owner.getStackInSlot(0)))?owner.getStackInSlot(0).copy():ItemStack.EMPTY;if(data.hasKey("Mode")&&(!data.hasKey("Mode",3)||data.getInteger("Mode")<0||data.getInteger("Mode")>1)||digitizing&&active&&(!BlockRecipeData.eligible(digitizeBlock)||digitizeChipHash.length!=32)){failedData=data.copy();active=false;unknownRecipe=true;}}
-    public void drop(){for(int slot=0;slot<inventory.getSlots();slot++){ItemStack stack=inventory.getStackInSlot(slot);if(!stack.isEmpty())net.minecraft.inventory.InventoryHelper.spawnItemStack(owner.getWorld(),owner.getPos().getX()+.5,owner.getPos().getY()+.5,owner.getPos().getZ()+.5,stack);inventory.setStackInSlot(slot,ItemStack.EMPTY);}if(active&&!digitizing){net.minecraft.inventory.InventoryHelper.spawnItemStack(owner.getWorld(),owner.getPos().getX()+.5,owner.getPos().getY()+.5,owner.getPos().getZ()+.5,ingredientEscrow.isEmpty()?new ItemStack(ingredient(machine())):ingredientEscrow);}ingredientEscrow=ItemStack.EMPTY;active=false;work=0;digitizeBlock=ItemStack.EMPTY;scanChip=ItemStack.EMPTY;digitizeChipHash=new byte[0];working(false);if(failedData!=null){failedData=failedData.copy();failedData.setTag("Inventory",inventory.serializeNBT());failedData.setBoolean("Active",false);failedData.setInteger("Work",0);}}
+    public void drop(){lastSupply=Long.MIN_VALUE;for(int slot=0;slot<inventory.getSlots();slot++){ItemStack stack=inventory.getStackInSlot(slot);if(!stack.isEmpty())net.minecraft.inventory.InventoryHelper.spawnItemStack(owner.getWorld(),owner.getPos().getX()+.5,owner.getPos().getY()+.5,owner.getPos().getZ()+.5,stack);inventory.setStackInSlot(slot,ItemStack.EMPTY);}if(active&&!digitizing){net.minecraft.inventory.InventoryHelper.spawnItemStack(owner.getWorld(),owner.getPos().getX()+.5,owner.getPos().getY()+.5,owner.getPos().getZ()+.5,ingredientEscrow.isEmpty()?new ItemStack(ingredient(machine())):ingredientEscrow);}ingredientEscrow=ItemStack.EMPTY;active=false;work=0;digitizeBlock=ItemStack.EMPTY;scanChip=ItemStack.EMPTY;digitizeChipHash=new byte[0];working(false);if(failedData!=null){failedData=failedData.copy();failedData.setTag("Inventory",inventory.serializeNBT());failedData.setBoolean("Active",false);failedData.setInteger("Work",0);}}
     private static byte[] chipHash(ItemStack stack){if(!com.vandorlabs.programmer.ChipJournal.isChip(stack))return new byte[0];try{java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");fingerprint(stack.writeToNBT(new NBTTagCompound()),digest);return digest.digest();}catch(java.security.NoSuchAlgorithmException invalid){throw new IllegalStateException(invalid);}}
     private static void fingerprint(net.minecraft.nbt.NBTBase value,java.security.MessageDigest digest){
         digest.update(value.getId());

@@ -609,7 +609,7 @@ fi
 if { [ "${TARGET:-}" = optional-decor ] || [ "${TARGET:-}" = synthesis-tower ] || [ "${TARGET:-}" = foreign-buildings ]; } && [ -n "${VANDOR_LABS_DECOR_MODS:-}" ]; then
     cp "$VANDOR_LABS_DECOR_MODS"/*.jar "$TEST_RUNTIME_GAME/mods/"
 fi
-if [ "${TARGET:-}" = copy-thermal ]; then
+if [ "${TARGET:-}" = copy-thermal ] || [ "${TARGET:-}" = circuit-builder ]; then
     for thermal_mod in CoFHCore-1.12.2-4.6.3.27-universal.jar CoFHWorld-1.12.2-1.3.1.7-universal.jar RedstoneFlux-1.12-2.1.0.6-universal.jar ThermalFoundation-1.12.2-2.6.3.27-universal.jar ThermalDynamics-1.12.2-2.5.5.21-universal.jar CodeChickenLib-1.12.2-3.2.3.358-universal.jar Mekanism-1.12.2-9.8.2.389.jar; do
         cp "$COMPAT_MODS/$thermal_mod" "$TEST_RUNTIME_GAME/mods/"
     done

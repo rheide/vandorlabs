@@ -2,12 +2,13 @@
 
 ## 3.2.0 (in development)
 
+- The Forge Circuit Builder mounts redstone torches on miniature block faces, centers its chip reader between the rear ports, and marks configurable input, output and bidirectional edges on the board and printed plate. Wired power drives the builder directly and fluxducts reconnect when it reforms. The Production tab shows whether RF is arriving. Printed designs fit within their hotbar slots.
 - Added the Forge [Circuit Builder](docs/multiblocks/circuit-builder/README.md), Circuit Design Chips and directional miniature redstone circuits. A walkable deck carries a 1½-block editing grid, centered redstone contacts and an RF-driven etching head.
 
 - Forge Vehicle Status instruments offer Cool and Gold bridge-console styles on full and half-size displays, including cockpit, glass and canopy panels.
 - Forge Canopies have a horizontal/vertical placement control. Placing against a canopy inherits its orientation.
 
-- Added the Forge 1.12.2 [Robot Arm](docs/robot-arm.md). Drag its gripper with the Alignifier and fit a block or item at the tip. Its dialog configures 1–4 articulation points, 1–4 blocks of reach, and Foundry or Prism appearance.
+- Added the Forge 1.12.2 [Robot Arm](docs/robot-arm.md). Drag its gripper with the Alignifier and fit a block or item at the tip. Its dialog sets reach, base swivel, shoulder and each of up to four elbows. The held object has independent yaw, pitch and roll. Choose Foundry, Prism or Cyber styling.
 
 - Place Access Cards and Data Chips on solid surfaces in Forge 1.12.2. Written vehicle, catalog and circuit chips project their designs when activated.
 

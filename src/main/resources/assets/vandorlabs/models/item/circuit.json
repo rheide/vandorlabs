@@ -2,7 +2,7 @@
   "parent": "builtin/entity",
   "textures": {"particle":"vandorlabs:blocks/circuit_plate"},
   "display": {
-    "gui":{"rotation":[35,225,0],"translation":[0,3,0],"scale":[0.78,0.78,0.78]},
+    "gui":{"rotation":[35,225,0],"translation":[0,2.5,0],"scale":[0.56,0.56,0.56]},
     "ground":{"scale":[0.35,0.35,0.35]},
     "thirdperson_righthand":{"rotation":[70,30,0],"scale":[0.45,0.45,0.45]},
     "firstperson_righthand":{"rotation":[20,35,0],"scale":[0.5,0.5,0.5]}

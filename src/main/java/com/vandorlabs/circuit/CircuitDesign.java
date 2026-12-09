@@ -15,6 +15,20 @@ public final class CircuitDesign {
     private final NBTTagCompound[] cells=new NBTTagCompound[256];
     private final IBlockState[] states=new IBlockState[256];
     private long revision;
+    private final byte[] ports=new byte[4];
+    public enum Port {
+        BOTH("Both",0xc64035), INPUT("Input",0x39c6e5), OUTPUT("Output",0xf3ae42);
+        public final String label;
+        public final int color;
+        Port(String label,int color){this.label=label;this.color=color;}
+    }
+    private static final Port[] MODES=Port.values();
+    public Port port(int side){return MODES[ports[side]];}
+    public boolean hasPortSettings(){for(byte port:ports)if(port!=0)return true;return false;}
+    public void cyclePort(int side,int step){
+        ports[side]=(byte)Math.floorMod(ports[side]+step,MODES.length);
+        revision++;
+    }
     NBTTagCompound cell(int i){return cells[i]==null?new NBTTagCompound():cells[i];}
     net.minecraft.util.EnumFacing top(int i){return cell(i).hasKey("Top")?net.minecraft.util.EnumFacing.getFront(cell(i).getByte("Top")):net.minecraft.util.EnumFacing.NORTH;}
     void orient(int i,net.minecraft.util.EnumFacing facing){cells[i].setByte("Top",(byte)facing.getIndex());revision++;}
@@ -78,10 +92,13 @@ public final class CircuitDesign {
             NBTTagCompound entry=cells[i].copy();entry.setByte("Pixel",(byte)i);list.appendTag(entry);
         }
         tag.setTag("Cells",list);
+        if(hasPortSettings())tag.setByteArray("Ports",ports.clone());
         return tag;
     }
     public void read(NBTTagCompound tag){
         revision++;java.util.Arrays.fill(cells,null);java.util.Arrays.fill(states,null);
+        byte[] saved=tag.getByteArray("Ports");
+        for(int i=0;i<ports.length;i++)ports[i]=i<saved.length&&saved[i]>=0&&saved[i]<MODES.length?saved[i]:0;
         NBTTagList list=tag.getTagList("Cells",10);
         for(int j=0;j<Math.min(256,list.tagCount());j++){
             NBTTagCompound entry=list.getCompoundTagAt(j);

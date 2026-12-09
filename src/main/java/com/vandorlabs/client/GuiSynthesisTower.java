@@ -61,6 +61,8 @@ public final class GuiSynthesisTower extends GuiContainer {
         modeButton=tower?ForgeDialogWidgets.button(production.control(SynthesisDialog.MODE)):null;
         if(modeButton!=null)buttonList.add(modeButton);
         if(container.tile.circuitBuilder()){
+            DialogPage ports=SynthesisDialog.circuitPorts(layout,guiLeft,guiTop);
+            for(DialogControl control:ports.controls())buttonList.add(ForgeDialogWidgets.button(control));
             DialogPage chip=SynthesisDialog.circuitChip(layout,guiLeft,guiTop);
             buttonList.add(ForgeDialogWidgets.button(chip.control(SynthesisDialog.READ_CIRCUIT)));
             buttonList.add(ForgeDialogWidgets.button(chip.control(SynthesisDialog.WRITE_CIRCUIT)));
@@ -69,12 +71,13 @@ public final class GuiSynthesisTower extends GuiContainer {
     }
     private void updatePage(){
         for(GuiButton button:buttonList)if(button.id==90||button.id==91)button.visible=page==0;
+        refreshPorts();
         displayedMode=container.values[6];
         for(int i=0;i<inventorySlots.inventorySlots.size();i++){
             net.minecraft.inventory.Slot slot=inventorySlots.inventorySlots.get(i);
             boolean hidden=page!=0||digitize()&&i==1;
-            slot.xPos=hidden?-10000:layout.slotX(i,digitize());
-            slot.yPos=hidden?-10000:layout.slotY(i);
+            slot.xPos=hidden?-10000:layout.slotX(container.layoutSlot(i),digitize());
+            slot.yPos=hidden?-10000:layout.slotY(container.layoutSlot(i));
         }
         productionTab.enabled=page!=0;
         redstoneTab.enabled=page==0;
@@ -86,11 +89,24 @@ public final class GuiSynthesisTower extends GuiContainer {
             modeButton.displayString=SynthesisDialog.modeLabel(digitize());
         }
     }
+    private static final String[] PORT_SIDES={"Top","Right","Bottom","Left"};
+    private void refreshPorts(){
+        for(GuiButton button:buttonList){
+            int side=button.id-SynthesisDialog.FIRST_PORT;
+            if(side<0||side>=4)continue;
+            com.vandorlabs.circuit.CircuitDesign.Port mode=container.tile.circuitBoard.port(side);
+            button.displayString=PORT_SIDES[side]+" - "+mode.label;
+            button.packedFGColour=mode.color;
+            button.visible=page==1;
+            button.enabled=!container.tile.processing();
+        }
+    }
     private boolean saveRedstone(){
         ChannelList parsed=ChannelFields.parse(receive);if(parsed==null)return false;
         channels=parsed;PacketHandler.INSTANCE.sendToServer(new MessageSynthesisRedstone(inventorySlots.windowId,container.tile.getPos(),activation,channels));return true;
     }
     @Override protected void actionPerformed(GuiButton button){
+        if(button.id>=92 && button.id<96){mc.playerController.sendEnchantPacket(inventorySlots.windowId,button.id+(GuiOptionCycle.direction()<0?4:0));return;}
         if(button.id==90||button.id==91){mc.playerController.sendEnchantPacket(inventorySlots.windowId,button.id);return;}
         if(button.id==SynthesisDialog.PRODUCTION||button.id==SynthesisDialog.REDSTONE){
             if(page==1&&!saveRedstone())return;
@@ -105,13 +121,14 @@ public final class GuiSynthesisTower extends GuiContainer {
     }
     @Override protected void keyTyped(char c,int key)throws IOException{if(page==1&&receive.textboxKeyTyped(c,key)){saveRedstone();return;}super.keyTyped(c,key);}
     @Override public void onGuiClosed(){if(page==1&&receive!=null)saveRedstone();org.lwjgl.input.Keyboard.enableRepeatEvents(false);super.onGuiClosed();}
-    @Override public void updateScreen(){super.updateScreen();if(displayedMode!=container.values[6])updatePage();if(receive!=null)receive.updateCursorCounter();}
+    @Override public void updateScreen(){super.updateScreen();refreshPorts();if(displayedMode!=container.values[6])updatePage();if(receive!=null)receive.updateCursorCounter();}
     @Override public void drawScreen(int x,int y,float partial){
         drawDefaultBackground();super.drawScreen(x,y,partial);
         if(page==1){GlStateManager.disableLighting();GlStateManager.disableDepth();receive.drawTextBox();GlStateManager.enableDepth();}
         if(page==0&&isPointInRegion(layout.slotX(0,digitize()),layout.slotY(0),16,16,x,y))drawHoveringText(digitize()?"One supported block to digitize":com.vandorlabs.ui.SynthesisDialog.inputTooltip(container.tile.builderMachine()),x,y);
         else if(page==0&&isPointInRegion(layout.slotX(3,digitize()),layout.slotY(3),16,16,x,y))drawHoveringText(container.tile.circuitBuilder()?"Insert a blank Data Chip or Circuit Design Chip":com.vandorlabs.ui.SynthesisDialog.CATALOG_CHIP_TOOLTIP,x,y);
-        else if(page==0&&isPointInRegion(layout.rfX,layout.rfY,layout.rfWidth,layout.rfHeight,x,y))drawHoveringText(com.vandorlabs.ui.SynthesisDialog.rfTooltip(container.values[2],container.values[3]),x,y);
+        else if(page==0&&!container.tile.circuitBuilder()&&isPointInRegion(layout.rfX,layout.rfY,layout.rfWidth,layout.rfHeight,x,y))
+            drawHoveringText(SynthesisDialog.rfTooltip(container.values[2],container.values[3]),x,y);
         else if(page==0&&isPointInRegion(layout.previewLeft,layout.previewTop-12,layout.previewRight-layout.previewLeft,10,x,y)&&fontRenderer.getStringWidth(selectedLabel())>layout.previewRight-layout.previewLeft)drawHoveringText(selectedLabel(),x,y);
         else renderHoveredToolTip(x,y);
     }
@@ -141,14 +158,16 @@ public final class GuiSynthesisTower extends GuiContainer {
             }else com.vandorlabs.client.constructors.BuilderRecipePreview.render(blueprint,container.tile.getStackInSlot(0),(float)(clock.sample(System.nanoTime(),mc.isGamePaused())*1.5));
         }finally{GlStateManager.popMatrix();GlStateManager.color(1,1,1,1);RenderHelper.enableGUIStandardItemLighting();}
         }
-        if(page==0){for(int i=0;i<7;i++)if(!(digitize()&&i==1))slot(layout.slotX(i,digitize()),layout.slotY(i));
+        if(page==0){for(int i=0;i<container.machineSlots();i++)if(!(digitize()&&i==1))slot(layout.slotX(container.layoutSlot(i),digitize()),layout.slotY(container.layoutSlot(i)));
         for(int row=0;row<3;row++)for(int col=0;col<9;col++)slot(layout.inventoryX+col*18,inventoryY()+row*18);
         for(int col=0;col<9;col++)slot(layout.inventoryX+col*18,hotbarY());
+        if(!container.tile.circuitBuilder()){
         drawRect(guiLeft+layout.rfX-1,guiTop+layout.rfY-1,guiLeft+layout.rfX+layout.rfWidth+1,guiTop+layout.rfY+layout.rfHeight+1,0xFF67727E);
         drawRect(guiLeft+layout.rfX,guiTop+layout.rfY,guiLeft+layout.rfX+layout.rfWidth,guiTop+layout.rfY+layout.rfHeight,0xFF0B1017);
-        int stored=Math.max(0,container.values[2]),capacity=Math.max(0,container.values[3]);
+        int stored=container.values[2],capacity=container.values[3];
         int fill=capacity==0?0:(int)((long)Math.min(stored,capacity)*layout.rfWidth/capacity);
         if(fill>0)drawRect(guiLeft+layout.rfX,guiTop+layout.rfY,guiLeft+layout.rfX+fill,guiTop+layout.rfY+layout.rfHeight,0xFF55CBA4);
+        }
         drawRect(guiLeft+layout.progressX(),guiTop+machineY()+4,guiLeft+layout.progressX()+layout.progressWidth(),guiTop+machineY()+12,0xFF303947);
         int progress=Math.max(0,Math.min(200,container.values[1]));
         drawRect(guiLeft+layout.progressX(),guiTop+machineY()+4,guiLeft+layout.progressX()+layout.progressWidth()*progress/200,guiTop+machineY()+12,0xFF55CBA4);}
@@ -164,13 +183,16 @@ public final class GuiSynthesisTower extends GuiContainer {
             fontRenderer.drawString(control.label,control.x-guiLeft,control.y-guiTop,control.id==SynthesisDialog.RECEIVE_LABEL?0xDAE8F0:0xA7B3C0);
         if(page==0){fontRenderer.drawString(digitize()?"Input":com.vandorlabs.ui.SynthesisDialog.inputLabel(container.tile.builderMachine()),layout.slotX(0,digitize())-6,machineY()-12,0xC3CFDB);if(!digitize())fontRenderer.drawString("Output",layout.machineX(1)-4,machineY()-12,0xC3CFDB);
         fontRenderer.drawString("Chip",layout.slotX(3,digitize())-4,machineY()-12,0xC3CFDB);
-        fontRenderer.drawString("RF",layout.rfX+4,layout.rfY+4,0xE4EDF4);
+        if(container.tile.circuitBuilder()){
+            boolean powered=container.values[4]!=0;
+            fontRenderer.drawString(powered?"Powered":"Unpowered",layout.rfX+4,layout.rfY+4,powered?0x75E6AC:0xB7BAC0);
+        }else fontRenderer.drawString("RF",layout.rfX+4,layout.rfY+4,0xE4EDF4);
         fontRenderer.drawString(">",layout.progressX()+layout.progressWidth()/2-2,machineY()+4,0xD4DFE9);
         fontRenderer.drawString("Inventory",layout.inventoryX,inventoryY()-10,0xD4DFE9);}
     }
     @Override protected void mouseClicked(int x,int y,int button)throws IOException{
         if(page==0&&GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,SynthesisDialog.MODE))return;
-        if(page==1){receive.mouseClicked(x,y,button);if(GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,SynthesisDialog.ACTIVATION))return;}
+        if(page==1){receive.mouseClicked(x,y,button);if(GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,SynthesisDialog.ACTIVATION,92,93,94,95))return;}
         if(page==0&&button==0&&recipes().size()>rows()&&x>=guiLeft+layout.listRight-6&&x<guiLeft+layout.listRight&&y>=guiTop+layout.listTop&&y<guiTop+layout.listBottom){draggingRecipes=true;scrollAt(y);return;}
         if(page==0&&container.tile.circuitBuilder()&&y>=guiTop+layout.listBottom-40){super.mouseClicked(x,y,button);return;}
         if(page==0&&(button==0||button==1)&&x>=guiLeft+layout.listLeft&&x<guiLeft+layout.listRight-6&&y>=guiTop+layout.listTop&&y<guiTop+layout.listTop+rows()*layout.rowHeight){

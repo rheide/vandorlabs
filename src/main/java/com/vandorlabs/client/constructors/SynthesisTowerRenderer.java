@@ -46,16 +46,16 @@ public final class SynthesisTowerRenderer {
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,240,240);
             mc.getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
             ports(tile.synthesisConnections(),presentation);
-            double now=MachineVisualMotion.now();EmbeddedRackMotion motion=rack(tile,now);
-            BufferBuilder rackBuffer=Tessellator.getInstance().getBuffer();rackBuffer.setTranslation(0,0,0);rackBuffer.begin(7,DefaultVertexFormats.BLOCK);
-            for(int bay=0;bay<4;bay++)com.vandorlabs.client.ModuleRackModel.emitEmbedded(rackBuffer,EnumFacing.NORTH,bay,motion.level(bay),motion.occupied(bay),motion.visible(bay,now),motion.moving(bay,now),presentation.rackX,presentation.rackY,presentation.rackZ,motion.offset(bay,now),15728880);
-            Tessellator.getInstance().draw();
             if(tile.circuitBuilder()){
                 com.vandorlabs.circuit.CircuitRenderer.board(tile);
                 if(tile.processing()&&mc.getRenderViewEntity()!=null&&mc.getRenderViewEntity().getDistanceSq(tile.getPos())<=24*24)
                     etch(tile);
                 return;
             }
+            double now=MachineVisualMotion.now();EmbeddedRackMotion motion=rack(tile,now);
+            BufferBuilder rackBuffer=Tessellator.getInstance().getBuffer();rackBuffer.setTranslation(0,0,0);rackBuffer.begin(7,DefaultVertexFormats.BLOCK);
+            for(int bay=0;bay<4;bay++)com.vandorlabs.client.ModuleRackModel.emitEmbedded(rackBuffer,EnumFacing.NORTH,bay,motion.level(bay),motion.occupied(bay),motion.visible(bay,now),motion.moving(bay,now),presentation.rackX,presentation.rackY,presentation.rackZ,motion.offset(bay,now),15728880);
+            Tessellator.getInstance().draw();
             if(mc.getRenderViewEntity()==null||mc.getRenderViewEntity().getDistanceSq(tile.getPos())>24*24)return;
             boolean processing=tile.processing();ItemStack output=tile.synthesisInventory().getStackInSlot(1);
             String blueprint=tile.builderRecipe(processing||!output.isEmpty()?tile.buildDesign():tile.selectedDesign());

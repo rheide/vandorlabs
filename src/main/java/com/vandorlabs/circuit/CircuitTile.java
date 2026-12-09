@@ -50,7 +50,7 @@ public final class CircuitTile extends TileEntity implements net.minecraft.util.
                 net.minecraft.util.math.BlockPos neighbor=pos.offset(side);
                 boolean available=world instanceof CircuitWorld||world.isBlockLoaded(neighbor);
                 dustNeighbor[i]=available&&world.getBlockState(neighbor).getBlock()==net.minecraft.init.Blocks.REDSTONE_WIRE;
-                int level=available?world.getRedstonePower(neighbor,side):0;
+                int level=available && design.port(i)!=CircuitDesign.Port.OUTPUT?world.getRedstonePower(neighbor,side):0;
                 inputs[i]=dustNeighbor[i]?Math.max(0,level-1):level;
                 if(simulation!=null)simulation.input(i,level,dustNeighbor[i],available&&world.getBlockState(neighbor).getBlock() instanceof net.minecraft.block.BlockRedstoneDiode);
             }
@@ -60,17 +60,20 @@ public final class CircuitTile extends TileEntity implements net.minecraft.util.
     }
     private void publishOutputs(){
         boolean changed=false;
-        for(int i=0;i<4;i++){int next=passive==null?simulation.output(i):passive.output(i,inputs,dustNeighbor[i]);if(next!=outputs[i]){outputs[i]=next;changed=true;}}
+        for(int i=0;i<4;i++){int next=design.port(i)==CircuitDesign.Port.INPUT?0:passive==null?simulation.output(i):passive.output(i,inputs,dustNeighbor[i]);if(next!=outputs[i]){outputs[i]=next;changed=true;}}
         if(changed){markDirty();world.notifyNeighborsOfStateChange(pos,getBlockType(),true);}
     }
     public EnumFacing normal(){return world.getBlockState(pos).getValue(CircuitBlock.NORMAL);}
     public EnumFacing edge(int i){
         if(i==0)return top;if(i==2)return top.getOpposite();
-        Vec3i right=normal().getDirectionVec().crossProduct(top.getDirectionVec());
-        EnumFacing side=EnumFacing.getFacingFromVector(right.getX(),right.getY(),right.getZ());
-        return i==1?side.getOpposite():side;
+        EnumFacing right=rightEdge(normal(),top);
+        return i==1?right:right.getOpposite();
     }
-    public int power(EnumFacing side){if(readingEdge==side)return 0;for(int i=0;i<4;i++)if(edge(i)==side)return outputs[i];return 0;}
+    static EnumFacing rightEdge(EnumFacing normal,EnumFacing top){
+        Vec3i right=top.getDirectionVec().crossProduct(normal.getDirectionVec());
+        return EnumFacing.getFacingFromVector(right.getX(),right.getY(),right.getZ());
+    }
+    public int power(EnumFacing side){if(readingEdge==side)return 0;for(int i=0;i<4;i++)if(edge(i)==side && design.port(i)!=CircuitDesign.Port.INPUT)return outputs[i];return 0;}
     public void changed(){dirty=true;if((passive!=null||simulation!=null)&&!world.isRemote&&!sampling){sample();if(simulation!=null&&simulation.takeChanges())publishOutputs();}}
     void place(EnumFacing facing,ItemStack stack){
         top=facing;

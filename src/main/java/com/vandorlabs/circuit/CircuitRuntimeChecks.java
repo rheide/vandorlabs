@@ -38,9 +38,17 @@ public final class CircuitRuntimeChecks {
         tile.setInventorySlotContents(0,new ItemStack(ModItems.DATA_CHIP));
         check(tile.exchangeCircuit(true)&&CircuitDesign.chip(tile.getStackInSlot(0)),"write ordinary chip");
         tile.circuitBoard.erase(0);check(tile.exchangeCircuit(false)&&tile.circuitBoard.state(0).getBlock()==Blocks.DIRT,"read mounted design");
+        ItemStack legacy=new ItemStack(ModItems.BATTERY_MODULE);
+        com.vandorlabs.rack.ModuleBatteryData.receive(legacy,321,false);
+        check(!tile.synthesisInventory().insertItem(2,legacy.copy(),false).isEmpty(),"circuit rejects battery installation");
+        tile.synthesisInventory().setStackInSlot(2,legacy);
+        tile.update();tile.update();
+        long recovered=world.getEntitiesWithinAABB(net.minecraft.entity.item.EntityItem.class,new net.minecraft.util.math.AxisAlignedBB(ROOT).grow(2)).stream()
+                .filter(e->e.getItem().getItem()==ModItems.BATTERY_MODULE&&com.vandorlabs.rack.ModuleBatteryData.energy(e.getItem())==321).count();
+        check(recovered==1&&tile.synthesisInventory().getStackInSlot(2).isEmpty(),"old battery drops once with its stored RF");
         tile.synthesisInventory().insertItem(0,new ItemStack(ModItems.PROGRAMMABLE_MATTER_INGOT),false);
         net.minecraftforge.energy.IEnergyStorage energy=tile.synthesisCapability(CapabilityEnergy.ENERGY,tile.synthesisPowerPort(),EnumFacing.DOWN);
-        check(energy!=null,"RF port");
+        check(energy!=null && energy.receiveEnergy(20,true)>0 && !tile.circuitPowered(),"RF simulation does not light the indicator");
         for(int i=0;i<402;i++){world.getWorldInfo().setWorldTotalTime(world.getTotalWorldTime()+1);tile.update();energy.receiveEnergy(20,false);}
         ItemStack product=tile.synthesisInventory().getStackInSlot(1);
         check(!product.isEmpty()&&product.getItem() instanceof CircuitItem&&product.getTagCompound().hasKey(CircuitDesign.KEY),"powered output with design");
@@ -73,11 +81,23 @@ public final class CircuitRuntimeChecks {
         }
         CircuitDesign show=new CircuitDesign();
         for(int i=0;i<256;i++)if(i%16<7||i%16>8)show.put(i,(i%16<7?Blocks.GOLD_BLOCK:Blocks.LAPIS_BLOCK).getDefaultState(),ItemStack.EMPTY);
+        show.cyclePort(0,1);show.cyclePort(1,-1);
         show.put(7,Blocks.DIRT.getDefaultState(),ItemStack.EMPTY);
         BlockPos sample=ROOT.east(9);world.setBlockState(sample.down(),Blocks.STONE.getDefaultState());
         item.placeBlockAt(show.product(),player,world,sample,EnumFacing.UP,.5f,1,.03f,item.getBlock().getDefaultState());
         world.setWorldTime(6000);
         for(int x=-2;x<7;x++)for(int z=-2;z<5;z++)world.setBlockState(ROOT.add(x,-1,z),Blocks.DOUBLE_STONE_SLAB.getDefaultState());
+        BlockPos rear=tile.cell(1,0,2);
+        MachineMountSurface reader=tile.mount();
+        check(reader.normal.z==1 && Math.abs(reader.center.x-rear.getX()-.5)<.001 && Math.abs(reader.center.y-rear.getY()-.5)<.001
+                && reader.center.z>rear.getZ()+1,"reader centered between rear ports");
+        player.connection.setPlayerLocation(reader.center.x,reader.center.y-player.getEyeHeight(),reader.center.z+2,180,0);
+        player.setHeldItem(EnumHand.MAIN_HAND,ItemStack.EMPTY);
+        player.interactionManager.processRightClickBlock(player,world,ItemStack.EMPTY,EnumHand.MAIN_HAND,rear,EnumFacing.SOUTH,.5f,.5f,1);
+        check(tile.getStackInSlot(0).isEmpty(),"click rear middle removes chip");
+        player.setHeldItem(EnumHand.MAIN_HAND,CircuitDesign.blankChip());
+        player.interactionManager.processRightClickBlock(player,world,player.getHeldItemMainhand(),EnumHand.MAIN_HAND,rear,EnumFacing.SOUTH,.5f,.5f,1);
+        check(CircuitDesign.chip(tile.getStackInSlot(0)),"click rear middle inserts chip");
         tile.circuitBoard.put(6,Blocks.UNPOWERED_REPEATER.getDefaultState(),ItemStack.EMPTY);
         for(int i=1;i<8;i++)tile.circuitBoard.put(16*i+6,Blocks.REDSTONE_WIRE.getDefaultState(),ItemStack.EMPTY);
         tile.circuitBoard.put(8*16+6,Blocks.REDSTONE_BLOCK.getDefaultState(),ItemStack.EMPTY);
@@ -176,6 +196,24 @@ public final class CircuitRuntimeChecks {
         host.setBlockToAir(wire.west());for(int i=0;i<20;i++)plate.update();
         check(plate.power(EnumFacing.NORTH)==0&&host.getBlockState(wire).getValue(BlockRedstoneWire.POWER)==0,"unpowered external dust clears feedback");
         reference.close();
+        // The same terminal gates apply to the compiled path and the ticking miniature world.
+        for(boolean dynamic:new boolean[]{false,true}){
+            CircuitDesign gated=new CircuitDesign();gated.read(dust.write());
+            if(dynamic)gated.put(190,Blocks.STONE.getDefaultState(),ItemStack.EMPTY);
+            for(int mode=0;mode<4;mode++){
+                if(mode==0)gated.cyclePort(3,-1); // West is output-only.
+                if(mode==1)gated.cyclePort(3,1);
+                if(mode==2)gated.cyclePort(0,1); // North is input-only.
+                if(mode==3){gated.cyclePort(3,1);gated.cyclePort(0,1);}
+                BlockPos at=ROOT.east(15+mode*3).up(dynamic?2:0);
+                host.setBlockState(at.west(),Blocks.REDSTONE_BLOCK.getDefaultState());
+                ItemStack stack=gated.product();
+                item.placeBlockAt(stack,((net.minecraft.world.WorldServer)host).getMinecraftServer().getPlayerList().getPlayers().get(0),host,at,EnumFacing.UP,.5f,1,.03f,item.getBlock().getDefaultState());
+                CircuitTile test=(CircuitTile)host.getTileEntity(at);DeferredTileLoad.flush(host);test.update();
+                int expected=gated.port(3)!=CircuitDesign.Port.OUTPUT && gated.port(0)!=CircuitDesign.Port.INPUT?1:0;
+                check(test.design.port(0)==gated.port(0)&&test.power(EnumFacing.NORTH)==expected,"printed directional ports "+dynamic+"/"+mode+" actual="+test.power(EnumFacing.NORTH));
+            }
+        }
         CircuitDesign compare=new CircuitDesign();
         compare.put(128,Blocks.UNPOWERED_COMPARATOR.getDefaultState().withProperty(BlockRedstoneDiode.FACING,EnumFacing.WEST)
                 .withProperty(BlockRedstoneComparator.MODE,BlockRedstoneComparator.Mode.SUBTRACT),ItemStack.EMPTY);
