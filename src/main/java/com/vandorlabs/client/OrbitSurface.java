@@ -25,8 +25,38 @@ public final class OrbitSurface {
     private static final Map<Tile,ResourceLocation> cache=new LinkedHashMap<>();
     private static final List<Tile> order=new ArrayList<>();
     private static World world;
+    private static boolean entering;
+    static void beginCrossing() {
+        World current=Minecraft.getMinecraft().world;
+        entering=current!=null && current.provider.getDimension()==0;
+        if(entering) {
+            reset(current);
+            CruiseSky.releaseTiles(cache);
+            rebuildOrder();
+        }
+    }
+    private static void rebuildOrder() {
+        order.clear(); order.addAll(cache.keySet());
+        order.sort(Comparator.comparingInt((Tile t)->t.step).reversed());
+    }
+    public static boolean covered() {
+        Minecraft mc=Minecraft.getMinecraft();
+        if(world==null || !(world.provider instanceof OrbitProvider) || mc.player==null)return false;
+        OrbitMapping map=OrbitPlanet.mapping(world);
+        double x=map.ground(mc.player.posX), z=map.ground(mc.player.posZ);
+        int count=0;
+        for(Tile tile:order) {
+            int span=tile.step*CruiseAtlas.SIZE;
+            if(tile.x<=x && x<tile.x+span && tile.z<=z && z<tile.z+span)count++;
+        }
+        return count>=3 && cache.size()<=CruiseAtlas.RESIDENT_TILES;
+    }
     private static void reset(World next) {
         if(world==next)return;
+        if(entering && next!=null && next.provider instanceof OrbitProvider) {
+            world=next;entering=false;return;
+        }
+        entering=false;
         for(ResourceLocation id:cache.values())Minecraft.getMinecraft().getTextureManager().deleteTexture(id);
         cache.clear(); order.clear(); world=next;
     }
@@ -44,8 +74,7 @@ public final class OrbitSurface {
             Tile oldest=cache.keySet().iterator().next();
             mc.getTextureManager().deleteTexture(cache.remove(oldest));
         }
-        order.clear(); order.addAll(cache.keySet());
-        order.sort(Comparator.comparingInt((Tile t)->t.step).reversed());
+        rebuildOrder();
         return true;
     }
     @SubscribeEvent public static void render(RenderWorldLastEvent event) {

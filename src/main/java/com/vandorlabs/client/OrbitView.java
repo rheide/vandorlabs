@@ -14,9 +14,23 @@ import net.minecraftforge.fml.relauncher.Side;
 public final class OrbitView {
     private static OrbitMapping mapping;
     private static long suppressUntil;
+    private static net.minecraft.client.LoadingScreenRenderer loading;
+    @SubscribeEvent public static void unload(net.minecraftforge.event.world.WorldEvent.Unload event) {
+        Minecraft mc=Minecraft.getMinecraft();
+        if(event.getWorld()==mc.world && event.getWorld().isRemote && System.nanoTime()<suppressUntil && mc.loadingScreen!=null) {
+            loading=mc.loadingScreen;
+            mc.loadingScreen=null;
+        }
+    }
+    private static void restoreLoading() {
+        if(loading!=null){Minecraft.getMinecraft().loadingScreen=loading;loading=null;}
+    }
     public static void accept(MessageOrbit msg) {
         mapping = msg.mapping;
-        if (msg.crossing) suppressUntil = System.nanoTime() + 5_000_000_000L;
+        if (msg.crossing) {
+            suppressUntil = System.nanoTime() + 5_000_000_000L;
+            OrbitSurface.beginCrossing();
+        }
         apply();
     }
     private static void apply() {
@@ -24,9 +38,10 @@ public final class OrbitView {
         if (mapping != null && mc.world != null && mc.world.provider instanceof OrbitProvider)
             ((OrbitProvider)mc.world.provider).mapping = mapping;
     }
-    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) { apply(); }
+    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) { apply(); restoreLoading(); }
     @SubscribeEvent public static void gui(GuiOpenEvent event) {
         if (event.getGui() instanceof GuiDownloadTerrain && System.nanoTime() < suppressUntil) {
+            restoreLoading();
             suppressUntil = 0;
             event.setCanceled(true);
         }

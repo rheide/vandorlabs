@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.network.play.server.SPacketSetPassengers;
 import net.minecraft.util.math.*;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.ITeleporter;
@@ -67,8 +66,7 @@ final class OrbitCrossing {
             }
         }
         craft.setDead();
-        for (Entity rider : next.getPassengers()) if (rider instanceof EntityPlayerMP)
-            ((EntityPlayerMP)rider).connection.sendPacket(new SPacketSetPassengers(next));
+        VehicleNetwork.state(next,true);
         return true;
     }
 }

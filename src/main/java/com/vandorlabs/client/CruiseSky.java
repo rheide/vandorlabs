@@ -141,6 +141,11 @@ public final class CruiseSky {
         for(Tile t:tiles.keySet())if(covers(t,owner.cruise.x(),owner.cruise.z()))return true;
         return false;
     }
+    static void releaseTiles(Map<Tile,ResourceLocation> destination) {
+        destination.putAll(tiles);
+        tiles.clear();
+        clear();
+    }
     private static void clear(){
         for(ResourceLocation loc:tiles.values())Minecraft.getMinecraft().getTextureManager().deleteTexture(loc);
         previousOpacity=tickOpacity=0;footprintKey=Long.MIN_VALUE;tiles.clear();elevations.clear();peaks.clear();renderOrder.clear();parents.clear();owner=null;

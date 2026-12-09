@@ -13,6 +13,7 @@ public final class OrbitPlanet extends WorldSavedData {
     public static int dimension;
     private static OrbitMapping defaults;
     private OrbitMapping mapping;
+    private int savedDimension = dimension;
 
     public OrbitPlanet(String key) { super(key); mapping = defaults; }
     public static void register(File directory) {
@@ -34,15 +35,16 @@ public final class OrbitPlanet extends WorldSavedData {
             surface.getMapStorage().setData(KEY, planet);
             planet.markDirty();
         }
+        if (planet.savedDimension != dimension)
+            throw new IllegalStateException("Orbit dimension ID for this save is " + planet.savedDimension + ". Restore dimensionId in orbit.cfg.");
         return planet.mapping;
     }
     public void readFromNBT(NBTTagCompound tag) {
-        if (tag.getInteger("Dimension") != dimension)
-            throw new IllegalStateException("Restore saved orbit dimension ID " + tag.getInteger("Dimension"));
+        savedDimension = tag.getInteger("Dimension");
         mapping = new OrbitMapping(tag.getDouble("Scale"), tag.getDouble("Entry"));
     }
     public NBTTagCompound writeToNBT(NBTTagCompound tag) {
-        tag.setInteger("Dimension", dimension);
+        tag.setInteger("Dimension", savedDimension);
         tag.setDouble("Scale", mapping.scale);
         tag.setDouble("Entry", mapping.entry);
         return tag;

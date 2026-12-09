@@ -16,6 +16,8 @@ final class OrbitChunks implements IChunkGenerator {
         Chunk chunk = new Chunk(world, x, z);
         Arrays.fill(chunk.getBiomeArray(), (byte)Biome.getIdForBiome(Biomes.VOID));
         chunk.generateSkylightMap();
+        chunk.setLightPopulated(true);
+        chunk.setTerrainPopulated(true);
         return chunk;
     }
     public void populate(int x, int z) {}
