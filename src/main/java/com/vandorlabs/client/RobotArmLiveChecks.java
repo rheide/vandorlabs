@@ -73,9 +73,11 @@ final class RobotArmLiveChecks {
     private static void geometryChecks(){
         for(EnumFacing face:EnumFacing.values())for(int joints=1;joints<=4;joints++)
             for(int length:new int[]{4,5,16})for(int style=0;style<2;style++)
-                for(Vec goal:new Vec[]{RobotArmPose.home(face.getIndex()),new Vec(0,0,0),new Vec(4,96,-45)}){
+                for(Vec goal:new Vec[]{RobotArmPose.home(face.getIndex()),new Vec(8,8,8),new Vec(0,0,0),new Vec(4,96,-45)}){
                     RobotArmPose pose=new RobotArmPose(face.getIndex(),goal,joints,length,style);
                     need(pose.pivots.size()==joints+2,"all selected elbows");
+                    for(Vec joint:pose.pivots)
+                        need(joint.subtract(pose.shoulder).dot(pose.normal)>=-2.00001,"links clear the mounting plate");
                     for(int i=1;i<pose.pivots.size();i++)
                         need(Math.abs(pose.pivots.get(i).subtract(pose.pivots.get(i-1)).length()-length*4.0/(joints+1))<1e-6,"equal rigid lengths");
                 }

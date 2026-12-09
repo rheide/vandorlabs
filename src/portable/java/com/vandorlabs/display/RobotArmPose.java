@@ -47,7 +47,7 @@ public final class RobotArmPose {
         wrist=shoulder.add(shoulderToWrist);
         tip=wrist.subtract(normal.scale(3));
         attachment=tip.subtract(normal.scale(3));
-        pivots=articulate(shoulder,wrist,axle,links,total);
+        pivots=articulate(shoulder,wrist,axle,normal,links,total);
         elbow=pivots.get(1);
         List<Box> parts=new ArrayList<>();
         if(style==PRISM)prism(parts,base,radial,axle);
@@ -63,7 +63,7 @@ public final class RobotArmPose {
         bounds=result;
     }
 
-    private static List<Vec> articulate(Vec start,Vec end,Vec axle,int links,double total){
+    private static List<Vec> articulate(Vec start,Vec end,Vec axle,Vec normal,int links,double total){
         Vec chord=end.subtract(start),along=chord.unit(),bend=along.cross(axle);
         double span=chord.length(),link=total/links;
         List<Vec> chain=new ArrayList<>(links+1);
@@ -81,10 +81,22 @@ public final class RobotArmPose {
                 if(distance>span)low=step;else high=step;
             }
             double angle=(low+high)*.5;
+            Vec[] delta=new Vec[links];
+            double lift=0,minLift=0;
+            int lowest=0;
+            for(int i=0;i<links;i++){
+                double direction=(links-1-2*i)*angle*.5;
+                delta[i]=along.scale(link*Math.cos(direction)).add(bend.scale(link*Math.sin(direction)));
+                lift+=delta[i].dot(normal);
+                if(lift<minLift){minLift=lift;lowest=i+1;}
+            }
+            // A long chain folded immediately above its mount can otherwise put an elbow
+            // through the support. Starting after the lowest pivot lifts that fold clear
+            // while preserving every link's length and the exact summed displacement.
+            int first=minLift < -2?lowest:0;
             Vec previous=start;
             for(int i=0;i<links-1;i++){
-                double direction=(links-1-2*i)*angle*.5;
-                previous=previous.add(along.scale(link*Math.cos(direction))).add(bend.scale(link*Math.sin(direction)));
+                previous=previous.add(delta[(first+i)%links]);
                 chain.add(previous);
             }
         }
