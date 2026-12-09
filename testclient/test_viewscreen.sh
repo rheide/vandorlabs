@@ -55,6 +55,9 @@ case "${1:-}" in
         elif [ "$TARGET" = mounted-control-dialog ]; then
             PREFIX=mounted_control_dialog_
             export VANDOR_LABS_MOUNTED_CONTROL_DIALOG_CHECKS_ONLY=true
+        elif [ "$TARGET" = placed-tokens ]; then
+            PREFIX=placed-token-
+            export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.placedTokenChecksOnly=true"
         elif [ "$TARGET" = display-arm ]; then
             PREFIX=display-arm-
             export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Dvandorlabs.displayArmChecksOnly=true"
@@ -774,6 +777,10 @@ if [ "$MODE" = focus ]; then
         grep -q "mounted-control-dialog legacy PASS" "$RUN_OUT/client.log"
         grep -q "power-lever-size-dialog PASS" "$RUN_OUT/client.log"
         echo "Mounted control dialog passed: $RUN_OUT"
+        exit 0
+    fi
+    if [ "$TARGET" = placed-tokens ]; then
+        grep -q "placed-tokens PASS" "$RUN_OUT/client.log"
         exit 0
     fi
     if [ "$TARGET" = display-arm ]; then

@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.item.ItemStack;
 
+@net.minecraftforge.fml.relauncher.SideOnly(net.minecraftforge.fml.relauncher.Side.CLIENT)
 public final class PlacedTokenRenderer extends TileEntitySpecialRenderer<PlacedTokenTile> {
     @Override public void render(PlacedTokenTile tile, double x, double y, double z, float partial, int stage, float alpha) {
         ItemStack stack = tile.appearance();
@@ -30,7 +31,11 @@ public final class PlacedTokenRenderer extends TileEntitySpecialRenderer<PlacedT
             beam(ticks);
             GlStateManager.translate(0, .62 + .024 * Math.sin(ticks * .09), 0);
             float yaw = (float) (ticks * 1.4 % 360);
-            if (tile.designs().isEmpty()) {
+            if (tile.circuit()!=null) {
+                GlStateManager.rotate(yaw,0,1,0);
+                GlStateManager.translate(-.5,0,-.5);
+                com.vandorlabs.circuit.CircuitRenderer.renderCells(tile.circuit());
+            } else if (tile.designs().isEmpty()) {
                 VehicleShapeRenderer.project(VehicleShapeRenderer.shape(stack.getTagCompound()), .85f, yaw, stack.getMetadata());
             } else {
                 int page = (int) Math.floorMod((long)(ticks / 100), (long)tile.designs().size());
