@@ -316,6 +316,8 @@ def main():
     startup = subprocess.STARTUPINFO()
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startup.wShowWindow = 0
+    if args.focus == 'vehicle-taxi':
+        os.environ.setdefault('VANDOR_LABS_FOLDED_WHEEL_FIXTURE', str(root/'testclient/fixtures/folded-wheel-runway.nbt'))
     print('Live-client output:', output, flush=True)
     with (output/'client.log').open('w') as log:
         proc = subprocess.Popen(command, cwd=game, stdout=log, stderr=subprocess.STDOUT,

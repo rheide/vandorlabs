@@ -115,13 +115,36 @@ public final class GearGeometry {
         if(floor<=box.minY || floor-box.minY>1/16D+1e-9 || floor>=box.maxY)return box;
         return new AxisAlignedBB(box.minX,floor,box.minZ,box.maxX,box.maxY,box.maxZ);
     }
+    private static final Map<String,AxisAlignedBB> WHEEL_BOUNDS=new java.util.concurrent.ConcurrentHashMap<>();
+    private static AxisAlignedBB wheelModelBounds(String name){
+        return WHEEL_BOUNDS.computeIfAbsent(name,key->MODELS.computeIfAbsent(key,GearBlock::modelParts)
+                .stream().reduce(AxisAlignedBB::union).get());
+    }
+    private static AxisAlignedBB posedWheel(GearMotion.Pose pose,GearTopology.Cell foot,String model,int turns){
+        AxisAlignedBB wheel=yaw(wheelModelBounds(model),turns).offset(foot.x,foot.y,foot.z);
+        AxisAlignedBB connector=yaw(wheelModelBounds(model+"_connector"),turns).offset(foot.x,foot.y,foot.z);
+        return box(pose.transformFootBounds(bounds(wheel))).union(box(pose.transformConnectorBounds(bounds(connector),
+                (connector.minX+connector.maxX)/2,(connector.minY+connector.maxY)/2,(connector.minZ+connector.maxZ)/2)));
+    }
+    /** Root-local contact plane used by the renderer after steering and tyre rotation. */
+    public static double tyreFloor(GearTileEntity tile,double progress,GearTopology.Cell foot,GearBlock wheel){
+        if(!tile.uprightSideWheelAt(progress))return Double.NEGATIVE_INFINITY;
+        AxisAlignedBB posed=posedWheel(tile.pose(progress),foot,wheel.wheelModel(),GearCollision.quarterTurns(tile.footFacing()));
+        return wheelTread(ArmOrientation.box(tile.mountDirection(),posed)).minY;
+    }
     private static void appendFeet(GearTileEntity tile,GearMotion.Pose pose,java.util.Collection<GearTopology.Cell> feet,List<AxisAlignedBB> out){
         GearTopology.Assembly group=tile.assembly();BlockPos root=tile.getPos();
-        int turns=tile.footFacing()==EnumFacing.EAST?1:tile.footFacing()==EnumFacing.SOUTH?2:tile.footFacing()==EnumFacing.WEST?3:0;
+        int turns=GearCollision.quarterTurns(tile.footFacing());
         if(group.kind()!=GearTopology.FootKind.NONE)for(GearTopology.Cell foot:feet){
-            if(group.kind()==GearTopology.FootKind.WHEEL){BlockPos source=tile.localCell(foot);net.minecraft.block.state.IBlockState state=footState(tile,source);GearBlock block=state.getBlock() instanceof GearBlock?(GearBlock)state.getBlock():null;AxisAlignedBB wheel=block!=null&&block.kind()==GearBlock.Kind.WHEEL&&block.componentRoot(tile.getWorld(),source,state).equals(source)?yaw(MODELS.computeIfAbsent(block.wheelModel(),GearBlock::modelParts).stream().reduce(AxisAlignedBB::union).get(),turns):new AxisAlignedBB(0,0,0,0,0,0);AxisAlignedBB posed=box(pose.transformFootBounds(bounds(wheel.offset(foot.x,foot.y,foot.z))));
-                if(block!=null&&block.kind()==GearBlock.Kind.WHEEL&&block.componentRoot(tile.getWorld(),source,state).equals(source)){AxisAlignedBB connector=yaw(MODELS.computeIfAbsent(block.wheelModel()+"_connector",GearBlock::modelParts).stream().reduce(AxisAlignedBB::union).get(),turns).offset(foot.x,foot.y,foot.z);posed=posed.union(box(pose.transformConnectorBounds(bounds(connector),(connector.minX+connector.maxX)/2,(connector.minY+connector.maxY)/2,(connector.minZ+connector.maxZ)/2)));}
-                out.add(posed.offset(root));}
+            if(group.kind()==GearTopology.FootKind.WHEEL){
+                BlockPos source=tile.localCell(foot);
+                net.minecraft.block.state.IBlockState state=footState(tile,source);
+                GearBlock wheel=state.getBlock() instanceof GearBlock?(GearBlock)state.getBlock():null;
+                AxisAlignedBB posed=wheel!=null&&wheel.kind()==GearBlock.Kind.WHEEL&&wheel.componentRoot(tile.getWorld(),source,state).equals(source)
+                        ?posedWheel(pose,foot,wheel.wheelModel(),turns)
+                        :box(pose.transformFootBounds(new GearMotion.Bounds(foot.x,foot.y,foot.z,foot.x,foot.y,foot.z)));
+                out.add(posed.offset(root));
+            }
             else if(group.kind()==GearTopology.FootKind.TRACK){BlockPos source=tile.localCell(foot);com.vandorlabs.gear.track.TrackAppearance appearance=com.vandorlabs.gear.track.TrackGeometry.onArm(com.vandorlabs.gear.track.TrackBlock.appearance(tile.getWorld(),source));AxisAlignedBB nativeTrack=com.vandorlabs.gear.track.TrackGeometry.bounds(com.vandorlabs.gear.track.TrackBlock.style(tile.getWorld(),source),tile.footFacing(),appearance);add(out,nativeTrack.offset(foot.x,foot.y,foot.z),pose,true,root);}
             else if(group.kind()==GearTopology.FootKind.PLATE)add(out,new AxisAlignedBB(0,0,0,1,3/16D,1).offset(foot.x,foot.y,foot.z),pose,true,root);
             else{add(out,yaw(new AxisAlignedBB(.25,0,0,.75,5/16D,1),turns).offset(foot.x,foot.y,foot.z),pose,true,root);add(out,yaw(new AxisAlignedBB(0,3/16D,.375,1,5/16D,.625),turns).offset(foot.x,foot.y,foot.z),pose,true,root);}

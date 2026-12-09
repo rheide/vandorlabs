@@ -3,6 +3,11 @@ package com.vandorlabs.client;
 import com.vandorlabs.blocks.*;
 import com.vandorlabs.tiles.*;
 import com.vandorlabs.vehicle.*;
+import com.vandorlabs.gear.client.GearRenderer;
+import com.vandorlabs.gear.GearGeometry;
+import com.vandorlabs.gear.GearTileEntity;
+import net.minecraft.client.renderer.BufferBuilder;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import com.vandorlabs.items.ModItems;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockDoor;
@@ -27,7 +32,7 @@ public final class VehicleTaxiRuntimeChecks {
     private static int ticks,phase,placements,dialogWait,parkingWait;
     private static BlockPos origin=new BlockPos(240,101,80),seat=origin.up(2);
     private static UUID craftId;
-    private static VehicleStructure expected,unrotated;
+    private static VehicleStructure expected,unrotated,foldedWheels;
     private static final Audit audit=new Audit();
     private static boolean cancelOnce,rollbackSeen,done;
     private static BlockPos blocker,unrelatedSeat;
@@ -68,7 +73,7 @@ public final class VehicleTaxiRuntimeChecks {
         WorldServer w=world(mc);VehicleObstacleChecks.run();TaxiSettingsRuntimeChecks.run(w);EntityPlayerMP p=player(mc);p.dismountRidingEntity();p.setSneaking(false);p.setHeldItem(EnumHand.MAIN_HAND,ItemStack.EMPTY);
         p.capabilities.allowFlying=true;p.capabilities.isFlying=true;p.sendPlayerAbilities();
         String runway=System.getenv("VANDOR_LABS_FOLDED_WHEEL_FIXTURE");
-        if(runway!=null)FoldedWheelChecks.run(w,p,runway);
+        if(runway!=null)foldedWheels=FoldedWheelChecks.run(w,p,runway);
         for(BlockPos pos:BlockPos.getAllInBox(origin.add(-12,-1,-12),origin.add(20,-1,20)))w.setBlockState(pos,Blocks.STONE.getDefaultState(),2);
         Block gear=null;for(Block b:Block.REGISTRY)if(b instanceof BlockTelescopicLandingGear && !(b instanceof com.vandorlabs.blocks.BlockNonWheeledLandingGear)){gear=b;break;}
         require(gear!=null,"landing gear fixture");VehicleGearRuntimeChecks.run(w,(BlockTelescopicLandingGear)gear);
@@ -155,6 +160,29 @@ public final class VehicleTaxiRuntimeChecks {
         for(int x=9;x<=10;x++)require(loop.result.at(origin.add(x,0,0).subtract(loop.origin))!=null,"both aligned gears are captured through the hull loop");
         powered.setWorld(w);powered.setPos(origin.west(4));com.vandorlabs.redstone.RedstoneChannels.register(powered);
         MinecraftForge.EVENT_BUS.register(audit);p.connection.setPlayerLocation(seat.getX()+.5,seat.getY(),seat.getZ()-2,0,0);
+    }
+    private static void checkTyreContact(Minecraft mc){
+        if(foldedWheels==null)return;
+        VehicleWorld view=new VehicleWorld(mc.world,foldedWheels);
+        GearRenderer renderer=new GearRenderer();
+        int tested=0;
+        for(TileEntity tile:view.tiles.values()){
+            if(!(tile instanceof GearTileEntity))continue;
+            GearTileEntity gear=(GearTileEntity)tile;
+            if(!gear.isController()||!gear.foldedWheelSupport(gear.progress()))continue;
+            BufferBuilder mesh=new BufferBuilder(65536);
+            mesh.begin(7,DefaultVertexFormats.BLOCK);
+            renderer.renderTileEntityFast(gear,0,gear.getPos().getY(),0,1,0,1,mesh);
+            mesh.finishDrawing();
+            double lowest=Double.POSITIVE_INFINITY;
+            int stride=mesh.getVertexFormat().getNextOffset();
+            for(int i=0;i<mesh.getVertexCount();i++)lowest=Math.min(lowest,mesh.getByteBuffer().getFloat(i*stride+4));
+            double contact=GearGeometry.mechanismBounds(gear,gear.progress()).minY;
+            require(Math.abs(lowest-contact)<1e-5,"folded tyre mesh bottom "+lowest+" must meet runway contact "+contact+" at "+gear.getPos());
+            tested++;
+        }
+        require(tested==2,"render both folded landing wheel assemblies");
+        foldedWheels=null;
     }
     private static void blockClick(Minecraft mc,boolean settings) throws Exception {
         Vec3d eye=new Vec3d(seat.getX()+.5,seat.getY()+.5,seat.getZ()-1.5),at=new Vec3d(seat.getX()+.5,seat.getY()+.5,seat.getZ()+.5);
@@ -256,7 +284,7 @@ public final class VehicleTaxiRuntimeChecks {
         if(done)return true;if(ticks++%25!=0)return false;
         switch(phase++) {
             case 0:mc.getIntegratedServer().addScheduledTask(()->{try{setup(mc);}catch(Exception e){throw new IllegalStateException(e);}}).get();break;
-            case 1:if(mc.world.getBlockState(seat).getBlock()!=ModBlocks.PILOT_SEAT){require(++dialogWait<16,"fixture chunks reach client");phase--;break;}blockClick(mc,true);break;
+            case 1:checkTyreContact(mc);if(mc.world.getBlockState(seat).getBlock()!=ModBlocks.PILOT_SEAT){require(++dialogWait<16,"fixture chunks reach client");phase--;break;}blockClick(mc,true);break;
             case 2:if(mc.currentScreen==null||!mc.currentScreen.getClass().getName().endsWith("VehicleClient$Preview")){require(++dialogWait<24,"placed pilot seat opens compact height dialog");blockClick(mc,true);phase--;break;}previewLayout(mc);screenshot(mc,output,"shot_pilot_shift_preview.png");button(mc,5);break;
             case 3:mc.getIntegratedServer().addScheduledTask(()->{require(((TileEntityPilotSeat)world(mc).getTileEntity(seat)).getHeight()==1,"independent seat height applies immediately");}).get();break;
             case 4:previewLayout(mc);button(mc,2);break;

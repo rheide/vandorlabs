@@ -11,7 +11,7 @@ import net.minecraft.world.WorldServer;
 
 /** Conversion and ordinary grid parking on one vertical and two folded wheel arms. */
 public final class FoldedWheelChecks {
-    public static void run(WorldServer world, EntityPlayerMP actor, String fixture) throws Exception {
+    public static VehicleStructure run(WorldServer world, EntityPlayerMP actor, String fixture) throws Exception {
         BlockPos base = new BlockPos(620, 115, 320);
         NBTTagList cells;
         try (FileInputStream in = new FileInputStream(fixture)) {
@@ -30,7 +30,7 @@ public final class FoldedWheelChecks {
                 world.getTileEntity(at).readFromNBT(tile);
             }
         }
-        roundTrip(world,actor,base,3);
+        VehicleStructure foldedWheels=roundTrip(world,actor,base,3);
         // Copy the vertical column onto two additional mounts, preserving each
         // member's relative owner offset just as a newly built extender does.
         for (int z : new int[]{4,8}) {
@@ -45,6 +45,7 @@ public final class FoldedWheelChecks {
         }
         roundTrip(world,actor,base,5);
         sharedCockpit(world,actor,base);
+        return foldedWheels;
     }
 
     private static void sharedCockpit(WorldServer world,EntityPlayerMP actor,BlockPos base)throws Exception{
@@ -74,7 +75,7 @@ public final class FoldedWheelChecks {
         System.out.println("[vandorlabs] cockpit-canopy Safe Park and Taxi recapture PASS");
     }
 
-    private static void roundTrip(WorldServer world,EntityPlayerMP actor,BlockPos base,int supports) throws Exception {
+    private static VehicleStructure roundTrip(WorldServer world,EntityPlayerMP actor,BlockPos base,int supports) throws Exception {
         BlockPos controller=base.add(7,3,5);
         VehicleScan scan = new VehicleScan(world,controller);
         while (!scan.step(256)) {}
@@ -116,10 +117,12 @@ public final class FoldedWheelChecks {
             if(!expected.getMessage().contains("obstacle"))throw expected;
         } finally {world.setBlockToAir(obstacle);}
         VehicleService.validatePreparedParking(actor,craft,plan.structure,plan.origin);
+        VehicleStructure foldedWheels=craft.structure;
         VehicleTransfer.park(world,craft,plan.origin,actor,false);
         if(!(world.getTileEntity(base.add(0,2,2)) instanceof GearTileEntity))
             throw new IllegalStateException("Folded arm missing after ordinary Park");
         System.out.println("[vandorlabs] folded-wheel runway PASS supports="+supports+" Taxi steering, obstruction refusal and ordinary Park");
+        return foldedWheels;
     }
     private FoldedWheelChecks() {}
 }

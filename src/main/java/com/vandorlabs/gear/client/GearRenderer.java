@@ -192,7 +192,9 @@ public final class GearRenderer extends net.minecraft.client.renderer.tileentity
                 Affine connector=connectorPose(pose,foot.x+pivot.x,foot.y+pivot.y,foot.z+pivot.z);
                 draw(wheel.wheelModel()+"_connector",connector.compose(Affine.translation(foot.x,foot.y,foot.z).compose(transform)),x,y,z,light,buffer);
                 if(craft!=null){double distance=com.vandorlabs.client.VehicleWheelMotion.sample(craft,source,partialTicks);double angle=com.vandorlabs.client.VehicleWheelMotion.roll(distance,wheel.width()==2?14/16D:4.5/13,com.vandorlabs.client.VehicleWheelMotion.alignment(craft.structure.facing,tile.footFacing()));transform=transform.compose(Affine.roll(.5,wheel.width()==2?-2/16D:4.5/13,angle));}
-                draw(wheel.wheelModel()+"_tyre",at.compose(transform),x,y,z,light,buffer);continue;
+                double floor=com.vandorlabs.gear.GearGeometry.tyreFloor(tile,progress,foot,wheel);
+                GearModels.drawTyre(wheel.wheelModel()+"_tyre",mounting.compose(at.compose(transform)),x,y,z,light,buffer,cachePose,floor);
+                continue;
             }
             // Connectivity is measured in world directions. Convert that
             // mask before rotating each mesh inside its own block cell.

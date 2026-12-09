@@ -59,11 +59,16 @@ final class GearModels {
     static void draw(String name, GearRenderer.Affine transform, double x, double y, double z,
                      int light, BufferBuilder buffer, boolean cache) {
         Mesh mesh = MESHES.get(name);
-        if (mesh != null) mesh.draw(transform, x, y, z, light, buffer, cache);
+        if (mesh != null) mesh.draw(transform, x, y, z, light, buffer, cache, 0, Double.NEGATIVE_INFINITY);
     }
 
+    static void drawTyre(String name,GearRenderer.Affine transform,double x,double y,double z,
+                         int light,BufferBuilder buffer,boolean cache,double floor){
+        Mesh mesh=MESHES.get(name);
+        if(mesh!=null)mesh.draw(transform,x,y,z,light,buffer,cache,0,floor);
+    }
     static void drawTrack(String name,GearRenderer.Affine transform,double x,double y,double z,int light,BufferBuilder buffer,double distance){
-        Mesh mesh=MESHES.get(name);if(mesh!=null)mesh.draw(transform,x,y,z,light,buffer,distance==0,distance);
+        Mesh mesh=MESHES.get(name);if(mesh!=null)mesh.draw(transform,x,y,z,light,buffer,distance==0,distance,Double.NEGATIVE_INFINITY);
     }
 
     static long cachedVertexBytes(){long bytes=0;for(Mesh mesh:MESHES.values())for(double[] data:mesh.transformed.values())bytes+=data.length*8L;return bytes;}
@@ -83,12 +88,11 @@ final class GearModels {
             }
         }
 
-        void draw(GearRenderer.Affine transform,double x,double y,double z,int light,BufferBuilder buffer,boolean cache){draw(transform,x,y,z,light,buffer,cache,0);}
-        void draw(GearRenderer.Affine transform, double x, double y, double z, int light, BufferBuilder buffer,boolean cache,double distance) {
+        void draw(GearRenderer.Affine transform, double x, double y, double z, int light, BufferBuilder buffer,boolean cache,double distance,double floor) {
             if(cache){
                 double[] data=transformed.get(transform);
                 if(data==null){data=transformedVertices(transform);transformed.put(transform,data);}
-                for(int i=0;i<data.length;i+=9)buffer.pos(x+data[i],y+data[i+1],z+data[i+2]).color((float)data[i+3],(float)data[i+4],(float)data[i+5],(float)data[i+6]).tex(data[i+7],data[i+8]).lightmap(light>>16&65535,light&65535).endVertex();
+                for(int i=0;i<data.length;i+=9)buffer.pos(x+data[i],y+Math.max(floor,data[i+1]),z+data[i+2]).color((float)data[i+3],(float)data[i+4],(float)data[i+5],(float)data[i+6]).tex(data[i+7],data[i+8]).lightmap(light>>16&65535,light&65535).endVertex();
                 return;
             }
             int sky = light >> 16 & 65535;
@@ -103,7 +107,7 @@ final class GearModels {
                         / normalLengthSquared);
                 for (Vertex vertex : animated(quad,distance)) {
                     buffer.pos(x + transform.xx * vertex.x + transform.xy * vertex.y + transform.xz * vertex.z + transform.tx,
-                            y + transform.yx * vertex.x + transform.yy * vertex.y + transform.yz * vertex.z + transform.ty,
+                            y + Math.max(floor,transform.yx * vertex.x + transform.yy * vertex.y + transform.yz * vertex.z + transform.ty),
                             z + transform.zx * vertex.x + transform.zy * vertex.y + transform.zz * vertex.z + transform.tz)
                             .color(vertex.r * shade, vertex.g * shade, vertex.b * shade, vertex.a)
                             .tex(vertex.u, vertex.v).lightmap(sky, block).endVertex();
