@@ -64,6 +64,7 @@ final class VehicleStatusRenderChecks {
                     int warm=0,changed=0;
                     for(int y=0;y<gold.getHeight();y+=2)for(int x=0;x<gold.getWidth();x+=2){
                         int pixel=gold.getRGB(x,y),r=(pixel>>16)&255,b=pixel&255;
+                        require(!((pixel&0xffffff)==0xff00ff),"instrument artwork resolves in the packaged JAR");
                         if(r>130&&r-b>48)warm++;
                         if(pixel!=cool.getRGB(x,y))changed++;
                     }
