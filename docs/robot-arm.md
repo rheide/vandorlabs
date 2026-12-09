@@ -10,6 +10,8 @@ Use the Configurizer on the arm, or right-click its pedestal with an empty hand,
 
 **Foundry** uses orange steel links, pin joints and an exposed pushrod. **Prism** has paired graphite rails, pearl collars and cyan bearings. Left-click a choice to advance and right-click to go back.
 
+![Four-point Prism Robot Arm at four blocks of reach](images/robot-arm/prism.png)
+
 Right-click the arm with a block or item to put one in the gripper. Empty-hand right-click on the gripper takes it back. The arm stores the original stack metadata and item data, including custom names and filled containers. Breaking the arm drops the attachment. Attached blocks travel as held items.
 
 Craft a Robot Arm with four Industrial Alloy Ingots, Iron Bars, Shears and a Piston. In the crafting grid put Iron Bars and Shears in the top middle and top right, one ingot and the Piston in the middle and middle right, and three ingots across the bottom.
