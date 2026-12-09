@@ -134,6 +134,7 @@ final class PlacedTokenLiveChecks {
         java.awt.image.BufferedImage shot=javax.imageio.ImageIO.read(new File(out,"placed-token-vehicle.png"));
         checkWarmMaterials(shot,42,60,"vehicle");
         checkWarmMaterials(shot,0,18,"circuit");
+        PlacedTokenOpticsChecks.run(mc,ROOT);
         System.out.println("[vandorlabs][reprolab] placed-tokens PASS placement/stacks, three projectors, real toggle packets, save/load, bounded preview and exact drop");
         return true;
     }
