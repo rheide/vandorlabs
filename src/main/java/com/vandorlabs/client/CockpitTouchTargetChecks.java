@@ -22,7 +22,7 @@ final class CockpitTouchTargetChecks {
     private static UUID id;
     private static Future<?> pending;
     private static int stage,ticks;
-    private static int available;
+    private static int available, taxiFrame=-1;
     private static final BlockPos ORIGIN=new BlockPos(90,122,90), PARKED=ORIGIN.east(28);
     private static void setup(Minecraft mc){
         WorldServer world=mc.getIntegratedServer().getWorld(0);
@@ -150,7 +150,11 @@ final class CockpitTouchTargetChecks {
             stage=2;ticks=0;return false;
         }
         if(stage==2){
-            if(!craft.hover&&ticks>=10){
+            if(!craft.hover){
+                int frame=mc.getFrameTimer().getIndex();
+                if(taxiFrame<0)taxiFrame=frame;
+                // Under a shader several client ticks can precede the next completed world draw.
+                if(Math.floorMod(frame-taxiFrame,mc.getFrameTimer().getFrames().length)<3)return false;
                 javax.imageio.ImageIO.write(net.minecraft.util.ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),
                         "png",new File(dir,"cockpit-touch-right-taxi.png"));
                 System.out.println("[vandorlabs] cockpit carried click selected Taxi on server and client");
