@@ -173,9 +173,10 @@ final class RedstoneScreenRenderer {
         }
         for(int action=SpeedAutopilotPanel.TOGGLE;action<=SpeedAutopilotPanel.HEADING_INCREASE;action++){
             String label=SpeedAutopilotPanel.label(action,(SpeedAutopilotPanel.heading(action)?heading:speed)>0);
-            int x=(SpeedAutopilotPanel.left(action)+SpeedAutopilotPanel.right(action)-font.getStringWidth(label))/2;
+            int width=SpeedAutopilotPanel.right(action)-SpeedAutopilotPanel.left(action)-4;
+            int x=SpeedAutopilotPanel.left(action)+2+(int)Math.max(0,(width-.92*font.getStringWidth(label))/2);
             int y=(SpeedAutopilotPanel.top(action,height)+SpeedAutopilotPanel.bottom(action,height))/2-4;
-            text(font,label,x,y,available?0xffffff:0x9aa9af);
+            statusText(font,label,x,y,width,available?0xffffff:0x9aa9af);
         }
         GlStateManager.disableBlend();
     }
@@ -222,7 +223,7 @@ final class RedstoneScreenRenderer {
             String label=VehicleStatusLayout.label(mode);
             text(font,label,layout.centerX(mode)-font.getStringWidth(label)/2,layout.centerY(mode)-4,color);
         }
-        if(!compact)text(font,font.trimStringToWidth(name,112),8,7,missing?0xFFD19B:0xE1EEFF);
+        if(!compact)statusText(font,name,8,7,112,missing?0xFFD19B:0xE1EEFF);
         if(busy){
             if(compact)statusText(font,name,8,3,112,0xE1EEFF);
             statusText(font,"Converting...",8,layout.footerTop+2,112,0xFFFFFF);

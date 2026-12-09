@@ -10,12 +10,13 @@ enum VehiclePanelSkin {
     COOL("cool",0xff74cada), GOLD("gold",0xffefc26c);
 
     final int accent;
-    private final ResourceLocation full,half;
+    private final ResourceLocation full,half,dial;
 
     VehiclePanelSkin(String style,int accent){
         String name="vandorlabs:textures/gui/vehicle/"+style+"_";
         full=new ResourceLocation(name+"128.png");
         half=new ResourceLocation(name+"64.png");
+        dial=new ResourceLocation(name+"dial.png");
         this.accent=accent;
     }
 
@@ -25,8 +26,16 @@ enum VehiclePanelSkin {
         Minecraft.getMinecraft().getTextureManager().bindTexture(height<96?half:full);
         BufferBuilder buffer=Tessellator.getInstance().getBuffer();
         buffer.begin(7,BlockSurfaceFormat.get());
-        vertex(buffer,0,height,0,1);vertex(buffer,128,height,1,1);
-        vertex(buffer,128,0,1,0);vertex(buffer,0,0,0,0);
+        textured(buffer,0,height,0,0,1);textured(buffer,128,height,0,1,1);
+        textured(buffer,128,0,0,1,0);textured(buffer,0,0,0,0,0);
+        Tessellator.getInstance().draw();
+    }
+    void dial(double x,double y,double radius){
+        Minecraft.getMinecraft().getTextureManager().bindTexture(dial);
+        BufferBuilder buffer=Tessellator.getInstance().getBuffer();
+        buffer.begin(7,BlockSurfaceFormat.get());
+        textured(buffer,x-radius,y+radius,.015,0,1);textured(buffer,x+radius,y+radius,.015,1,1);
+        textured(buffer,x+radius,y-radius,.015,1,0);textured(buffer,x-radius,y-radius,.015,0,0);
         Tessellator.getInstance().draw();
     }
     void scan(BufferBuilder buffer,int height){
@@ -36,8 +45,8 @@ enum VehiclePanelSkin {
         RedstoneScreenRenderer.rect(buffer,x,height-3,x+4,height-2,.006,accent);
         RedstoneScreenRenderer.rect(buffer,124-x,2,128-x,3,.006,accent);
     }
-    private static void vertex(BufferBuilder buffer,int x,int y,int u,int v){
-        buffer.pos(x,y,0).color(255,255,255,255).tex(u,v).lightmap(240,240).normal(0,0,1).endVertex();
+    private static void textured(BufferBuilder buffer,double x,double y,double z,int u,int v){
+        buffer.pos(x,y,z).color(255,255,255,RedstoneScreenRenderer.alpha(255)).tex(u,v).lightmap(240,240).normal(0,0,1).endVertex();
     }
     int color(int source){
         if(this==COOL)return source;

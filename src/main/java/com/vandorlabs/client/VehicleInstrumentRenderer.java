@@ -89,6 +89,12 @@ final class VehicleInstrumentRenderer {
         }
         public void end(){Tessellator.getInstance().draw();}
         public void background(int height,int color){RedstoneScreenRenderer.skin().scan(buffer,height);}
+        public boolean bezel(double x,double y,double radius){
+            end();
+            RedstoneScreenRenderer.skin().dial(x,y,radius);
+            begin();
+            return true;
+        }
         public void pushHud(float scale,double x,double y,double originX,double originY){
             GlStateManager.pushMatrix();GlStateManager.translate(x,y,0);GlStateManager.scale(scale,scale,1);GlStateManager.translate(-originX,-originY,0);
         }

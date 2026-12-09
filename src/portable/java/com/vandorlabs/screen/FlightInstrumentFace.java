@@ -8,6 +8,7 @@ public final class FlightInstrumentFace {
         void begin();
         void end();
         void background(int height,int color);
+        default boolean bezel(double x,double y,double radius){return false;}
         void vertex(double x,double y,double z,int color);
         void label(String text,double x,double y,double width,float scale,int color);
         void pushHud(float scale,double x,double y,double originX,double originY);
@@ -35,11 +36,14 @@ public final class FlightInstrumentFace {
         double airspeedRange = Math.max(30, Math.ceil(projectedMax/10)*10);
         canvas.begin();
         canvas.background(height,0xff101a22);
-        arcDisc(canvas,x,y,radius,.01,EDGE,0,TAU,x,y);
-        arcDisc(canvas,x,y,radius-1.4,.015,FACE,0,TAU,x,y);
+        boolean engraved=canvas.bezel(x,y,radius);
+        if(!engraved){
+            arcDisc(canvas,x,y,radius,.01,EDGE,0,TAU,x,y);
+            arcDisc(canvas,x,y,radius-1.4,.015,FACE,0,TAU,x,y);
+        }
         switch (instrument) {
             case ATTITUDE:
-                attitude(canvas,x,y,radius-3,pitch,bank);
+                attitude(canvas,x,y,engraved?radius*.78:radius-3,pitch,bank);
                 break;
             case COMPASS:
                 marks(canvas,x,y,radius,12,360,0);

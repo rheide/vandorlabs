@@ -33,7 +33,7 @@ final class LongCanopyHudRenderer {
     private static final int GREEN = 0xff42ff7e;
 
     static boolean draw(TileEntityCanopy tile, List<CanopyMesh.Face> faces, float partial, double progress) {
-        if (!"long_canopy".equals(tile.block().kind) || faces.isEmpty()) return false;
+        if (!"long_canopy".equals(tile.block().kind) || tile.large.mount>=2 || faces.isEmpty()) return false;
         VehicleInstrument instrument = VehicleInstrument.forChoice(tile.large.material);
         if (instrument == null || !instrument.isHud()) return false;
         Minecraft mc = Minecraft.getMinecraft();
