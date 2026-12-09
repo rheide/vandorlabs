@@ -25,7 +25,7 @@ final class PlacedTokenLiveChecks {
             .shot("vehicle", .54, .04, -1.2, 0, 33);
     private static Future<?> setup;
     private static int waiting,click;
-    private static Vec3d entry = new Vec3d(11.4,101.55,9.9);
+    private static final Vec3d entry = new Vec3d(11.4,101.55,9.9);
     private static void check(boolean value,String message) {
         if (!value) throw new IllegalStateException("Placed tokens: " + message);
     }
@@ -36,7 +36,7 @@ final class PlacedTokenLiveChecks {
         WorldServer w = player.getServerWorld();
         w.setWorldTime(6000);
         w.getGameRules().setOrCreateGameRule("doDaylightCycle","false");
-        player.capabilities.isCreativeMode=false;
+        player.setGameType(net.minecraft.world.GameType.SURVIVAL);
         player.capabilities.allowFlying=true;
         player.capabilities.isFlying=true;
         player.connection.setPlayerLocation(11.4,101.55,9.9,0,25);
@@ -106,6 +106,11 @@ final class PlacedTokenLiveChecks {
         player.capabilities.allowFlying=true;
         player.capabilities.isFlying=true;
         player.sendPlayerAbilities();
+        moveToControls(player);
+    }
+    private static void moveToControls(EntityPlayerMP player) {
+        player.motionX=player.motionY=player.motionZ=0;
+        player.connection.setPlayerLocation(entry.x,entry.y,entry.z,0,25);
     }
     static boolean tick(Minecraft mc, File out) throws Exception {
         if (mc.getIntegratedServer()==null || mc.getIntegratedServer().getPlayerList().getPlayers().isEmpty()) return false;
@@ -115,14 +120,20 @@ final class PlacedTokenLiveChecks {
         }
         if (!setup.isDone()) return false;
         setup.get();
-        if (++waiting>700) throw new IllegalStateException("Placed tokens stage="+click+" at="+ROOT+" position="+mc.player.getPosition()+" mode="+mc.playerController.getCurrentGameType()+" slot="+mc.player.inventory.currentItem+" held="+mc.player.getHeldItemMainhand());
+        if (++waiting>700) throw new IllegalStateException("Placed tokens stage="+click+" at="+ROOT+" position="+mc.player.getPositionVector()+
+                " mode="+mc.playerController.getCurrentGameType()+" slot="+mc.player.inventory.currentItem+" held="+mc.player.getHeldItemMainhand()+
+                " tile="+mc.world.getTileEntity(ROOT));
+        if(click<2 && mc.player.getPositionVector().squareDistanceTo(entry)>.09) {
+            // The initial player synchronization can arrive after the gallery's first teleport.
+            if(waiting%20==0)mc.getIntegratedServer().addScheduledTask(()->moveToControls(mc.getIntegratedServer().getPlayerList().getPlayers().get(0)));
+            return false;
+        }
         if (!(mc.world.getTileEntity(ROOT) instanceof PlacedTokenTile)) return false;
         PlacedTokenTile client=(PlacedTokenTile)mc.world.getTileEntity(ROOT);
         if (client.appearance().isEmpty()) return false;
         if (click<2) {
             if (client.projecting()!=(click==0) || mc.playerController.getCurrentGameType()!=net.minecraft.world.GameType.CREATIVE
-                    || mc.player.inventory.currentItem!=0 || !mc.player.getHeldItemMainhand().isEmpty()
-                    || mc.player.getPositionVector().squareDistanceTo(entry)>.09) return false;
+                    || mc.player.inventory.currentItem!=0 || !mc.player.getHeldItemMainhand().isEmpty()) return false;
             check(mc.playerController.processRightClickBlock(mc.player,mc.world,ROOT,EnumFacing.UP,
                     new Vec3d(ROOT).addVector(.5,.026,.5),EnumHand.MAIN_HAND)==EnumActionResult.SUCCESS,"real projection packet "+click);
             click++;
