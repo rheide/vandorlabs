@@ -113,7 +113,7 @@ public final class OrbitSurface {
                 double x=tile.x-view.x, z=tile.z-view.z;
                 if(x>view.horizon || z>view.horizon || x+span< -view.horizon || z+span< -view.horizon)continue;
                 mc.getTextureManager().bindTexture(cache.get(tile));
-                mesh(view,x,z,span);
+                mesh(view,tile,x,z,span);
             }
             mc.getTextureManager().bindTexture(CLOUDS);
             shell(view,true);
@@ -163,10 +163,16 @@ public final class OrbitSurface {
             Tessellator.getInstance().draw();
         }
     }
-    private static void mesh(RenderManagerView v,double dx,double dz,int span) {
+    private static void mesh(RenderManagerView v,Tile tile,double dx,double dz,int span) {
         BufferBuilder b=Tessellator.getInstance().getBuffer();
         b.begin(GL11.GL_QUADS,DefaultVertexFormats.POSITION_TEX_COLOR);
-        int cells=Math.min(64,Math.max(4,(int)Math.ceil(span/(v.horizon/32))));
+        // The parent tile stays underneath while adjacent fine tiles are in transit.
+        boolean detail=tile.step<4096;
+        boolean west=detail&&!cache.containsKey(new Tile(tile.x-span,tile.z,tile.step));
+        boolean east=detail&&!cache.containsKey(new Tile(tile.x+span,tile.z,tile.step));
+        boolean north=detail&&!cache.containsKey(new Tile(tile.x,tile.z-span,tile.step));
+        boolean south=detail&&!cache.containsKey(new Tile(tile.x,tile.z+span,tile.step));
+        int cells=Math.min(64,Math.max(8,(int)Math.ceil(span/(v.horizon/32))));
         for(int i=0;i<cells;i++)for(int j=0;j<cells;j++) {
             for(int corner=0;corner<4;corner++) {
                 double u=(i+(corner==1||corner==2?1:0))/(double)cells,w=(j+(corner>=2?1:0))/(double)cells;
@@ -174,6 +180,9 @@ public final class OrbitSurface {
                 double sag=r2/(RADIUS+Math.sqrt(Math.max(0,RADIUS*RADIUS-r2)));
                 float haze=(float)Math.min(1,r2/(v.horizon*v.horizon));
                 float alpha=(float)Math.min(1,Math.max(0,(1-haze)*3));
+                double edge=Math.min(Math.min(west?u:1,east?1-u:1),Math.min(north?w:1,south?1-w:1));
+                double lod=detail?Math.max(0,Math.min(1,2.4-Math.max(Math.abs(x),Math.abs(z))/span)):1;
+                alpha*=Math.min(1,edge*5)*lod;
                 b.pos(x,-v.height-sag,z).tex(u,w)
                     .color(v.light*(1-.35f*haze),v.light*(1-.1f*haze),Math.min(1,v.light+.2f*haze),alpha).endVertex();
             }
