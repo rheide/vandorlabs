@@ -28,6 +28,7 @@ final class RobotArmLiveChecks {
     private static volatile Throwable failure;
     private static int stage,ticks,delay;
     private static Vec before;
+    private static int[] expectedAngles;
     private static LiveGallery gallery;
     private interface Step{void run(WorldServer world,EntityPlayerMP p);}
     private static void server(Minecraft mc,Step step){
@@ -72,10 +73,19 @@ final class RobotArmLiveChecks {
     }
     private static void geometryChecks(){
         for(EnumFacing face:EnumFacing.values())for(int joints=1;joints<=4;joints++)
-            for(int length:new int[]{4,5,16})for(int style=0;style<2;style++)
+            for(int length:new int[]{4,5,16})for(int style=0;style<=RobotArmPose.CYBER;style++)
                 for(Vec goal:new Vec[]{RobotArmPose.home(face.getIndex()),new Vec(8,8,8),new Vec(0,0,0),new Vec(4,96,-45)}){
                     RobotArmPose pose=new RobotArmPose(face.getIndex(),goal,joints,length,style);
                     need(pose.pivots.size()==joints+2,"all selected elbows");
+                    RobotArmPose equivalent=new RobotArmPose(face.getIndex(),goal,joints,length,style,pose.angles());
+                    for(int n=0;n<pose.pivots.size();n++)need(equivalent.pivots.get(n).subtract(pose.pivots.get(n)).length()<1e-6,"legacy bend angles reproduce saved pose");
+                    for(int axis=1;axis<joints+2;axis++){
+                        double[] values=pose.angles();values[axis]=Math.IEEEremainder(values[axis]+30,360);
+                        RobotArmPose edited=new RobotArmPose(face.getIndex(),goal,joints,length,style,values);
+                        for(int n=0;n<axis;n++)need(equivalent.pivots.get(n).subtract(edited.pivots.get(n)).length()<1e-6,"stationary upstream pivot");
+                        need(edited.pivots.get(axis).subtract(equivalent.pivots.get(axis)).length()>.5,"selected joint turns");
+                        for(int n=0;n<values.length;n++)need(edited.angle(n)==values[n],"other controls stay set");
+                    }
                     for(Vec joint:pose.pivots)
                         need(joint.subtract(pose.shoulder).dot(pose.normal)>=-2.00001,"links clear the mounting plate");
                     for(int i=1;i<pose.pivots.size();i++)
@@ -109,6 +119,13 @@ final class RobotArmLiveChecks {
         int x=length.x+length.width-2,y=length.y+length.height/2;
         gui.mouseClicked(x,y,0);length.mouseReleased(x,y);
     }
+    private static int setSlider(GuiRobotArm gui,int id,double fraction)throws Exception{
+        net.minecraftforge.fml.client.config.GuiSlider slider=(net.minecraftforge.fml.client.config.GuiSlider)control(gui,id);
+        int x=slider.x+4+(int)Math.round((slider.width-8)*fraction),y=slider.y+slider.height/2;
+        gui.mouseClicked(x,y,0);slider.mouseReleased(x,y);
+        return slider.getValueInt();
+    }
+
     static boolean tick(Minecraft mc,File dir)throws Exception{
         if(failure!=null)throw new IllegalStateException("Robot Arm server fixture",failure);
         if(++ticks>1100)throw new IllegalStateException("robot-arm stage="+stage+" ready="+ready+" pos="+mc.player.getPosition()+" mode="+mc.playerController.getCurrentGameType()+" slot="+mc.player.inventory.currentItem+" held="+mc.player.getHeldItemMainhand().getDisplayName()+" tile="+mc.world.getTileEntity(AT)+" eye="+mc.player.getPositionEyes(1));
@@ -221,11 +238,45 @@ final class RobotArmLiveChecks {
                 need(RobotArmDialog.length(16).equals(range.displayString),"Configurator sees persisted reach");
                 gui.mouseClicked(range.x+2,range.y+8,0);range.mouseReleased(range.x+2,range.y+8);
                 stage++;return false;
-            default:
+            case 18:
                 if(!ready||arm==null||arm.length()!=4)return false;
                 need(arm.pose().wrist.subtract(arm.pose().shoulder).length()<=16.00001,"shortening clamps current target");
+                GuiRobotArm editor=(GuiRobotArm)mc.currentScreen;
+                setSlider(editor,RobotArmDialog.LENGTH,2.0/3);
+                GuiButton appearance=control(editor,RobotArmDialog.STYLE);
+                editor.mouseClicked(appearance.x+5,appearance.y+5,0);
+                int[] target={-20,73,-22,-27,-32,-18,35,20,32};
+                expectedAngles=new int[target.length];
+                for(int axis=0;axis<target.length;axis++)
+                    expectedAngles[axis]=setSlider(editor,RobotArmDialog.FIRST_ANGLE+axis,(target[axis]+180)/360.0);
+                stage++;return false;
+            case 19:
+                if(arm==null||arm.style()!=RobotArmPose.CYBER||arm.length()!=12)return false;
+                for(int axis=0;axis<expectedAngles.length;axis++)if(arm.angle(axis)!=expectedAngles[axis])return false;
                 mc.player.closeScreen();
-                System.out.println("[vandorlabs][reprolab] robot-arm PASS six mounting planes, clamped rigid links, placed block and item interaction packets, drag, save, retrieval, single break drop, articulation, slider, Prism and both dialogs");
+                server(mc,(w,p)->{
+                    RobotArmTile source=(RobotArmTile)w.getTileEntity(AT);
+                    RobotArmTile restored=new RobotArmTile();restored.setWorld(w);
+                    restored.readFromNBT(source.writeToNBT(new NBTTagCompound()));
+                    for(int axis=0;axis<expectedAngles.length;axis++)need(restored.angle(axis)==expectedAngles[axis],"saved slider "+axis);
+                    need(restored.style()==RobotArmPose.CYBER,"Cyber appearance survives reload");
+                    Vec tip=source.pose().tip;
+                    Vec delta=new Vec(2,1,-1);source.move(tip.add(delta));
+                    need(source.pose().tip.subtract(tip.add(delta)).length()<.35,"drag a manually posed arm");
+                    for(int axis=RobotArmDialog.PAYLOAD_YAW;axis<RobotArmDialog.AXES;axis++)
+                        need(source.angle(axis)==expectedAngles[axis],"payload orientation survives drag");
+                    hand(p,new ItemStack(Blocks.CHEST));aim(p,source.pose().tip);
+                });stage++;return false;
+            case 20:
+                if(!ready||arm==null||mc.player.getHeldItemMainhand().getItem()!=net.minecraft.item.Item.getItemFromBlock(Blocks.CHEST)||!click(mc,arm))return false;
+                stage++;return false;
+            case 21:
+                if(arm==null||arm.payload().isEmpty())return false;
+                gallery=new LiveGallery("robot-arm",AT).shot("cyber",3.8,1.15,4.4,137,13);
+                stage++;return false;
+            default:
+                if(!gallery.tick(mc,dir))return false;
+                System.out.println("[vandorlabs][reprolab] robot-arm PASS six mounts, survival drag, preserved item and block, rigid bends, saved sliders, independent swivel/shoulder/elbows and payload yaw/pitch/roll, Foundry Prism Cyber, ordinary and Configurizer dialogs");
                 return true;
         }
     }

@@ -8,7 +8,11 @@ Hold Use with the Alignifier on any part of the arm. Look around to lift and swi
 
 Use the Configurizer on the arm, or right-click its pedestal with an empty hand, to open **Robot Arm**. Empty-hand sneak-right-click also works anywhere on the arm. Choose **1–4 articulation points** between the shoulder and wrist. The **Arm length** slider sets their combined reach from **1–4 blocks** in quarter-block steps. The default has one elbow and 1.25 blocks of reach. Reducing the length brings an out-of-reach gripper inward with its attachment.
 
-**Foundry** uses orange steel links, pin joints and an exposed pushrod. **Prism** has paired graphite rails, pearl collars and cyan bearings. Left-click a choice to advance and right-click to go back.
+The **Base swivel** slider rotates the arm around its mounting face. **Shoulder** tilts the first link. Each **Elbow** slider bends its own joint, carrying the links beyond it while preserving their individual bends. Each slider covers −180° to +180°. The Alignifier can still reposition a hand-posed gripper. Changing the number of elbows fits a new chain to the current target.
+
+**Payload yaw**, **Payload pitch** and **Payload roll** rotate the held block or item about its center. The angles remain set when you drag the arm or swap the attachment.
+
+**Foundry** uses orange steel links, pin joints and an exposed pushrod. **Prism** has paired graphite rails, pearl collars and cyan bearings. **Cyber** wraps a magenta spine in tapered violet and obsidian shells with cyan diamond pins. Left-click a choice to advance and right-click to go back.
 
 ![Four-point Prism Robot Arm at four blocks of reach](images/robot-arm/prism.png)
 
