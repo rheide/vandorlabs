@@ -1,6 +1,7 @@
 package com.vandorlabs.robot;
 
 import com.vandorlabs.blocks.BlockVandor;
+import com.vandorlabs.display.DisplayArmGeometry.Vec;
 import net.minecraft.block.properties.PropertyDirection;
 import net.minecraft.block.state.*;
 import net.minecraft.entity.Entity;
@@ -58,7 +59,10 @@ public final class RobotArmBlock extends BlockVandor {
     @Override public boolean onBlockActivated(World w,BlockPos pos,IBlockState s,EntityPlayer p,EnumHand hand,EnumFacing side,float x,float y,float z){
         RobotArmTile arm=tile(w,pos);if(arm==null)return false;
         boolean empty=p.getHeldItem(hand).isEmpty();
-        boolean pedestal=arm.pose().normal.dot(new com.vandorlabs.display.DisplayArmGeometry.Vec(x*16-8,y*16-8,z*16-8))<=-4;
+        Vec fromCenter=new Vec(x*16-8,y*16-8,z*16-8);
+        Vec normal=arm.pose().normal;
+        double depth=fromCenter.dot(normal);
+        boolean pedestal=depth>=-8.01&&depth<=-4&&fromCenter.subtract(normal.scale(depth)).length()<=8;
         if(hand==EnumHand.MAIN_HAND&&(p.getHeldItem(hand).getItem()==com.vandorlabs.items.ModItems.CONFIGURIZER
                 ||empty&&(arm.payload().isEmpty()||pedestal||p.isSneaking()))){
             if(!com.vandorlabs.items.ConfigurationAccess.canEditDialog(p,w,pos))return false;

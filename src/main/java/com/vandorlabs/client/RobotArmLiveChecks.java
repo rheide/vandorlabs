@@ -208,7 +208,6 @@ final class RobotArmLiveChecks {
                 settings((GuiRobotArm)mc.currentScreen);stage++;return false;
             case 14:
                 if(arm==null||arm.joints()!=4||arm.length()!=16||arm.style()!=RobotArmPose.PRISM)return false;
-                javax.imageio.ImageIO.write(ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),"png",new File(dir,"robot-arm-dialog.png"));
                 mc.player.closeScreen();
                 server(mc,(w,p)->{
                     RobotArmTile source=(RobotArmTile)w.getTileEntity(AT);
@@ -253,6 +252,7 @@ final class RobotArmLiveChecks {
             case 19:
                 if(arm==null||arm.style()!=RobotArmPose.CYBER||arm.length()!=12)return false;
                 for(int axis=0;axis<expectedAngles.length;axis++)if(arm.angle(axis)!=expectedAngles[axis])return false;
+                javax.imageio.ImageIO.write(ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),"png",new File(dir,"robot-arm-dialog.png"));
                 mc.player.closeScreen();
                 server(mc,(w,p)->{
                     RobotArmTile source=(RobotArmTile)w.getTileEntity(AT);
@@ -274,8 +274,18 @@ final class RobotArmLiveChecks {
                 if(arm==null||arm.payload().isEmpty())return false;
                 gallery=new LiveGallery("robot-arm",AT).shot("cyber",3.8,1.15,4.4,137,13);
                 stage++;return false;
-            default:
+            case 22:
                 if(!gallery.tick(mc,dir))return false;
+                server(mc,(w,p)->{
+                    RobotArmTile source=(RobotArmTile)w.getTileEntity(AT);
+                    for(int axis=0;axis<source.joints()+2;axis++)source.setAngle(axis,0);
+                    aim(p,source.pose().tip);
+                });stage++;return false;
+            case 23:
+                if(!ready||arm==null||arm.angle(1)!=0||mc.player.posX>AT.getX()-1.9||!click(mc,arm))return false;
+                stage++;return false;
+            default:
+                if(arm==null||!arm.payload().isEmpty()||mc.player.getHeldItemMainhand().getItem()!=net.minecraft.item.Item.getItemFromBlock(Blocks.CHEST))return false;
                 System.out.println("[vandorlabs][reprolab] robot-arm PASS six mounts, survival drag, preserved item and block, rigid bends, saved sliders, independent swivel/shoulder/elbows and payload yaw/pitch/roll, Foundry Prism Cyber, ordinary and Configurizer dialogs");
                 return true;
         }
