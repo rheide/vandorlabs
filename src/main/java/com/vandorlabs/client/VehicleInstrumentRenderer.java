@@ -88,7 +88,7 @@ final class VehicleInstrumentRenderer {
             buffer=Tessellator.getInstance().getBuffer();buffer.begin(7,BlockSurfaceFormat.get());
         }
         public void end(){Tessellator.getInstance().draw();}
-        public void background(int height,int color){/* Textured skin was drawn before the dial geometry. */}
+        public void background(int height,int color){RedstoneScreenRenderer.skin().scan(buffer,height);}
         public void pushHud(float scale,double x,double y,double originX,double originY){
             GlStateManager.pushMatrix();GlStateManager.translate(x,y,0);GlStateManager.scale(scale,scale,1);GlStateManager.translate(-originX,-originY,0);
         }

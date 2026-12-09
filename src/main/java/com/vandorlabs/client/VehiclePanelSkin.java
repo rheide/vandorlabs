@@ -29,6 +29,13 @@ enum VehiclePanelSkin {
         vertex(buffer,128,0,1,0);vertex(buffer,0,0,0,0);
         Tessellator.getInstance().draw();
     }
+    void scan(BufferBuilder buffer,int height){
+        // Travelling edge light leaves the control and readout areas clear.
+        int index=(int)(VehicleShapeRenderer.ticks()/3)%18;
+        int x=8+index*6;
+        RedstoneScreenRenderer.rect(buffer,x,height-3,x+4,height-2,.006,accent);
+        RedstoneScreenRenderer.rect(buffer,124-x,2,128-x,3,.006,accent);
+    }
     private static void vertex(BufferBuilder buffer,int x,int y,int u,int v){
         buffer.pos(x,y,0).color(255,255,255,255).tex(u,v).lightmap(240,240).normal(0,0,1).endVertex();
     }

@@ -94,7 +94,7 @@ public final class CanopyDisplayRenderer {
         for(int side=0;side<displays.length;side++){
             if(side==0&&pilotHud)continue;
             Display display=displays[side];
-            if(display==null||display.frame==null||display.rendered!=display.requested)continue;
+            if(display==null||display.frame==null||display.renderedChoice!=display.choice)continue;
             boolean hud=display.rendered!=null&&display.rendered.isHud();
             boolean alphaEnabled=hud&&GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
             int alphaFunc=hud?GL11.glGetInteger(GL11.GL_ALPHA_TEST_FUNC):0;

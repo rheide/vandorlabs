@@ -136,6 +136,7 @@ final class RedstoneScreenRenderer {
         skin.backdrop(height);bindWhite();
         BufferBuilder buffer=Tessellator.getInstance().getBuffer();
         buffer.begin(7,BlockSurfaceFormat.get());
+        skin.scan(buffer,height);
         com.vandorlabs.screen.VehicleReservesPanel.background((x,y,right,bottom,z,color)->
                 rect(buffer,x,y,right,bottom,z,color),supply,height,false);
         Tessellator.getInstance().draw();
@@ -153,6 +154,7 @@ final class RedstoneScreenRenderer {
         GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(770,771,1,0);
         skin.backdrop(height);bindWhite();BufferBuilder buffer=Tessellator.getInstance().getBuffer();
         buffer.begin(7,BlockSurfaceFormat.get());
+        skin.scan(buffer,height);
         for(int action=SpeedAutopilotPanel.TOGGLE;action<=SpeedAutopilotPanel.HEADING_INCREASE;action++){
             boolean on=action==SpeedAutopilotPanel.TOGGLE&&speed>0 || action==SpeedAutopilotPanel.HEADING_TOGGLE&&heading>0;
             button(buffer,SpeedAutopilotPanel.left(action),SpeedAutopilotPanel.top(action,height),
@@ -196,6 +198,7 @@ final class RedstoneScreenRenderer {
         GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(770,771,1,0);GlStateManager.enableTexture2D();
         skin.backdrop(height);bindWhite();
         BufferBuilder buffer=Tessellator.getInstance().getBuffer();buffer.begin(org.lwjgl.opengl.GL11.GL_QUADS,BlockSurfaceFormat.get());
+        skin.scan(buffer,height);
         if(opaquePanel()){
             int state=craft==null||missing?0xff362b19:craft.flying()?0xff222947:hover?0xff152d48:0xff153a29;
             rect(buffer,5,layout.autopilotTop,123,layout.autopilotBottom,.004,state);
