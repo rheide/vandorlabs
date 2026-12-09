@@ -43,11 +43,11 @@ public final class RobotArmBlock extends BlockVandor {
         RobotArmTile arm=tile(world,pos);if(arm!=null)arm.shape().addCollisions(pos,query,hits);
     }
     @SubscribeEvent public static void overlaps(GetCollisionBoxesEvent event){
-        for(RobotArmTile arm:RobotArmTile.INDEX.query(event.getWorld(),event.getAabb().grow(2)))
+        for(RobotArmTile arm:RobotArmTile.INDEX.query(event.getWorld(),event.getAabb().grow(5)))
             arm.shape().addCollisions(arm.getPos(),event.getAabb(),event.getCollisionBoxesList());
     }
     public static RayTraceResult trace(World world,Vec3d start,Vec3d end){
-        AxisAlignedBB box=new AxisAlignedBB(start.x,start.y,start.z,end.x,end.y,end.z).grow(2);
+        AxisAlignedBB box=new AxisAlignedBB(start.x,start.y,start.z,end.x,end.y,end.z).grow(5);
         RayTraceResult best=null;
         for(RobotArmTile arm:RobotArmTile.INDEX.query(world,box)){
             RayTraceResult hit=arm.shape().trace(arm.getPos(),start,end);
@@ -56,7 +56,16 @@ public final class RobotArmBlock extends BlockVandor {
         return best;
     }
     @Override public boolean onBlockActivated(World w,BlockPos pos,IBlockState s,EntityPlayer p,EnumHand hand,EnumFacing side,float x,float y,float z){
-        RobotArmTile arm=tile(w,pos);return arm!=null&&arm.interact(p,hand);
+        RobotArmTile arm=tile(w,pos);if(arm==null)return false;
+        boolean empty=p.getHeldItem(hand).isEmpty();
+        boolean pedestal=arm.pose().normal.dot(new com.vandorlabs.display.DisplayArmGeometry.Vec(x*16-8,y*16-8,z*16-8))<=-4;
+        if(hand==EnumHand.MAIN_HAND&&(p.getHeldItem(hand).getItem()==com.vandorlabs.items.ModItems.CONFIGURIZER
+                ||empty&&(arm.payload().isEmpty()||pedestal||p.isSneaking()))){
+            if(!com.vandorlabs.items.ConfigurationAccess.canEditDialog(p,w,pos))return false;
+            if(!w.isRemote)p.openGui(com.vandorlabs.VandorLabs.instance,com.vandorlabs.GuiHandler.GUI_ROBOT_ARM,w,pos.getX(),pos.getY(),pos.getZ());
+            return true;
+        }
+        return arm.interact(p,hand);
     }
     // Tools with onItemUseFirst (including wireless remotes) must also be attachable.
     @SubscribeEvent public static void attach(PlayerInteractEvent.RightClickBlock event){

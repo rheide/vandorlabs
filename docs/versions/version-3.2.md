@@ -20,7 +20,7 @@ Open the display picker, expand **Vehicle Status**, and select the instrument in
 
 ## Robot Arm
 
-Mount a [Robot Arm](../robot-arm.md) on any face. Hold Use with the Alignifier to pose its elbow and gripper. Right-click to attach a block or item, then use an empty hand to retrieve it.
+Mount a [Robot Arm](../robot-arm.md) on any face. Hold Use with the Alignifier to pose its elbow and gripper. Fit a block or item to the gripper and use an empty hand to retrieve it. The pedestal dialog controls elbow count, 1–4 block reach and Foundry or Prism construction.
 
 ## Placeable Access Cards and Data Chips
 

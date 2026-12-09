@@ -22,6 +22,18 @@ import net.minecraft.util.math.AxisAlignedBB;
 public final class RobotArmTile extends TileEntity {
     public static final LoadedTileIndex<RobotArmTile> INDEX=new LoadedTileIndex<>(RobotArmTile.class);
     private Vec target;
+    private int joints=RobotArmPose.MIN_JOINTS,length=RobotArmPose.DEFAULT_LENGTH,style=RobotArmPose.FOUNDRY;
+    public int joints(){return joints;}
+    public int length(){return length;}
+    public int style(){return style;}
+
+    void configure(int nextJoints,int nextLength,int nextStyle){
+        if(joints==nextJoints&&length==nextLength&&style==nextStyle)return;
+        Vec previous=pose().tip;
+        joints=nextJoints;length=nextLength;style=nextStyle;
+        pose=new RobotArmPose(poseFace,previous,joints,length,style);
+        target=pose.tip;shape=null;changed();
+    }
     private RobotArmPose pose;
     private DisplayArmShape shape;
     private int poseFace=-1;
@@ -32,7 +44,7 @@ public final class RobotArmTile extends TileEntity {
         int face=state.getBlock() instanceof RobotArmBlock?state.getValue(RobotArmBlock.FACE).getIndex():1;
         if(pose==null||poseFace!=face){
             poseFace=face;
-            pose=new RobotArmPose(face,target==null?RobotArmPose.home(face):target);
+            pose=new RobotArmPose(face,target==null?RobotArmPose.home(face):target,joints,length,style);
             shape=null;
         }
         return pose;
@@ -57,7 +69,7 @@ public final class RobotArmTile extends TileEntity {
         // Quantizing only the input avoids useless saves and packets from idle hand movement.
         Vec next=new Vec(Math.rint(goal.x*4)/4,Math.rint(goal.y*4)/4,Math.rint(goal.z*4)/4);
         if(target!=null&&next.subtract(target).length()<1e-8)return;
-        RobotArmPose before=pose(),after=new RobotArmPose(poseFace,next);
+        RobotArmPose before=pose(),after=new RobotArmPose(poseFace,next,joints,length,style);
         if(before.tip.subtract(after.tip).length()<.01)return;
         pose=after;target=after.tip;shape=null;changed();
     }
@@ -86,15 +98,19 @@ public final class RobotArmTile extends TileEntity {
 
     @Override public NBTTagCompound writeToNBT(NBTTagCompound tag){
         super.writeToNBT(tag);
+        tag.setByte("Elbows",(byte)joints);tag.setByte("QuarterBlocks",(byte)length);tag.setByte("Style",(byte)style);
         if(target!=null){tag.setDouble("TipX",target.x);tag.setDouble("TipY",target.y);tag.setDouble("TipZ",target.z);}
         if(!payload.isEmpty())tag.setTag("Payload",payload.writeToNBT(new NBTTagCompound()));
         return tag;
     }
     @Override public void readFromNBT(NBTTagCompound tag){
         super.readFromNBT(tag);
+        joints=net.minecraft.util.math.MathHelper.clamp(tag.getInteger("Elbows"),RobotArmPose.MIN_JOINTS,RobotArmPose.MAX_JOINTS);
+        length=tag.hasKey("QuarterBlocks",99)?net.minecraft.util.math.MathHelper.clamp(tag.getInteger("QuarterBlocks"),RobotArmPose.MIN_LENGTH,RobotArmPose.MAX_LENGTH):RobotArmPose.DEFAULT_LENGTH;
+        style=tag.getByte("Style")==RobotArmPose.PRISM?RobotArmPose.PRISM:RobotArmPose.FOUNDRY;
         double x=tag.getDouble("TipX"),y=tag.getDouble("TipY"),z=tag.getDouble("TipZ");
         target=tag.hasKey("TipX",99)&&tag.hasKey("TipY",99)&&tag.hasKey("TipZ",99)
-                &&Math.abs(x)<64&&Math.abs(y)<64&&Math.abs(z)<64?new Vec(x,y,z):null;
+                &&Math.abs(x)<96&&Math.abs(y)<96&&Math.abs(z)<96?new Vec(x,y,z):null;
         payload=tag.hasKey("Payload",10)?new ItemStack(tag.getCompoundTag("Payload")):ItemStack.EMPTY;
         pose=null;shape=null;
     }

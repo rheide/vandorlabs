@@ -89,7 +89,10 @@ public final class DisplayArmMesh {
         final double[] vertices = new double[24 * 11];
         Part(Box box) {
             housing = box.kind == DisplayArmGeometry.HOUSING;
-            int color = box.kind == com.vandorlabs.display.RobotArmPose.BODY ? 0xed8c22
+            int color = box.kind == com.vandorlabs.display.RobotArmPose.SHELL ? 0xe2ebee
+                    : box.kind == com.vandorlabs.display.RobotArmPose.GRAPHITE ? 0x29394c
+                    : box.kind == com.vandorlabs.display.RobotArmPose.FILAMENT ? 0x23e2dc
+                    : box.kind == com.vandorlabs.display.RobotArmPose.BODY ? 0xed8c22
                     : box.kind == com.vandorlabs.display.RobotArmPose.JOINT ? 0x404956
                     : box.kind == com.vandorlabs.display.RobotArmPose.STRIPE ? 0xf7ca64
                     : box.kind == com.vandorlabs.display.RobotArmPose.STEEL ? 0xc5d4db
