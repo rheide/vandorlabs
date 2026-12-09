@@ -17,16 +17,20 @@ public final class CruiseMapView {
         EntityGroundVehicle craft=(EntityGroundVehicle)root;
         return craft.cruise.active()?craft:null;
     }
-    public static double x(double value) { EntityGroundVehicle c=mounted(); return c==null||c.cruise.projected()?value:FlightEnvelope.mapCoordinate(value,c.posX,c.cruise.view(true,Minecraft.getMinecraft().getRenderPartialTicks())); }
-    public static double y(double value) { EntityGroundVehicle c=mounted(); return c==null?value:FlightEnvelope.mapCoordinate(value,c.posY,c.flightAltitude()); }
-    public static double z(double value) { EntityGroundVehicle c=mounted(); return c==null||c.cruise.projected()?value:FlightEnvelope.mapCoordinate(value,c.posZ,c.cruise.view(false,Minecraft.getMinecraft().getRenderPartialTicks())); }
+    private static com.vandorlabs.orbit.OrbitMapping orbit(){
+        net.minecraft.world.World world=Minecraft.getMinecraft().world;
+        return world!=null && world.provider instanceof com.vandorlabs.orbit.OrbitProvider?com.vandorlabs.orbit.OrbitPlanet.mapping(world):null;
+    }
+    public static double x(double value) { if(orbit()!=null)return orbit().ground(value); EntityGroundVehicle c=mounted(); return c==null||c.cruise.projected()?value:FlightEnvelope.mapCoordinate(value,c.posX,c.cruise.view(true,Minecraft.getMinecraft().getRenderPartialTicks())); }
+    public static double y(double value) { if(orbit()!=null)return orbit().altitude(value); EntityGroundVehicle c=mounted(); return c==null?value:FlightEnvelope.mapCoordinate(value,c.posY,c.flightAltitude()); }
+    public static double z(double value) { if(orbit()!=null)return orbit().ground(value); EntityGroundVehicle c=mounted(); return c==null||c.cruise.projected()?value:FlightEnvelope.mapCoordinate(value,c.posZ,c.cruise.view(false,Minecraft.getMinecraft().getRenderPartialTicks())); }
     public static double x(double value,EntityPlayer subject) { return subject==Minecraft.getMinecraft().player ? x(value) : value; }
     public static double y(double value,EntityPlayer subject) { return subject==Minecraft.getMinecraft().player ? y(value) : value; }
     public static double z(double value,EntityPlayer subject) { return subject==Minecraft.getMinecraft().player ? z(value) : value; }
     /** JourneyMap clamps distant beacons to the view radius before subtracting the render origin.
      * Both operations must start from the same interpolated camera position. */
     public static Vec3d beaconOrigin(Vec3d tickPosition) {
-        if(mounted()==null)return tickPosition;
+        if(mounted()==null && orbit()==null)return tickPosition;
         net.minecraft.client.renderer.entity.RenderManager camera=Minecraft.getMinecraft().getRenderManager();
         return new Vec3d(x(camera.viewerPosX),y(camera.viewerPosY),z(camera.viewerPosZ));
     }
@@ -63,6 +67,7 @@ public final class CruiseMapView {
         return Math.abs(mounted()==null?delta:net.minecraft.util.math.MathHelper.wrapDegrees(delta));
     }
     public static Vec3d viewPosition(Vec3d value) {
+        if(orbit()!=null)return new Vec3d(x(value.x),y(value.y),z(value.z));
         EntityGroundVehicle c=mounted();
         return c==null?value:value.addVector(c.cruise.projected()?0:c.cruise.view(true,Minecraft.getMinecraft().getRenderPartialTicks())-c.posX,c.flightAltitude()-c.posY,
                 c.cruise.projected()?0:c.cruise.view(false,Minecraft.getMinecraft().getRenderPartialTicks())-c.posZ);

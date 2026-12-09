@@ -1,0 +1,116 @@
+package com.vandorlabs.client;
+
+import com.vandorlabs.navigation.CruiseAtlas;
+import com.vandorlabs.navigation.CruiseAtlas.Tile;
+import com.vandorlabs.network.MessageCruiseTerrain;
+import com.vandorlabs.orbit.*;
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.*;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.world.World;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.relauncher.Side;
+import org.lwjgl.opengl.GL11;
+
+/** A tangent patch with spherical sagitta. Texture coordinates stay fixed to surface geography. */
+@Mod.EventBusSubscriber(modid="vandorlabs",value=Side.CLIENT)
+public final class OrbitSurface {
+    private static final double RADIUS=1_000_000;
+    private static final ResourceLocation CLOUDS=new ResourceLocation("textures/environment/clouds.png");
+    private static final Map<Tile,ResourceLocation> cache=new LinkedHashMap<>();
+    private static final List<Tile> order=new ArrayList<>();
+    private static World world;
+    private static void reset(World next) {
+        if(world==next)return;
+        for(ResourceLocation id:cache.values())Minecraft.getMinecraft().getTextureManager().deleteTexture(id);
+        cache.clear(); order.clear(); world=next;
+    }
+    public static boolean receive(MessageCruiseTerrain msg) {
+        Minecraft mc=Minecraft.getMinecraft();
+        if(mc.world==null || !(mc.world.provider instanceof OrbitProvider) || mc.player==null || msg.entity!=mc.player.getEntityId())return false;
+        reset(mc.world);
+        Tile tile=new Tile(msg.x,msg.z,msg.step);
+        if(cache.containsKey(tile)){ResourceLocation previous=cache.remove(tile);cache.put(tile,previous);return true;}
+        DynamicTexture tex=new DynamicTexture(CruiseAtlas.SIZE,CruiseAtlas.SIZE);
+        System.arraycopy(msg.pixels,0,tex.getTextureData(),0,msg.pixels.length);
+        cache.put(tile,mc.getTextureManager().getDynamicTextureLocation("orbit_biomes",tex));
+        tex.updateDynamicTexture(); tex.setBlurMipmap(true,false);
+        if(cache.size()>CruiseAtlas.RESIDENT_TILES) {
+            Tile oldest=cache.keySet().iterator().next();
+            mc.getTextureManager().deleteTexture(cache.remove(oldest));
+        }
+        order.clear(); order.addAll(cache.keySet());
+        order.sort(Comparator.comparingInt((Tile t)->t.step).reversed());
+        return true;
+    }
+    @SubscribeEvent public static void render(RenderWorldLastEvent event) {
+        Minecraft mc=Minecraft.getMinecraft();
+        reset(mc.world);
+        if(world==null || !(world.provider instanceof OrbitProvider) || order.isEmpty())return;
+        OrbitMapping map=OrbitPlanet.mapping(world);
+        RenderManagerView view=new RenderManagerView(mc,map,event.getPartialTicks());
+        GlStateManager.matrixMode(GL11.GL_PROJECTION);
+        GlStateManager.pushMatrix();
+        GlStateManager.scale(view.scale,view.scale,view.scale);
+        GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+        GlStateManager.depthMask(false);
+        GL11.glDepthRange(1,1);
+        GlStateManager.disableLighting();
+        GlStateManager.disableCull();
+        GlStateManager.disableFog();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770,771,1,0);
+        GlStateManager.disableAlpha();
+        try {
+            for(Tile tile:order) {
+                int span=tile.step*CruiseAtlas.SIZE;
+                double x=tile.x-view.x, z=tile.z-view.z;
+                if(x>view.horizon || z>view.horizon || x+span< -view.horizon || z+span< -view.horizon)continue;
+                mc.getTextureManager().bindTexture(cache.get(tile));
+                mesh(view,x,z,span,false);
+                mc.getTextureManager().bindTexture(CLOUDS);
+                mesh(view,x,z,span,true);
+            }
+        } finally {
+            GlStateManager.enableAlpha(); GlStateManager.enableCull(); GlStateManager.disableBlend();
+            GlStateManager.enableFog(); GlStateManager.depthMask(true); GL11.glDepthRange(0,1);
+            GlStateManager.matrixMode(GL11.GL_PROJECTION); GlStateManager.popMatrix();
+            GlStateManager.matrixMode(GL11.GL_MODELVIEW);
+        }
+    }
+    private static final class RenderManagerView {
+        final double x,z,height,horizon,scale,drift;
+        final float light;
+        RenderManagerView(Minecraft mc,OrbitMapping map,float partial) {
+            x=map.ground(mc.getRenderManager().viewerPosX); z=map.ground(mc.getRenderManager().viewerPosZ);
+            height=Math.max(1,map.altitude(mc.getRenderManager().viewerPosY)-63);
+            horizon=RADIUS*Math.sqrt(1-Math.pow(RADIUS/(RADIUS+height),2));
+            scale=mc.gameSettings.renderDistanceChunks*10/Math.hypot(height+horizon*horizon/RADIUS,horizon);
+            light=.12f+.88f*mc.world.getSunBrightness(partial);
+            drift=(mc.world.getTotalWorldTime()+partial)*.4;
+        }
+    }
+    private static void mesh(RenderManagerView v,double dx,double dz,int span,boolean clouds) {
+        BufferBuilder b=Tessellator.getInstance().getBuffer();
+        b.begin(GL11.GL_QUADS,DefaultVertexFormats.POSITION_TEX_COLOR);
+        int cells=8;
+        for(int i=0;i<cells;i++)for(int j=0;j<cells;j++) {
+            for(int corner=0;corner<4;corner++) {
+                double u=(i+(corner==1||corner==2?1:0))/(double)cells,w=(j+(corner>=2?1:0))/(double)cells;
+                double x=dx+u*span,z=dz+w*span,r2=x*x+z*z;
+                double sag=r2/(RADIUS+Math.sqrt(Math.max(0,RADIUS*RADIUS-r2)));
+                float haze=(float)Math.min(1,r2/(v.horizon*v.horizon));
+                float alpha=(float)Math.min(1,Math.max(0,(1-haze)*12));
+                b.pos(x,-v.height-sag+(clouds?120:0),z)
+                    .tex(clouds?(x+v.x+v.drift)/32768:u,clouds?(z+v.z)/32768:w)
+                    .color(v.light*(1-.35f*haze),v.light*(1-.1f*haze),Math.min(1,v.light+.2f*haze),alpha*(clouds?.4f:1f)).endVertex();
+            }
+        }
+        Tessellator.getInstance().draw();
+    }
+}

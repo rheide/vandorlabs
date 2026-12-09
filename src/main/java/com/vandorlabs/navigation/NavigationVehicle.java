@@ -42,6 +42,10 @@ public final class NavigationVehicle {
         return geographic(craft(world),point(world,local,owner));
     }
     private static Vec3d geographic(EntityGroundVehicle craft, Vec3d physical){
+        if(craft!=null && craft.cruise.orbit()){
+            com.vandorlabs.orbit.OrbitMapping map=com.vandorlabs.orbit.OrbitPlanet.mapping(craft.world);
+            return new Vec3d(map.ground(physical.x),map.altitude(physical.y),map.ground(physical.z));
+        }
         if(craft==null||!craft.cruise.active())return physical;
         return physical.addVector(craft.cruise.x()-craft.posX,craft.flightAltitude()-craft.posY,craft.cruise.z()-craft.posZ);
     }

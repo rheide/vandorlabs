@@ -31,7 +31,9 @@ public final class NavigationService {
         public int sample(int x,int z){return biomeColor(world,x,z);}
         int sampleColor(int x,int z,int step){return TERRAIN.sample(this,x,z,step,this);}
     }
-    private static TerrainWorld terrainWorld(World world){TerrainWorld state=TERRAIN_WORLDS.get(world);if(state==null||!state.current()){if(state!=null){TERRAIN.invalidate(state);discardRasters(world);}state=new TerrainWorld(world);TERRAIN_WORLDS.put(world,state);}return state;}
+    private static TerrainWorld terrainWorld(World world){
+        if(!world.isRemote && world.provider instanceof com.vandorlabs.orbit.OrbitProvider)world=world.getMinecraftServer().getWorld(0);
+        TerrainWorld state=TERRAIN_WORLDS.get(world);if(state==null||!state.current()){if(state!=null){TERRAIN.invalidate(state);discardRasters(world);}state=new TerrainWorld(world);TERRAIN_WORLDS.put(world,state);}return state;}
     private static void discardRasters(World world){Iterator<Map.Entry<RasterKey,Cached>> it=RASTERS.entrySet().iterator();while(it.hasNext()){Map.Entry<RasterKey,Cached> e=it.next();if(e.getKey().world==world){retainedBytes-=e.getValue().bytes();it.remove();}}}
 
     private static final Map<UUID,long[]> LAST=new HashMap<>();

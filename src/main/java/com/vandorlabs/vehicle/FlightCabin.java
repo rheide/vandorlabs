@@ -199,7 +199,7 @@ final class FlightCabin {
     private void exit(EntityPlayerMP player,Vec3d local,double dx,double dy,double dz){
         Vec3d exit=craft.toWorld(local);
         Vec3d drift=craft.toWorld(local.addVector(dx,dy,dz)).subtract(exit);
-        exit=exit.addVector(craft.cruise.x()-craft.posX,craft.flightAltitude()-craft.posY,craft.cruise.z()-craft.posZ);
+        if(craft.cruise.active())exit=exit.addVector(craft.cruise.x()-craft.posX,craft.flightAltitude()-craft.posY,craft.cruise.z()-craft.posZ);
         craft.flightDismount=true;
         try{player.dismountRidingEntity();}finally{craft.flightDismount=false;}
         if(player.isRiding())return;

@@ -18,6 +18,8 @@ public final class OrbitProvider extends WorldProvider {
     public boolean canRespawnHere() { return false; }
     public boolean canCoordinateBeSpawn(int x, int z) { return false; }
     public boolean canDoRainSnowIce(net.minecraft.world.chunk.Chunk chunk) { return false; }
+    public float getCloudHeight() { return -1e8f; }
+    public float getStarBrightness(float partial) { return .28f+.65f*super.getStarBrightness(partial); }
     public double getHorizon() { return -1e9; }
     public Vec3d getSkyColor(Entity eye, float partial) { return new Vec3d(.008,.013,.04); }
     public Vec3d getFogColor(float time, float partial) { return new Vec3d(.14,.31,.55); }

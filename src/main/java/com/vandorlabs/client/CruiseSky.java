@@ -146,6 +146,7 @@ public final class CruiseSky {
         previousOpacity=tickOpacity=0;footprintKey=Long.MIN_VALUE;tiles.clear();elevations.clear();peaks.clear();renderOrder.clear();parents.clear();owner=null;
     }
     public static void receive(MessageCruiseTerrain image){
+        if(OrbitSurface.receive(image))return;
         Minecraft mc=Minecraft.getMinecraft();
         if(mc.player==null||!(mc.player.getRidingEntity() instanceof EntityGroundVehicle))return;
         EntityGroundVehicle craft=(EntityGroundVehicle)mc.player.getRidingEntity();
