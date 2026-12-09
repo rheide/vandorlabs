@@ -27,11 +27,16 @@ final class CanopyDirectionScene {
         if(stage==5)return true;
         if(++ticks>600)throw new IllegalStateException("Canopy Placement editor timeout stage="+stage+" player="+mc.player.getPosition());
         if(stage==0){
+            mc.gameSettings.pauseOnLostFocus=false;
             setup=mc.getIntegratedServer().addScheduledTask(()->{
                 EntityPlayerMP actor=mc.getIntegratedServer().getPlayerList().getPlayers().get(0);
                 WorldServer world=actor.getServerWorld();
                 world.setWorldTime(6000);world.getGameRules().setOrCreateGameRule("doDaylightCycle","false");
                 actor.setGameType(GameType.CREATIVE);
+                actor.capabilities.allowFlying=true;actor.capabilities.isFlying=true;actor.sendPlayerAbilities();
+                // Keep the camera grounded while login and OptiFine settle the player abilities.
+                for(int x=2;x<=4;x++)for(int z=-5;z<=-3;z++)
+                    world.setBlockState(ROOT.add(x,0,z),Blocks.STONE.getDefaultState(),2);
                 world.setBlockState(ROOT.down(),Blocks.STONE.getDefaultState(),2);
                 actor.rotationYaw=0;
                 Block block=Block.getBlockFromName("vandorlabs:long_canopy");
@@ -41,6 +46,7 @@ final class CanopyDirectionScene {
         }
         if(setup!=null){if(!setup.isDone())return false;setup.get();setup=null;}
         if(stage==1){
+            if(!mc.player.capabilities.isCreativeMode)return false;
             if(!gallery.tick(mc,directory))return false;
             setup=mc.getIntegratedServer().addScheduledTask(()->{
                 EntityPlayerMP actor=mc.getIntegratedServer().getPlayerList().getPlayers().get(0);
@@ -63,5 +69,5 @@ final class CanopyDirectionScene {
         System.out.println("[vandorlabs] canopy-direction-scene PASS real editor packet rotates three-cell selection and synchronized footprint");
         stage=5;return true;
     }
-    private static LiveGallery view(String name){return new LiveGallery("canopy-direction",ROOT).shot(name,3.7,1.6,-3.4,35,14);}
+    private static LiveGallery view(String name){return new LiveGallery("canopy-direction",ROOT).shot(name,3.7,1,-3.4,35,14);}
 }

@@ -43,7 +43,7 @@ public final class FlightInstrumentFace {
         }
         switch (instrument) {
             case ATTITUDE:
-                attitude(canvas,x,y,engraved?radius*.78:radius-3,pitch,bank);
+                attitude(canvas,x,y,engraved?radius*.78:radius-3,pitch,bank,engraved?1.1:.65);
                 break;
             case COMPASS:
                 marks(canvas,x,y,radius,12,360,0);
@@ -148,7 +148,7 @@ public final class FlightInstrumentFace {
         canvas.label(text,x,y,width,scale,color);
     }
 
-    private static void attitude(Canvas canvas,double x,double y,double r,double pitch,double bank) {
+    private static void attitude(Canvas canvas,double x,double y,double r,double pitch,double bank,double rungWidth) {
         double radians = Math.toRadians(bank);
         double nx = Math.sin(radians), ny = Math.cos(radians);
         double offset = Math.max(-r,Math.min(r,pitch*r/50));
@@ -164,7 +164,7 @@ public final class FlightInstrumentFace {
             double length = Math.sqrt(r*r-d*d);
             if (degrees!=0) length = Math.min(length,r*(Math.abs(degrees)==10?.22:.32));
             double cx=x+nx*d, cy=y+ny*d;
-            line(canvas,cx-ny*length,cy+nx*length,cx+ny*length,cy-nx*length,degrees==0?1.3:.65,.028,MARK);
+            line(canvas,cx-ny*length,cy+nx*length,cx+ny*length,cy-nx*length,degrees==0?1.3:rungWidth,.028,MARK);
         }
         double wing=r*.58;
         line(canvas,x-wing,y,x-r*.12,y,1.5,.035,POINTER);
