@@ -14,7 +14,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def start(directory, peer, port, mode):
+def start(directory, peer, port, mode, orbit):
     directory.mkdir()
     env = os.environ.copy()
     env.pop("VANDOR_LABS_TEST_GAME_DIR", None)
@@ -25,6 +25,8 @@ def start(directory, peer, port, mode):
     env["JAVA_TOOL_OPTIONS"] = (env.get("JAVA_TOOL_OPTIONS", "") +
                                 " -Dvandorlabs.cabinCrewChecks=true -Dvandorlabs.cabinWalkChecks=true" +
                                 " -Dvandorlabs.cabinCrewPort=" + str(port))
+    if orbit:
+        env["JAVA_TOOL_OPTIONS"] += " -Dvandorlabs.orbitChecks=true"
     if peer:
         env["JAVA_TOOL_OPTIONS"] += " -Dvandorlabs.cabinCrewPeer=true"
         env["VANDOR_LABS_CABIN_PEER_PORT"] = str(port)
@@ -56,6 +58,7 @@ def stop(process):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=["anchored", "physical"], default="physical")
+    parser.add_argument("--orbit", action="store_true", help="Fly both riders through an orbit round trip")
     args = parser.parse_args()
     base = ROOT / "build/tests/cabin-crew"
     base.mkdir(parents=True, exist_ok=True)
@@ -66,7 +69,7 @@ def main():
         port = probe.getsockname()[1]
     processes = []
     try:
-        host = start(directory / "host", False, port, args.mode)
+        host = start(directory / "host", False, port, args.mode, args.orbit)
         processes.append(host)
         deadline = time.monotonic() + 300
         offset = 0
@@ -81,7 +84,7 @@ def main():
             time.sleep(.5)
         else:
             raise RuntimeError("Host did not open its loopback world. See " + str(directory))
-        processes.append(start(directory / "peer", True, port, args.mode))
+        processes.append(start(directory / "peer", True, port, args.mode, args.orbit))
         deadline = time.monotonic() + 480
         while any(p.poll() is None for p in processes):
             if any(p.returncode not in (0, None) for p in processes) or time.monotonic() > deadline:

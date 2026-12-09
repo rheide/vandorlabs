@@ -1071,7 +1071,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         motionX=motionY=motionZ=0;
     }
 
-    private VehicleFlightMotion.Result moveFlight(double dx,double dy,double dz,float yaw,float pitch,float bank){
+    VehicleFlightMotion.Result moveFlight(double dx,double dy,double dz,float yaw,float pitch,float bank){
         if(!world.isRemote && OrbitCrossing.move(this,dx,dy,dz,yaw,pitch,bank))return VehicleFlightMotion.Result.MOVED;
         cruise.preloadTerrain(dx,dz);
         if(cruise.tiltWouldRaiseArrival(dy,yaw,pitch,bank)){

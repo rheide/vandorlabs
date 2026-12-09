@@ -47,6 +47,10 @@ public final class CabinCrewChecks {
     private static String action="";
     private static Vec3d hostStart,peerStart;
     private static boolean jumped;
+    private static java.util.UUID orbitCraft;
+    private static double orbitGroundX, orbitGroundZ;
+    private static net.minecraft.entity.item.EntityItem orbitItem;
+    private static net.minecraft.entity.projectile.EntityArrow orbitArrow;
     private static double exitZ;
     private static long deadline;
     private static Future<?> pending;
@@ -155,7 +159,47 @@ public final class CabinCrewChecks {
             });
             next(3);
         }else if(stage==3&&vehicle!=null&&vehicle.cruise.active()&&vehicle.flying()){
+            if(Boolean.getBoolean("vandorlabs.orbitChecks")){
+                pending=mc.getIntegratedServer().addScheduledTask(()->{
+                    craft.cruise.move(0,10000-craft.flightAltitude(),0);
+                    orbitGroundX=craft.cruise.x(); orbitGroundZ=craft.cruise.z();
+                    orbitCraft=craft.getUniqueID();
+                    need(craft.moveFlight(0,3,0,craft.rotationYaw,craft.flightPitch(),craft.flightBank())==VehicleFlightMotion.Result.MOVED,"cross upper boundary");
+                    craft=(EntityGroundVehicle)peer.getRidingEntity();
+                    need(craft!=null && craft.cruise.orbit() && Math.abs(craft.posY+125)<.001,"negative orbit entry with overshoot");
+                    need(Math.abs(craft.cruise.x()-orbitGroundX)<.00001 && Math.abs(craft.cruise.z()-orbitGroundZ)<.00001,"geographic alignment at crossing");
+                    need(host.getRidingEntity()==craft && craft.getControllingPassenger()==peer && orbitCraft.equals(craft.getUniqueID()),"same craft and seats in orbit");
+                    orbitItem=new net.minecraft.entity.item.EntityItem(craft.world,craft.posX+6,-128,craft.posZ,new net.minecraft.item.ItemStack(net.minecraft.init.Items.APPLE));
+                    orbitArrow=new net.minecraft.entity.projectile.EntityTippedArrow(craft.world);
+                    orbitArrow.setPosition(craft.posX+8,-160,craft.posZ);
+                    craft.world.spawnEntity(orbitItem);craft.world.spawnEntity(orbitArrow);
+                });next(20);return false;
+            }
             CabinWalkChecks.chord(mc,true);next(4);
+        }else if(stage==20 && vehicle!=null && vehicle.cruise.orbit() && ticks>30){
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                need(!orbitItem.isDead && !orbitArrow.isDead && orbitItem.ticksExisted>5 && orbitArrow.ticksExisted>5,"void preserves ticking items and arrows");
+                while(craft.posY<1024)need(craft.moveFlight(0,Math.min(12,1024-craft.posY),0,craft.rotationYaw,0,0)==VehicleFlightMotion.Result.MOVED,"orbit climb through zero and build height at "+craft.posY);
+                VehicleNetwork.state(craft,true);
+            });next(21);
+        }else if(stage==21 && vehicle!=null && vehicle.posY>512){
+            mc.gameSettings.hideGUI=true;
+            mc.player.rotationPitch=mc.player.prevRotationPitch=35;
+            if(ticks<50 || !com.vandorlabs.client.OrbitSurface.covered())return false;
+            javax.imageio.ImageIO.write(net.minecraft.util.ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),
+                    "png",new File(mc.mcDataDir.getParentFile(),"orbit-view.png"));
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                craft.setPosition(craft.posX,-128,craft.posZ);
+                need(craft.moveFlight(0,-4,0,craft.rotationYaw,craft.flightPitch(),craft.flightBank())==VehicleFlightMotion.Result.MOVED,"return descent");
+                craft=(EntityGroundVehicle)peer.getRidingEntity();
+                need(craft!=null && craft.dimension==0 && craft.cruise.active() && Math.abs(craft.flightAltitude()-9996)<.01,"cruise return overshoot");
+                need(craft==host.getRidingEntity() && peer==craft.getControllingPassenger() && orbitCraft.equals(craft.getUniqueID()),"crew and vehicle restored");
+            });next(22);
+        }else if(stage==22 && vehicle!=null && vehicle.dimension==0 && vehicle.getPassengers().size()==2 && ticks>30){
+            mc.getIntegratedServer().addScheduledTask(()->order("pass"));next(23);
+        }else if(stage==23 && ticks>30){
+            System.out.println("[vandorlabs] cruise-physical PASS orbit crew round trip, negative-Y item and arrow, altitude 1024");
+            return true;
         }else if(stage==4&&vehicle!=null&&vehicle.walkingInCabin(mc.player)){
             CabinWalkChecks.chord(mc,false);
             hostStart=vehicle.cabin.position(mc.player,1);
