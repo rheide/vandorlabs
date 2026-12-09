@@ -99,8 +99,9 @@ final class CockpitTouchTargetChecks {
             if(ticks<12||tile.display("touch_right_keyboard").texture!=com.vandorlabs.tiles.TileEntityAnimatedScreenSelector.REDSTONE_SURFACE)return false;
             Vec3d eye=mc.player.getPositionEyes(1);
             Vec3d contact=point(tile,right(tile),110,32),direction=contact.subtract(eye).normalize();
-            RayTraceResult ray=mc.world.rayTraceBlocks(eye,eye.add(direction.scale(5)),false,true,false);
-            require(ray!=null&&com.vandorlabs.cockpit.CockpitAssembly.root(mc.world,ray.getBlockPos())==tile,"visible parked touch control");
+            // Vanilla player picking includes custom selection shapes with no single collision box.
+            RayTraceResult ray=mc.world.rayTraceBlocks(eye,eye.add(direction.scale(5)),false,false,true);
+            require(ray!=null&&com.vandorlabs.cockpit.CockpitAssembly.root(mc.world,ray.getBlockPos())==tile,"visible parked touch control from "+eye+" to "+contact+", hit="+ray);
             require(tile.control("touch_right_keyboard/0").level==0,"parked control starts off");
             mc.player.connection.sendPacket(new net.minecraft.network.play.client.CPacketPlayer.Rotation(0,-80,false));
             require(mc.playerController.processRightClickBlock(mc.player,mc.world,ray.getBlockPos(),ray.sideHit,ray.hitVec,EnumHand.MAIN_HAND)
