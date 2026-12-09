@@ -16,6 +16,8 @@ On Forge 1.12.2, close the canopy, open its editor and select **Placement** to s
 
 Open the display picker, expand **Vehicle Status**, and select the instrument in **Cool** or **Gold**. Both use the corresponding Programmable Screen bridge artwork. Each display surface stores its own choice, including each half of a split screen. Existing instruments use Cool. The controls and telemetry work the same in both styles.
 
+![Attitude, Compass, Altimeter and Airspeed in Cool on the left and Gold on the right](version-3.2-instruments.png)
+
 ## Robot Arm
 
 Mount a [Robot Arm](../robot-arm.md) on any face. Hold Use with the Alignifier to pose its elbow and gripper. Right-click to attach a block or item, then use an empty hand to retrieve it.
