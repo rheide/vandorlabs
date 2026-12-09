@@ -153,6 +153,7 @@ exec xvfb-run -a --server-args="-screen 0 1280x720x24 -ac +extension GLX +render
   -Dvandorlabs.duplifierDirectionChecksOnly="${VANDOR_LABS_DUPLIFIER_DIRECTION_CHECKS_ONLY:-false}" \
   -Dvandorlabs.doorAppearanceChecksOnly="${VANDOR_LABS_DOOR_APPEARANCE_CHECKS_ONLY:-false}" \
   -Dvandorlabs.fluidChecksOnly="${VANDOR_LABS_FLUID_CHECKS_ONLY:-false}" \
+  -Dvandorlabs.cockpitTouchOnly="${VANDOR_LABS_COCKPIT_TOUCH_ONLY:-false}" \
   -Dvandorlabs.cockpitChecksOnly="${VANDOR_LABS_COCKPIT_CHECKS_ONLY:-false}" \
   -Dvandorlabs.renderRegressionChecksOnly="${VANDOR_LABS_RENDER_REGRESSION_CHECKS_ONLY:-false}" \
   -Dvandorlabs.existingVehicleHoverChecksOnly="${VANDOR_LABS_EXISTING_VEHICLE_HOVER_CHECKS_ONLY:-false}" \
