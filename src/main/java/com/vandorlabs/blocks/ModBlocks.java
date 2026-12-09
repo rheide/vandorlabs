@@ -204,6 +204,7 @@ public class ModBlocks {
         add(new BlockNavigationTable("navigation_table_flat",com.vandorlabs.navigation.NavigationLayout.Kind.FLAT));
         add(new BlockNavigationTable("navigation_table_angled",com.vandorlabs.navigation.NavigationLayout.Kind.ANGLED));
         addNoItem(new BlockConstructorPart());
+        add(new com.vandorlabs.circuit.CircuitBlock());
         add(new BlockBattery());
         add(new BlockAPU());
         add(new BlockHexTank());

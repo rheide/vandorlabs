@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate padded Data Chip models from the four supplied chip faces without changing company IDs."""
+"""Generate padded Data Chip models from chip faces without changing company IDs."""
 import argparse,json
 from pathlib import Path
 from PIL import Image
@@ -11,9 +11,9 @@ models=ROOT/'src/main/resources/assets/vandorlabs/models/item'
 textures=ROOT/'texture-packs/additional/assets/vandorlabs/textures/items'
 base=json.loads((models/'data_chip_unbranded.json').read_text())
 base.pop('overrides',None)
-types=('journal','vehicle','navigation','catalog')
+types=('journal','vehicle','navigation','catalog','circuit')
 for kind in types:
-    if args.source_dir:
+    if args.source_dir and (kind!='circuit' or (args.source_dir/'circuit.png').exists()):
         image=Image.open(args.source_dir/(kind+'.png')).convert('RGBA')
         width,height=image.size
         scale=min(64/width,64/height)
