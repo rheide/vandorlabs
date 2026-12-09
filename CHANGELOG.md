@@ -5,6 +5,7 @@
 - The Forge Circuit Builder mounts redstone torches on miniature block faces, centers its chip reader between the rear ports, and marks configurable input, output and bidirectional edges on the board and printed plate. Wired power drives the builder directly and fluxducts reconnect when it reforms. The Production tab shows whether RF is arriving. Printed designs fit within their hotbar slots.
 - Added the Forge [Circuit Builder](docs/multiblocks/circuit-builder/README.md), Circuit Design Chips and directional miniature redstone circuits. A walkable deck carries a 1½-block editing grid, centered redstone contacts and an RF-driven etching head.
 
+- On Forge, rejoining a mounted Hover craft synchronizes its position and mode before client-side driving begins. Delayed updates no longer let the client drive or sink away from the saved craft.
 - On Forge, the two folded side wheels of a landing gear assembly now meet the same runway surface used for Hover and Taxi ground contact.
 - Forge Vehicle Status instruments offer Cool and Gold bridge-console styles on full and half-size displays, including cockpit, glass and canopy panels. A seated pilot sees the targeted mode below the crosshair. Clicking bare cockpit casing keeps the pilot’s view open. A refused Taxi or Park request reports the landing requirement, including measured solid-ground clearance or heading error.
 - Forge Canopies have a horizontal/vertical placement control. Placing against a canopy inherits its orientation.

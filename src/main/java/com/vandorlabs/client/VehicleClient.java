@@ -136,7 +136,7 @@ public final class VehicleClient {
             if(p.type==VehicleNetwork.INSPECTION){if(p.forward==1){Incoming received=new Incoming(p);if(p.data.length>0)try{net.minecraft.nbt.NBTTagCompound inspected=net.minecraft.nbt.CompressedStreamTools.readCompressed(new java.io.ByteArrayInputStream(p.data));received.controlData=inspected.getCompoundTag("Seat");received.header.token=inspected.getUniqueId("PreviewToken");}catch(java.io.IOException invalid){return;}preview=new Preview(received);mc.displayGuiScreen(preview);return;}if(mc.currentScreen instanceof GuiRedstoneChannel)((GuiRedstoneChannel)mc.currentScreen).inspection(p.origin,p.text);return;}
             if(p.type==VehicleNetwork.ERROR){
                 String summary=p.text;int sentence=summary.indexOf(". ");
-                if(sentence>=0)summary=summary.substring(0,sentence+1);
+                if(summary.length()>110&&sentence>=0)summary=summary.substring(0,sentence+1);
                 if(summary.length()>110)summary=summary.substring(0,107)+"...";
                 net.minecraft.util.text.TextComponentString message=new net.minecraft.util.text.TextComponentString(summary);
                 message.getStyle().setHoverEvent(new net.minecraft.util.text.event.HoverEvent(net.minecraft.util.text.event.HoverEvent.Action.SHOW_TEXT,new net.minecraft.util.text.TextComponentString(p.text)));
@@ -227,9 +227,13 @@ public final class VehicleClient {
         EntityGroundVehicle entity=(EntityGroundVehicle)mc.player.getRidingEntity();
         boolean driver=entity.getControllingPassenger()==mc.player;
         VehicleNetwork.Packet p=new VehicleNetwork.Packet(VehicleNetwork.INPUT);p.entity=entity.getEntityId();p.token=entity.getUniqueID();p.sequence=++sequence;
-        if(mc.currentScreen==null){p.forward=(byte)((mc.gameSettings.keyBindForward.isKeyDown()?1:0)-(mc.gameSettings.keyBindBack.isKeyDown()?1:0));p.strafe=(byte)((mc.gameSettings.keyBindRight.isKeyDown()?1:0)-(mc.gameSettings.keyBindLeft.isKeyDown()?1:0));p.flag=mc.gameSettings.keyBindJump.isKeyDown();}
+        // During a stalled Hover/Taxi update the server may still accept inputs. Brake until
+        // the pilot can see the craft's position again; keep the dismount gesture available.
+        boolean controls=mc.currentScreen==null && (!driver||entity.walkingInCabin(mc.player)
+                ||entity.flying()||entity.takeoffRoll()||entity.hasRecentServerPose());
+        if(controls){p.forward=(byte)((mc.gameSettings.keyBindForward.isKeyDown()?1:0)-(mc.gameSettings.keyBindBack.isKeyDown()?1:0));p.strafe=(byte)((mc.gameSettings.keyBindRight.isKeyDown()?1:0)-(mc.gameSettings.keyBindLeft.isKeyDown()?1:0));p.flag=mc.gameSettings.keyBindJump.isKeyDown();}
         else p.flag=!entity.walkingInCabin(mc.player);
-        boolean jump=mc.currentScreen==null && mc.gameSettings.keyBindJump.isKeyDown();
+        boolean jump=controls && mc.gameSettings.keyBindJump.isKeyDown();
         int jumpInterval=mc.player.ticksExisted-lastJump;
         boolean toggle=jump && !jumpDown && jumpInterval>=0 && jumpInterval<=7;
         if(jump && !jumpDown)lastJump=toggle?-100:mc.player.ticksExisted;
@@ -239,8 +243,8 @@ public final class VehicleClient {
         if(entity.hover && !entity.flying() && exitGesture)flight.sequence=1;
         if(entity.flying() && exitGesture && !cabinGesture)flight.sequence=2;
         cabinGesture=exitGesture;
-        flight.strafe=(byte)(driver&&mc.currentScreen==null&&mc.gameSettings.keyBindSprint.isKeyDown()?1:0);
-        flight.flag=driver&&toggle;flight.forward=driver?(byte)((jump?1:0)-(mc.currentScreen==null && mc.gameSettings.keyBindSneak.isKeyDown()?1:0)):0;
+        flight.strafe=(byte)(driver&&controls&&mc.gameSettings.keyBindSprint.isKeyDown()?1:0);
+        flight.flag=driver&&toggle;flight.forward=driver?(byte)((jump?1:0)-(controls && mc.gameSettings.keyBindSneak.isKeyDown()?1:0)):0;
         if(driver||flight.sequence!=0)PacketHandler.INSTANCE.sendToServer(flight);
         if(driver&&!entity.flying()&&!entity.takeoffRoll()){
             entity.predictFlight(flight.strafe==1);

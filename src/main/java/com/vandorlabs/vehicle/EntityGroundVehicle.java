@@ -107,6 +107,9 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     private final FlightKeyboardControls flightKeyboard = new FlightKeyboardControls();
     private Control nextPrediction;
     private long lastServerTick=Long.MIN_VALUE;
+    // The server normally publishes every two ticks. Bound local travel during a stalled stream.
+    private static final int MAX_UNCONFIRMED_TICKS=12;
+    private int lastPoseClientTick;
     private VehiclePose previousVisual,currentVisual;
     private float correctionYaw;
     private int lastAcknowledgement=-1;
@@ -421,10 +424,16 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     }
     public Vec3d toLocal(Vec3d absolute,BlockPos owner){Vec3d local=toLocal(absolute);return articulation.active()?articulation.inverse(local,owner):local;}
     public void setLocalDriver(boolean value) {
-        if(localDriver!=value){localDriver=value;pendingInputs.clear();lastAcknowledgement=-1;lastServerTick=Long.MIN_VALUE;nextPrediction=null;correctionX=correctionY=correctionZ=0;correctionYaw=0;previousVisual=currentVisual=null;}
+        if(localDriver!=value){localDriver=value;if(value)interpolation=0;pendingInputs.clear();lastAcknowledgement=-1;nextPrediction=null;correctionX=correctionY=correctionZ=0;correctionYaw=0;previousVisual=currentVisual=null;}
+    }
+    public boolean hasRecentServerPose(){
+        return lastServerTick!=Long.MIN_VALUE && ticksExisted-lastPoseClientTick<=MAX_UNCONFIRMED_TICKS;
+    }
+    private boolean predictsTaxi(){
+        return localDriver && !transferInProgress && !hover && !flying() && !takeoffRoll() && hasRecentServerPose();
     }
     public void predict(int sequence,byte f,byte s,boolean b) {
-        if(transferInProgress)return;
+        if(!predictsTaxi())return;
         nextPrediction=new Control(sequence,f,s,b,flightSprint);
         forward=f;strafe=s;brake=b;
     }
@@ -447,19 +456,20 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         flightPhase=p.flightPhase;flightReadout=p.flightReadout;landedFromFlight=p.flightLanded;
         if(oldPhase!=flightPhase){pendingInputs.clear();nextPrediction=null;}
         long priorTick=lastServerTick;
-        lastServerTick=p.serverTick;
+        boolean stale=!hasRecentServerPose();
+        lastServerTick=p.serverTick;lastPoseClientTick=ticksExisted;
         lastAcknowledgement=p.sequence;
         boolean projected=world.isRemote&&cruise.projected();
         boolean continuous=projected&&clientProjectedMotion&&priorTick!=Long.MIN_VALUE&&Math.abs(p.y-posY)<2048;
         clientProjectedMotion=projected;
-        if(p.reindex||!continuous&&longPositionChange(p.x,p.y,p.z)){
+        if(stale||p.reindex||!continuous&&longPositionChange(p.x,p.y,p.z)){
             flightPitch=targetPitch=p.flightPitch;flightBank=targetBank=p.flightBank;driveSpeed=p.speed;steering=p.steering;motionY=p.dy;
             snapPosition(p.x,p.y,p.z,p.yaw);
             if(p.reindex&&isAddedToWorld())world.updateEntityWithOptionalForce(this,false);
             for(Entity passenger:getPassengers())updatePassenger(passenger);
             return;
         }
-        if(projected||!localDriver||transferInProgress||flying()||takeoffRoll()){pendingInputs.clear();nextPrediction=null;driveSpeed=p.speed;steering=p.steering;motionY=p.dy;targetX=p.x;targetY=p.y;targetZ=p.z;targetYaw=p.yaw;targetPitch=p.flightPitch;targetBank=p.flightBank;interpolation=continuous?(int)Math.max(2,Math.min(4,p.serverTick-priorTick)):3;return;}
+        if(projected||!predictsTaxi()){pendingInputs.clear();nextPrediction=null;driveSpeed=p.speed;steering=p.steering;motionY=p.dy;targetX=p.x;targetY=p.y;targetZ=p.z;targetYaw=p.yaw;targetPitch=p.flightPitch;targetBank=p.flightBank;interpolation=continuous?(int)Math.max(2,Math.min(4,p.serverTick-priorTick)):3;return;}
         double oldX=posX+correctionX,oldY=posY+correctionY,oldZ=posZ+correctionZ;
         float oldYaw=rotationYaw+correctionYaw;
         Control acknowledged=null;
@@ -858,13 +868,10 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     @Override public boolean attackEntityFrom(DamageSource source,float damage){return false;}
     @Override public void setPortal(BlockPos p){}
     @Override public void setPositionAndRotationDirect(double x,double y,double z,float yaw,float pitch,int steps,boolean teleport) {
-        // Fast vertical movement makes the vanilla tracker send absolute teleports.
-        // STATE already interpolates the mounted camera and handles real handoffs via reindex.
-        if(world.isRemote&&cruise.active()&&lastServerTick!=Long.MIN_VALUE)return;
+        // Custom STATE owns position once available, including distant moves and cruise handoffs.
+        // A vanilla tracker teleport has no mode or sequence and may describe an older position.
+        if(lastServerTick!=Long.MIN_VALUE)return;
         if(teleport&&longPositionChange(x,y,z)){snapPosition(x,y,z,yaw);return;}
-        if(localDriver)return;
-        // Custom STATE is the single observer interpolation stream after its first packet.
-        if(lastServerTick!=Long.MIN_VALUE && !teleport)return;
         targetX=x;targetY=y;targetZ=z;targetYaw=yaw;interpolation=teleport?1:Math.max(1,steps);
         if(teleport){previousVisual=currentVisual=null;correctionX=correctionY=correctionZ=0;correctionYaw=0;}
     }
@@ -903,7 +910,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
             previousVisual=currentVisual==null?flightPose():currentVisual;
             correctionX*=.65;correctionY*=.65;correctionZ*=.65;correctionYaw*=.65;
             if(structure==null && ticksExisted%40==1)VehicleNetwork.request(this);
-            if(localDriver && structure!=null && !flying() && !takeoffRoll()) {
+            if(structure!=null && predictsTaxi()) {
                 Control added=nextPrediction;
                 if(nextPrediction!=null) {
                     if(pendingInputs.size()>=VehicleControls.LIMIT)pendingInputs.removeFirst();

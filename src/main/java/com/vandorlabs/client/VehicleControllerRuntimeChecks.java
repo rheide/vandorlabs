@@ -245,6 +245,8 @@ public final class VehicleControllerRuntimeChecks {
         mc.world.addEntityToWorld(id,local);
         try{
             require(pilot.startRiding(local)&&mc.player.startRiding(local),"client two-seat passenger fixture mounts");
+            VehicleNetwork.Packet pose=new VehicleNetwork.Packet(VehicleNetwork.STATE);
+            pose.x=local.posX;pose.y=local.posY;pose.z=local.posZ;local.authoritative(pose);
             local.setLocalDriver(true);
             VehicleClient handler=new VehicleClient();
             handler.tick(new net.minecraftforge.fml.common.gameevent.TickEvent.ClientTickEvent(net.minecraftforge.fml.common.gameevent.TickEvent.Phase.START));
