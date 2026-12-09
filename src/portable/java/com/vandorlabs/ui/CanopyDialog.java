@@ -10,6 +10,10 @@ public final class CanopyDialog {
     public static final int MATERIAL=100,LABEL_ID=101;
     public static DialogPage page(ProgrammableDialogLayout p,int page,CanopySettingsData d,
             boolean panels,boolean resizable,boolean opening,String draft) {
+        return page(p,page,d,panels,resizable,opening,draft,false);
+    }
+    public static DialogPage page(ProgrammableDialogLayout p,int page,CanopySettingsData d,
+            boolean panels,boolean resizable,boolean opening,String draft,boolean placement) {
         DialogPage.Builder b=new DialogPage.Builder();
         boolean redstone=resizable||opening, side=page==2;
         int tabs=1+(panels?1:0)+(redstone?1:0), span=(p.width-22)/tabs;
@@ -25,6 +29,10 @@ public final class CanopyDialog {
             int rows=Math.max(2,(p.height-88)/ProgrammableDialogLayout.ROW_HEIGHT);
             b.add(MATERIAL,PICKER,p.listX,p.top+54,p.listWidth,rows*ProgrammableDialogLayout.ROW_HEIGHT,"",true);
             int x=p.controlsX,y=p.top+54;
+            if(!side&&placement){
+                boolean horizontal=resizable==(d.mount>=2);
+                b.add(13,BUTTON,x,y,154,20,"Placement: "+(horizontal?"Horizontal":"Vertical"),true);y+=22;
+            }
             if(!side&&resizable){
                 b.add(0,SLIDER,x,y,154,20,"Depth: "+d.depth+" px",true);y+=22;
                 b.add(1,SLIDER,x,y,154,20,"Inner size: "+d.scale+"%",true);y+=22;

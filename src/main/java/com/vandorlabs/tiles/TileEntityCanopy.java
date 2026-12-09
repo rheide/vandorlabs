@@ -85,7 +85,7 @@ public final class TileEntityCanopy extends TileEntity implements ITickable, com
             if(!key.equals(cachedCellsKey)){cachedCells=com.vandorlabs.canopy.LargeCanopyOwnership.shellCells(block(),pos,facing(),settings,centeredPlacement);cachedCellsKey=key;}
             return cachedCells;
         }
-        return block().cells(pos,facing(),resizable()?settings.length():block().length,block().kind.equals("space_visor_2x1") && centeredPlacement?3:block().width);
+        return block().cells(pos,facing(),resizable()?settings.length():block().length,block().kind.equals("space_visor_2x1") && centeredPlacement?3:block().width,settings.mount);
     }
     private List<BlockPos> cachedCells;
     private String cachedCellsKey;
@@ -182,6 +182,10 @@ public final class TileEntityCanopy extends TileEntity implements ITickable, com
         return id;
     }
 
+    private EnumFacing depthDirection(boolean rear){
+        if(large.mount<2||resizable())return rear?facing().getOpposite():facing();
+        return rear==(large.mount==2)?EnumFacing.UP:EnumFacing.DOWN;
+    }
     public int mask() {
         BlockCanopy b = block();
         if (b == null) return 0;
@@ -191,7 +195,7 @@ public final class TileEntityCanopy extends TileEntity implements ITickable, com
             EnumFacing dir =
                     bit == 1
                             ? f.rotateYCCW()
-                            : bit == 2 ? f.rotateY() : bit == 4 ? f : f.getOpposite();
+                            : bit == 2 ? f.rotateY() : depthDirection(bit==8);
             TileEntityCanopy t = com.vandorlabs.canopy.CanopyReservations.logicalAt(world, pos.offset(dir, bit == 8 ? b.length : 1));
             boolean regular=b.kind.equals("regular_canopy_glass");
             if(regular && t!=null)t=t.constituent();
@@ -201,8 +205,8 @@ public final class TileEntityCanopy extends TileEntity implements ITickable, com
             boolean same=b.kind.equals(other.kind) && (regular || t.facing()==f);
             boolean seam=bit==8 && b.kind.startsWith("angled_") && other.kind.equals("regular_canopy_glass")
                     || regular && other.kind.startsWith("angled_")
-                    && t.getPos().offset(t.facing().getOpposite(),other.length).equals(pos);
-            seam |= regular && other.opening() && t.getPos().offset(t.facing().getOpposite(),other.length).equals(pos)
+                    && t.getPos().offset(t.depthDirection(true),other.length).equals(pos);
+            seam |= regular && other.opening() && t.getPos().offset(t.depthDirection(true),other.length).equals(pos)
                     || b.opening() && bit==8 && other.kind.equals("regular_canopy_glass");
             seam |= b.opening() && bit==8 && other.opening() && t.facing()==f.getOpposite()
                     && t.getPos().offset(f,other.length-1).equals(pos.offset(dir,b.length));
@@ -216,7 +220,7 @@ public final class TileEntityCanopy extends TileEntity implements ITickable, com
     private int roofMask(int connections){
         int result=connections;EnumFacing f=facing();
         for(int bit=1;bit<=8;bit<<=1)if((result&bit)!=0){
-            EnumFacing dir=bit==1?f.rotateYCCW():bit==2?f.rotateY():bit==4?f:f.getOpposite();
+            EnumFacing dir=bit==1?f.rotateYCCW():bit==2?f.rotateY():depthDirection(bit==8);
             TileEntityCanopy neighbor=com.vandorlabs.canopy.CanopyReservations.logicalAt(world,pos.offset(dir));
             if(neighbor!=null && neighbor.constituent().block()!=null && neighbor.constituent().block().opening())result&=~bit;
         }

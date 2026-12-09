@@ -131,11 +131,15 @@ public class BlockCanopy extends Block {
         return cells(p,f,depth,kind.equals("space_visor_2x1")?3:width);
     }
     public List<BlockPos> cells(BlockPos p,EnumFacing f,int depth,int occupiedWidth) {
+        return cells(p,f,depth,occupiedWidth,0);
+    }
+    public List<BlockPos> cells(BlockPos p,EnumFacing f,int depth,int occupiedWidth,int mount) {
         List<BlockPos> cells = new ArrayList<>();
         for (int x = 0; x < occupiedWidth; x++)
             for (int z = 0; z < depth; z++)
                 for (int y = 0; y < height; y++)
-                    cells.add(p.offset(f.rotateY(), x).offset(f.getOpposite(), z).up(y));
+                    cells.add(p.offset(f.rotateY(),x).offset(f.getOpposite(),mount==2?height-1-y:mount==3?y:z)
+                            .up(mount==2?z:mount==3?-z:y));
         return cells;
     }
 
@@ -310,6 +314,9 @@ public class BlockCanopy extends Block {
             super(b);
         }
 
+        private static int projection(BlockPos p,EnumFacing face){
+            return p.getX()*face.getFrontOffsetX()+p.getY()*face.getFrontOffsetY()+p.getZ()*face.getFrontOffsetZ();
+        }
         @Override
         public boolean canPlaceBlockOnSide(World world,BlockPos pos,EnumFacing side,EntityPlayer player,ItemStack stack){
             BlockCanopy canopy=(BlockCanopy)block;
@@ -338,7 +345,11 @@ public class BlockCanopy extends Block {
             if(held.hasTagCompound())settings.read(held.getTagCompound());
             boolean large=com.vandorlabs.canopy.LargeCanopySettings.supports(b.kind);
             settings.mount=large?(side==EnumFacing.UP?2:side==EnumFacing.DOWN?3:0):side==EnumFacing.DOWN?1:0;
-            if(!large && clickedCanopy!=null && clickedCanopy.owner().large.mount<2)settings.mount=clickedCanopy.owner().large.mount;
+            if(clickedCanopy!=null){
+                TileEntityCanopy reference=clickedCanopy.owner();
+                // Front glass is authored upright. The other canopy kits are authored as roofs.
+                settings.mount=reference.large.mount^(reference.resizable()==large?0:2);
+            }
             net.minecraft.nbt.NBTTagCompound tag=configured.hasTagCompound()?configured.getTagCompound():new net.minecraft.nbt.NBTTagCompound();settings.write(tag);configured.setTagCompound(tag);
             EnumFacing facing=side.getAxis().isHorizontal() && (large || b.opening() || b.kind.startsWith("angled_"))?(large?side.getOpposite():side):b.placementFacing(player);
             if(clickedCanopy!=null)facing=clickedCanopy.owner().facing();
@@ -353,7 +364,18 @@ public class BlockCanopy extends Block {
                 if(b.opening() && side==facing.getOpposite())dest=dest.offset(facing,b.length-1);
             }
             // The clicked wall supports the rear of a long nose, rather than its front.
-            if((cockpit==null||clickedCanopy!=null) && !large && (b.kind.startsWith("angled_") || b.opening()) && side.getAxis().isHorizontal() && side==facing)dest=dest.offset(facing,b.length-1);
+            if((cockpit==null||clickedCanopy!=null) && !large && settings.mount<2 && (b.kind.startsWith("angled_") || b.opening()) && side.getAxis().isHorizontal() && side==facing)dest=dest.offset(facing,b.length-1);
+            if(!large && settings.mount>=2){
+                EnumFacing run=settings.mount==2?EnumFacing.UP:EnumFacing.DOWN;
+                if(side==run.getOpposite())dest=dest.offset(side,b.length-1);
+            }
+            if(clickedCanopy!=null&&player.isSneaking()){
+                // Centered kits can straddle the clicked face. Move their near edge flush with it.
+                int furthest=Integer.MIN_VALUE,nearest=Integer.MAX_VALUE;
+                for(BlockPos old:clickedCanopy.constituent().cells())furthest=Math.max(furthest,projection(old,side));
+                for(BlockPos next:com.vandorlabs.canopy.LargeCanopyOwnership.itemCells(b,dest,facing,configured))nearest=Math.min(nearest,projection(next,side));
+                if(nearest<=furthest)dest=dest.offset(side,furthest+1-nearest);
+            }
             for(BlockPos cell:com.vandorlabs.canopy.LargeCanopyOwnership.itemCells(b,dest,facing,configured))
                 if(!w.isBlockLoaded(cell) || !w.isBlockModifiable(player,cell) || !player.canPlayerEdit(cell,side,held))return EnumActionResult.FAIL;
             if(!com.vandorlabs.canopy.LargeCanopyOwnership.fitsItem(b,w,dest,facing,configured))return EnumActionResult.FAIL;

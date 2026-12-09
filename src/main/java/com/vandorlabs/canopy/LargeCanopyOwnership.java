@@ -14,7 +14,7 @@ public final class LargeCanopyOwnership {
         int depth=LargeCanopySettings.supports(block.kind)?settings.length():block.length;
         // New two-wide Visors are centered within three reserved cells; old tile NBT keeps its own footprint.
         int occupiedWidth=block.kind.equals("space_visor_2x1")?3:block.width;
-        List<BlockPos> cells=LargeCanopySettings.supports(block.kind)?shellCells(block,pos,facing,settings):block.cells(pos,facing,depth,occupiedWidth);
+        List<BlockPos> cells=LargeCanopySettings.supports(block.kind)?shellCells(block,pos,facing,settings):block.cells(pos,facing,depth,occupiedWidth,settings.mount);
         // ItemBlock installs this generic owner snapshot before onBlockPlacedBy reads its stored cells.
         // Validate both the established item footprint and every additional cell that callback may write.
         if(!stack.hasTagCompound()||!stack.getTagCompound().hasKey("BlockEntityTag",10))return cells;
@@ -48,8 +48,11 @@ public final class LargeCanopyOwnership {
         if(blockAngleInvalid(tile,nextSettings) || !tile.configurable() || !tile.draws() || !LargeCanopySettings.valid(depth,scale,shade,tint))return false;
         World world=tile.getWorld();BlockCanopy block=tile.block();
         if((nextSettings.hasDisplay()||nextSettings.hasSideFinish())&&!LargeCanopySettings.supportsDisplays(block.kind))return false;
-        if(nextSettings.mount!=tile.large.mount || tile.progress!=0 && (nextSettings.motion!=tile.large.motion || nextSettings.slideForward!=tile.large.slideForward || nextSettings.angle!=tile.large.angle || nextSettings.hinge!=tile.large.hinge || nextSettings.openable!=tile.large.openable))return false;
+        boolean reorient=nextSettings.mount!=tile.large.mount;
+        if(reorient&&(nextSettings.mount!=(tile.large.mount^2)||tile.progress!=0||tile.targetOpen||tile.hasReleasedCells()))return false;
+        if(tile.progress!=0 && (nextSettings.motion!=tile.large.motion || nextSettings.slideForward!=tile.large.slideForward || nextSettings.angle!=tile.large.angle || nextSettings.hinge!=tile.large.hinge || nextSettings.openable!=tile.large.openable))return false;
         net.minecraft.nbt.NBTTagCompound nextTag=new net.minecraft.nbt.NBTTagCompound();nextSettings.write(nextTag);
+        if(!tile.resizable()&&reorient)return rotateFixedFootprints(tile,player,nextSettings,nextTag);
         if(!tile.resizable()){
             List<TileEntityCanopy> members=new ArrayList<>();
             for(int column=0;column<tile.width()/block.width;column++){
@@ -101,6 +104,58 @@ public final class LargeCanopyOwnership {
             for(Map.Entry<BlockPos,net.minecraft.block.state.IBlockState> entry:before.entrySet()){BlockPos cell=entry.getKey();world.setBlockState(cell,entry.getValue(),2);net.minecraft.tileentity.TileEntity member=world.getTileEntity(cell);if(member!=null && data.containsKey(cell)){member.readFromNBT(data.get(cell));member.markDirty();if(member instanceof TileEntityCanopy){((TileEntityCanopy)member).removing=false;((TileEntityCanopy)member).sync();}}}
             com.vandorlabs.VandorLabs.logger.warn("Canopy resize was rolled back",failure);return false;
         }finally{tile.removing=false;}
+    }
+    private static boolean rotateFixedFootprints(TileEntityCanopy root,EntityPlayer player,LargeCanopySettings settings,net.minecraft.nbt.NBTTagCompound tag){
+        World world=root.getWorld();
+        BlockCanopy block=root.block();
+        Map<TileEntityCanopy,List<BlockPos>> layouts=new LinkedHashMap<>();
+        Set<BlockPos> old=new LinkedHashSet<>(),next=new LinkedHashSet<>();
+        for(TileEntityCanopy part:root.reservationMembers()){
+            if(part.hasReleasedCells()||part.progress!=0||part.targetOpen)return false;
+            for(BlockPos p:part.cells()){
+                TileEntityCanopy helper=TileEntityCanopy.at(world,p);
+                if(helper==null||helper.constituent()!=part||!editable(world,player,p))return false;
+                old.add(p);
+            }
+            List<BlockPos> footprint=part.cells(settings);
+            for(BlockPos p:footprint)if(!next.add(p)||!editable(world,player,p))return false;
+            layouts.put(part,footprint);
+        }
+        if(layouts.size()*block.width!=root.width())return false;
+        for(BlockPos p:next)if(!old.contains(p)&&!available(block,world,p))return false;
+        Set<BlockPos> changed=new LinkedHashSet<>(old);changed.addAll(next);
+        Map<BlockPos,net.minecraft.block.state.IBlockState> states=new LinkedHashMap<>();
+        Map<BlockPos,net.minecraft.nbt.NBTTagCompound> tiles=new HashMap<>();
+        for(BlockPos p:changed){
+            states.put(p,world.getBlockState(p));net.minecraft.tileentity.TileEntity tile=world.getTileEntity(p);
+            if(tile!=null)tiles.put(p,tile.writeToNBT(new net.minecraft.nbt.NBTTagCompound()));
+        }
+        try{
+            for(Map.Entry<TileEntityCanopy,List<BlockPos>> layout:layouts.entrySet()){
+                TileEntityCanopy part=layout.getKey();
+                for(BlockPos p:layout.getValue()){
+                    if(!old.contains(p)&&!world.setBlockState(p,states.get(part.getPos()),2))throw new IllegalStateException("Canopy rotation refused");
+                    TileEntityCanopy helper=TileEntityCanopy.at(world,p);
+                    helper.anchor=part.getPos();helper.centeredPlacement=part.centeredPlacement;helper.large.read(tag);helper.sync();
+                }
+                part.setFootprint(layout.getValue());part.sync();
+            }
+            for(BlockPos p:old)if(!next.contains(p)){
+                TileEntityCanopy.at(world,p).removing=true;
+                if(!world.setBlockToAir(p))throw new IllegalStateException("Canopy helper removal refused");
+            }
+        }catch(RuntimeException failure){
+            for(BlockPos p:changed){TileEntityCanopy tile=TileEntityCanopy.at(world,p);if(tile!=null)tile.removing=true;}
+            for(BlockPos p:changed){
+                world.setBlockState(p,states.get(p),2);net.minecraft.tileentity.TileEntity tile=world.getTileEntity(p);
+                if(tile!=null&&tiles.containsKey(p)){tile.readFromNBT(tiles.get(p));tile.markDirty();}
+                if(tile instanceof TileEntityCanopy){((TileEntityCanopy)tile).removing=false;((TileEntityCanopy)tile).sync();}
+            }
+            com.vandorlabs.VandorLabs.logger.warn("Canopy rotation was rolled back",failure);return false;
+        }
+        root.setRedstoneChannels(settings.channels);root.refreshPower();
+        world.notifyNeighborsOfStateChange(root.getPos(),block,false);
+        return true;
     }
     private static boolean editable(World world,EntityPlayer player,BlockPos cell){return player==null || world.isBlockModifiable(player,cell) && player.canPlayerEdit(cell,EnumFacing.UP,player.getHeldItemMainhand());}
     private LargeCanopyOwnership(){}

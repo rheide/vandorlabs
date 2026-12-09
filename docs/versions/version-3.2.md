@@ -5,3 +5,7 @@ On Forge 1.12.2, climb past geographic Y=10,000 in a High Flight craft to enter 
 The planet below follows the Overworld seed and biome settings. The surface view shows a biome overview with drifting clouds. In the default mapping, a block travelled east in orbit is a block travelled east over the surface.
 
 Server settings are in `config/vandorlabs/orbit.cfg`. The default dimension ID is 132. Set `horizontalScale` and `entryY` before the world's first orbit mapping is created. The save records those values. For example, with scale 2, Overworld X=−75, Z=120 corresponds to orbit X=−150, Z=240 at every altitude.
+
+## Canopy placement
+
+On Forge 1.12.2, close the canopy, open its editor and select **Placement** to switch between horizontal and vertical. The rotation uses the existing anchor. Clear space for the new footprint first. Hold another canopy and shift-right-click a face of the existing canopy to extend the assembly with the same orientation.

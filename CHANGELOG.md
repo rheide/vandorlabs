@@ -2,6 +2,8 @@
 
 ## 3.2.0 (in development)
 
+- Forge Canopies have a horizontal/vertical placement control. Placing against a canopy inherits its orientation.
+
 - Forge 1.12.2 aircraft can enter Overworld orbit above the existing High Flight ceiling and descend to return with their crew. See [Overworld orbit](docs/versions/version-3.2.md) for heights and world mapping settings.
 
 ## 3.1.0

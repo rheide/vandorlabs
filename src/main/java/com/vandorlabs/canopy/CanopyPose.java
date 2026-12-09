@@ -31,9 +31,9 @@ public final class CanopyPose {
     }
     /** One rigid transform per rendered pose, rather than trigonometry per vertex. */
     private static final class Transform {
-        final boolean large,opening,slide;final int width,mount,hinge,depth;final double cos,sin,lift,travel,clearance;
+        final boolean large,opening,slide;final int width,mount,hinge,depth,mountHeight;final double cos,sin,lift,travel,clearance;
         Transform(String kind,int width,LargeCanopySettings settings,double progress){
-            this.width=width;mount=settings.mount;hinge=settings.hinge;large=LargeCanopySettings.supports(kind)&&settings.openable;opening=kind.equals("canopy")||kind.equals("long_canopy");slide=settings.motion==0;depth=kind.equals("long_canopy")?3:2;
+            this.width=width;mountHeight=mountHeight(kind,width);mount=settings.mount;hinge=settings.hinge;large=LargeCanopySettings.supports(kind)&&settings.openable;opening=kind.equals("canopy")||kind.equals("long_canopy");slide=settings.motion==0;depth=kind.equals("long_canopy")?3:2;
             double pose=progress*progress*(3-2*progress),angle=Math.toRadians(105*pose);if(large&&(hinge==0||hinge==2))angle=-angle;
             cos=large||opening&&!slide?Math.cos(angle):1;sin=large||opening&&!slide?Math.sin(angle):0;
             lift=Math.min(1,pose*8)/16D;travel=(settings.slideForward?-depth:depth)*pose;clearance=LargeCanopySettings.supports(kind)?FRONT_MOUNT_CLEARANCE:0;
@@ -48,10 +48,13 @@ public final class CanopyPose {
                 else{double dy=y-1,dz=z-depth;double nextY=1+dy*cos-dz*sin;z=depth+dy*sin+dz*cos;y=nextY;}
             }
             if(mount==1)y=1-y;
-            else if(mount==2){double nextY=z+clearance;z=width-y;y=nextY;}
+            else if(mount==2){double nextY=z+clearance;z=mountHeight-y;y=nextY;}
             else if(mount==3){double nextY=1-z-clearance;z=y;y=nextY;}
             return x==vertex.x&&y==vertex.y&&z==vertex.z?vertex:new Vec3d(x,y,z);
         }
+    }
+    private static int mountHeight(String kind,int width){
+        return LargeCanopySettings.supports(kind)?width:"space_visor_5x1_double_height".equals(kind)?2:1;
     }
     public static Vec3d vertex(Vec3d v,String group,String kind,int width,LargeCanopySettings settings,double progress){
         if(LargeCanopySettings.supports(kind) && settings.openable)v=hinge(v,width,settings.hinge,progress);
@@ -65,7 +68,7 @@ public final class CanopyPose {
         }
         if(settings.mount==1)return new Vec3d(v.x,1-v.y,v.z);
         double clearance=LargeCanopySettings.supports(kind)?FRONT_MOUNT_CLEARANCE:0;
-        if(settings.mount==2)return new Vec3d(v.x,v.z+clearance,width-v.y);
+        if(settings.mount==2)return new Vec3d(v.x,v.z+clearance,mountHeight(kind,width)-v.y);
         if(settings.mount==3)return new Vec3d(v.x,1-v.z-clearance,v.y);
         return v;
     }

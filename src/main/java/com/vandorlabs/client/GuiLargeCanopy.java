@@ -32,7 +32,7 @@ public final class GuiLargeCanopy extends GuiMaterialPicker {
         ProgrammableDialogLayout layout=new ProgrammableDialogLayout(width,height);xSize=layout.width;ySize=layout.height;super.initGui();buttonList.clear();ready=false;
         draft.depth=depth;draft.scale=scale;draft.tint=tint;
         com.vandorlabs.ui.DialogPage resolved=com.vandorlabs.ui.CanopyDialog.page(layout.shared(),page,draft.snapshot(),
-                panelTabs(),tile.resizable(),tile.block().opening(),text);
+                panelTabs(),tile.resizable(),tile.block().opening(),text,true);
         channels=null;
         for(com.vandorlabs.ui.DialogControl c:resolved.controls()){
             switch(c.kind){
@@ -94,6 +94,7 @@ public final class GuiLargeCanopy extends GuiMaterialPicker {
                 if(side())draft.sideFinish(draft.material(true),draft.shade(true),draft.tint(true),GuiOptionCycle.next(draft.textureLayout(true),3));
                 else draft.textureLayout(GuiOptionCycle.next(draft.textureLayout(),3));
                 break;
+            case 13:draft.mount^=2;break;
             case 11:draft.slideForward=!draft.slideForward;break;
             case 4:draft.angle=GuiOptionCycle.next(draft.angle,tile.block().length==3?4:3);break;
             case 5:draft.openable=!draft.openable;break;
@@ -107,7 +108,7 @@ public final class GuiLargeCanopy extends GuiMaterialPicker {
     @Override protected void mouseClicked(int x,int y,int button)throws IOException{
         if(channels!=null)channels.mouseClicked(x,y,button);
         if(button==0)for(GuiButton control:buttonList)if(control instanceof GuiSlider && control.enabled && control.visible && x>=control.x && x<control.x+control.width && y>=control.y && y<control.y+control.height)sliderDragging=true;
-        if(GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,2,3,4,5,6,7,11,12))return;
+        if(GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,2,3,4,5,6,7,11,12,13))return;
         if(materials() && textures.click(x,y,button)){if(textures.picked())choose(textures.selected());return;}super.mouseClicked(x,y,button);
     }
     @Override protected void mouseReleased(int x,int y,int button){if(button==0){for(GuiButton control:buttonList)if(control instanceof GuiSlider)control.mouseReleased(x,y);sliderDragging=false;if(sliderDirty)apply();reconcile();}super.mouseReleased(x,y,button);}
