@@ -159,6 +159,7 @@ public class ClientProxy extends CommonProxy {
         com.vandorlabs.client.ModuleRackAnimation.registerRenderer();
         net.minecraftforge.client.ClientCommandHandler.instance.registerCommand(new com.vandorlabs.client.CommandGlassProfile());
         MinecraftForge.EVENT_BUS.register(new com.vandorlabs.client.ConnectedFluidRenderer.Installer());
+        com.vandorlabs.circuit.CircuitRenderer.installItem();
         ClientRegistry.bindTileEntitySpecialRenderer(com.vandorlabs.circuit.CircuitTile.class,new com.vandorlabs.circuit.CircuitRenderer());
         ClientRegistry.bindTileEntitySpecialRenderer(com.vandorlabs.tiles.TileEntityCockpit.class,new com.vandorlabs.client.TECockpit());
         ClientRegistry.bindTileEntitySpecialRenderer(com.vandorlabs.tiles.TileEntityTurntableSurface.class,new com.vandorlabs.client.TETurntableSurface());
@@ -169,7 +170,7 @@ public class ClientProxy extends CommonProxy {
         ClientRegistry.bindTileEntitySpecialRenderer(com.vandorlabs.gear.GearTileEntity.class,new com.vandorlabs.gear.client.GearRenderer());
         MinecraftForge.EVENT_BUS.register(new com.vandorlabs.client.VehicleClient());
         ((net.minecraft.client.resources.IReloadableResourceManager)net.minecraft.client.Minecraft.getMinecraft().getResourceManager())
-                .registerReloadListener(manager->{com.vandorlabs.client.RenderGroundVehicle.reload();TEAnimatedScreenSelector.clearCache();});
+                .registerReloadListener(manager->{com.vandorlabs.circuit.CircuitRenderer.clear();com.vandorlabs.client.RenderGroundVehicle.reload();TEAnimatedScreenSelector.clearCache();});
         ClientRegistry.bindTileEntitySpecialRenderer(com.vandorlabs.tiles.TileEntityCanopy.class,new com.vandorlabs.client.TECanopy());
         net.minecraft.block.Block programmableDoor = net.minecraftforge.fml.common.registry.ForgeRegistries.BLOCKS
                 .getValue(new net.minecraft.util.ResourceLocation(VandorLabs.MODID, "programmable_door"));

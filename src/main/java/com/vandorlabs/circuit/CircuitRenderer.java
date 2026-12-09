@@ -23,30 +23,20 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
         long revision=-1;
     }
     private static int[] raster(CircuitDesign design,int size) {
-        int[] result=new int[size*size];
-        Map<Integer,int[]> children=new HashMap<>();
-        for(int y=0;y<size;y++)for(int x=0;x<size;x++){
-            int col=x*16/size,row=y*16/size,index=row*16+col;
-            int cellSize=Math.max(1,size/16),u=x%cellSize,v=y%cellSize;
-            IBlockState state=design.state(index);
-            int color=0xff244331;
-            if(state.getBlock()!=Blocks.AIR){
-                if(cellSize>=2 && design.nested(index)!=null){
-                    int[] child=children.get(index);
-                    if(child==null){CircuitDesign nested=new CircuitDesign();nested.read(design.nested(index));child=raster(nested,cellSize);children.put(index,child);}
-                    color=child[v*cellSize+u];
-                }else{
-                    IBakedModel model=Minecraft.getMinecraft().getBlockRendererDispatcher().getModelForState(state);
-                    List<BakedQuad> faces=model.getQuads(state,EnumFacing.UP,0);
-                    TextureAtlasSprite sprite=faces.isEmpty()?model.getParticleTexture():faces.get(0).getSprite();
-                    if(sprite.getFrameCount()>0){
-                        int w=sprite.getIconWidth(),h=sprite.getIconHeight();
-                        int pixel=sprite.getFrameTextureData(0)[0][(v*h/cellSize)*w+u*w/cellSize];
-                        if((pixel>>>24)>96)color=pixel|0xff000000;
-                    }
-                }
+        int[] result=new int[size*size];Arrays.fill(result,0xff244331);
+        int stampSize=Math.max(1,size/16);
+        Map<IBlockState,int[]> stamps=new IdentityHashMap<>();
+        for(int row=0;row<16;row++)for(int col=0;col<16;col++){
+            int i=row*16+col;
+            IBlockState state=design.state(i);if(state.getBlock()==Blocks.AIR)continue;
+            int[] stamp;
+            if(stampSize>1 && design.nested(i)!=null){
+                CircuitDesign child=new CircuitDesign();child.read(design.nested(i));stamp=raster(child,stampSize);
+            }else stamp=stamps.computeIfAbsent(state,key->com.vandorlabs.client.constructors.BuilderItemGeometry.topView(key,stampSize));
+            for(int y=0;y<stampSize;y++)for(int x=0;x<stampSize;x++){
+                int color=stamp[y*stampSize+x];
+                if((color>>>24)>63)result[(row*size/16+y)*size+col*size/16+x]=color;
             }
-            result[y*size+x]=color;
         }
         return result;
     }
@@ -63,6 +53,30 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
         }
         Minecraft.getMinecraft().getTextureManager().bindTexture(image.id);
     }
+    private static final Map<net.minecraft.item.ItemStack,CircuitDesign> items=new WeakHashMap<>();
+    public static void clear(){
+        for(Image image:images.values())Minecraft.getMinecraft().getTextureManager().deleteTexture(image.id);
+        images.clear();items.clear();
+    }
+    public static void installItem(){
+        net.minecraft.item.Item item=net.minecraft.item.Item.getByNameOrId("vandorlabs:circuit");
+        item.setTileEntityItemStackRenderer(new ItemRenderer());
+    }
+    @net.minecraftforge.fml.relauncher.SideOnly(net.minecraftforge.fml.relauncher.Side.CLIENT)
+    private static final class ItemRenderer extends net.minecraft.client.renderer.tileentity.TileEntityItemStackRenderer {
+        @Override public void renderByItem(net.minecraft.item.ItemStack stack,float partial){
+            Minecraft mc=Minecraft.getMinecraft();
+            CircuitDesign design=items.get(stack);
+            if(design==null){design=new CircuitDesign();if(stack.hasTagCompound())design.read(stack.getTagCompound().getCompoundTag(CircuitDesign.KEY));items.put(stack,design);}
+            GlStateManager.pushMatrix();
+            try{
+                mc.getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
+                GlStateManager.pushMatrix();GlStateManager.rotate(-90,0,1,0);
+                mc.getBlockRendererDispatcher().renderBlockBrightness(net.minecraft.block.Block.getBlockFromItem(stack.getItem()).getDefaultState(),1);
+                GlStateManager.popMatrix();GlStateManager.translate(0,.126,0);renderPreview(design);
+            }finally{GlStateManager.popMatrix();}
+        }
+    }
     public static void board(TileEntityConstructor tile){
         GlStateManager.pushMatrix();
         GlStateManager.translate(1,1,1);
@@ -78,6 +92,12 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
             GlStateManager.pushMatrix();GlStateManager.translate(i%16,0,i/16);GlStateManager.rotate(-90,0,1,0);
             Minecraft.getMinecraft().getBlockRendererDispatcher().renderBlockBrightness(state,1);
             GlStateManager.popMatrix();
+            if(design.nested(i)!=null){
+                bind(design);int x=i%16,z=i/16;
+                BufferBuilder b=Tessellator.getInstance().getBuffer();b.begin(7,DefaultVertexFormats.POSITION_TEX);
+                for(int k=0;k<4;k++){int u=k>=2?1:0,v=k==1||k==2?1:0;b.pos(x+u,.13,z+v).tex((x+u)/16d,(z+v)/16d).endVertex();}
+                Tessellator.getInstance().draw();Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
+            }
         }
         GlStateManager.popMatrix();
     }

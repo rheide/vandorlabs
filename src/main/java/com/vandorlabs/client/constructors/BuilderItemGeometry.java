@@ -12,7 +12,7 @@ import net.minecraft.util.EnumFacing;
 import net.minecraftforge.client.model.pipeline.LightUtil;
 
 /** Immutable baked item triangles and the exact FIXED-perspective projected model bounds. */
-final class BuilderItemGeometry {
+public final class BuilderItemGeometry {
     static final class Bounds {
         double minX=Double.POSITIVE_INFINITY,minY=minX,minZ=minX,maxX=Double.NEGATIVE_INFINITY,maxY=maxX,maxZ=maxX;
         void add(double x,double y,double z){minX=Math.min(minX,x);minY=Math.min(minY,y);minZ=Math.min(minZ,z);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);maxZ=Math.max(maxZ,z);}
@@ -33,9 +33,40 @@ final class BuilderItemGeometry {
     static BuilderItemGeometry get(ItemStack stack){for(Iterator<BuilderItemGeometry> it=CACHE.iterator();it.hasNext();){BuilderItemGeometry value=it.next();if(ItemStack.areItemsEqual(value.stack,stack)&&ItemStack.areItemStackTagsEqual(value.stack,stack)){it.remove();CACHE.addFirst(value);return value;}}BuilderItemGeometry value=new BuilderItemGeometry(stack);CACHE.addFirst(value);retained+=value.bytes();while(CACHE.size()>1&&(CACHE.size()>32||retained>4L*1024*1024))retained-=CACHE.removeLast().bytes();return value;}
     static void clear(){CACHE.clear();retained=0;}
     private static Bounds bounds(List<Triangle> triangles,Matrix4f transform,boolean centered){Bounds bounds=new Bounds();for(Triangle triangle:triangles)for(int v=0;v<3;v++){Vector4f point=new Vector4f((float)triangle.p[v*3]-(centered?.5F:0),(float)triangle.p[v*3+1]-(centered?.5F:0),(float)triangle.p[v*3+2]-(centered?.5F:0),1);if(transform!=null)transform.transform(point);bounds.add(point.x,point.y,point.z);}return bounds;}
-    private static List<Triangle> extract(IBakedModel model,ItemStack stack){List<Triangle> result=new ArrayList<>();for(int side=-1;side<6;side++)for(BakedQuad quad:model.getQuads(null,side<0?null:EnumFacing.VALUES[side],0)){
+    /** Top-down orthographic sampling uses the same model triangles and sprite UVs as fabrication. */
+    public static int[] topView(net.minecraft.block.state.IBlockState state,int size){
+        Minecraft mc=Minecraft.getMinecraft();
+        IBakedModel model=mc.getBlockRendererDispatcher().getModelForState(state);
+        List<Triangle> faces=extract(model,state,tint->mc.getBlockColors().colorMultiplier(state,null,null,tint));
+        int[] pixels=new int[size*size];double[] height=new double[pixels.length];
+        Arrays.fill(height,Double.NEGATIVE_INFINITY);
+        for(Triangle face:faces){
+            double[] p=face.p,uv=face.uv;
+            double dx1=p[3]-p[0],dz1=p[5]-p[2],dx2=p[6]-p[0],dz2=p[8]-p[2];
+            double det=dx1*dz2-dx2*dz1;
+            if(Math.abs(det)<1e-9)continue;
+            for(int z=0;z<size;z++)for(int x=0;x<size;x++){
+                double dx=(x+.5)/size-p[0],dz=(z+.5)/size-p[2];
+                double a=(dx*dz2-dz*dx2)/det,b=(dz*dx1-dx*dz1)/det;
+                if(a<-.00001||b<-.00001||a+b>1.00001)continue;
+                int i=z*size+x;double h=p[1]+a*(p[4]-p[1])+b*(p[7]-p[1]);
+                if(h<height[i])continue;
+                int color=face.sample(uv[0]+a*(uv[2]-uv[0])+b*(uv[4]-uv[0]),uv[1]+a*(uv[3]-uv[1])+b*(uv[5]-uv[1]));
+                if((color>>>24)>63){pixels[i]=color|0xff000000;height[i]=h;}
+            }
+        }
+        if(faces.isEmpty()){
+            TextureAtlasSprite sprite=model.getParticleTexture();Triangle fallback=new Triangle(null,null,sprite,0xffffff,0);
+            for(int z=0;z<size;z++)for(int x=0;x<size;x++)pixels[z*size+x]=fallback.sample(sprite.getInterpolatedU(16*(x+.5)/size),sprite.getInterpolatedV(16*(z+.5)/size));
+        }
+        return pixels;
+    }
+    private static List<Triangle> extract(IBakedModel model,ItemStack stack){
+        return extract(model,null,tint->Minecraft.getMinecraft().getItemColors().colorMultiplier(stack,tint));
+    }
+    private static List<Triangle> extract(IBakedModel model,net.minecraft.block.state.IBlockState state,java.util.function.IntUnaryOperator colors){List<Triangle> result=new ArrayList<>();for(int side=-1;side<6;side++)for(BakedQuad quad:model.getQuads(state,side<0?null:EnumFacing.VALUES[side],0)){
         if(result.size()>=2048)return Collections.unmodifiableList(result);VertexFormat format=quad.getFormat();int position=-1,uv=-1,color=-1;for(int element=0;element<format.getElementCount();element++){VertexFormatElement field=format.getElement(element);if(field.getUsage()==VertexFormatElement.EnumUsage.POSITION)position=element;if(field.getUsage()==VertexFormatElement.EnumUsage.UV&&field.getIndex()==0)uv=element;if(field.getUsage()==VertexFormatElement.EnumUsage.COLOR)color=element;}if(position<0||uv<0)continue;
-        double[] p=new double[12],t=new double[8];float[] values=new float[4];int tint=quad.hasTintIndex()?Minecraft.getMinecraft().getItemColors().colorMultiplier(stack,quad.getTintIndex()):0xffffff;if(tint<0)tint=0xffffff;
+        double[] p=new double[12],t=new double[8];float[] values=new float[4];int tint=quad.hasTintIndex()?colors.applyAsInt(quad.getTintIndex()):0xffffff;if(tint<0)tint=0xffffff;
         if(color>=0){LightUtil.unpack(quad.getVertexData(),values,format,0,color);tint=((int)((tint>>16&255)*values[0]))<<16|((int)((tint>>8&255)*values[1]))<<8|(int)((tint&255)*values[2]);}
         for(int v=0;v<4;v++){LightUtil.unpack(quad.getVertexData(),values,format,v,position);for(int a=0;a<3;a++)p[v*3+a]=values[a];LightUtil.unpack(quad.getVertexData(),values,format,v,uv);t[v*2]=values[0];t[v*2+1]=values[1];}
         int surface=result.size()/2;for(int[] indices:new int[][]{{0,1,2},{0,2,3}}){double[] tp=new double[9],tu=new double[6];for(int v=0;v<3;v++){System.arraycopy(p,indices[v]*3,tp,v*3,3);System.arraycopy(t,indices[v]*2,tu,v*2,2);}result.add(new Triangle(tp,tu,quad.getSprite(),tint,surface));}
