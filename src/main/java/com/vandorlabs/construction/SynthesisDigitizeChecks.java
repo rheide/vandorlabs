@@ -26,6 +26,16 @@ public final class SynthesisDigitizeChecks {
         ThermalChipChecks.verify();
         MekanismChipChecks.verify();
         GalacticraftChipChecks.verify();
+        ItemStack masterCore=CatalogChipData.masterStack();
+        tile.setInventorySlotContents(0,masterCore);
+        String coreId=CatalogChipData.CIRCUIT_CORE;
+        int coreIndex=tile.builderRecipeIndex(coreId);
+        need(tile.builderRecipes().contains(coreId)&&coreIndex>=0&&Block.getBlockFromItem(tile.builderResult(coreIndex).getItem())==Block.getBlockFromName("vandorlabs:"+coreId),"master supplies the Circuit Builder Core");
+        NBTTagList older=masterCore.getTagCompound().getCompoundTag("Catalog").getCompoundTag("Designs").getTagList("synthesis_tower",8);
+        older.removeTag(older.tagCount()-1);
+        need(CatalogChipData.designs(masterCore,"synthesis_tower").contains(coreId),"existing complete Master Catalog recognizes new core");
+        tile.setInventorySlotContents(0,ItemStack.EMPTY);
+        need(!tile.builderRecipes().contains(coreId),"Circuit Builder Core needs a design chip");
         ItemStack learnedCore=new ItemStack(ModItems.DATA_CHIP);
         BlockRecipeData.write(learnedCore,new ItemStack(Block.getBlockFromName("vandorlabs:assembly_press_core")));
         tile.setInventorySlotContents(0,learnedCore);

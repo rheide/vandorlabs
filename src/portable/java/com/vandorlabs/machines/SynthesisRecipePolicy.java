@@ -14,6 +14,7 @@ public final class SynthesisRecipePolicy {
             case "synthesis_tower_core": return CORE_RF;
             case "assembly_press_core": return CORE_RF;
             case "enclosed_gantry_core": return CORE_RF;
+            case "circuit_builder_core": return CORE_RF;
             case "standalone_antenna_core": return CORE_RF;
             case "standalone_dish_core": return CORE_RF;
             case "vector_fold_array_core": return CORE_RF;

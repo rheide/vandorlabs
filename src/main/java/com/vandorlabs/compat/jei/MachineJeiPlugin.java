@@ -35,7 +35,7 @@ public final class MachineJeiPlugin implements IModPlugin {
         registry.addRecipes(Arrays.asList(new Recipe(MachineRecipeDisplay.Kind.INFUSING,new ItemStack(Items.IRON_INGOT),new ItemStack(ModItems.PROGRAMMABLE_MATTER_INGOT)),new Recipe(MachineRecipeDisplay.Kind.CHARGING,new ItemStack(ModItems.BATTERY_MODULE),charged)),MachineRecipeDisplay.INFUSER);
         for(String machine:Arrays.asList("synthesis_tower","assembly_press","enclosed_gantry")){
             List<Recipe> recipes=new ArrayList<>();
-            for(String blueprint:BuilderRecipeCatalog.known(machine)){
+            for(String blueprint:com.vandorlabs.programmer.CatalogChipData.known(machine)){
                 // This recipe's output belongs to the inserted Catalog Chip.
                 if(BlockRecipeData.ID.equals(blueprint))continue;
                 recipes.add(new Recipe(MachineRecipeDisplay.Kind.SYNTHESIS,

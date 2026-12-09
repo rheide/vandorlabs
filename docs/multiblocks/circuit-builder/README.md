@@ -4,7 +4,7 @@ The Forge 1.12.2 Circuit Builder prints one 16 × 16 circuit from a Programmable
 
 ## 1. Build the base
 
-Place the Core facing you in a corner of a solid 3 × 3 floor. Fill the eight remaining floor positions with Programmable Matter Blocks. The Core is available in Creative and in the crafting table. Put redstone dust in the four corners, comparators above and below the central Programmable Matter Block, and Programmable Matter Ingots on its left and right.
+Place the Core facing you in a corner of a solid 3 × 3 floor. Fill the eight remaining floor positions with Programmable Matter Blocks. Print the Core in a Synthesis Tower with a Master Catalog Chip, one Programmable Matter Block and 16,000 RF. The Core is also available in Creative and in the crafting table. Put redstone dust in the four corners, comparators above and below the central Programmable Matter Block, and Programmable Matter Ingots on its left and right.
 
 ![Core and eight frame blocks in the bottom layer](step-1.png)
 

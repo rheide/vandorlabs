@@ -90,7 +90,7 @@ final class MachineJeiLiveChecks {
   IRecipeCategory<MachineJeiPlugin.Recipe> category=(IRecipeCategory<MachineJeiPlugin.Recipe>)registry.getRecipeCategory(categoryId);
   need(category!=null,"installed plugin exposes "+categoryId);
   catalyst(registry,category,machine+"_core");
-  Set<String> expected=new LinkedHashSet<>(BuilderRecipeCatalog.known(machine));
+  Set<String> expected=new LinkedHashSet<>(com.vandorlabs.programmer.CatalogChipData.known(machine));
   expected.remove(BlockRecipeData.ID);
   Set<String> remaining=new LinkedHashSet<>(expected);
   Item input=Item.REGISTRY.getObject(new ResourceLocation("vandorlabs",BuilderRecipeCatalog.input(machine)));
