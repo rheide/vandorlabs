@@ -29,6 +29,7 @@ final class OrbitCrossing {
         for (int cx=MathHelper.floor(box.minX)>>4; cx<=MathHelper.floor(box.maxX)>>4; cx++)
             for (int cz=MathHelper.floor(box.minZ)>>4; cz<=MathHelper.floor(box.maxZ)>>4; cz++)
                 target.getChunkProvider().provideChunk(cx,cz);
+        if (target.getEntityFromUuid(craft.getUniqueID())!=null) return true;
         NBTTagCompound state = craft.writeToNBT(new NBTTagCompound());
         state.removeTag("Passengers");
         state.removeTag("CruiseRouteX");

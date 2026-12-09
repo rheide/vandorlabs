@@ -14,6 +14,7 @@ import net.minecraftforge.fml.relauncher.Side;
 public final class OrbitView {
     private static OrbitMapping mapping;
     private static long suppressUntil;
+    private static net.minecraft.util.math.Vec3d surfaceSky, surfaceFog;
     private static net.minecraft.client.LoadingScreenRenderer loading;
     @SubscribeEvent public static void unload(net.minecraftforge.event.world.WorldEvent.Unload event) {
         Minecraft mc=Minecraft.getMinecraft();
@@ -29,6 +30,12 @@ public final class OrbitView {
         mapping = msg.mapping;
         if (msg.crossing) {
             suppressUntil = System.nanoTime() + 5_000_000_000L;
+            Minecraft mc=Minecraft.getMinecraft();
+            if(mc.world!=null && mc.world.provider.getDimension()==0 && mc.player!=null){
+                float partial=mc.getRenderPartialTicks();
+                surfaceSky=mc.world.getSkyColor(mc.player,partial);
+                surfaceFog=mc.world.getFogColor(partial);
+            }
             OrbitSurface.beginCrossing();
         }
         apply();
@@ -36,7 +43,16 @@ public final class OrbitView {
     private static void apply() {
         Minecraft mc = Minecraft.getMinecraft();
         if (mapping != null && mc.world != null && mc.world.provider instanceof OrbitProvider)
-            ((OrbitProvider)mc.world.provider).mapping = mapping;
+        {
+            OrbitProvider provider=(OrbitProvider)mc.world.provider;
+            provider.mapping=mapping;
+            if(surfaceSky!=null && surfaceFog!=null){
+                provider.entrySky=surfaceSky;
+                provider.entryFog=surfaceFog;
+            }
+            if(mc.getRenderViewEntity()!=null)provider.skyBlend=Math.min(1,Math.max(0,
+                    (mapping.altitude(mc.getRenderViewEntity().posY)-com.vandorlabs.physics.FlightEnvelope.MAX_ALTITUDE)/512));
+        }
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) { apply(); restoreLoading(); }
     @SubscribeEvent public static void gui(GuiOpenEvent event) {

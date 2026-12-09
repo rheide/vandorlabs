@@ -40,6 +40,8 @@ public final class OrbitSurfaceFeed {
         if(cx!=col || cz!=row || near!=step) {
             col=cx; row=cz; step=near;
             tiles=CruiseTiles.footprint(x,z,step,x,z);
+            // Cover the entire horizon before refining the patch below the camera.
+            tiles.sort(Comparator.comparingInt((Tile tile)->tile.step).reversed());
         }
         WorldServer surface=player.getServer().getWorld(0);
         CruiseAtlas atlas=CruiseAtlas.forWorld(surface);

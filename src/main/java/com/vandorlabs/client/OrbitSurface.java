@@ -49,6 +49,10 @@ public final class OrbitSurface {
             int span=tile.step*CruiseAtlas.SIZE;
             if(tile.x<=x && x<tile.x+span && tile.z<=z && z<tile.z+span)count++;
         }
+        int coarse=64*64;
+        int cx=(int)Math.floor(x/(coarse*CruiseAtlas.SIZE)),cz=(int)Math.floor(z/(coarse*CruiseAtlas.SIZE));
+        for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)
+            if(!cache.containsKey(new Tile((cx+i)*coarse*CruiseAtlas.SIZE,(cz+j)*coarse*CruiseAtlas.SIZE,coarse)))return false;
         return count>=3 && cache.size()<=CruiseAtlas.RESIDENT_TILES;
     }
     private static void reset(World next) {
@@ -80,7 +84,7 @@ public final class OrbitSurface {
     @SubscribeEvent public static void render(RenderWorldLastEvent event) {
         Minecraft mc=Minecraft.getMinecraft();
         reset(mc.world);
-        if(world==null || !(world.provider instanceof OrbitProvider) || order.isEmpty())return;
+        if(world==null || !(world.provider instanceof OrbitProvider))return;
         OrbitMapping map=OrbitPlanet.mapping(world);
         RenderManagerView view=new RenderManagerView(mc,map,event.getPartialTicks());
         GlStateManager.matrixMode(GL11.GL_PROJECTION);
@@ -89,6 +93,11 @@ public final class OrbitSurface {
         GlStateManager.matrixMode(GL11.GL_MODELVIEW);
         GlStateManager.depthMask(false);
         GL11.glDepthRange(1,1);
+        boolean lit=GL11.glIsEnabled(GL11.GL_LIGHTING);
+        boolean fog=GL11.glIsEnabled(GL11.GL_FOG);
+        boolean blend=GL11.glIsEnabled(GL11.GL_BLEND);
+        boolean alpha=GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
+        boolean cull=GL11.glIsEnabled(GL11.GL_CULL_FACE);
         GlStateManager.disableLighting();
         GlStateManager.disableCull();
         GlStateManager.disableFog();
@@ -96,18 +105,25 @@ public final class OrbitSurface {
         GlStateManager.tryBlendFuncSeparate(770,771,1,0);
         GlStateManager.disableAlpha();
         try {
+            GlStateManager.disableTexture2D();
+            shell(view,false);
+            GlStateManager.enableTexture2D();
             for(Tile tile:order) {
                 int span=tile.step*CruiseAtlas.SIZE;
                 double x=tile.x-view.x, z=tile.z-view.z;
                 if(x>view.horizon || z>view.horizon || x+span< -view.horizon || z+span< -view.horizon)continue;
                 mc.getTextureManager().bindTexture(cache.get(tile));
-                mesh(view,x,z,span,false);
-                mc.getTextureManager().bindTexture(CLOUDS);
-                mesh(view,x,z,span,true);
+                mesh(view,x,z,span);
             }
+            mc.getTextureManager().bindTexture(CLOUDS);
+            shell(view,true);
         } finally {
-            GlStateManager.enableAlpha(); GlStateManager.enableCull(); GlStateManager.disableBlend();
-            GlStateManager.enableFog(); GlStateManager.depthMask(true); GL11.glDepthRange(0,1);
+            if(alpha)GlStateManager.enableAlpha();
+            if(cull)GlStateManager.enableCull();
+            if(!blend)GlStateManager.disableBlend();
+            if(lit)GlStateManager.enableLighting();
+            if(fog)GlStateManager.enableFog();
+            GlStateManager.depthMask(true); GL11.glDepthRange(0,1);
             GlStateManager.matrixMode(GL11.GL_PROJECTION); GlStateManager.popMatrix();
             GlStateManager.matrixMode(GL11.GL_MODELVIEW);
         }
@@ -124,20 +140,42 @@ public final class OrbitSurface {
             drift=(mc.world.getTotalWorldTime()+partial)*.4;
         }
     }
-    private static void mesh(RenderManagerView v,double dx,double dz,int span,boolean clouds) {
+    /** One continuous limb and cloud mesh, independent of streamed tile boundaries. */
+    private static void shell(RenderManagerView v,boolean clouds) {
+        BufferBuilder b=Tessellator.getInstance().getBuffer();
+        for(int ring=0;ring<16;ring++){
+            b.begin(GL11.GL_TRIANGLE_STRIP,DefaultVertexFormats.POSITION_TEX_COLOR);
+            for(int col=0;col<=96;col++) {
+                double a=col*2*Math.PI/96;
+                for(int edge=0;edge<2;edge++){
+                    double fraction=(ring+edge)/16.0;
+                    double distance=v.horizon*fraction;
+                    double x=Math.sin(a)*distance,z=Math.cos(a)*distance;
+                    double sag=distance*distance/(RADIUS+Math.sqrt(Math.max(0,RADIUS*RADIUS-distance*distance)));
+                    float haze=(float)Math.pow(fraction,6);
+                    float light=v.light;
+                    float alpha=clouds?(float)((1-fraction*fraction)*.28):1;
+                    b.pos(x,-v.height-sag+(clouds?120:0),z).tex((x+v.x+v.drift)/65536,(z+v.z)/65536)
+                        .color(clouds?light:light*(.09f+.38f*haze),clouds?light:light*(.21f+.46f*haze),
+                            clouds?light:light*(.32f+.65f*haze),alpha).endVertex();
+                }
+            }
+            Tessellator.getInstance().draw();
+        }
+    }
+    private static void mesh(RenderManagerView v,double dx,double dz,int span) {
         BufferBuilder b=Tessellator.getInstance().getBuffer();
         b.begin(GL11.GL_QUADS,DefaultVertexFormats.POSITION_TEX_COLOR);
-        int cells=8;
+        int cells=Math.min(64,Math.max(4,(int)Math.ceil(span/(v.horizon/32))));
         for(int i=0;i<cells;i++)for(int j=0;j<cells;j++) {
             for(int corner=0;corner<4;corner++) {
                 double u=(i+(corner==1||corner==2?1:0))/(double)cells,w=(j+(corner>=2?1:0))/(double)cells;
                 double x=dx+u*span,z=dz+w*span,r2=x*x+z*z;
                 double sag=r2/(RADIUS+Math.sqrt(Math.max(0,RADIUS*RADIUS-r2)));
                 float haze=(float)Math.min(1,r2/(v.horizon*v.horizon));
-                float alpha=(float)Math.min(1,Math.max(0,(1-haze)*12));
-                b.pos(x,-v.height-sag+(clouds?120:0),z)
-                    .tex(clouds?(x+v.x+v.drift)/32768:u,clouds?(z+v.z)/32768:w)
-                    .color(v.light*(1-.35f*haze),v.light*(1-.1f*haze),Math.min(1,v.light+.2f*haze),alpha*(clouds?.4f:1f)).endVertex();
+                float alpha=(float)Math.min(1,Math.max(0,(1-haze)*3));
+                b.pos(x,-v.height-sag,z).tex(u,w)
+                    .color(v.light*(1-.35f*haze),v.light*(1-.1f*haze),Math.min(1,v.light+.2f*haze),alpha).endVertex();
             }
         }
         Tessellator.getInstance().draw();
