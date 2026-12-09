@@ -47,6 +47,8 @@ public final class CircuitDesign {
         NBTTagCompound cell=NBTUtil.writeBlockState(new NBTTagCompound(),state);
         if(state.getBlock() instanceof CircuitBlock && stack.hasTagCompound() && stack.getTagCompound().hasKey(KEY,10))
             cell.setTag(KEY,stack.getTagCompound().getCompoundTag(KEY).copy());
+        if(CircuitWorld.storesSettings(state.getBlock()) && stack.hasTagCompound() && stack.getTagCompound().hasKey("BlockEntityTag",10))
+            cell.setTag("Settings",stack.getTagCompound().getCompoundTag("BlockEntityTag").copy());
         cells[index]=cell;states[index]=state;revision++;
         return true;
     }

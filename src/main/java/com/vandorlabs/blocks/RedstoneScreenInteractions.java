@@ -33,6 +33,11 @@ public final class RedstoneScreenInteractions {
             int action=statusAction(state,tile,slot,eye,end);if(action<0)continue;
             if(!world.isRemote)com.vandorlabs.vehicle.VehicleStatus.activate(world,pos,player,action);return true;
         }
+        return activateRows(world,state,tile,eye,end);
+    }
+
+    /** Operate only the controls on the display intersected by a block-local ray. */
+    public static boolean activateRows(World world,IBlockState state,TileEntityAnimatedScreenSelector tile,Vec3d eye,Vec3d end){
         for(int slot=0;slot<TileEntityAnimatedScreenSelector.REDSTONE_SLOTS;slot++)if(tile.getSurfaceTexture(slot)==TileEntityAnimatedScreenSelector.REDSTONE_SURFACE && supportsSlot(state.getBlock(),slot)){
             RedstoneScreenContents contents=tile.redstoneScreen(slot);
             int row=hitRow(state,tile,slot,eye,end,contents.rows().size());

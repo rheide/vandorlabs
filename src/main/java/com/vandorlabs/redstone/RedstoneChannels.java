@@ -21,7 +21,13 @@ public final class RedstoneChannels {
 
     private RedstoneChannels() { }
 
+    private static World channelWorld(World world) {
+        com.vandorlabs.circuit.CircuitTile plate = com.vandorlabs.circuit.CircuitTile.enclosingPlate(world);
+        return plate == null ? world : plate.getWorld();
+    }
+
     private static Network network(World world) {
+        world = channelWorld(world);
         synchronized (NETWORKS) {
             Network result = NETWORKS.get(world);
             if (result == null) {
@@ -33,6 +39,7 @@ public final class RedstoneChannels {
     }
 
     private static Network existingNetwork(World world) {
+        world = channelWorld(world);
         if(world instanceof com.vandorlabs.vehicle.VehicleWorld)world=((com.vandorlabs.vehicle.VehicleWorld)world).parent;
         synchronized (NETWORKS) { return NETWORKS.get(world); }
     }
@@ -100,7 +107,10 @@ public final class RedstoneChannels {
         return network==null?0:network.level(channel);
     }
 
-    public static net.minecraft.util.math.BlockPos physicalPosition(World world,net.minecraft.util.math.BlockPos pos){if(world instanceof com.vandorlabs.vehicle.VehicleWorld){com.vandorlabs.vehicle.VehicleWorld view=(com.vandorlabs.vehicle.VehicleWorld)world;if(view.craft!=null)return new net.minecraft.util.math.BlockPos(view.craft.toWorld(new net.minecraft.util.math.Vec3d(pos).addVector(.5,.5,.5)));}return pos;}
+    public static net.minecraft.util.math.BlockPos physicalPosition(World world,net.minecraft.util.math.BlockPos pos){
+        com.vandorlabs.circuit.CircuitTile plate = com.vandorlabs.circuit.CircuitTile.enclosingPlate(world);
+        if (plate != null) return physicalPosition(plate.getWorld(), plate.getPos());
+        if(world instanceof com.vandorlabs.vehicle.VehicleWorld){com.vandorlabs.vehicle.VehicleWorld view=(com.vandorlabs.vehicle.VehicleWorld)world;if(view.craft!=null)return new net.minecraft.util.math.BlockPos(view.craft.toWorld(new net.minecraft.util.math.Vec3d(pos).addVector(.5,.5,.5)));}return pos;}
     public static int level(World world,net.minecraft.util.math.BlockPos position,int channel){Network n=existingNetwork(world);return n==null?0:n.at(physicalPosition(world,position),channel);}
     public static void positionChanged(RedstoneChannelMember member){Network n=existingNetwork(member.channelTile().getWorld());if(n!=null)n.positionChanged(member);}
     public static boolean allPowered(World world,net.minecraft.util.math.BlockPos position,ChannelList channels){if(channels.isEmpty())return false;for(int i=0;i<channels.size();i++)if(level(world,position,channels.get(i))==0)return false;return true;}

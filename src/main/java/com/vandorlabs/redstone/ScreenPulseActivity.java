@@ -18,8 +18,13 @@ public final class ScreenPulseActivity {
     @SubscribeEvent public static void unload(net.minecraftforge.event.world.WorldEvent.Unload event){for(RedstoneScreenContents contents:new ArrayList<>(ACTIVE))if(contents.tile().getWorld()==event.getWorld())ACTIVE.remove(contents);}
     @SubscribeEvent public static void tick(TickEvent.WorldTickEvent event){
         if(event.phase!=TickEvent.Phase.END||event.world.isRemote||ACTIVE.isEmpty())return;
-        for(RedstoneScreenContents contents:new ArrayList<>(ACTIVE))if(contents.tile().getWorld()==event.world){
-            if(contents.tile().isInvalid()||!event.world.isBlockLoaded(contents.getPos())||event.world.getTileEntity(contents.getPos())!=contents.tile()||!contents.enabled()||!contents.expirePulses(event.world.getTotalWorldTime()))ACTIVE.remove(contents);
+        for(RedstoneScreenContents contents:new ArrayList<>(ACTIVE)){
+            net.minecraft.world.World local=contents.tile().getWorld();
+            if(local!=event.world){
+                com.vandorlabs.circuit.CircuitTile plate=com.vandorlabs.circuit.CircuitTile.enclosingPlate(local);
+                if(plate==null||plate.getWorld()!=event.world)continue;
+            }
+            if(contents.tile().isInvalid()||!local.isBlockLoaded(contents.getPos())||local.getTileEntity(contents.getPos())!=contents.tile()||!contents.enabled()||!contents.expirePulses(event.world.getTotalWorldTime()))ACTIVE.remove(contents);
         }
     }
 }

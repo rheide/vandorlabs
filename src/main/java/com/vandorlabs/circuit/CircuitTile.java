@@ -9,6 +9,10 @@ import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.Vec3i;
 
 public final class CircuitTile extends TileEntity implements net.minecraft.util.ITickable {
+    /** Range checks for nested wireless components use the physical plate's location. */
+    public static CircuitTile enclosingPlate(net.minecraft.world.World world) {
+        return world instanceof CircuitWorld ? ((CircuitWorld) world).physical() : null;
+    }
     public final CircuitDesign design=new CircuitDesign();
     public EnumFacing top=EnumFacing.NORTH;
     private int[] outputs=new int[4];

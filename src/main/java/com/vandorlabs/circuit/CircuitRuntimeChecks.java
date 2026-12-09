@@ -58,6 +58,8 @@ public final class CircuitRuntimeChecks {
         }
         logic(owner);
         mechanics(owner,player);
+        storageSignals(owner);
+        screenControl(owner,player);
         if("1".equals(System.getenv("VANDOR_LABS_CIRCUIT_BENCHMARK")))CircuitBenchmark.run(player);
         for(int stage=1;stage<=3;stage++){
             BlockPos origin=ROOT.north(8*stage);
@@ -108,6 +110,42 @@ public final class CircuitRuntimeChecks {
         radio.tune(128,remote);radio.tune(47,remote);board=new CircuitWorld(owner);board.initialize(radio,new NBTTagCompound());board.input(3,9);
         check(board.output(1)==9 && com.vandorlabs.redstone.RedstoneChannels.level(host,319)==9,"physical channel and local receiver");
         board.close();check(com.vandorlabs.redstone.RedstoneChannels.level(host,319)==0,"unsubscribe circuit radio");
+    }
+    private static void storageSignals(CircuitTile owner) {
+        Block tank=Block.getBlockFromName("vandorlabs:hexagonal_fuel_tank");
+        CircuitDesign design=new CircuitDesign();
+        design.put(0,tank.getDefaultState(),ItemStack.EMPTY);
+        CircuitWorld board=new CircuitWorld(owner);
+        board.initialize(design,new NBTTagCompound());
+        TileEntityHexTank tile=(TileEntityHexTank)board.getTileEntity(CircuitWorld.position(0));
+        tile.tank.fill(new net.minecraftforge.fluids.FluidStack(net.minecraftforge.fluids.FluidRegistry.WATER,8000),true);
+        com.vandorlabs.redstone.TransmitterSlots.configure(tile.fullnessOutput,com.vandorlabs.redstone.ChannelList.of(320),64,true);
+        check(board.output(0)==8 && com.vandorlabs.redstone.RedstoneChannels.level(owner.getWorld(),320)==8,"tank analog edge and physical channel");
+        ItemStack sample=new ItemStack(tank);
+        sample.setTagInfo("BlockEntityTag",tile.writeToNBT(new NBTTagCompound()));
+        board.close();
+        check(com.vandorlabs.redstone.RedstoneChannels.level(owner.getWorld(),320)==0,"remove tank channel");
+        design.erase(0);
+        design.put(15,tank.getDefaultState(),sample);
+        board=new CircuitWorld(owner);
+        board.initialize(design,new NBTTagCompound());
+        check(board.output(1)==8 && com.vandorlabs.redstone.RedstoneChannels.level(owner.getWorld(),320)==8,"copy configured storage and change pixel");
+        board.close();
+    }
+    private static void screenControl(CircuitTile owner, EntityPlayerMP player) {
+        CircuitDesign design=new CircuitDesign();
+        design.put(0,ModBlocks.ANIMATED_SCREEN_SELECTOR.getDefaultState().withProperty(BlockAnimatedScreenSelector.FACING,EnumFacing.UP),ItemStack.EMPTY);
+        CircuitWorld board=new CircuitWorld(owner);
+        board.initialize(design,new NBTTagCompound());
+        TileEntityAnimatedScreenSelector screen=(TileEntityAnimatedScreenSelector)board.getTileEntity(CircuitWorld.position(0));
+        screen.setSurfaceTexture(0,TileEntityAnimatedScreenSelector.REDSTONE_SURFACE);
+        RedstoneScreenContents controls=screen.redstoneScreen(0);
+        check(controls.configureRows(java.util.Collections.singletonList("Signal"),java.util.Collections.singletonList(com.vandorlabs.redstone.ChannelList.of(321)),0),"configure miniature screen");
+        com.vandorlabs.redstone.TransmitterSlots.configure(screen,com.vandorlabs.redstone.ChannelList.EMPTY,16,true);
+        check(board.activate(0,.5,.22,player),"operate screen through the front of a pixel");
+        check(board.output(0)==15 && com.vandorlabs.redstone.RedstoneChannels.level(owner.getWorld(),321)==15,"screen row drives edge and radio");
+        board.close();
+        check(com.vandorlabs.redstone.RedstoneChannels.level(owner.getWorld(),321)==0,"screen unsubscribes");
     }
     private static void logic(CircuitTile owner){
         World host=owner.getWorld();

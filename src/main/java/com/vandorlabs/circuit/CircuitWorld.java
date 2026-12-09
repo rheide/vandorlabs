@@ -57,6 +57,11 @@ final class CircuitWorld extends World {
                 wireless.put(p,port);
             }
             TileEntity tile=tiles.get(p);
+            if(!restore && tile!=null && storesSettings(state.getBlock()) && design.cell(i).hasKey("Settings",10)){
+                NBTTagCompound settings=design.cell(i).getCompoundTag("Settings").copy();
+                settings.setInteger("x",p.getX());settings.setInteger("y",p.getY());settings.setInteger("z",p.getZ());
+                tile.readFromNBT(settings);
+            }
             if(!restore&&tile instanceof net.minecraft.inventory.IInventory&&design.cell(i).hasKey("Sample",10)){
                 net.minecraft.inventory.IInventory inv=(net.minecraft.inventory.IInventory)tile;
                 if(inv.getSizeInventory()>0)inv.setInventorySlotContents(0,new net.minecraft.item.ItemStack(design.cell(i).getCompoundTag("Sample")));
@@ -91,10 +96,12 @@ final class CircuitWorld extends World {
             if(b!=null)addBlockEvent(position(e.getByte("Cell")&255),b,e.getInteger("Id"),e.getInteger("Param"));
         }
         initialized=true;
+        for(TileEntity tile:new ArrayList<>(tiles.values()))if(storesSettings(getBlockState(tile.getPos()).getBlock()))tile.onLoad();
+        com.vandorlabs.tiles.DeferredTileLoad.flushInstalled(this,new ArrayList<>(tiles.keySet()));
         for(CircuitWireless endpoint:wireless.values())endpoint.open();
         if(!restore)for(int i=0;i<256;i++){
             BlockPos p=position(i);IBlockState s=states[i];Block b=s.getBlock();
-            if(b==Blocks.REDSTONE_WIRE||b instanceof BlockRedstoneDiode||b instanceof BlockRedstoneTorch||b instanceof BlockObserver||b instanceof BlockPistonBase)
+            if(b==Blocks.REDSTONE_WIRE||b instanceof BlockRedstoneDiode||b instanceof BlockRedstoneTorch||b instanceof BlockObserver||b instanceof BlockPistonBase||b instanceof BlockRailBase||b instanceof BlockTripWireHook||b instanceof BlockTripWire)
                 b.onBlockAdded(this,p,s);
             neighborChanged(p,Blocks.AIR,p.down());
         }
@@ -166,7 +173,14 @@ final class CircuitWorld extends World {
     private static boolean vandorControl(Block b){
         return b instanceof com.vandorlabs.blocks.BlockVandorSwitch || b instanceof com.vandorlabs.blocks.BlockIndustrialLever || b instanceof com.vandorlabs.plate.PlateBlock;
     }
-    private static boolean reacts(Block b){return nativeBlock(b)&&!(b instanceof BlockCommandBlock)&&b!=Blocks.STRUCTURE_BLOCK&&b!=Blocks.MOB_SPAWNER&&b!=Blocks.END_GATEWAY||b instanceof CircuitBlock||vandorControl(b);}
+    static boolean storesSettings(Block block) {
+        return vandorControl(block) || block instanceof com.vandorlabs.blocks.BlockBattery || block instanceof com.vandorlabs.blocks.BlockHexTank
+                || com.vandorlabs.blocks.RedstoneScreenInteractions.supports(block);
+    }
+    private static boolean reacts(Block block) {
+        if(nativeBlock(block))return block!=Blocks.STRUCTURE_BLOCK && block!=Blocks.MOB_SPAWNER && block!=Blocks.END_GATEWAY;
+        return block instanceof CircuitBlock || storesSettings(block);
+    }
     private void newTile(BlockPos p,IBlockState state){
         Block b=state.getBlock();
         if(!reacts(b)||!b.hasTileEntity(state))return;
@@ -178,6 +192,10 @@ final class CircuitWorld extends World {
         if(index(p)<0)return;removeTileEntity(p);
         t.setWorld(this);t.setPos(p.toImmutable());t.validate();tiles.put(t.getPos(),t);
         if(t instanceof ITickable)ticking.add((ITickable)t);
+        if(initialized && storesSettings(getBlockState(p).getBlock())){
+            t.onLoad();
+            com.vandorlabs.tiles.DeferredTileLoad.flushInstalled(this,Collections.singleton(p));
+        }
     }
     public void removeTileEntity(BlockPos p){TileEntity t=tiles.remove(p);if(t!=null){ticking.remove(t);t.invalidate();}}
     public boolean setBlockState(BlockPos p,IBlockState state,int flags){
@@ -233,12 +251,20 @@ final class CircuitWorld extends World {
         if(b instanceof CircuitBlock){
             TileEntity child=getTileEntity(p);return child instanceof CircuitTile&&((CircuitTile)child).activate(u,.125,v,player);
         }
+        if(com.vandorlabs.blocks.RedstoneScreenInteractions.supports(b)){
+            TileEntity tile=getTileEntity(p);
+            return tile instanceof com.vandorlabs.tiles.TileEntityAnimatedScreenSelector
+                    && com.vandorlabs.blocks.RedstoneScreenInteractions.activateRows(this,state,(com.vandorlabs.tiles.TileEntityAnimatedScreenSelector)tile,
+                            new net.minecraft.util.math.Vec3d(u,2,v),new net.minecraft.util.math.Vec3d(u,-1,v));
+        }
+        if(player.isSneaking() && vandorControl(b))return false;
         if(!(b instanceof BlockLever||b instanceof BlockButton||b instanceof BlockRedstoneDiode||b instanceof BlockDaylightDetector
                 ||b instanceof BlockTrapDoor||b instanceof BlockDoor||b instanceof BlockFenceGate||b instanceof com.vandorlabs.blocks.BlockVandorSwitch||b instanceof com.vandorlabs.blocks.BlockIndustrialLever))return false;
         return b.onBlockActivated(this,p,state,player,EnumHand.MAIN_HAND,EnumFacing.UP,(float)u,.5f,(float)v);
     }
     @Override public boolean checkLight(BlockPos p){return false;}
     @Override public int getLightFor(EnumSkyBlock type,BlockPos p){return type==EnumSkyBlock.SKY?15:0;}
+    @Override public int getSkylightSubtracted(){return physical().getWorld().getSkylightSubtracted();}
     @Override public boolean canSeeSky(BlockPos p){return true;}
     void advance(){
         if(queue.isEmpty()&&ticking.isEmpty()&&events.isEmpty()&&loadedEntityList.isEmpty())return;
@@ -261,7 +287,7 @@ final class CircuitWorld extends World {
             for(BlockEventData e:batch){IBlockState state=getBlockState(e.getPosition());if(state.getBlock()==e.getBlock())state.onBlockEventReceived(this,e.getPosition(),e.getEventID(),e.getEventParameter());}
         }
         if(!loadedEntityList.isEmpty())for(Entity e:new ArrayList<>(loadedEntityList)){
-            if(!e.isDead){e.onUpdate();if(index(new BlockPos(e.posX,64,e.posZ))<0||Math.abs(e.posY-64)>4)e.setDead();}
+            if(!e.isDead){e.ticksExisted++;e.onUpdate();if(index(new BlockPos(e.posX,64,e.posZ))<0||Math.abs(e.posY-64)>4)e.setDead();}
             if(e.isDead){loadedEntityList.remove(e);if(chunk!=null)chunk.removeEntity(e);}
         }
     }

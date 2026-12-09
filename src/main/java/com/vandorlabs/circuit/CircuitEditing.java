@@ -48,7 +48,9 @@ public final class CircuitEditing {
             Item item=stack.getItem();
             Block b=item==Items.REDSTONE?Blocks.REDSTONE_WIRE:item==Items.REPEATER?Blocks.UNPOWERED_REPEATER:
                 item==Items.COMPARATOR?Blocks.UNPOWERED_COMPARATOR:item==Items.STRING?Blocks.TRIPWIRE:
-                item==Items.IRON_DOOR?Blocks.IRON_DOOR:item==Items.OAK_DOOR?Blocks.OAK_DOOR:Block.getBlockFromItem(item);
+                item==Items.IRON_DOOR?Blocks.IRON_DOOR:item==Items.OAK_DOOR?Blocks.OAK_DOOR:item==Items.BIRCH_DOOR?Blocks.BIRCH_DOOR:
+                item==Items.SPRUCE_DOOR?Blocks.SPRUCE_DOOR:item==Items.JUNGLE_DOOR?Blocks.JUNGLE_DOOR:
+                item==Items.ACACIA_DOOR?Blocks.ACACIA_DOOR:item==Items.DARK_OAK_DOOR?Blocks.DARK_OAK_DOOR:Block.getBlockFromItem(item);
             if(b!=Blocks.AIR){
                 IBlockState state=b.getStateForPlacement(tile.getWorld(),tile.cell(1,1,1),EnumFacing.UP,hitX,0,hitZ,item.getMetadata(stack.getMetadata()),player,hand);
                 if(b instanceof net.minecraft.block.BlockRedstoneTorch && player.isSneaking())state=state.withProperty(net.minecraft.block.BlockTorch.FACING,player.getHorizontalFacing());
