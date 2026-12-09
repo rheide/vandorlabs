@@ -63,7 +63,7 @@ public final class VehicleCruise {
         craft.getDataManager().set(EntityGroundVehicle.CRUISE_ANCHOR,enabled?new BlockPos(anchorX,1,anchorZ):BlockPos.ORIGIN);
     }
     public boolean active() { return craft.getDataManager().get(EntityGroundVehicle.CRUISE_ROUTE).getY() == 1; }
-    void restoreOrbitArrival(double x,double z) { routeX=x; routeZ=z; anchor(x,z); publishRoute(); }
+    void restoreOrbitArrival(double x,double z,double trackedX,double trackedZ) { routeX=x; routeZ=z; anchor(trackedX,trackedZ); publishRoute(); }
     public boolean orbit() { return craft.world.provider instanceof com.vandorlabs.orbit.OrbitProvider; }
     private double ground(double value) { return orbit()?com.vandorlabs.orbit.OrbitPlanet.mapping(craft.world).ground(value):value; }
     public double altitude() { return orbit()?com.vandorlabs.orbit.OrbitPlanet.mapping(craft.world).altitude(craft.posY):active() ? craft.posY - SKY_OFFSET : craft.posY; }
@@ -257,7 +257,7 @@ public final class VehicleCruise {
      */
     private void lookAhead(double dx,double dz) {
         double speed=Math.hypot(dx,dz);
-        boolean wanted=!active()&&craft.dimension==0&&craft.flying()&&craft.posY<handoffAltitude()&&speed>.25
+        boolean wanted=!active()&&craft.dimension==0&&craft.flying()&&craft.posY<Math.min(handoffAltitude(),FlightEnvelope.WORLD_CEILING)&&speed>.25
                 &&craft.world instanceof net.minecraft.world.WorldServer&&!craft.getPassengers().isEmpty();
         if(!wanted){if(lookahead!=null){lookahead.close();lookahead=null;}return;}
         if(craft.world.getTotalWorldTime()%2!=0)return;

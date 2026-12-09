@@ -37,6 +37,8 @@ public final class VehicleFlightReadout {
     public boolean thrusterOnly() { return drives == 0 && thrusters > 0; }
     public double maximumAltitude() { return capAltitude(FlightEnvelope.maximumAltitude(effectiveMass, thrust)); }
     public boolean canFly() { return FlightEnvelope.canFly(effectiveMass, thrust); }
+    /** Maximum three-dimensional speed for geographic flight and orbit, in blocks per tick. */
+    static final double HIGH_FLIGHT_SPEED_LIMIT = 2.5;
     public double cruiseSpeed(double altitude) { return capSpeed(FlightEnvelope.reserveCruiseSpeed(altitude, effectiveMass, thrust)); }
 
     public double projectedAltitude(double dimensionCeiling) {
@@ -48,7 +50,7 @@ public final class VehicleFlightReadout {
         return ceiling == 0 ? 0 : capSpeed(FlightEnvelope.reserveCruiseSpeed(ceiling, effectiveMass, ratedThrust));
     }
     private double capAltitude(double altitude) { return thrusterOnly() ? Math.min(altitude, FlightTuning.THRUSTER_ONLY_CEILING) : altitude; }
-    private double capSpeed(double speed) { return thrusterOnly() ? Math.min(speed, FlightTuning.THRUSTER_ONLY_MAX_SPEED) : speed; }
+    private double capSpeed(double speed) { return Math.min(speed, thrusterOnly() ? FlightTuning.THRUSTER_ONLY_MAX_SPEED : HIGH_FLIGHT_SPEED_LIMIT); }
 
     private static double liftUnits(VehicleStructure structure) {
         double units = 0;

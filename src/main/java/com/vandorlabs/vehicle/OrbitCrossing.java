@@ -22,9 +22,16 @@ final class OrbitCrossing {
         WorldServer target = craft.world.getMinecraftServer().getWorld(orbit ? 0 : OrbitPlanet.dimension);
         double x = orbit ? map.ground(craft.posX + dx) : map.orbit(craft.cruise.x() + dx);
         double z = orbit ? map.ground(craft.posZ + dz) : map.orbit(craft.cruise.z() + dz);
+        double routeX=x, routeZ=z;
+        if(orbit){
+            // Keep player tracking on the original terrain column until the pilot actually descends.
+            BlockPos spawn=target.getSpawnPoint();
+            x=craft.getEntityData().hasKey("OrbitAnchorX",6)?craft.getEntityData().getDouble("OrbitAnchorX"):spawn.getX()+.5;
+            z=craft.getEntityData().hasKey("OrbitAnchorZ",6)?craft.getEntityData().getDouble("OrbitAnchorZ"):spawn.getZ()+.5;
+        }
         double altitude = craft.flightAltitude() + dy;
         double y = orbit ? VehicleCruise.SKY_OFFSET + altitude : map.orbitHeight(altitude);
-        if (!target.getWorldBorder().contains(new BlockPos(x, 64, z))) return true;
+        if (!target.getWorldBorder().contains(new BlockPos(routeX,64,routeZ)) || !target.getWorldBorder().contains(new BlockPos(x, 64, z))) return true;
         AxisAlignedBB box = craft.getEntityBoundingBox().offset(x-craft.posX,y-craft.posY,z-craft.posZ).grow(2);
         for (int cx=MathHelper.floor(box.minX)>>4; cx<=MathHelper.floor(box.maxX)>>4; cx++)
             for (int cz=MathHelper.floor(box.minZ)>>4; cz<=MathHelper.floor(box.maxZ)>>4; cz++)
@@ -40,16 +47,24 @@ final class OrbitCrossing {
         if (next.structure == null) { next.setDead(); return true; }
         next.snapPosition(x,y,z,yaw);
         next.applyFlightPose(new VehiclePose(x,y,z,yaw,pitch,bank,next.structure.facing));
-        if (orbit) next.cruise.restoreOrbitArrival(x,z);
+        if (orbit) {
+            next.cruise.restoreOrbitArrival(routeX,routeZ,x,z);
+            next.getEntityData().removeTag("OrbitAnchorX");
+            next.getEntityData().removeTag("OrbitAnchorZ");
+        } else {
+            next.getEntityData().setDouble("OrbitAnchorX",craft.cruise.anchorX());
+            next.getEntityData().setDouble("OrbitAnchorZ",craft.cruise.anchorZ());
+        }
         next.inheritFlightMotion(craft);
         if (!target.spawnEntity(next)) { next.setDead(); return true; }
+        final double arrivalX=x,arrivalZ=z;
         for (Entity rider : new ArrayList<>(craft.getPassengers())) {
             float riderYaw=rider.rotationYaw, riderPitch=rider.rotationPitch;
             double vx=rider.motionX, vy=rider.motionY, vz=rider.motionZ;
             craft.teleportingPassenger=rider;
             rider.dismountRidingEntity();
             craft.teleportingPassenger=null;
-            ITeleporter place=(world,entity,angle)->entity.setLocationAndAngles(x,y,z,riderYaw,riderPitch);
+            ITeleporter place=(world,entity,angle)->entity.setLocationAndAngles(arrivalX,y,arrivalZ,riderYaw,riderPitch);
             if (rider instanceof EntityPlayerMP) {
                 EntityPlayerMP player=(EntityPlayerMP)rider;
                 PacketHandler.INSTANCE.sendTo(new MessageOrbit(map,true),player);

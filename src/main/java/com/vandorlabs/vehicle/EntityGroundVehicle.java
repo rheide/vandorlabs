@@ -1063,8 +1063,9 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
 
         // Bank sink can add to the commanded airspeed on a steep descending turn.
         double distanceSquared=motionX*motionX+motionY*motionY+motionZ*motionZ;
-        if(distanceSquared>FlightEnvelope.MAX_CRUISE_SPEED*FlightEnvelope.MAX_CRUISE_SPEED){
-            double scale=FlightEnvelope.MAX_CRUISE_SPEED/Math.sqrt(distanceSquared);
+        double limit=altitude>FlightEnvelope.WORLD_CEILING ? VehicleFlightReadout.HIGH_FLIGHT_SPEED_LIMIT : FlightEnvelope.MAX_CRUISE_SPEED;
+        if(distanceSquared>limit*limit){
+            double scale=limit/Math.sqrt(distanceSquared);
             motionX*=scale;motionY*=scale;motionZ*=scale;
         }
         VehicleFlightMotion.Result result=moveFlight(motionX,motionY,motionZ,yaw,pitch,bank);
