@@ -83,7 +83,14 @@ final class RobotArmLiveChecks {
                 }
     }
     private static boolean click(Minecraft mc,RobotArmTile arm){
-        Vec3d eye=mc.player.getPositionEyes(1),end=eye.add(mc.player.getLookVec().scale(mc.playerController.getBlockReachDistance()));
+        if(arm==null)return false;
+        Vec tip=arm.pose().tip;
+        Vec3d eye=mc.player.getPositionEyes(1);
+        Vec3d direction=new Vec3d(AT).addVector(tip.x/16,tip.y/16,tip.z/16).subtract(eye);
+        if(direction.lengthVector()>mc.playerController.getBlockReachDistance())return false;
+        mc.player.rotationYaw=mc.player.prevRotationYaw=(float)Math.toDegrees(Math.atan2(-direction.x,direction.z));
+        mc.player.rotationPitch=mc.player.prevRotationPitch=(float)-Math.toDegrees(Math.atan2(direction.y,Math.hypot(direction.x,direction.z)));
+        Vec3d end=eye.add(mc.player.getLookVec().scale(mc.playerController.getBlockReachDistance()));
         RayTraceResult hit=RobotArmBlock.trace(mc.world,eye,end);
         if(hit==null||!hit.getBlockPos().equals(AT))return false;
         need(mc.playerController.processRightClickBlock(mc.player,mc.world,AT,hit.sideHit,hit.hitVec,EnumHand.MAIN_HAND)
@@ -104,11 +111,13 @@ final class RobotArmLiveChecks {
     }
     static boolean tick(Minecraft mc,File dir)throws Exception{
         if(failure!=null)throw new IllegalStateException("Robot Arm server fixture",failure);
-        if(++ticks>1100)throw new IllegalStateException("robot-arm stage="+stage+" ready="+ready+" pos="+mc.player.getPosition()+" mode="+mc.playerController.getCurrentGameType()+" slot="+mc.player.inventory.currentItem+" held="+mc.player.getHeldItemMainhand());
+        if(++ticks>1100)throw new IllegalStateException("robot-arm stage="+stage+" ready="+ready+" pos="+mc.player.getPosition()+" mode="+mc.playerController.getCurrentGameType()+" slot="+mc.player.inventory.currentItem+" held="+mc.player.getHeldItemMainhand().getDisplayName()+" tile="+mc.world.getTileEntity(AT)+" eye="+mc.player.getPositionEyes(1));
         if(ticks<25)return false;
         RobotArmTile arm=mc.world.getTileEntity(AT) instanceof RobotArmTile?(RobotArmTile)mc.world.getTileEntity(AT):null;
         switch(stage){
-            case 0: server(mc,RobotArmLiveChecks::setup);stage++;return false;
+            case 0:
+                mc.displayGuiScreen(null);mc.setIngameFocus();
+                server(mc,RobotArmLiveChecks::setup);stage++;return false;
             case 1:
                 if(!ready||arm==null||mc.player.inventory.currentItem!=0||mc.playerController.getCurrentGameType()!=GameType.SURVIVAL
                         ||!NAME.equals(mc.player.getHeldItemMainhand().getDisplayName())||!click(mc,arm))return false;
