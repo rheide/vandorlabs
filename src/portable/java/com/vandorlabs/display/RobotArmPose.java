@@ -13,7 +13,7 @@ public final class RobotArmPose {
     private static final double LINK=10;
     public static final Vec X=new Vec(1,0,0), Y=new Vec(0,1,0), Z=new Vec(0,0,1);
     private static final Vec[] NORMALS={Y.scale(-1),Y,Z.scale(-1),Z,X.scale(-1),X};
-    public final Vec tip,shoulder,elbow,wrist,normal;
+    public final Vec tip,attachment,shoulder,elbow,wrist,normal;
     public final List<Box> boxes;
     public final Bounds bounds;
 
@@ -36,6 +36,7 @@ public final class RobotArmPose {
         Vec shoulderToWrist=radial.scale(reach).add(normal.scale(height));
         wrist=shoulder.add(shoulderToWrist);
         tip=wrist.subtract(normal.scale(3));
+        attachment=tip.subtract(normal.scale(3));
         double half=shoulderToWrist.length()/2;
         Vec bend=shoulderToWrist.unit().cross(axle);
         elbow=shoulder.add(shoulderToWrist.scale(.5)).add(bend.scale(Math.sqrt(Math.max(0,LINK*LINK-half*half))));

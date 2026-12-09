@@ -44,7 +44,7 @@ public final class RobotArmTile extends TileEntity {
             if(payload.isEmpty())shape=new DisplayArmShape(arm.boxes,arm.bounds);
             else{
                 List<Box> parts=new ArrayList<>(arm.boxes);
-                Box held=new Box(RobotArmPose.STEEL,arm.tip,RobotArmPose.X,RobotArmPose.Y,RobotArmPose.Z,4,4,4);
+                Box held=new Box(RobotArmPose.STEEL,arm.attachment,RobotArmPose.X,RobotArmPose.Y,RobotArmPose.Z,4,4,4);
                 parts.add(held);
                 shape=new DisplayArmShape(parts,arm.bounds.union(held.bounds()));
             }

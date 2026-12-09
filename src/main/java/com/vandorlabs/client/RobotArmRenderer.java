@@ -14,16 +14,19 @@ public final class RobotArmRenderer extends TileEntitySpecialRenderer<RobotArmTi
         RobotArmPose pose=arm.pose();
         Minecraft mc=Minecraft.getMinecraft();
         GlStateManager.pushMatrix();
-        try{
+        try(TurntableRenderState previous=new TurntableRenderState()){
+            GlStateManager.disableLighting();GlStateManager.enableCull();GlStateManager.color(1,1,1,1);
             GlStateManager.translate(x,y,z);GlStateManager.scale(1/16f,1/16f,1/16f);
             mc.getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
             BufferBuilder buffer=Tessellator.getInstance().getBuffer();
-            buffer.begin(7,com.vandorlabs.client.BlockSurfaceFormat.get());
+            buffer.setTranslation(0,0,0);
+            buffer.begin(7,BlockSurfaceFormat.get());
             DisplayArmMesh.robot(buffer,pose,mc.getTextureMapBlocks().getAtlasSprite("vandorlabs:blocks/screen_white"),
                     arm.getWorld().getCombinedLight(arm.getPos(),0));
             Tessellator.getInstance().draw();
             if(!arm.payload().isEmpty()){
-                GlStateManager.translate(pose.tip.x,pose.tip.y,pose.tip.z);
+                GlStateManager.translate(pose.attachment.x,pose.attachment.y,pose.attachment.z);
+                GlStateManager.enableLighting();GlStateManager.enableRescaleNormal();
                 GlStateManager.scale(8,8,8);
                 mc.getRenderItem().renderItem(arm.payload(),ItemCameraTransforms.TransformType.NONE);
             }

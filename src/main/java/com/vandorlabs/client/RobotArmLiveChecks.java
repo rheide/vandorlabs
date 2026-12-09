@@ -97,7 +97,7 @@ final class RobotArmLiveChecks {
             case 4:
                 if(++delay<6)return false;
                 server(mc,(w,p)->{
-                    need(p.isHandActive(),"server holds Alignifier");p.connection.setPlayerLocation(p.posX,p.posY,p.posZ,-78,-13);
+                    need(p.isHandActive(),"server holds Alignifier");p.connection.setPlayerLocation(p.posX,p.posY,p.posZ,-88,8);
                     ModItems.ALIGNIFIER.onUsingTick(p.getHeldItemMainhand(),p,71990);
                 });stage++;return false;
             case 5:
@@ -109,7 +109,7 @@ final class RobotArmLiveChecks {
                     RobotArmTile reload=new RobotArmTile();reload.setWorld(w);reload.readFromNBT(saved);
                     need(reload.pose().tip.subtract(source.pose().tip).length()<1e-8&&ItemStack.areItemStacksEqual(reload.payload(),source.payload()),"saved articulated payload");
                 });
-                gallery=new LiveGallery("robot-arm",AT).shot("carrying",2.8,.55,3.7,141,19);
+                gallery=new LiveGallery("robot-arm",AT).shot("carrying",3.25,.45,1.7,111,23);
                 stage++;return false;
             case 6:
                 if(!ready||!gallery.tick(mc,dir))return false;
