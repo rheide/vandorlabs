@@ -19,11 +19,11 @@ final class CircuitBuilderLiveChecks {
         }
         if(!setup.isDone())return false;
         setup.get();
+        if(gallery!=null)return gallery.tick(mc,output)&&finished();
         if(++ticks>300)throw new IllegalStateException("Circuit builder sync timeout at "+mc.player.getPosition());
         if(!(mc.world.getTileEntity(CircuitRuntimeChecks.ROOT) instanceof TileEntityConstructor))return false;
         TileEntityConstructor tile=(TileEntityConstructor)mc.world.getTileEntity(CircuitRuntimeChecks.ROOT);
         if(!tile.renderReady()||tile.circuitBoard.empty()||ticks<15)return false;
-        if(gallery!=null)return gallery.tick(mc,output)&&finished();
         ImageIO.write(SynthesisTowerLiveChecks.tower(mc,tile,30,145),"png",new File(output,"circuit-builder-assembled.png"));
         GuiSynthesisTower gui=new GuiSynthesisTower(mc.player.inventory,tile);mc.displayGuiScreen(gui);
         SynthesisTowerLiveChecks.captureGui(mc,gui,output,"circuit-builder-dialog.png");
@@ -31,6 +31,8 @@ final class CircuitBuilderLiveChecks {
         gallery=new LiveGallery("circuit-builder",CircuitRuntimeChecks.ROOT);
         for(int stage=1;stage<=3;stage++)gallery.shot("step-"+stage,4.4,3.4,-1.7-stage*8,42,37);
         gallery.shot("step-4",4.4,3.4,-1.7,42,37);
+        gallery.shot("plate",9.5,.68,-.3,0,69);
+        gallery.shot("pixels",1.5,1.7,.68,0,69);
         return false;
     }
     private static boolean finished(){

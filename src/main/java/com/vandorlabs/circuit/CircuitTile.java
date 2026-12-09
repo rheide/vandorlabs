@@ -48,7 +48,7 @@ public final class CircuitTile extends TileEntity implements net.minecraft.util.
                 dustNeighbor[i]=available&&world.getBlockState(neighbor).getBlock()==net.minecraft.init.Blocks.REDSTONE_WIRE;
                 int level=available?world.getRedstonePower(neighbor,side):0;
                 inputs[i]=dustNeighbor[i]?Math.max(0,level-1):level;
-                if(simulation!=null)simulation.input(i,level,dustNeighbor[i]);
+                if(simulation!=null)simulation.input(i,level,dustNeighbor[i],available&&world.getBlockState(neighbor).getBlock() instanceof net.minecraft.block.BlockRedstoneDiode);
             }
             readingEdge=null;
             if(passive!=null)publishOutputs();

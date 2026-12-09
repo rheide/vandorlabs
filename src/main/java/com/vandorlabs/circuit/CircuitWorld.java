@@ -29,7 +29,7 @@ final class CircuitWorld extends World {
     private final Map<BlockPos,ArrayDeque<Long>> torchHistory=new HashMap<>();
     private final List<BlockEventData> events=new ArrayList<>();
     private final int[] inputs=new int[4];
-    private final boolean[] dustNeighbor=new boolean[4];
+    private final boolean[] dustNeighbor=new boolean[4],diodeNeighbor=new boolean[4];
     private boolean outputsDirty=true;
     private Chunk chunk;
     private boolean initialized;
@@ -37,6 +37,7 @@ final class CircuitWorld extends World {
         super(null,new WorldInfo(owner.getWorld().getWorldInfo()),new WorldProviderSurface(),new net.minecraft.profiler.Profiler(),false);
         this.owner=owner;
         this.provider.setWorld(this);
+        getWorldBorder().setCenter(8,8);getWorldBorder().setTransition(16);
         this.chunkProvider=createChunkProvider();
         Arrays.fill(states,Blocks.AIR.getDefaultState());
     }
@@ -112,8 +113,10 @@ final class CircuitWorld extends World {
     public IBlockState getBlockState(BlockPos p){
         int i=index(p);
         if(i>=0)return states[i];
-        if(terminal(p)>=0)return Blocks.BEDROCK.getDefaultState();
-        return p.getY()==63 && inside(p)?Blocks.GLOWSTONE.getDefaultState():Blocks.AIR.getDefaultState();
+        int side=terminal(p);
+        if(side>=0)return diodeNeighbor[side]?Blocks.UNPOWERED_REPEATER.getDefaultState():Blocks.LEVER.getDefaultState();
+        if(p.getY()==63&&inside(p))return Blocks.OBSIDIAN.getDefaultState();
+        return Blocks.AIR.getDefaultState();
     }
     public int getRedstonePower(BlockPos p,EnumFacing side){
         int edge=terminal(p);
@@ -130,10 +133,10 @@ final class CircuitWorld extends World {
         int edge=terminal(p);if(edge>=0)return side==SIDES[edge]?inputs[edge]:0;
         CircuitWireless w=wireless.get(p);return w==null?super.getStrongPower(p,side):w.power(side);
     }
-    void input(int side,int value){input(side,value,false);}
-    void input(int side,int value,boolean dust){
-        if(inputs[side]==value&&dustNeighbor[side]==dust)return;
-        dustNeighbor[side]=dust;
+    void input(int side,int value){input(side,value,false,false);}
+    void input(int side,int value,boolean dust,boolean diode){
+        if(inputs[side]==value&&dustNeighbor[side]==dust&&diodeNeighbor[side]==diode)return;
+        dustNeighbor[side]=dust;diodeNeighbor[side]=diode;
         inputs[side]=value;
         for(int i=0;i<16;i++){
             BlockPos p=edge(side,i),from=p.offset(SIDES[side]);
@@ -212,6 +215,7 @@ final class CircuitWorld extends World {
     public boolean isBlockTickPending(BlockPos p,Block b){return ready.contains(new NextTickListEntry(p,b));}
     public void addBlockEvent(BlockPos p,Block b,int id,int param){
         if(index(p)<0)return;
+        if(b instanceof BlockPistonBase && id==0 && index(p.offset(getBlockState(p).getValue(BlockPistonBase.FACING)))<0)return;
         BlockEventData event=new BlockEventData(p,b,id,param);
         if(!events.contains(event))events.add(event);
     }
@@ -294,7 +298,8 @@ final class CircuitWorld extends World {
     }
     public long getTotalWorldTime(){return owner.getWorld().getTotalWorldTime();}
     public long getWorldTime(){return owner.getWorld().getWorldTime();}
-    public boolean isSideSolid(BlockPos p,EnumFacing f,boolean fallback){return getBlockState(p).isSideSolid(this,p,f);}
+    public int getHeight(){return 65;}
+    public boolean isSideSolid(BlockPos p,EnumFacing f,boolean fallback){return terminal(p)>=0||getBlockState(p).isSideSolid(this,p,f);}
     public void markChunkDirty(BlockPos p,TileEntity tile){if(initialized)changed();}
     public boolean spawnEntity(Entity e){
         if(!inside(e.getPosition())||e.world!=this)return false;

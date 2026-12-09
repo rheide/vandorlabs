@@ -67,6 +67,11 @@ public final class CircuitRuntimeChecks {
                 if(stage>=2&&(x==0||x==2)&&(z==0||z==2)||stage==3&&(x==0||x==2||z==0||z==2))world.setBlockState(p.up(),matter.getDefaultState());
             }
         }
+        CircuitDesign show=new CircuitDesign();
+        for(int i=0;i<256;i++)if(i%16<7||i%16>8)show.put(i,(i%16<7?Blocks.GOLD_BLOCK:Blocks.LAPIS_BLOCK).getDefaultState(),ItemStack.EMPTY);
+        show.put(7,Blocks.DIRT.getDefaultState(),ItemStack.EMPTY);
+        BlockPos sample=ROOT.east(9);world.setBlockState(sample.down(),Blocks.STONE.getDefaultState());
+        item.placeBlockAt(show.product(),player,world,sample,EnumFacing.UP,.5f,1,.03f,item.getBlock().getDefaultState());
         world.setWorldTime(6000);
         for(int x=-2;x<7;x++)for(int z=-2;z<5;z++)world.setBlockState(ROOT.add(x,-1,z),Blocks.DOUBLE_STONE_SLAB.getDefaultState());
         tile.circuitBoard.put(6,Blocks.UNPOWERED_REPEATER.getDefaultState(),ItemStack.EMPTY);
@@ -125,6 +130,11 @@ public final class CircuitRuntimeChecks {
         host.setBlockToAir(wire.west());for(int i=0;i<20;i++)plate.update();
         check(plate.power(EnumFacing.NORTH)==0&&host.getBlockState(wire).getValue(BlockRedstoneWire.POWER)==0,"unpowered external dust clears feedback");
         reference.close();
+        CircuitDesign compare=new CircuitDesign();
+        compare.put(0,Blocks.UNPOWERED_COMPARATOR.getDefaultState().withProperty(BlockRedstoneDiode.FACING,EnumFacing.WEST)
+                .withProperty(BlockRedstoneComparator.MODE,BlockRedstoneComparator.Mode.SUBTRACT),ItemStack.EMPTY);
+        CircuitWorld adc=new CircuitWorld(owner);adc.initialize(compare,new NBTTagCompound());adc.input(3,12);adc.input(0,5);ticks(adc,host,2);
+        check(((net.minecraft.tileentity.TileEntityComparator)adc.getTileEntity(CircuitWorld.position(0))).getOutputSignal()==7,"side and rear analog subtraction");adc.close();
         CircuitDesign chain=new CircuitDesign();
         for(int stage=0;stage<3;stage++){
             int i=8*16+stage*3;chain.put(i,Blocks.STONE.getDefaultState(),ItemStack.EMPTY);
@@ -134,6 +144,8 @@ public final class CircuitRuntimeChecks {
         CircuitWorld circuit=new CircuitWorld(owner);circuit.initialize(chain,new NBTTagCompound());ticks(circuit,host,10);
         BlockPos first=CircuitWorld.position(129),last=CircuitWorld.position(135);
         check(circuit.getBlockState(last).getBlock()==Blocks.REDSTONE_TORCH,"third torch settled on");
+        circuit.input(3,15);ticks(circuit,host,1);circuit.input(3,0);ticks(circuit,host,6);
+        check(circuit.getBlockState(first).getBlock()==Blocks.REDSTONE_TORCH&&circuit.getBlockState(last).getBlock()==Blocks.REDSTONE_TORCH,"single-tick pulse filtered at first torch");
         circuit.input(3,15);ticks(circuit,host,1);
         check(circuit.getBlockState(first).getBlock()==Blocks.REDSTONE_TORCH,"no early inversion");
         NBTTagCompound midway=circuit.save();circuit.close();circuit=new CircuitWorld(owner);circuit.initialize(chain,midway);
