@@ -26,7 +26,7 @@ unset VANDOR_LABS_PULSE_SCREEN_CHECKS_ONLY VANDOR_LABS_SCREEN_MODE_CHECKS_ONLY
 unset VANDOR_LABS_CORE_HANDOFF_ONLY
 unset VANDOR_LABS_RAMP_DIALOG_CHECKS_ONLY
 unset VANDOR_LABS_MACHINE_JEI_CHECKS_ONLY
-unset VANDOR_LABS_SYNTHESIS_TOWER_CHECKS_ONLY VANDOR_LABS_INFUSER_GUI_CHECKS_ONLY VANDOR_LABS_CORE_ICONS_CHECKS_ONLY
+unset VANDOR_LABS_CIRCUIT_BUILDER_CHECKS_ONLY VANDOR_LABS_SYNTHESIS_TOWER_CHECKS_ONLY VANDOR_LABS_INFUSER_GUI_CHECKS_ONLY VANDOR_LABS_CORE_ICONS_CHECKS_ONLY
 unset VANDOR_LABS_MAXWELL_DRIVE_CHECKS_ONLY
 unset VANDOR_LABS_MODULE_RACK_CHECKS_ONLY
 unset VANDOR_LABS_NAVIGATION_MODULE_CHECKS_ONLY VANDOR_LABS_NAVIGATION_VEHICLE_CHECKS_ONLY
@@ -189,6 +189,9 @@ case "${1:-}" in
         elif [ "$TARGET" = machine-jei ]; then
             PREFIX=machine_jei_
             export VANDOR_LABS_MACHINE_JEI_CHECKS_ONLY=true
+        elif [ "$TARGET" = circuit-builder ]; then
+            PREFIX=circuit-builder-
+            export VANDOR_LABS_CIRCUIT_BUILDER_CHECKS_ONLY=true
         elif [ "$TARGET" = synthesis-tower ]; then
             PREFIX=synthesis_tower_
             export VANDOR_LABS_SYNTHESIS_TOWER_CHECKS_ONLY=true
@@ -1019,6 +1022,10 @@ PYIMAGE
         test -s "$RUN_OUT/machine-jei-assembly-press.png"
         test -s "$RUN_OUT/machine-jei-enclosed-gantry.png"
         echo "Machine JEI live checks passed: $RUN_OUT"
+        exit 0
+    fi
+    if [ "$TARGET" = circuit-builder ]; then
+        grep -q "circuit-builder PASS" "$RUN_OUT/client.log"
         exit 0
     fi
     if [ "$TARGET" = synthesis-tower ]; then

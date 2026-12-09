@@ -656,6 +656,7 @@ public class ReproLab {
         }
         if(Boolean.getBoolean("vandorlabs.coreIconsChecksOnly")){try{CoreIconRenderChecks.capture(mc,outDir);mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Core icon live checks",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.infuserGuiChecksOnly")){try{if(InfuserGuiLiveChecks.tick(mc,outDir))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Infuser GUI live checks",failure);}return;}
+        if(Boolean.getBoolean("vandorlabs.circuitBuilderChecksOnly")){try{if(CircuitBuilderLiveChecks.tick(mc,outDir))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Circuit Builder live checks",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.synthesisTowerChecksOnly")){try{if(SynthesisTowerLiveChecks.tick(mc,outDir))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Synthesis Tower live checks",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.maxwellDriveChecksOnly")){try{if(MaxwellDriveLiveChecks.tick(mc,outDir))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Maxwell Drive live checks",failure);}return;}
         if(Boolean.getBoolean("vandorlabs.moduleRackChecksOnly")){try{if(ModuleRackLiveChecks.tick(mc,outDir))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("Module Rack live checks",failure);}return;}

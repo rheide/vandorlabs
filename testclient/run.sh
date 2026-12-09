@@ -65,6 +65,7 @@ CAPTURE_JVM+=("-Dvandorlabs.infuserGuiChecksOnly=${VANDOR_LABS_INFUSER_GUI_CHECK
 CAPTURE_JVM+=("-Dvandorlabs.coreIconsChecksOnly=${VANDOR_LABS_CORE_ICONS_CHECKS_ONLY:-false}")
 CAPTURE_JVM+=("-Dvandorlabs.rampDialogChecksOnly=${VANDOR_LABS_RAMP_DIALOG_CHECKS_ONLY:-false}")
 CAPTURE_JVM+=("-Dvandorlabs.machineJeiChecksOnly=${VANDOR_LABS_MACHINE_JEI_CHECKS_ONLY:-false}")
+CAPTURE_JVM+=("-Dvandorlabs.circuitBuilderChecksOnly=${VANDOR_LABS_CIRCUIT_BUILDER_CHECKS_ONLY:-false}")
 CAPTURE_JVM+=("-Dvandorlabs.synthesisTowerChecksOnly=${VANDOR_LABS_SYNTHESIS_TOWER_CHECKS_ONLY:-false}")
 CAPTURE_JVM+=("-Dvandorlabs.maxwellDriveChecksOnly=${VANDOR_LABS_MAXWELL_DRIVE_CHECKS_ONLY:-false}")
 CAPTURE_JVM+=("-Dvandorlabs.moduleRackChecksOnly=${VANDOR_LABS_MODULE_RACK_CHECKS_ONLY:-false}")
