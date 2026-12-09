@@ -38,9 +38,9 @@ enum VehiclePanelSkin {
         textured(buffer,x+radius,y-radius,.015,1,0);textured(buffer,x-radius,y-radius,.015,0,0);
         Tessellator.getInstance().draw();
     }
-    void scan(BufferBuilder buffer,int height){
-        // Travelling edge light leaves the control and readout areas clear.
-        int index=(int)(VehicleShapeRenderer.ticks()/3)%18;
+    void scan(BufferBuilder buffer,int height,boolean carried){
+        // Block-mode panels hold their home position. The travelling lights use the paused-game clock aboard a craft.
+        int index=carried?(int)((long)(VehicleShapeRenderer.ticks()/3)%18):0;
         int x=8+index*6;
         RedstoneScreenRenderer.rect(buffer,x,height-3,x+4,height-2,.006,accent);
         RedstoneScreenRenderer.rect(buffer,124-x,2,128-x,3,.006,accent);

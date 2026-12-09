@@ -40,17 +40,17 @@ final class VehicleInstrumentRenderer {
     }
 
     static void draw(VehicleInstrument instrument,World world,BlockPos pos,int height,boolean frontGlass,boolean longSlope,boolean longCanopy){
+        EntityGroundVehicle craft = world instanceof VehicleWorld ? ((VehicleWorld)world).craft : null;
         if(instrument==VehicleInstrument.RESERVES){
-            RedstoneScreenRenderer.drawReserves(VehicleStatus.reserves(world,pos),height);
+            RedstoneScreenRenderer.drawReserves(VehicleStatus.reserves(world,pos),height,craft!=null);
             return;
         }
-        EntityGroundVehicle craft = world instanceof VehicleWorld ? ((VehicleWorld)world).craft : null;
         if (craft == null || craft.structure == null) {
             TileEntity controller = VehicleStatus.controller(world, pos);
             double altitude = controller == null ? pos.getY() : controller.getPos().getY();
             EnumFacing facing = controller == null ? EnumFacing.NORTH : world.getBlockState(controller.getPos())
                     .getValue(com.vandorlabs.blocks.BlockVehicleController.FACING);
-            drawFace(instrument,height,0,0,heading(facing,0),altitude,0,0,frontGlass,longSlope,longCanopy);
+            drawFace(instrument,height,0,0,heading(facing,0),altitude,0,0,frontGlass,longSlope,longCanopy,false);
             return;
         }
         VehiclePose pose = craft.visualPose(Minecraft.getMinecraft().getRenderPartialTicks());
@@ -58,7 +58,7 @@ final class VehicleInstrumentRenderer {
                 : ((VehicleWorld)world).parent.getActualHeight() - craft.structure.bounds.maxY - 1;
         double projected = craft.flightReadout().projectedSpeed(ceiling) * 72;
         drawFace(instrument,height,pose.pitch,pose.bank,heading(craft.structure.facing,pose.yaw),
-                craft.flightAltitude(),Math.abs(craft.driveSpeed)*72,projected,frontGlass,longSlope,longCanopy);
+                craft.flightAltitude(),Math.abs(craft.driveSpeed)*72,projected,frontGlass,longSlope,longCanopy,true);
     }
 
     private static double heading(EnumFacing face, double yaw) {
@@ -67,20 +67,23 @@ final class VehicleInstrumentRenderer {
 
     static void drawFace(VehicleInstrument instrument, int height, double pitch, double bank, double heading,
                          double altitude, double speed, double projectedMax) {
-        drawFace(instrument,height,pitch,bank,heading,altitude,speed,projectedMax,false,false,false);
+        drawFace(instrument,height,pitch,bank,heading,altitude,speed,projectedMax,false,false,false,false);
     }
 
     static final double LONG_SLOPE_HUD_CENTER=com.vandorlabs.screen.FlightInstrumentFace.LONG_SLOPE_HUD_CENTER;
     private static void drawFace(VehicleInstrument instrument,int height,double pitch,double bank,double heading,
-                                 double altitude,double speed,double projectedMax,boolean frontGlass,boolean longSlope,boolean longCanopy){
+                                 double altitude,double speed,double projectedMax,boolean frontGlass,boolean longSlope,boolean longCanopy,boolean carried){
         if(!instrument.isHud()){GlStateManager.enableBlend();GlStateManager.tryBlendFuncSeparate(770,771,1,0);}
         if(!instrument.isHud())RedstoneScreenRenderer.skin().backdrop(height);
-        com.vandorlabs.screen.FlightInstrumentFace.draw(CANVAS,instrument,height,pitch,bank,heading,altitude,speed,projectedMax,frontGlass,longSlope,longCanopy);
+        com.vandorlabs.screen.FlightInstrumentFace.draw(carried?CARRIED:PARKED,instrument,height,pitch,bank,heading,altitude,speed,projectedMax,frontGlass,longSlope,longCanopy);
         GlStateManager.color(1,1,1,1);
         if(!instrument.isHud())GlStateManager.disableBlend();
     }
 
-    private static final com.vandorlabs.screen.FlightInstrumentFace.Canvas CANVAS=new com.vandorlabs.screen.FlightInstrumentFace.Canvas(){
+    private static final InstrumentCanvas CARRIED=new InstrumentCanvas(true),PARKED=new InstrumentCanvas(false);
+    private static final class InstrumentCanvas implements com.vandorlabs.screen.FlightInstrumentFace.Canvas {
+        private final boolean carried;
+        InstrumentCanvas(boolean carried){this.carried=carried;}
         private BufferBuilder buffer;
         public void begin(){
             OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit,240,240);
@@ -88,7 +91,7 @@ final class VehicleInstrumentRenderer {
             buffer=Tessellator.getInstance().getBuffer();buffer.begin(7,BlockSurfaceFormat.get());
         }
         public void end(){Tessellator.getInstance().draw();}
-        public void background(int height,int color){RedstoneScreenRenderer.skin().scan(buffer,height);}
+        public void background(int height,int color){RedstoneScreenRenderer.skin().scan(buffer,height,carried);}
         public boolean bezel(double x,double y,double radius){
             end();
             RedstoneScreenRenderer.skin().dial(x,y,radius);
@@ -110,5 +113,5 @@ final class VehicleInstrumentRenderer {
             GlStateManager.pushMatrix();GlStateManager.translate(x-size*fit/2,y,0);GlStateManager.scale(fit,fit,1);
             RedstoneScreenRenderer.text(font,text,0,0,color);GlStateManager.popMatrix();
         }
-    };
+    }
 }
