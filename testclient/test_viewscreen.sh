@@ -401,6 +401,9 @@ case "${1:-}" in
         elif [ "$TARGET" = fluids ]; then
             PREFIX=fluid_
             export VANDOR_LABS_FLUID_CHECKS_ONLY=true
+        elif [ "$TARGET" = cockpit-park ]; then
+            PREFIX=cockpit_
+            export VANDOR_LABS_COCKPIT_PARK_ONLY=true
         elif [ "$TARGET" = cockpit-touch ]; then
             PREFIX=cockpit_
             export VANDOR_LABS_COCKPIT_TOUCH_ONLY=true
@@ -1426,6 +1429,10 @@ PYIMAGE
         grep -q 'fluid-pool PASS' "$RUN_OUT/client.log"
         grep -q 'fluid-focused PASS' "$RUN_OUT/client.log"
         echo "Live fluid checks passed: $RUN_OUT"
+        exit 0
+    fi
+    if [ "$TARGET" = cockpit-park ]; then
+        grep -q "cockpit-park PASS" "$RUN_OUT/client.log"
         exit 0
     fi
     if [ "$TARGET" = cockpit-touch ]; then

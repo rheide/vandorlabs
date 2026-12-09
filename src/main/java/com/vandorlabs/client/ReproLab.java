@@ -893,6 +893,10 @@ public class ReproLab {
         if(Boolean.getBoolean("vandorlabs.fluidChecksOnly")) {
             try {if(FluidFocusedChecks.tick(mc,outDir))mc.shutdown();}catch(Exception failure){throw new IllegalStateException("fluid focused checks",failure);}return;
         }
+        if(Boolean.getBoolean("vandorlabs.cockpitParkOnly")){
+            try{if(CockpitSavedPoseChecks.tick(mc,outDir))mc.shutdown();}
+            catch(Exception failure){throw new IllegalStateException("Cockpit Park interaction",failure);}return;
+        }
         if(Boolean.getBoolean("vandorlabs.cockpitTouchOnly")){
             try{if(CockpitTouchTargetChecks.tick(mc,outDir))mc.shutdown();}
             catch(Exception failure){throw new IllegalStateException("Cockpit right touch",failure);}return;

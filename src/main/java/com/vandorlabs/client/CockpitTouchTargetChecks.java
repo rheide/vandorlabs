@@ -142,11 +142,7 @@ final class CockpitTouchTargetChecks {
                     &&selected.hit.cell.pos.equals(tile.getPos()),"seated crosshair selects the mode panel before pressing use");
             // The physical press can arrive in the tick before the ordinary movement update publishes this look.
             mc.player.connection.sendPacket(new net.minecraft.network.play.client.CPacketPlayer.Rotation(mc.player.rotationYaw, -80,false));
-            net.minecraftforge.client.event.MouseEvent click=new net.minecraftforge.client.event.MouseEvent();
-            java.lang.reflect.Field button=click.getClass().getDeclaredField("button"),pressed=click.getClass().getDeclaredField("buttonstate");
-            button.setAccessible(true);pressed.setAccessible(true);button.setInt(click,mc.gameSettings.keyBindUseItem.getKeyCode()+100);pressed.setBoolean(click,true);
-            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(click);
-            require(click.isCanceled(),"physical right click sends the carried interaction");
+            CockpitSavedPoseChecks.pressUse(mc);
             stage=2;ticks=0;return false;
         }
         if(stage==2){
