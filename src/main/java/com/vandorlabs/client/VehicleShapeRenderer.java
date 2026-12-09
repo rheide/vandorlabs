@@ -48,12 +48,19 @@ public final class VehicleShapeRenderer {
     public static void draw(VehicleShape shape,float cx,float cy,float width,float height,double angle){draw(shape,cx,cy,width,height,angle,6);}
     public static void drawChip(VehicleShape shape,float cx,float cy,float width,float height,double angle,net.minecraft.item.ItemStack chip){int company=chip.getMetadata();draw(shape,cx,cy,width,height,angle,company>=0&&company<COLORS.length?company:0);}
     private static void draw(VehicleShape shape,float cx,float cy,float width,float height,double angle,int company){
+        draw(shape,cx,cy,width,height,angle,company,false);
+    }
+    /** Place the same cached material mesh in a three-dimensional world-space projection. */
+    public static void project(VehicleShape shape,float size,double angle,int company){
+        draw(shape,0,0,size,size,angle,company>=0&&company<COLORS.length?company:0,true);
+    }
+    private static void draw(VehicleShape shape,float cx,float cy,float width,float height,double angle,int company,boolean world){
         if(shape==null)return;
         VehiclePreviewSampler.Sample detailed=DETAILS.get(shape);if(detailed!=null)company=0;
         GlStateManager.pushMatrix();try(TurntableRenderState saved=new TurntableRenderState()){
-            GlStateManager.translate(cx,cy,.5);GlStateManager.scale(1,1,.005);
-            float span=detailed==null?20:detailed.span;float scale=Math.min(width/span,height/span);GlStateManager.scale(scale,-scale,scale);
-            GlStateManager.rotate(22,1,0,0);GlStateManager.rotate((float)angle,0,1,0);GlStateManager.translate(detailed==null?-shape.centerX:-detailed.centerX,detailed==null?-shape.centerY:-detailed.centerY,detailed==null?-shape.centerZ:-detailed.centerZ);
+            if(!world){GlStateManager.translate(cx,cy,.5);GlStateManager.scale(1,1,.005); }
+            float span=detailed==null?20:detailed.span;float scale=Math.min(width/span,height/span);GlStateManager.scale(scale,world?scale:-scale,scale);
+            if(!world)GlStateManager.rotate(22,1,0,0);GlStateManager.rotate((float)angle,0,1,0);GlStateManager.translate(detailed==null?-shape.centerX:-detailed.centerX,detailed==null?-shape.centerY:-detailed.centerY,detailed==null?-shape.centerZ:-detailed.centerZ);
             GlStateManager.disableTexture2D();GlStateManager.disableLighting();GlStateManager.disableCull();GlStateManager.enableDepth();GlStateManager.depthMask(true);
             Mesh[] variants=MESHES.get(shape);
             Mesh mesh=variants==null?null:variants[company];

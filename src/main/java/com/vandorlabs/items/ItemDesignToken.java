@@ -17,6 +17,10 @@ public final class ItemDesignToken extends Item {
         setHasSubtypes(true);
         setCreativeTab(VandorLabs.VANDOR_LABS_TAB);
     }
+    @Override public net.minecraft.util.EnumActionResult onItemUse(net.minecraft.entity.player.EntityPlayer player, net.minecraft.world.World world,
+            net.minecraft.util.math.BlockPos pos, net.minecraft.util.EnumHand hand, net.minecraft.util.EnumFacing face, float x, float y, float z) {
+        return com.vandorlabs.exhibits.PlacedTokenBlock.place(player,world,pos,hand,face);
+    }
     /** The unbranded icon represents a wildcard only in credential selectors. */
     public static String filterName(ItemStack stack){
         if(stack.getMetadata()==0&&stack.getItem() instanceof ItemDesignToken)return ((ItemDesignToken)stack.getItem()).kind.equals("data_chip")?"Any Chip":"Any Card";
