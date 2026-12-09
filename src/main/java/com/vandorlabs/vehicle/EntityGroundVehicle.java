@@ -139,7 +139,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     public boolean maxwellFlightDemand(){return poweredFlight()||flightPhase==GLIDING_FLIGHT;}
     public boolean takeoffRoll(){return flightPhase==TAKEOFF_ROLL;}
     public boolean descendingFromFlight(){return flightPhase>=RECOVER_FLIGHT;}
-    public boolean descendingToFlightLimit(){return flightPhase==POWERED_FLIGHT&&flightAltitude()>flightReadout.maximumAltitude()+.02;}
+    public boolean descendingToFlightLimit(){return flightPhase==POWERED_FLIGHT&&!cruise.orbit()&&flightAltitude()>flightReadout.maximumAltitude()+.02;}
     public boolean flightLanded(){return descendingFromFlight()&&landedFromFlight;}
     public float flightPitch(){return flightPitch;}
     /** Signed degrees, positive when the right wing dips. */
@@ -226,6 +226,16 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         rotationYaw=pose.yaw;flightPitch=pose.pitch;flightBank=pose.bank;
         setPosition(pose.x,pose.y,pose.z);view.origin=new BlockPos(pose.x,pose.y,pose.z);
         velocityChanged=true;fallDistance=0;
+    }
+    void inheritFlightMotion(EntityGroundVehicle source) {
+        driveSpeed=source.driveSpeed;
+        steering=source.steering;
+        motionX=source.motionX; motionY=source.motionY; motionZ=source.motionZ;
+        flightRollRate=source.flightRollRate; flightElevatorRate=source.flightElevatorRate;
+        flightReadout=source.flightReadout;
+        forward=source.forward; strafe=source.strafe; brake=source.brake;
+        lastInput=source.lastInput;
+        flightKeyboard.receive(source.flightKeyboard.forward(),source.flightKeyboard.strafe());
     }
     void writeFlightMode(NBTTagCompound tag){
         if(headingHoldSetting()!=0)tag.setInteger("HeadingHold",headingHoldSetting());
@@ -1100,7 +1110,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         }
         motionX=motionZ=0;
         driveSpeed=approach(driveSpeed,0,Math.max(.09,driveSpeed/15));
-        if(cruise.active()){
+        if(cruise.active()||cruise.orbit()){
             motionY=Math.max(-Math.min(3,.26+altitude/3500),target-altitude);
             moveFlight(0,motionY,0,rotationYaw,(float)approach(flightPitch,0,1.5),AircraftAttitude.levelBank(flightBank));
             return;

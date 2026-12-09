@@ -41,7 +41,7 @@ final class OrbitCrossing {
         next.snapPosition(x,y,z,yaw);
         next.applyFlightPose(new VehiclePose(x,y,z,yaw,pitch,bank,next.structure.facing));
         if (orbit) next.cruise.restoreOrbitArrival(x,z);
-        next.motionX=craft.motionX; next.motionY=craft.motionY; next.motionZ=craft.motionZ;
+        next.inheritFlightMotion(craft);
         if (!target.spawnEntity(next)) { next.setDead(); return true; }
         for (Entity rider : new ArrayList<>(craft.getPassengers())) {
             float riderYaw=rider.rotationYaw, riderPitch=rider.rotationPitch;
