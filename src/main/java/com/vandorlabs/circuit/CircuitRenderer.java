@@ -25,7 +25,7 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
     private static int[] raster(CircuitDesign design,int size) {
         int[] result=new int[size*size];Arrays.fill(result,0xff244331);
         int stampSize=Math.max(1,size/16);
-        CircuitModelAccess access=new CircuitModelAccess(design);
+        CircuitBoardAccess access=new CircuitBoardAccess(design);
         Map<IBlockState,int[]> stamps=new IdentityHashMap<>();
         for(int row=0;row<16;row++)for(int col=0;col<16;col++){
             int i=row*16+col;
@@ -94,7 +94,7 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
     public static void renderCells(CircuitDesign design){
         GlStateManager.pushMatrix();
         GlStateManager.scale(1/16f,1/16f,1/16f);
-        CircuitModelAccess access=new CircuitModelAccess(design);
+        CircuitBoardAccess access=new CircuitBoardAccess(design);
         for(int i=0;i<256;i++){
             IBlockState state=access.appearance(i);
             if(state.getBlock()==Blocks.AIR)continue;

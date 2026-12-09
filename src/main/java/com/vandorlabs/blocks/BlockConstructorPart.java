@@ -19,8 +19,7 @@ public final class BlockConstructorPart extends BlockVandor {
     private TileEntityConstructor controller(World world,BlockPos pos){TileEntity raw=world.getTileEntity(pos);if(!(raw instanceof TileEntityConstructorPart))return null;BlockPos owner=((TileEntityConstructorPart)raw).owner();if(!world.isBlockLoaded(owner))return null;TileEntity tile=world.getTileEntity(owner);return tile instanceof TileEntityConstructor&&((TileEntityConstructor)tile).formed()?(TileEntityConstructor)tile:null;}
     @Override public boolean onBlockActivated(World world,BlockPos pos,IBlockState state,net.minecraft.entity.player.EntityPlayer player,net.minecraft.util.EnumHand hand,net.minecraft.util.EnumFacing side,float x,float y,float z){
         TileEntityConstructor root=controller(world,pos);
-        int pixel=root==null?-1:com.vandorlabs.circuit.CircuitWorkbench.pixel(root,pos,side,x,z);
-        if(pixel>=0)return com.vandorlabs.circuit.CircuitEditing.click(root,player,hand,pixel,x,z);
+        if(root!=null && root.circuitBuilder() && com.vandorlabs.circuit.CircuitEditing.click(root,player,hand,pos,side,x,z))return true;
         if(root!=null&&root.maxwell()&&!player.isSneaking()){
             com.vandorlabs.container.ContainerMaxwellDrive.open(player,world,pos);
             return true;

@@ -10,11 +10,10 @@ import net.minecraft.world.*;
 import net.minecraft.world.biome.Biome;
 import net.minecraftforge.fml.relauncher.*;
 
-@SideOnly(Side.CLIENT)
-final class CircuitModelAccess implements IBlockAccess {
+final class CircuitBoardAccess implements IBlockAccess {
     private final CircuitDesign design;
-    CircuitModelAccess(CircuitDesign design){this.design=design;}
-    IBlockState appearance(int cell){
+    CircuitBoardAccess(CircuitDesign design){this.design=design;}
+    @SideOnly(Side.CLIENT) IBlockState appearance(int cell){
         IBlockState state=design.state(cell);Block b=state.getBlock();
         if(b instanceof BlockRedstoneWire||b instanceof BlockRedstoneDiode||b instanceof BlockPane||b instanceof BlockFence||b instanceof BlockStairs)
             return state.getActualState(this,CircuitWorld.position(cell));

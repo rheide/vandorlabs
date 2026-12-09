@@ -32,8 +32,7 @@ public final class BlockConstructorCore extends BlockVandorDirectional {
             TileEntity raw=world.getTileEntity(pos);
             if(raw instanceof TileEntityConstructor){
                 TileEntityConstructor tile=(TileEntityConstructor)raw;
-                int pixel=com.vandorlabs.circuit.CircuitWorkbench.pixel(tile,pos,side,x,z);
-                if(pixel>=0)return com.vandorlabs.circuit.CircuitEditing.click(tile,player,hand,pixel,x,z);
+                if(com.vandorlabs.circuit.CircuitEditing.click(tile,player,hand,pos,side,x,z))return true;
             }
         }
         return activateMachine(world,pos,state,player,hand,side,x,y,z);

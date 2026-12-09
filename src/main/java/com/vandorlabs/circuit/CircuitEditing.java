@@ -40,13 +40,19 @@ public final class CircuitEditing {
         if(tile!=null&&below.equals(tile.cell(1,0,1)))event.setCanceled(true);
     }
     private CircuitEditing(){}
-    public static boolean click(TileEntityConstructor tile,EntityPlayer player,EnumHand hand,int index,float hitX,float hitZ){
+    public static boolean click(TileEntityConstructor tile,EntityPlayer player,EnumHand hand,BlockPos part,EnumFacing face,float hitX,float hitZ){
+        if(face!=EnumFacing.UP || part.getY()!=tile.getPos().getY())return false;
+        int index=CircuitWorkbench.pixel(tile,part,face,hitX,hitZ);
+        boolean torch=Block.getBlockFromItem(player.getHeldItem(hand).getItem()) instanceof net.minecraft.block.BlockRedstoneTorch;
+        RayTraceResult hit=torch?CircuitWorkbench.componentHit(tile,player,new Vec3d(part).addVector(hitX,1,hitZ)):null;
+        if(index<0&&hit==null)return false;
         if(tile.getWorld().isRemote)return true;
         if(!tile.isUsableByPlayer(player)||!ConfigurationAccess.canEditDialog(player,tile.getWorld(),tile.getPos())||tile.processing())return true;
         int turns=tile.layout().turns;
         ItemStack stack=player.getHeldItem(hand);
         boolean edited=false;
-        if(stack.isEmpty())edited=tile.circuitBoard.erase(index);
+        if(torch)edited=placeTorch(tile.circuitBoard,player,index,hit,turns);
+        else if(stack.isEmpty())edited=tile.circuitBoard.erase(index);
         else{
             Item item=stack.getItem();
             Block b=item==Items.REDSTONE?Blocks.REDSTONE_WIRE:item==Items.REPEATER?Blocks.UNPOWERED_REPEATER:
@@ -58,7 +64,6 @@ public final class CircuitEditing {
                 edited=tile.circuitBoard.erase(index);
             }else if(b!=Blocks.AIR){
                 IBlockState state=b.getStateForPlacement(tile.getWorld(),tile.cell(1,1,1),EnumFacing.UP,hitX,0,hitZ,item.getMetadata(stack.getMetadata()),player,hand);
-                if(b instanceof net.minecraft.block.BlockRedstoneTorch && player.isSneaking())state=state.withProperty(net.minecraft.block.BlockTorch.FACING,player.getHorizontalFacing());
                 if(b instanceof com.vandorlabs.blocks.BlockWirelessRedstone)state=state.withProperty(com.vandorlabs.blocks.BlockWirelessRedstone.FACING,player.getHorizontalFacing());
                 for(int i=0;i<turns;i++)state=state.withRotation(Rotation.COUNTERCLOCKWISE_90);
                 edited=tile.circuitBoard.put(index,state,stack);
@@ -85,5 +90,28 @@ public final class CircuitEditing {
         }
         if(edited){tile.synthesisChanged();tile.getWorld().notifyBlockUpdate(tile.getPos(),tile.getWorld().getBlockState(tile.getPos()),tile.getWorld().getBlockState(tile.getPos()),2);}
         return true;
+    }
+
+    private static boolean placeTorch(CircuitDesign design,EntityPlayer player,int index,RayTraceResult hit,int turns){
+        EnumFacing facing=EnumFacing.UP;
+        CircuitBoardAccess access=new CircuitBoardAccess(design);
+        if(hit!=null){
+            BlockPos support=hit.getBlockPos();
+            if(access.getBlockState(support).getBlock() instanceof net.minecraft.block.BlockRedstoneTorch)
+                return !player.isSneaking() && design.erase(CircuitWorld.index(support));
+            facing=hit.sideHit;
+            if(!facing.getAxis().isHorizontal() || !access.isSideSolid(support,facing,false))return false;
+            index=CircuitWorld.index(support.offset(facing));
+        }else if(player.isSneaking()&&index>=0){
+            facing=player.getHorizontalFacing().getOpposite();
+            for(int i=0;i<turns;i++)facing=facing.rotateYCCW();
+            BlockPos cell=CircuitWorld.position(index);
+            for(int i=0;i<4;i++,facing=facing.rotateY()){
+                BlockPos support=cell.offset(facing.getOpposite());
+                if(CircuitWorld.index(support)>=0 && access.isSideSolid(support,facing,false))break;
+                if(i==3)return false;
+            }
+        }
+        return index>=0 && design.put(index,Blocks.REDSTONE_TORCH.getDefaultState().withProperty(net.minecraft.block.BlockTorch.FACING,facing),ItemStack.EMPTY);
     }
 }
