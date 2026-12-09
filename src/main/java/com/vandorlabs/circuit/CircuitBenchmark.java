@@ -10,15 +10,15 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import java.util.Arrays;
 
-/** Optional, isolated whole-world input transitions for the same fourteen-dust bend. */
+/** Optional, isolated whole-world input transitions for the same fifteen-dust bend. */
 final class CircuitBenchmark {
     static void run(EntityPlayerMP player){
         World world=player.world;
         BlockPos origin=CircuitRuntimeChecks.ROOT.east(32);
         CircuitDesign design=new CircuitDesign();
-        for(int x=0;x<=10;x++)dust(world,origin,design,x,3);
-        for(int z=0;z<3;z++)dust(world,origin,design,10,z);
-        BlockPos platePos=origin.south(12),nativeInput=origin.add(-1,0,3),nativeOut=origin.east(10);
+        for(int x=0;x<=7;x++)dust(world,origin,design,x,7);
+        for(int z=0;z<7;z++)dust(world,origin,design,7,z);
+        BlockPos platePos=origin.south(12),nativeInput=origin.add(-1,0,7),nativeOut=origin.east(7);
         ItemStack stack=design.product();CircuitItem item=(CircuitItem)stack.getItem();
         item.placeBlockAt(stack,player,world,platePos,EnumFacing.UP,.5f,1,.02f,item.getBlock().getDefaultState());
         DeferredTileLoad.flush(world);CircuitTile plate=(CircuitTile)world.getTileEntity(platePos);plate.update();
@@ -32,7 +32,7 @@ final class CircuitBenchmark {
             if((i&1)==0)circuitTime[i]=measure(world,platePos.west(),packed,128);
         }
         Arrays.sort(nativeTime);Arrays.sort(circuitTime);
-        System.out.println("[vandorlabs] circuit-performance fourteen dust pixels, median ns per source transition: physical="+nativeTime[3]/128+" circuit="+circuitTime[3]/128+" samples=7x128 validatedVoltage=2");
+        System.out.println("[vandorlabs] circuit-performance fifteen dust pixels, median ns per source transition: physical="+nativeTime[3]/128+" circuit="+circuitTime[3]/128+" samples=7x128 validatedVoltage=1");
     }
     private static void dust(World world,BlockPos origin,CircuitDesign design,int x,int z){
         BlockPos p=origin.add(x,0,z);world.setBlockState(p.down(),Blocks.STONE.getDefaultState());
@@ -42,7 +42,7 @@ final class CircuitBenchmark {
         long start=System.nanoTime();
         for(int i=0;i<count;i++){
             world.setBlockState(source,((i&1)==0?Blocks.REDSTONE_BLOCK:Blocks.AIR).getDefaultState(),3);
-            CircuitRuntimeChecks.check(output.getAsInt()==((i&1)==0?2:0),"benchmark output matches dust attenuation");
+            CircuitRuntimeChecks.check(output.getAsInt()==((i&1)==0?1:0),"benchmark output matches dust attenuation");
         }
         return System.nanoTime()-start;
     }

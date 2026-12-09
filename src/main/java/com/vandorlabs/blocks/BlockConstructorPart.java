@@ -19,14 +19,38 @@ public final class BlockConstructorPart extends BlockVandor {
     private TileEntityConstructor controller(World world,BlockPos pos){TileEntity raw=world.getTileEntity(pos);if(!(raw instanceof TileEntityConstructorPart))return null;BlockPos owner=((TileEntityConstructorPart)raw).owner();if(!world.isBlockLoaded(owner))return null;TileEntity tile=world.getTileEntity(owner);return tile instanceof TileEntityConstructor&&((TileEntityConstructor)tile).formed()?(TileEntityConstructor)tile:null;}
     @Override public boolean onBlockActivated(World world,BlockPos pos,IBlockState state,net.minecraft.entity.player.EntityPlayer player,net.minecraft.util.EnumHand hand,net.minecraft.util.EnumFacing side,float x,float y,float z){
         TileEntityConstructor root=controller(world,pos);
-        if(root!=null&&root.circuitBuilder()&&pos.equals(root.cell(1,0,1))&&side==net.minecraft.util.EnumFacing.UP){
-            return com.vandorlabs.circuit.CircuitEditing.click(root,player,hand,x,z);
-        }
+        int pixel=root==null?-1:com.vandorlabs.circuit.CircuitWorkbench.pixel(root,pos,side,x,z);
+        if(pixel>=0)return com.vandorlabs.circuit.CircuitEditing.click(root,player,hand,pixel,x,z);
         if(root!=null&&root.maxwell()&&!player.isSneaking()){
             com.vandorlabs.container.ContainerMaxwellDrive.open(player,world,pos);
             return true;
         }
-        return root!=null&&root.core().onBlockActivated(world,root.getPos(),world.getBlockState(root.getPos()),player,hand,side,x,y,z);
+        return root!=null&&root.core().activateMachine(world,root.getPos(),world.getBlockState(root.getPos()),player,hand,side,x,y,z);
+    }
+    // Old saves can still own the five former rim blocks. Keep their saved frames for
+    // dismantling, while letting players stand on the deck and aim through those cells.
+    @Override public net.minecraft.util.math.AxisAlignedBB getBoundingBox(IBlockState state,net.minecraft.world.IBlockAccess world,BlockPos pos){
+        if(!(world instanceof World))return FULL_BLOCK_AABB;
+        TileEntityConstructor root=controller((World)world,pos);
+        if(root==null || !root.circuitBuilder() || pos.getY()==root.getPos().getY())return FULL_BLOCK_AABB;
+        switch(root.facing()){
+            case NORTH:return new net.minecraft.util.math.AxisAlignedBB(0,0,0,1,1,.75);
+            case EAST:return new net.minecraft.util.math.AxisAlignedBB(.25,0,0,1,1,1);
+            case SOUTH:return new net.minecraft.util.math.AxisAlignedBB(0,0,.25,1,1,1);
+            default:return new net.minecraft.util.math.AxisAlignedBB(0,0,0,.75,1,1);
+        }
+    }
+    private boolean openDeck(World world,BlockPos pos){
+        TileEntityConstructor root=controller(world,pos);
+        if(root==null||!root.circuitBuilder()||pos.getY()==root.getPos().getY())return false;
+        BlockPos console=root.cell(1,1,0);
+        return root.facing().getAxis()==net.minecraft.util.EnumFacing.Axis.Z?pos.getZ()!=console.getZ():pos.getX()!=console.getX();
+    }
+    @Override public net.minecraft.util.math.AxisAlignedBB getCollisionBoundingBox(IBlockState state,net.minecraft.world.IBlockAccess world,BlockPos pos){
+        return world instanceof World&&openDeck((World)world,pos)?NULL_AABB:super.getCollisionBoundingBox(state,world,pos);
+    }
+    @Override public net.minecraft.util.math.RayTraceResult collisionRayTrace(IBlockState state,World world,BlockPos pos,net.minecraft.util.math.Vec3d start,net.minecraft.util.math.Vec3d end){
+        return openDeck(world,pos)?null:super.collisionRayTrace(state,world,pos,start,end);
     }
     @Override public void neighborChanged(IBlockState state,World world,BlockPos pos,net.minecraft.block.Block block,BlockPos from){TileEntityConstructor root=controller(world,pos);if(root!=null)root.sampleInput(pos);}
     @Override public int getStrongPower(IBlockState state,net.minecraft.world.IBlockAccess world,BlockPos pos,net.minecraft.util.EnumFacing side){return 0;}

@@ -26,6 +26,20 @@ public final class CircuitDesign {
         com.vandorlabs.redstone.ChannelData.write(cells[i],com.vandorlabs.items.ItemRedstoneTransmitter.channels(remote));
         cells[i].setInteger("Range",com.vandorlabs.items.ItemRedstoneTransmitter.range(remote));revision++;
     }
+    private long pathRevision=-1;
+    private int[] path;
+    public int[] etchPath(){
+        if(pathRevision!=revision){
+            int[] pixels=new int[256];int count=0;
+            for(int row=0;row<16;row++)for(int col=0;col<16;col++){
+                int pixel=row*16+((row&1)==0?col:15-col);
+                if(cells[pixel]!=null)pixels[count++]=pixel;
+            }
+            path=java.util.Arrays.copyOf(pixels,count);
+            pathRevision=revision;
+        }
+        return path;
+    }
     public long revision(){return revision;}
     public static boolean chip(ItemStack stack){
         return stack.getItem()==ModItems.DATA_CHIP && "circuit".equals(com.vandorlabs.items.ItemDesignToken.chipType(stack));

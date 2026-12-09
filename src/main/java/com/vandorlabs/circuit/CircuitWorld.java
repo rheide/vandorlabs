@@ -116,10 +116,12 @@ final class CircuitWorld extends World {
     static int index(BlockPos p){return p.getY()==64 && inside(p)?p.getZ()*16+p.getX():-1;}
     private static boolean inside(BlockPos p){return p.getX()>=0&&p.getX()<16&&p.getZ()>=0&&p.getZ()<16;}
     static BlockPos edge(int side,int i){return side==0?position(i):side==1?position(i*16+15):side==2?position(240+i):position(i*16);}
-    private static int terminal(BlockPos p) {
+    static final int FIRST_CONTACT=7, LAST_CONTACT=8;
+    static boolean contact(int pixel){return pixel>=FIRST_CONTACT && pixel<=LAST_CONTACT;}
+    static int terminal(BlockPos p) {
         if(p.getY()!=64)return -1;
-        if(p.getX()>=0&&p.getX()<16){if(p.getZ()==-1)return 0;if(p.getZ()==16)return 2;}
-        if(p.getZ()>=0&&p.getZ()<16){if(p.getX()==16)return 1;if(p.getX()==-1)return 3;}
+        if(contact(p.getX())){if(p.getZ()==-1)return 0;if(p.getZ()==16)return 2;}
+        if(contact(p.getZ())){if(p.getX()==16)return 1;if(p.getX()==-1)return 3;}
         return -1;
     }
     public IBlockState getBlockState(BlockPos p){
@@ -150,7 +152,7 @@ final class CircuitWorld extends World {
         if(inputs[side]==value&&dustNeighbor[side]==dust&&diodeNeighbor[side]==diode)return;
         dustNeighbor[side]=dust;diodeNeighbor[side]=diode;
         inputs[side]=value;
-        for(int i=0;i<16;i++){
+        for(int i=FIRST_CONTACT;i<=LAST_CONTACT;i++){
             BlockPos p=edge(side,i),from=p.offset(SIDES[side]);
             neighborChanged(p,Blocks.REDSTONE_BLOCK,from);
             observedNeighborChanged(p,Blocks.REDSTONE_BLOCK,from);
@@ -160,7 +162,7 @@ final class CircuitWorld extends World {
     }
     int output(int side){
         int level=0;
-        for(int i=0;i<16 && level<15;i++){
+        for(int i=FIRST_CONTACT;i<=LAST_CONTACT && level<15;i++){
             BlockPos p=edge(side,i);IBlockState state=getBlockState(p);
             if(state.getBlock()==Blocks.REDSTONE_WIRE)level=Math.max(level,state.getValue(BlockRedstoneWire.POWER)-(dustNeighbor[side]?1:0));
             else if(state.getBlock()!=Blocks.AIR)level=Math.max(level,getRedstonePower(p,SIDES[side].getOpposite()));

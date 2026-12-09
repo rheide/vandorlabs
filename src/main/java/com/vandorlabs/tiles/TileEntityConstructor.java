@@ -416,7 +416,8 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
     public BlockPos renderOriginOffset(){return pivot()==BlockPos.ORIGIN?BlockPos.ORIGIN:cachedOriginOffset;}
     public BlockPos cell(int x,int y,int z){com.vandorlabs.machines.CoreLayout shape=layout();return shape==null?pos:pos.add(shape.x(x,z),inverted()?-y:y,shape.z(x,z));}
     public String assemblyProblem(){return assemblyProblem;}
-    public boolean frame(int x,int y,int z){com.vandorlabs.machines.CoreLayout shape=layout();return shape!=null&&shape.frame(x,y,z);}
+    public boolean frame(int x,int y,int z){com.vandorlabs.machines.CoreLayout shape=layout();return shape!=null&&frame(shape,x,y,z);}
+    private boolean frame(CoreLayout shape,int x,int y,int z){return circuitBuilder()?y==0||z==0:shape.frame(x,y,z);}
     public boolean assemble(){
         if(world==null || world.isRemote || changing || coreState()==null || formed()||!observerDataValid())return false;
         Block matter=com.vandorlabs.blocks.ModBlocks.PROGRAMMABLE_BLOCK;
@@ -442,7 +443,7 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
                 int errors=0;String first="";
                 for(int y=0;y<height;y++)for(int x=0;x<width;x++)for(int z=0;z<depth;z++){
                     BlockPos p=pos.add(candidate.x(x,z),orientation==1?-y:y,candidate.z(x,z));if(p.equals(pos))continue;
-                    boolean loaded=world.isBlockLoaded(p,false),frame=candidate.frame(x,y,z);
+                    boolean loaded=world.isBlockLoaded(p,false),frame=frame(candidate,x,y,z);
                     if(!loaded || (frame?world.getBlockState(p).getBlock()!=matter:!world.isAirBlock(p))){
                         if(errors++==0)first=(loaded?(frame?world.getBlockState(p).getBlock() instanceof BlockConstructorCore?"Use a Programmable Block in place of the extra Core":"Programmable Block required":"Interior must be air"):"Chunk not loaded")+" at "+p.getX()+", "+p.getY()+", "+p.getZ();
                     }
@@ -461,7 +462,7 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
         java.util.Map<BlockPos,TileEntityConstructorPart.Frame> frames=new java.util.HashMap<>();
         try{
             for(int y=0;y<height;y++)for(int x=0;x<selectedWidth;x++)for(int z=0;z<depth;z++){
-                if(!selectedLayout.frame(x,y,z))continue;
+                if(!frame(selectedLayout,x,y,z))continue;
                 BlockPos p=pos.add(selectedLayout.x(x,z),selectedInverted?-y:y,selectedLayout.z(x,z));
                 if(p.equals(pos))continue;
                 TileEntity original=world.getTileEntity(p);
@@ -484,7 +485,7 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
             world.setBlockState(pos,world.getBlockState(pos).withProperty(BlockVandorDirectional.FACING,selected),2);
             Block part=Block.REGISTRY.getObject(new ResourceLocation("vandorlabs:constructor_part"));
             for(int y=0;y<structureHeight();y++)for(int x=0;x<structureWidth();x++)for(int z=0;z<structureDepth();z++){
-                BlockPos p=cell(x,y,z);if(p.equals(pos)||circuitBuilder()&&x==1&&y==1&&z==1)continue;
+                BlockPos p=cell(x,y,z);if(p.equals(pos)||circuitBuilder()&&!frame(selectedLayout,x,y,z))continue;
                 world.setBlockState(p,part.getDefaultState(),2);
                 ((TileEntityConstructorPart)world.getTileEntity(p)).owner(pos,frames.get(p));
             }

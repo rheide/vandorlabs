@@ -75,7 +75,7 @@ def main():
         design=spec['design']
         if design=='circuit_builder':
             assert (root/'circuit-builder'/'README.md').is_file()
-            rows.append('| [Circuit Builder (Forge 1.12.2)](circuit-builder/README.md) | 3 × 3 × 2 | 16 + one Core |')
+            rows.append('| [Circuit Builder (Forge 1.12.2)](circuit-builder/README.md) | 3 × 3 × 2 | 11 + one Core |')
             continue
         if design=='longburn_drive':
             folder=root/'maxwell-drive'

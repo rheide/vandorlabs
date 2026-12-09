@@ -26,7 +26,7 @@ final class PassiveCircuit {
                 Block block=design.state(i).getBlock();
                 if(block!=Blocks.REDSTONE_WIRE)continue;
                 boolean active=false;
-                if(source<4)active=onEdge(i,source);
+                if(source<4)active=onEdge(i,source)&&CircuitWorld.contact(source%2==0?i%16:i/16);
                 else for(int side=0;side<4;side++){
                     int n=neighbor(i,side);
                     if(n>=0 && design.state(n).getBlock()==Blocks.REDSTONE_BLOCK)active=true;
@@ -44,7 +44,7 @@ final class PassiveCircuit {
             }
             for(int side=0;side<4;side++){
                 int best=16;
-                for(int i=0;i<16;i++){
+                for(int i=CircuitWorld.FIRST_CONTACT;i<=CircuitWorld.LAST_CONTACT;i++){
                     int cell=CircuitWorld.index(CircuitWorld.edge(side,i));
                     best=Math.min(best,distance[cell]);
                     if(source==4 && design.state(cell).getBlock()==Blocks.REDSTONE_BLOCK){directPower[side]=true;best=0;}

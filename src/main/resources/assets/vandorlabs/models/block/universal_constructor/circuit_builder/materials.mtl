@@ -4,9 +4,9 @@ map_Kd vandorlabs:blocks/universal_constructor/synthesis_casing
 
 newmtl rim
 Kd 1 1 1
-map_Kd minecraft:blocks/redstone_block
+map_Kd minecraft:blocks/concrete_red
 
 newmtl board
 Kd 1 1 1
-map_Kd minecraft:blocks/coal_block
+map_Kd vandorlabs:blocks/circuit_grid
 

@@ -42,6 +42,9 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
                 if((color>>>24)>63)result[(row*size/16+y)*size+col*size/16+x]=color;
             }
         }
+        if(size>=16)for(int pixel=size*7/16;pixel<size*9/16;pixel++){
+            result[pixel]=result[(size-1)*size+pixel]=result[pixel*size]=result[pixel*size+size-1]=0xffbc392e;
+        }
         return result;
     }
     private static void bind(CircuitDesign design){
@@ -83,7 +86,8 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
     }
     public static void board(TileEntityConstructor tile){
         GlStateManager.pushMatrix();
-        GlStateManager.translate(1,1,1);
+        GlStateManager.translate(CircuitWorkbench.X,1,CircuitWorkbench.Z);
+        GlStateManager.scale(CircuitWorkbench.WIDTH,CircuitWorkbench.WIDTH,CircuitWorkbench.WIDTH);
         renderCells(tile.circuitBoard);
         GlStateManager.popMatrix();
     }

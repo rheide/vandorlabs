@@ -50,7 +50,12 @@ public final class SynthesisTowerRenderer {
             BufferBuilder rackBuffer=Tessellator.getInstance().getBuffer();rackBuffer.setTranslation(0,0,0);rackBuffer.begin(7,DefaultVertexFormats.BLOCK);
             for(int bay=0;bay<4;bay++)com.vandorlabs.client.ModuleRackModel.emitEmbedded(rackBuffer,EnumFacing.NORTH,bay,motion.level(bay),motion.occupied(bay),motion.visible(bay,now),motion.moving(bay,now),presentation.rackX,presentation.rackY,presentation.rackZ,motion.offset(bay,now),15728880);
             Tessellator.getInstance().draw();
-            if(tile.circuitBuilder()){com.vandorlabs.circuit.CircuitRenderer.board(tile);return;}
+            if(tile.circuitBuilder()){
+                com.vandorlabs.circuit.CircuitRenderer.board(tile);
+                if(tile.processing()&&mc.getRenderViewEntity()!=null&&mc.getRenderViewEntity().getDistanceSq(tile.getPos())<=24*24)
+                    etch(tile);
+                return;
+            }
             if(mc.getRenderViewEntity()==null||mc.getRenderViewEntity().getDistanceSq(tile.getPos())>24*24)return;
             boolean processing=tile.processing();ItemStack output=tile.synthesisInventory().getStackInSlot(1);
             String blueprint=tile.builderRecipe(processing||!output.isEmpty()?tile.buildDesign():tile.selectedDesign());
@@ -70,6 +75,42 @@ public final class SynthesisTowerRenderer {
             if(!tile.synthesis()&&(processing||!output.isEmpty()))fabrication(tile,processing?tile.builderResult(tile.buildDesign()):output,processing?tile.buildProgress():1);
             screen(tile,blueprint,now,presentation);
         }finally{Tessellator.getInstance().getBuffer().setTranslation(0,0,0);GlStateManager.popMatrix();}
+    }
+    private static void etch(TileEntityConstructor tile){
+        // Sweep the occupied pixels in alternating row order. The last pass tests each contact.
+        int[] path=tile.circuitBoard.etchPath();
+        if(path.length==0)return;
+        double progress=tile.buildProgress();
+        double cursor=Math.min(path.length-1,progress/.92*path.length);
+        int at=(int)cursor, next=Math.min(path.length-1,at+1);
+        double fraction=Math.max(0,Math.min(1,(cursor-at-.68)/.32));
+        double col=(path[at]%16+.5)*(1-fraction)+(path[next]%16+.5)*fraction;
+        double row=(path[at]/16+.5)*(1-fraction)+(path[next]/16+.5)*fraction;
+        if(progress>=.92){
+            int edge=Math.min(3,(int)((progress-.92)*50));
+            col=edge==1?16.3:edge==3?-.3:8;
+            row=edge==0?-.3:edge==2?16.3:8;
+        }
+        double cell=com.vandorlabs.circuit.CircuitWorkbench.CELL;
+        double x=com.vandorlabs.circuit.CircuitWorkbench.X+col*cell;
+        double z=com.vandorlabs.circuit.CircuitWorkbench.Z+row*cell;
+        double surface=progress>=.92?1.018:1+cell+.004;
+        Minecraft mc=Minecraft.getMinecraft();
+        mc.getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
+        TextureAtlasSprite white=mc.getTextureMapBlocks().getAtlasSprite("minecraft:blocks/concrete_white");
+        BufferBuilder b=Tessellator.getInstance().getBuffer();
+        b.begin(GL11.GL_QUADS,DefaultVertexFormats.BLOCK);
+        beam(b,white,x,1.72,.75,x,1.72,z,.032,0xff87959b);
+        beam(b,white,x,1.72,z,x,1.56,z,.055,0xff414e5b);
+        beam(b,white,x,1.56,z,x,1.50,z,.032,0xffc78f4f);
+        if(tile.working()){
+            int color=progress>=.92?0xffed5946:0xff55f7ed;
+            beam(b,white,x,1.50,z,x,surface,z,.013,color);
+            double r=.026;
+            beamVertex(b,white,x-r,surface,z,color);beamVertex(b,white,x,surface,z+r,color);
+            beamVertex(b,white,x+r,surface,z,color);beamVertex(b,white,x,surface,z-r,color);
+        }
+        Tessellator.getInstance().draw();
     }
     private static void finishedBlock(TileEntityConstructor tile,IBlockState state){
         Minecraft mc=Minecraft.getMinecraft();

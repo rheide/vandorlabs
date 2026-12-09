@@ -1,6 +1,6 @@
 # Circuit Builder
 
-The Forge 1.12.2 Circuit Builder prints one 16 × 16 circuit from a Programmable Matter Ingot. Its frame measures **3 wide × 3 deep × 2 high** and uses **16 Programmable Matter Blocks** and one Circuit Builder Core.
+The Forge 1.12.2 Circuit Builder prints one 16 × 16 circuit from a Programmable Matter Ingot. Its frame measures **3 wide × 3 deep × 2 high** and uses **11 Programmable Matter Blocks** and one Circuit Builder Core.
 
 ## 1. Build the base
 
@@ -8,25 +8,25 @@ Place the Core facing you in a corner of a solid 3 × 3 floor. Fill the eight re
 
 ![Core and eight frame blocks in the bottom layer](step-1.png)
 
-## 2. Add four corner posts
+## 2. Start the console row
 
-Put one frame block above each corner of the floor.
+Choose the edge you want the console to occupy. Place a Programmable Matter Block on the floor at one end of that edge.
 
-![Four posts above the base](step-2.png)
+![First upright block of the console row](step-2.png)
 
-## 3. Finish the upper rim
+## 3. Complete the row
 
-Join the posts with four more frame blocks. Leave the center of this upper layer open.
+Place two more blocks beside it to make a single straight row of three. Leave the other six positions above the floor empty so you can stand on the deck.
 
-![Completed upper rim with an empty center](step-3.png)
+![Completed three-block console row](step-3.png)
 
-## 4. Assemble and lay out the board
+## 4. Assemble and edit
 
-Right-click the Core to form the workbench. Aim down into the red square. Right-click a pixel with the block you want to copy. A full cube occupies one sixteenth of a block in each direction. Your held sample stays in your hand. Empty-hand right-click removes the component at that pixel.
+Right-click the Core to form the workbench. Stand on the deck and aim at the green grid. Its 16 × 16 cells span **1½ × 1½ blocks**. Right-click an empty cell with a block to copy it there. Click an occupied cell with a block or an empty hand to erase it. The held sample stays in your hotbar.
 
-![Assembled board with four red input and output edges](step-4.png)
+![Assembled workbench and its four centered red contacts](step-4.png)
 
-- Use redstone dust, repeaters and comparators directly from your hotbar. Repeatedly click a fitted repeater with a repeater to change its delay. Do the same with a comparator to switch modes. Click a hopper, dispenser, observer or piston again with its block to cycle the facing.
+- Redstone dust, repeaters and comparators can go directly from your hotbar onto the board. Sneak-right-click a fitted repeater with another repeater to change its delay, or a comparator with a comparator to switch modes. Use the same gesture to cycle a hopper, dispenser, observer or piston through its facings.
 - Place directional components while facing the desired direction. Sneak while placing a redstone torch to mount it against a horizontal support in the design.
 - To configure a Vandor Redstone Transmitter Block or Receiver Block, hold a configured handheld Redstone Transmitter in your off hand when adding the block. Its channel selection and transmitter range are copied into the design. The face you look toward becomes the wired port.
 - To preload an internal hopper, dropper, dispenser or chest, put a sample stack in your off hand while adding the container. The copy stays inside the simulated circuit.
@@ -38,13 +38,15 @@ Right-click the Core to form the workbench. Aim down into the red square. Right-
 
 Use the chip mount to insert a blank unbranded Data Chip or a Circuit Design Chip. Open the machine's Production dialog and choose **Write chip** to save the board or **Read chip** to restore a saved board. An empty board can be saved. The chip is optional for printing.
 
-Insert one Programmable Matter Ingot and supply **8,000 RF**. At 20 RF per tick the print takes at least 20 seconds. Rear-right and underside power connections accept RF. The rear-left item port takes input from the back and provides output at the side or underneath. The shared four-bay battery rack also powers prints. Take the plate from Output.
+Insert one Programmable Matter Ingot and supply **8,000 RF**. At 20 RF per tick the print takes at least 20 seconds. Rear-right and underside power connections accept RF. The rear-left item port takes input from the back and provides output at the side or underneath. The shared four-bay battery rack also powers prints. The etching head follows the components in alternating rows and checks each red contact at the end. Its position follows the RF spent. Take the finished plate from Output.
+
+![Etching head scanning the circuit during a powered print](etch.png)
 
 ## Place and connect
 
 Place the plate against the floor, ceiling or a wall. The edge of the mounting face nearest your click becomes the top of the design. A click near the center uses your look direction.
 
-Each edge shares one analog signal among its border cells. An output uses the strongest signal that reaches that edge. Connect dust or directional redstone to the corresponding side. Empty-hand right-click on a fitted manual control operates it. Pistons, inventories and dispensed entities operate inside the plate. Wireless components use the channel network at the plate's location. The placed plate needs no RF.
+The middle two cells of each side form its redstone contact (cells 8 and 9 when counting from 1). Both share one analog input. The stronger of their outputs drives that side. Connect dust or directional redstone to the corresponding side. Empty-hand right-click on a fitted manual control operates it. Pistons, inventories and dispensed entities operate inside the plate. Wireless components use the channel network at the plate's location. The placed plate needs no RF.
 
 ![A placed Circuit with its component colors retained on the face](plate.png)
 

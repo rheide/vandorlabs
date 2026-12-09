@@ -28,6 +28,17 @@ public final class BlockConstructorCore extends BlockVandorDirectional {
     @Override public boolean isFullCube(IBlockState state){return false;}
     @Override public int getLightOpacity(IBlockState state){return 0;}
     @Override public boolean onBlockActivated(World world,BlockPos pos,IBlockState state,EntityPlayer player,EnumHand hand,EnumFacing side,float x,float y,float z){
+        if(state.getValue(FORMED)&&"circuit_builder".equals(design)){
+            TileEntity raw=world.getTileEntity(pos);
+            if(raw instanceof TileEntityConstructor){
+                TileEntityConstructor tile=(TileEntityConstructor)raw;
+                int pixel=com.vandorlabs.circuit.CircuitWorkbench.pixel(tile,pos,side,x,z);
+                if(pixel>=0)return com.vandorlabs.circuit.CircuitEditing.click(tile,player,hand,pixel,x,z);
+            }
+        }
+        return activateMachine(world,pos,state,player,hand,side,x,y,z);
+    }
+    boolean activateMachine(World world,BlockPos pos,IBlockState state,EntityPlayer player,EnumHand hand,EnumFacing side,float x,float y,float z){
         if(state.getValue(FORMED)&&com.vandorlabs.drives.MaxwellEngine.DESIGN.equals(design)&&!player.isSneaking()){
             com.vandorlabs.container.ContainerMaxwellDrive.open(player,world,pos);
             return true;

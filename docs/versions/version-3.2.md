@@ -32,4 +32,4 @@ Right-click a written Vehicle Chip, Catalog Chip or Circuit Design Chip to turn 
 
 ## Circuit Builder
 
-The Forge Circuit Builder uses 8,000 RF and one Programmable Matter Ingot to print a 16 × 16 component board onto a two-pixel plate. Mount the plate on any face, wire its four edges, or use it inside another design. Store layouts on Circuit Design Chips. [Construction and operating guide](../multiblocks/circuit-builder/README.md)
+A 3 × 3 deck and a single upper row of three form the workbench. Right-click the enlarged green grid with a block to add or remove a component. The etching head follows the design as the machine spends RF. The Forge Circuit Builder uses 8,000 RF and one Programmable Matter Ingot to print a 16 × 16 component board onto a two-pixel plate. Mount the plate on any face, wire the two central cells of each edge, or use it inside another design. Store layouts on Circuit Design Chips. [Construction and operating guide](../multiblocks/circuit-builder/README.md)
