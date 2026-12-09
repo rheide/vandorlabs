@@ -24,6 +24,7 @@ public class ClientProxy extends CommonProxy {
     @Override public void navigationChanged(net.minecraft.util.math.BlockPos pos){com.vandorlabs.client.NavigationMapRenderer.changed(pos);}
     @Override public void vehicleNavigationImage(com.vandorlabs.network.MessageVehicleNavigationImage packet){net.minecraft.client.Minecraft.getMinecraft().addScheduledTask(()->com.vandorlabs.client.NavigationMapRenderer.receive(packet));}
     @Override public void navigationChanged(net.minecraft.tileentity.TileEntity tile,int action){com.vandorlabs.client.NavigationMapRenderer.changed(tile,action);}
+    @Override public void orbitMapping(com.vandorlabs.network.MessageOrbit message){net.minecraft.client.Minecraft.getMinecraft().addScheduledTask(()->com.vandorlabs.client.OrbitView.accept(message));}
     @Override public void cruiseTerrain(com.vandorlabs.network.MessageCruiseTerrain image){net.minecraft.client.Minecraft.getMinecraft().addScheduledTask(()->com.vandorlabs.client.CruiseSky.receive(image));}
     @Override public void navigationImage(com.vandorlabs.network.MessageNavigationImage packet){net.minecraft.client.Minecraft.getMinecraft().addScheduledTask(()->com.vandorlabs.client.NavigationMapRenderer.receive(packet));}
     @Override public void coreAppearanceChanged(com.vandorlabs.tiles.TileEntityConstructor tile){com.vandorlabs.gear.client.CoreArmHandoff.register(tile);com.vandorlabs.client.constructors.SynthesisTowerRenderer.observe(tile);}

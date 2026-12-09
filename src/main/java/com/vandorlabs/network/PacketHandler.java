@@ -84,5 +84,6 @@ public class PacketHandler {
         INSTANCE.registerMessage(MessageDisplayArm.Handler.class,MessageDisplayArm.class,id++,Side.SERVER);
         INSTANCE.registerMessage(MessageGlassVehicleDisplay.Handler.class,MessageGlassVehicleDisplay.class,id++,Side.SERVER);
         INSTANCE.registerMessage(MessageAPU.Handler.class,MessageAPU.class,id++,Side.SERVER);
+        INSTANCE.registerMessage(MessageOrbit.Handler.class,MessageOrbit.class,id++,Side.CLIENT);
     }
 }

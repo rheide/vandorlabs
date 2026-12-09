@@ -976,6 +976,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         // Thruster-only craft never reach the seed-view handoff, whatever the server configures.
         if(flightReadout.thrusterOnly())ceiling=Math.min(ceiling,cruise.handoffAltitude()-2);
         boolean gliding=flightPhase==GLIDING_FLIGHT;
+        if(cruise.orbit() || dimension==0 && ceiling>=FlightEnvelope.MAX_ALTITUDE)ceiling=Double.POSITIVE_INFINITY;
         boolean limited=altitude>ceiling+.02;
         double hullLength=structure.facing.getAxis()==EnumFacing.Axis.X?structure.bounds.maxX:structure.bounds.maxZ;
         boolean flare=false;
@@ -1046,7 +1047,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         double horizontal=Math.cos(radians)*driveSpeed;
         motionX=(front.getFrontOffsetX()*Math.cos(angle)-front.getFrontOffsetZ()*Math.sin(angle))*horizontal;
         motionZ=(front.getFrontOffsetX()*Math.sin(angle)+front.getFrontOffsetZ()*Math.cos(angle))*horizontal;
-        ceiling=Math.min(ceiling,flightMotion.ceiling(yaw,pitch,bank));
+        if(!Double.isInfinite(ceiling))ceiling=Math.min(ceiling,flightMotion.ceiling(yaw,pitch,bank));
         double vertical=launching?.17:Math.sin(radians)*driveSpeed-AircraftAttitude.bankSink(roll,driveSpeed);
         motionY=gliding||limited?Math.min(vertical,-.06):FlightEnvelope.sustainableClimb(vertical,ceiling-altitude);
 
@@ -1071,6 +1072,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
     }
 
     private VehicleFlightMotion.Result moveFlight(double dx,double dy,double dz,float yaw,float pitch,float bank){
+        if(!world.isRemote && OrbitCrossing.move(this,dx,dy,dz,yaw,pitch,bank))return VehicleFlightMotion.Result.MOVED;
         cruise.preloadTerrain(dx,dz);
         if(cruise.tiltWouldRaiseArrival(dy,yaw,pitch,bank)){
             pitch=flightPitch;

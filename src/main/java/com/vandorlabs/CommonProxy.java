@@ -79,6 +79,7 @@ public class CommonProxy {
 
     public void navigationChanged(BlockPos pos) {}
     public void navigationChanged(BlockPos pos,int action) { navigationChanged(pos); }
+    public void orbitMapping(com.vandorlabs.network.MessageOrbit message) {}
     public void cruiseTerrain(com.vandorlabs.network.MessageCruiseTerrain image) {}
     public void navigationImage(com.vandorlabs.network.MessageNavigationImage packet) {}
     public void vehicleNavigationImage(com.vandorlabs.network.MessageVehicleNavigationImage packet) {}

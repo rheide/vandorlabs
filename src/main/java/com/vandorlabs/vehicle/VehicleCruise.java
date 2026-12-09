@@ -19,7 +19,7 @@ import net.minecraft.world.border.WorldBorder;
 /** Geographic flight with a separate canonical terrain and save anchor. */
 @Mod.EventBusSubscriber(modid="vandorlabs")
 public final class VehicleCruise {
-    private static final int SKY_OFFSET = 4096;
+    static final int SKY_OFFSET = 4096;
     private final EntityGroundVehicle craft;
     private double routeX, routeZ, anchorX, anchorZ;
     private CruiseArrival arrival;
@@ -63,9 +63,12 @@ public final class VehicleCruise {
         craft.getDataManager().set(EntityGroundVehicle.CRUISE_ANCHOR,enabled?new BlockPos(anchorX,1,anchorZ):BlockPos.ORIGIN);
     }
     public boolean active() { return craft.getDataManager().get(EntityGroundVehicle.CRUISE_ROUTE).getY() == 1; }
-    public double altitude() { return active() ? craft.posY - SKY_OFFSET : craft.posY; }
-    public double x() { return !active() ? craft.posX : craft.world.isRemote ? craft.getDataManager().get(EntityGroundVehicle.CRUISE_ROUTE).getX() : routeX; }
-    public double z() { return !active() ? craft.posZ : craft.world.isRemote ? craft.getDataManager().get(EntityGroundVehicle.CRUISE_ROUTE).getZ() : routeZ; }
+    void restoreOrbitArrival(double x,double z) { routeX=x; routeZ=z; anchor(x,z); publishRoute(); }
+    public boolean orbit() { return craft.world.provider instanceof com.vandorlabs.orbit.OrbitProvider; }
+    private double ground(double value) { return orbit()?com.vandorlabs.orbit.OrbitPlanet.mapping(craft.world).ground(value):value; }
+    public double altitude() { return orbit()?com.vandorlabs.orbit.OrbitPlanet.mapping(craft.world).altitude(craft.posY):active() ? craft.posY - SKY_OFFSET : craft.posY; }
+    public double x() { return !active() ? ground(craft.posX) : craft.world.isRemote ? craft.getDataManager().get(EntityGroundVehicle.CRUISE_ROUTE).getX() : routeX; }
+    public double z() { return !active() ? ground(craft.posZ) : craft.world.isRemote ? craft.getDataManager().get(EntityGroundVehicle.CRUISE_ROUTE).getZ() : routeZ; }
 
     boolean move(double dx, double dy, double dz) {
         return move(dx,dy,dz,craft.rotationYaw,craft.flightPitch(),craft.flightBank());

@@ -73,14 +73,14 @@ final class VehicleFlightMotion {
         double angular = Math.abs(MathHelper.wrapDegrees(yaw - from.yaw)) + Math.abs(pitch - from.pitch) + Math.abs(MathHelper.wrapDegrees(bank - from.bank));
         int steps = Math.max(1, (int) Math.ceil(Math.toRadians(angular) * radius / .12));
         VehiclePose accepted = from;
-        double ceiling = craft.world.provider.getDimension()==0?Double.POSITIVE_INFINITY:craft.world.getActualHeight();
+        double ceiling = (craft.dimension==0||craft.cruise.orbit())?Double.POSITIVE_INFINITY:craft.world.getActualHeight();
         try {
             for (Map.Entry<Integer,VehicleCollision> body : hull) body.getValue().begin(craft.world,craft);
             for (int step = 1; step <= steps; step++) {
                 VehiclePose next = from.interpolate(to,(float) step / steps);
                 AxisAlignedBB occupied = bounds(next);
                 if (occupied.maxY >= ceiling) return Result.UNLOADED;
-                if (occupied.minY < 0 || blocked(accepted,next)) {
+                if ((!craft.cruise.orbit() && occupied.minY < 0) || blocked(accepted,next)) {
                     craft.applyFlightPose(accepted);
                     return Result.OBSTRUCTED;
                 }
@@ -153,6 +153,7 @@ final class VehicleFlightMotion {
 
     double ceiling(float yaw,float pitch,float bank) {
         prepare();
+        if(craft.cruise.orbit())return Double.POSITIVE_INFINITY;
         if(craft.world.provider.getDimension()==0)return com.vandorlabs.physics.FlightEnvelope.MAX_ALTITUDE;
         return craft.world.getActualHeight() - (bounds(new VehiclePose(craft.posX,craft.posY,craft.posZ,yaw,pitch,bank,craft.structure.facing)).maxY - craft.posY) - 1;
     }
