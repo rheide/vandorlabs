@@ -45,7 +45,7 @@ final class CockpitSavedPoseChecks {
     private static double spawnY,lowestY;
     private static float yaw,pitch;
     private static BlockPos parkedSeat;
-    private static boolean explicitPose;
+    private static boolean explicitPose,nativeLogin;
     private static FontProbe probe;
     private static FontRenderer original;
     private static int seenFrame;
@@ -89,16 +89,28 @@ final class CockpitSavedPoseChecks {
     private static void setup(Minecraft mc){
         WorldServer world=mc.getIntegratedServer().getWorld(0);
         EntityPlayerMP actor=actor(mc);
+        actor.setGameType(GameType.CREATIVE);
+        actor.capabilities.isFlying=true;actor.sendPlayerAbilities();held(mc,false);
+        if(nativeLogin){
+            require(actor.getRidingEntity() instanceof EntityGroundVehicle,"native login did not restore the mounted craft");
+            EntityGroundVehicle craft=(EntityGroundVehicle)actor.getRidingEntity();
+            require(craft.getUniqueID().equals(snapshot.getCompoundTag("Entity").getUniqueId("UUID")),"native login restored a different craft");
+            require(craft.hover&&actor.getPositionVector().squareDistanceTo(feet)<.01,"native login changed the saved pilot pose");
+            spawnY=lowestY=snapshot.getCompoundTag("Entity").getTagList("Pos",6).getDoubleAt(1);
+            System.out.println("[vandorlabs][reprolab] using native login rider and saved runway");
+            return;
+        }
         world.setTotalWorldTime(snapshot.hasKey("WorldTime")?snapshot.getLong("WorldTime"):8000000);
         EntityGroundVehicle craft=new EntityGroundVehicle(world);
         if(explicitPose)craft.readFromNBT(snapshot.getCompoundTag("Entity"));
         else{
             craft.install(VehicleStructure.read(snapshot.getCompoundTag("Craft")));
-            craft.setPosition(90,120,90);craft.hoverTarget=craft.posY;craft.hover=true;craft.view.hover=true;craft.rotationYaw=165.92F;
+            if(CockpitRunwayFlightChecks.ENABLED)craft.setPosition(-183,103,-191);else craft.setPosition(90,120,90);
+            craft.hoverTarget=craft.posY;craft.hover=true;craft.view.hover=true;craft.rotationYaw=165.92F;
         }
+        if(CockpitRunwayFlightChecks.ENABLED)CockpitRunwayFlightChecks.prepare(world);
         spawnY=lowestY=craft.posY;
-        actor.dismountRidingEntity();actor.setGameType(GameType.CREATIVE);
-        actor.capabilities.isFlying=true;actor.sendPlayerAbilities();held(mc,false);
+        actor.dismountRidingEntity();
         Vec3d spawn=explicitPose?feet:craft.getPositionVector();
         actor.connection.setPlayerLocation(spawn.x,spawn.y,spawn.z,yaw,pitch);
         require(world.spawnEntity(craft)&&craft.board(actor,craft.structure.seat),"could not board pilot");
@@ -157,13 +169,14 @@ final class CockpitSavedPoseChecks {
     static boolean tick(Minecraft mc,File dir)throws Exception{
         if(mc.world==null||mc.player==null||mc.getIntegratedServer()==null)return false;
         mc.gameSettings.pauseOnLostFocus=false;
-        if(++ticks>500)throw new IllegalStateException("cockpit-park stage="+stage+" slot="+mc.player.inventory.currentItem+" held="+mc.player.getHeldItemMainhand()+" pos="+mc.player.getPositionVector()+" look="+mc.player.rotationYaw+"/"+mc.player.rotationPitch+" screen="+mc.currentScreen+" projected="+(probe==null?"none":probe.x+"/"+probe.y+" draws="+probe.draws+" hud="+probe.hints));
+        if(++ticks>500&&stage!=10)throw new IllegalStateException("cockpit-park stage="+stage+" slot="+mc.player.inventory.currentItem+" held="+mc.player.getHeldItemMainhand()+" pos="+mc.player.getPositionVector()+" look="+mc.player.rotationYaw+"/"+mc.player.rotationPitch+" screen="+mc.currentScreen+" projected="+(probe==null?"none":probe.x+"/"+probe.y+" draws="+probe.draws+" hud="+probe.hints));
         if(stage==0){
             String path=System.getenv("VANDOR_LABS_TEST_COCKPIT_POSE");
             try(InputStream in=path==null?CockpitSavedPoseChecks.class.getResourceAsStream("/assets/vandorlabs/fixtures/cockpit-right-panel.nbt"):new FileInputStream(path)){
                 snapshot=CompressedStreamTools.readCompressed(in);
             }
             explicitPose=snapshot.hasKey("PlayerPos");
+            nativeLogin=explicitPose&&!System.getProperty("vandorlabs.testWorldName","").isEmpty();
             NBTTagList p=snapshot.getTagList("PlayerPos",6),r=snapshot.getTagList("PlayerRotation",5);
             if(explicitPose)feet=new Vec3d(p.getDoubleAt(0),p.getDoubleAt(1),p.getDoubleAt(2));
             yaw=explicitPose?r.getFloatAt(0):74;pitch=explicitPose?r.getFloatAt(1):49;
@@ -186,7 +199,9 @@ final class CockpitSavedPoseChecks {
             double drop=spawnY-lowestY;
             System.out.println("[vandorlabs][reprolab] restored Hover mount warmup maximum drop="+drop);
             require(drop<.25,"restored Hover mount fell "+drop+" blocks below its stationary spawn during mode synchronization");
-            mc.player.rotationYaw=mc.player.prevRotationYaw=yaw;mc.player.rotationPitch=mc.player.prevRotationPitch=pitch;
+            if(nativeLogin)require(Math.abs(MathHelper.wrapDegrees(mc.player.rotationYaw-yaw))<.1&&Math.abs(mc.player.rotationPitch-pitch)<.1,
+                    "native login camera "+mc.player.rotationYaw+"/"+mc.player.rotationPitch+" differs from saved "+yaw+"/"+pitch);
+            else{mc.player.rotationYaw=mc.player.prevRotationYaw=yaw;mc.player.rotationPitch=mc.player.prevRotationPitch=pitch;}
             next();return false;
         }
         if(stage==2&&ticks>=18){
@@ -222,13 +237,28 @@ final class CockpitSavedPoseChecks {
         if(stage==7&&ticks>=14&&!denial(mc).isEmpty()){
             require(mc.currentScreen==null,"airborne Park opened a dialog");
             System.out.println("[vandorlabs][reprolab] physical Park denial: "+denial(mc));
-            shot(mc,dir,"cockpit-park-airborne-denial");mc.ingameGUI.getChatGUI().clearChatMessages(true);ready=mc.getIntegratedServer().addScheduledTask(()->land(mc));next();return false;
+            shot(mc,dir,"cockpit-park-airborne-denial");mc.ingameGUI.getChatGUI().clearChatMessages(true);
+            if(CockpitRunwayFlightChecks.ENABLED){stage=10;ticks=0;}
+            else{ready=mc.getIntegratedServer().addScheduledTask(()->land(mc));next();}
+            return false;
+        }
+        if(stage==10&&CockpitRunwayFlightChecks.fly(mc)){
+            EntityGroundVehicle craft=(EntityGroundVehicle)mc.player.getRidingEntity();
+            mc.player.rotationYaw=mc.player.prevRotationYaw=craft.rotationYaw-92;
+            mc.player.rotationPitch=mc.player.prevRotationPitch=49;
+            ready=mc.getIntegratedServer().addScheduledTask(()->{parkedSeat=CockpitRunwayFlightChecks.checkLanding(actor(mc));});
+            stage=8;ticks=0;return false;
         }
         if(stage==8&&ticks>25&&mc.player.getRidingEntity() instanceof EntityGroundVehicle&&aimAtPaint(mc)){
             shot(mc,dir,"cockpit-park-ground-target");pressUse(mc);next();return false;
         }
         if(stage==9&&mc.world.getTileEntity(parkedSeat) instanceof TileEntityCockpit&&!(mc.player.getRidingEntity() instanceof EntityGroundVehicle)){
-            require(mc.currentScreen==null,"Park opened cockpit settings");mc.fontRenderer=original;
+            require(mc.currentScreen==null,"Park opened cockpit settings");
+            if(CockpitRunwayFlightChecks.ENABLED)ready=mc.getIntegratedServer().addScheduledTask(()->CockpitRunwayFlightChecks.checkBlocks(actor(mc).getServerWorld()));
+            stage=11;return false;
+        }
+        if(stage==11){
+            mc.fontRenderer=original;
             System.out.println("[vandorlabs][reprolab] cockpit-park PASS saved gaze, explicit settings, rendered Park crosshair, airborne denial, concrete Park conversion");
             return true;
         }
