@@ -1,0 +1,148 @@
+package com.vandorlabs.client;
+
+import com.vandorlabs.display.DisplayArmGeometry.Vec;
+import com.vandorlabs.display.RobotArmPose;
+import com.vandorlabs.items.ModItems;
+import com.vandorlabs.robot.*;
+import java.io.File;
+import java.util.List;
+import net.minecraft.block.Block;
+import net.minecraft.client.Minecraft;
+import net.minecraft.entity.item.EntityItem;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.*;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.*;
+import net.minecraft.util.math.*;
+import net.minecraft.world.*;
+
+/** The stock controller sends the block-use and Alignifier packets for the posed tip. */
+final class RobotArmLiveChecks {
+    private static final BlockPos AT=new BlockPos(20,175,20);
+    private static final String NAME="Assembly payload";
+    private static volatile boolean ready;
+    private static volatile Throwable failure;
+    private static int stage,ticks,delay;
+    private static Vec before;
+    private static LiveGallery gallery;
+    private interface Step{void run(WorldServer world,EntityPlayerMP p);}
+    private static void server(Minecraft mc,Step step){
+        ready=false;
+        mc.getIntegratedServer().addScheduledTask(()->{
+            try{
+                EntityPlayerMP p=mc.getIntegratedServer().getPlayerList().getPlayers().get(0);
+                step.run(p.getServerWorld(),p);ready=true;
+            }catch(RuntimeException|AssertionError e){failure=e;}
+        });
+    }
+    private static void need(boolean value,String msg){if(!value)throw new IllegalStateException("robot-arm "+msg);}
+    private static void hand(EntityPlayerMP p,ItemStack stack){
+        p.inventory.currentItem=0;p.setHeldItem(EnumHand.MAIN_HAND,stack);
+        p.inventoryContainer.detectAndSendChanges();
+    }
+    private static void aim(EntityPlayerMP p,Vec tip){
+        p.connection.setPlayerLocation(AT.getX()-2,AT.getY()+tip.y/16-p.getEyeHeight(),AT.getZ()+tip.z/16,-90,0);
+    }
+    private static void setup(WorldServer w,EntityPlayerMP p){
+        w.setWorldTime(6000);w.getGameRules().setOrCreateGameRule("doDaylightCycle","false");
+        for(BlockPos pos:BlockPos.getAllInBox(AT.add(-5,-2,-5),AT.add(5,3,5)))
+            w.setBlockState(pos,pos.getY()==AT.getY()-2?Blocks.STONE.getDefaultState():Blocks.AIR.getDefaultState(),2);
+        for(EnumFacing face:EnumFacing.values()){
+            RobotArmPose home=new RobotArmPose(face.getIndex(),RobotArmPose.home(face.getIndex()));
+            for(Vec test:new Vec[]{home.shoulder,home.tip,new Vec(-77,98,32)}){
+                RobotArmPose pose=new RobotArmPose(face.getIndex(),test);
+                need(Math.abs(pose.shoulder.subtract(pose.elbow).length()-10)<1e-8
+                        &&Math.abs(pose.elbow.subtract(pose.wrist).length()-10)<1e-8,"rigid links "+face);
+                need(pose.tip.subtract(new RobotArmPose(face.getIndex(),pose.tip).tip).length()<1e-8,"stable saved target "+face);
+            }
+        }
+        w.setBlockState(AT.down(),Blocks.IRON_BLOCK.getDefaultState());
+        p.setGameType(GameType.SURVIVAL);p.capabilities.allowFlying=true;p.capabilities.isFlying=true;p.sendPlayerAbilities();
+        p.connection.setPlayerLocation(AT.getX()-2,AT.getY(),AT.getZ()+1,-90,0);
+        Block block=Block.getBlockFromName("vandorlabs:robot_arm");
+        need(LiveGallery.place(w,p,new ItemStack(block),AT.down(),EnumFacing.UP,.5f,1,.5f),"place on pedestal");
+        RobotArmTile arm=(RobotArmTile)w.getTileEntity(AT);aim(p,arm.pose().tip);
+        ItemStack chest=new ItemStack(Blocks.CHEST);chest.setStackDisplayName(NAME);
+        hand(p,chest);
+    }
+    private static boolean click(Minecraft mc,RobotArmTile arm){
+        Vec3d eye=mc.player.getPositionEyes(1),end=eye.add(mc.player.getLookVec().scale(mc.playerController.getBlockReachDistance()));
+        RayTraceResult hit=RobotArmBlock.trace(mc.world,eye,end);
+        if(hit==null||!hit.getBlockPos().equals(AT))return false;
+        need(mc.playerController.processRightClickBlock(mc.player,mc.world,AT,hit.sideHit,hit.hitVec,EnumHand.MAIN_HAND)
+                ==EnumActionResult.SUCCESS,"tip use "+mc.player.getHeldItemMainhand());
+        return true;
+    }
+    static boolean tick(Minecraft mc,File dir)throws Exception{
+        if(failure!=null)throw new IllegalStateException("Robot Arm server fixture",failure);
+        if(++ticks>1100)throw new IllegalStateException("robot-arm stage="+stage+" ready="+ready+" pos="+mc.player.getPosition()+" mode="+mc.playerController.getCurrentGameType()+" slot="+mc.player.inventory.currentItem+" held="+mc.player.getHeldItemMainhand());
+        if(ticks<25)return false;
+        RobotArmTile arm=mc.world.getTileEntity(AT) instanceof RobotArmTile?(RobotArmTile)mc.world.getTileEntity(AT):null;
+        switch(stage){
+            case 0: server(mc,RobotArmLiveChecks::setup);stage++;return false;
+            case 1:
+                if(!ready||arm==null||mc.player.inventory.currentItem!=0||mc.playerController.getCurrentGameType()!=GameType.SURVIVAL
+                        ||!NAME.equals(mc.player.getHeldItemMainhand().getDisplayName())||!click(mc,arm))return false;
+                stage++;return false;
+            case 2:
+                if(arm==null||!NAME.equals(arm.payload().getDisplayName())||!mc.player.getHeldItemMainhand().isEmpty())return false;
+                before=arm.pose().tip;
+                server(mc,(w,p)->hand(p,new ItemStack(ModItems.ALIGNIFIER)));stage++;return false;
+            case 3:
+                if(!ready||mc.player.getHeldItemMainhand().getItem()!=ModItems.ALIGNIFIER)return false;
+                net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindUseItem.getKeyCode(),true);
+                need(mc.playerController.processRightClick(mc.player,mc.world,EnumHand.MAIN_HAND)==EnumActionResult.SUCCESS,"grab placed arm");
+                stage++;return false;
+            case 4:
+                if(++delay<6)return false;
+                server(mc,(w,p)->{
+                    need(p.isHandActive(),"server holds Alignifier");p.connection.setPlayerLocation(p.posX,p.posY,p.posZ,-78,-13);
+                    ModItems.ALIGNIFIER.onUsingTick(p.getHeldItemMainhand(),p,71990);
+                });stage++;return false;
+            case 5:
+                if(!ready||arm==null||arm.pose().tip.subtract(before).length()<2)return false;
+                net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindUseItem.getKeyCode(),false);
+                server(mc,(w,p)->{
+                    RobotArmTile source=(RobotArmTile)w.getTileEntity(AT);p.stopActiveHand();
+                    NBTTagCompound saved=source.writeToNBT(new NBTTagCompound());
+                    RobotArmTile reload=new RobotArmTile();reload.setWorld(w);reload.readFromNBT(saved);
+                    need(reload.pose().tip.subtract(source.pose().tip).length()<1e-8&&ItemStack.areItemStacksEqual(reload.payload(),source.payload()),"saved articulated payload");
+                });
+                gallery=new LiveGallery("robot-arm",AT).shot("carrying",2.8,.55,3.7,141,19);
+                stage++;return false;
+            case 6:
+                if(!ready||!gallery.tick(mc,dir))return false;
+                server(mc,(w,p)->{hand(p,ItemStack.EMPTY);aim(p,((RobotArmTile)w.getTileEntity(AT)).pose().tip);});
+                stage++;return false;
+            case 7:
+                if(!ready||arm==null||!mc.player.getHeldItemMainhand().isEmpty()||mc.player.posX>AT.getX()-1.9||!click(mc,arm))return false;
+                stage++;return false;
+            case 8:
+                if(arm==null||!arm.payload().isEmpty()||!NAME.equals(mc.player.getHeldItemMainhand().getDisplayName()))return false;
+                server(mc,(w,p)->{
+                    BlockPos landing=AT.east(2);
+                    w.setBlockState(landing.down(),Blocks.IRON_BLOCK.getDefaultState());
+                    need(LiveGallery.place(w,p,p.getHeldItemMainhand(),landing.down(),EnumFacing.UP,.5f,1,.5f),"re-place retrieved chest");
+                    need(w.getTileEntity(landing) instanceof net.minecraft.tileentity.TileEntityChest
+                            &&NAME.equals(((net.minecraft.tileentity.TileEntityChest)w.getTileEntity(landing)).getName()),"retrieved chest keeps custom name");
+                    ItemStack tool=new ItemStack(Items.DIAMOND_PICKAXE);tool.setItemDamage(41);hand(p,tool);
+                });stage++;return false;
+            case 9:
+                if(!ready||mc.player.getHeldItemMainhand().getItem()!=Items.DIAMOND_PICKAXE||!click(mc,arm))return false;
+                stage++;return false;
+            case 10:
+                if(arm==null||arm.payload().getItemDamage()!=41)return false;
+                server(mc,(w,p)->{
+                    w.setBlockToAir(AT);
+                    List<EntityItem> drops=w.getEntitiesWithinAABB(EntityItem.class,new AxisAlignedBB(AT).grow(2),
+                            e->e!=null&&e.getItem().getItem()==Items.DIAMOND_PICKAXE);
+                    need(drops.size()==1&&drops.get(0).getItem().getItemDamage()==41&&p.getHeldItemMainhand().isEmpty(),"exactly one original tool on removal");
+                });stage++;return false;
+            default:
+                if(!ready)return false;
+                System.out.println("[vandorlabs][reprolab] robot-arm PASS six mounting planes, clamped rigid links, placed block and item interaction packets, drag, save, retrieval, single break drop");
+                return true;
+        }
+    }
+}
