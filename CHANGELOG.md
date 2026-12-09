@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.2.0 (in development)
+
+- Forge 1.12.2 aircraft can enter Overworld orbit above the existing High Flight ceiling and descend to return with their crew. See [Overworld orbit](docs/versions/version-3.2.md) for heights and world mapping settings.
+
 ## 3.1.0
 
 - On Forge 1.12.2, converting a large vehicle to Taxi and parking it again no longer stalls the server for long: removing a 3,000-tile craft from the world takes a few milliseconds instead of a quarter of a second. Driving a large Taxi is smoother: the client keeps its prediction when the server confirms it, reuses terrain collision between ticks, and aims at the craft without tracing every block. Programmable Lights and closed or open Space Doors on a craft draw from retained geometry, and a craft's lighting follows changing shade at most every 1.5 seconds instead of rebuilding continuously.

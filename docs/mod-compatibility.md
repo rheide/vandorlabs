@@ -22,6 +22,8 @@ The [moving machines guide](moving-optional-machines.md) lists supported machine
 
 The chart lists integration details for each platform. See the guides for [world copying](copy-compatibility.md), [shader materials](shader-materials.md), and [tooltips](../engineering/appearance-compatibility.md#looking-at-tooltips).
 
+On Forge 1.12.2, JourneyMap viewing coordinates in Overworld orbit use the saved surface scale and geographic flight altitude.
+
 JourneyMap on NeoForge shows the aircraft’s geographic position and altitude while the pilot is in high cruise. The minimap and fullscreen follow use those coordinates, and new waypoints use the pilot’s position within that geographic frame. [JourneyMap 6.0.10 for NeoForge](https://modrinth.com/mod/journeymap/version/8eitHTkG)
 
 ## Not supported

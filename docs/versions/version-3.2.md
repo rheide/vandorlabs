@@ -1,0 +1,7 @@
+# Version 3.2.0 · Overworld orbit
+
+On Forge 1.12.2, climb past geographic Y=10,000 in a High Flight craft to enter Overworld orbit. The default arrival height is Y=−128 plus the distance flown past the boundary. Continue upwards through zero or past build height. To return to High Flight, descend more than two blocks below the entry height. Ordinary block placement uses the usual Minecraft height range.
+
+The planet below follows the Overworld seed and biome settings. The surface view shows a biome overview with drifting clouds. In the default mapping, a block travelled east in orbit is a block travelled east over the surface.
+
+Server settings are in `config/vandorlabs/orbit.cfg`. The default dimension ID is 132. Set `horizontalScale` and `entryY` before the world's first orbit mapping is created. The save records those values. For example, with scale 2, Overworld X=−75, Z=120 corresponds to orbit X=−150, Z=240 at every altitude.
