@@ -56,6 +56,15 @@ public final class CabinCrewChecks {
     private static long deadline;
     private static Future<?> pending;
 
+    private static Vec3d dockOperatorPosition(){
+        return new Vec3d(docking.chest).addVector(.5,.875,.5);
+    }
+    private static void moveDockOperator(){
+        Vec3d at=dockOperatorPosition();
+        host.motionX=host.motionY=host.motionZ=0;
+        host.connection.setPlayerLocation(at.x,at.y,at.z,host.rotationYaw,0);
+    }
+
     private static void profileCrossing(Thread server){
         Thread sampler=new Thread(()->{
             java.util.Map<String,Integer> stacks=new java.util.HashMap<>();
@@ -233,14 +242,27 @@ public final class CabinCrewChecks {
                     need(docking.world.getTileEntity(docking.chest) instanceof net.minecraft.tileentity.TileEntityChest,"released cargo remains in block mode");
                     net.minecraft.tileentity.TileEntityChest cargo=(net.minecraft.tileentity.TileEntityChest)docking.world.getTileEntity(docking.chest);
                     need(!cargo.getStackInSlot(0).isEmpty() && "Coupled cargo".equals(cargo.getName()),"detached station inventory preserved");
-                    VehicleService.screenMode(host,docking.craft.structure.controller().pos,docking.craft,0);
+                    moveDockOperator();
                 }catch(Exception failure){throw new IllegalStateException("Orbit docking fixture",failure);}
-            });next(24);
+            });next(25);
+        }else if(stage==25 && ticks>10){
+            Vec3d station=dockOperatorPosition();
+            boolean clientAtStation=!mc.player.isRiding() && mc.player.getPositionVector().squareDistanceTo(station)<1;
+            if(clientAtStation || ticks%20==0){
+                pending=mc.getIntegratedServer().addScheduledTask(()->{
+                    if(!clientAtStation || host.isRiding() || host.getPositionVector().squareDistanceTo(station)>=1){
+                        moveDockOperator();
+                        return;
+                    }
+                    VehicleService.screenMode(host,docking.craft.structure.controller().pos,docking.craft,0);
+                    next(24);
+                });
+            }
         }else if(stage==24 && ticks>20){
             pending=mc.getIntegratedServer().addScheduledTask(()->{
                 if(VehicleTransfer.busy(docking.world))return;
                 try{
-                    need(docking.craft.isDead && docking.world.getBlockState(docking.base.east().up(2)).getBlock()==com.vandorlabs.blocks.ModBlocks.VEHICLE_CONTROLLER,"orbit Park publishes real controller blocks");
+                    need(docking.craft.isDead && docking.world.getBlockState(docking.base.east().up(2)).getBlock()==com.vandorlabs.blocks.ModBlocks.VEHICLE_CONTROLLER,"orbit Park publishes real controller blocks; operator="+host.getPositionVector()+" craft="+docking.craft.getPositionVector()+" blocked="+docking.craft.ownershipBlocked);
                 }catch(Exception failure){throw new IllegalStateException("Orbit docking fixture",failure);}
                 finally{if(docking!=null)docking.close();}
                 need(host.startRiding(craft,true),"dock operator returns to crew");
