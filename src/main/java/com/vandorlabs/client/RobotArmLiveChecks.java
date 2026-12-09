@@ -4,6 +4,9 @@ import com.vandorlabs.display.DisplayArmGeometry.Vec;
 import com.vandorlabs.display.RobotArmPose;
 import com.vandorlabs.items.ModItems;
 import com.vandorlabs.robot.*;
+import com.vandorlabs.ui.RobotArmDialog;
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiScreen;
 import java.io.File;
 import java.util.List;
 import net.minecraft.block.Block;
@@ -45,6 +48,7 @@ final class RobotArmLiveChecks {
         p.connection.setPlayerLocation(AT.getX()-2,AT.getY()+tip.y/16-p.getEyeHeight(),AT.getZ()+tip.z/16,-90,0);
     }
     private static void setup(WorldServer w,EntityPlayerMP p){
+        geometryChecks();
         w.setWorldTime(6000);w.getGameRules().setOrCreateGameRule("doDaylightCycle","false");
         for(BlockPos pos:BlockPos.getAllInBox(AT.add(-5,-2,-5),AT.add(5,3,5)))
             w.setBlockState(pos,pos.getY()==AT.getY()-2?Blocks.STONE.getDefaultState():Blocks.AIR.getDefaultState(),2);
@@ -66,6 +70,16 @@ final class RobotArmLiveChecks {
         ItemStack chest=new ItemStack(Blocks.CHEST);chest.setStackDisplayName(NAME);
         hand(p,chest);
     }
+    private static void geometryChecks(){
+        for(EnumFacing face:EnumFacing.values())for(int joints=1;joints<=4;joints++)
+            for(int length:new int[]{4,5,16})for(int style=0;style<2;style++)
+                for(Vec goal:new Vec[]{RobotArmPose.home(face.getIndex()),new Vec(0,0,0),new Vec(4,96,-45)}){
+                    RobotArmPose pose=new RobotArmPose(face.getIndex(),goal,joints,length,style);
+                    need(pose.pivots.size()==joints+2,"all selected elbows");
+                    for(int i=1;i<pose.pivots.size();i++)
+                        need(Math.abs(pose.pivots.get(i).subtract(pose.pivots.get(i-1)).length()-length*4.0/(joints+1))<1e-6,"equal rigid lengths");
+                }
+    }
     private static boolean click(Minecraft mc,RobotArmTile arm){
         Vec3d eye=mc.player.getPositionEyes(1),end=eye.add(mc.player.getLookVec().scale(mc.playerController.getBlockReachDistance()));
         RayTraceResult hit=RobotArmBlock.trace(mc.world,eye,end);
@@ -73,6 +87,18 @@ final class RobotArmLiveChecks {
         need(mc.playerController.processRightClickBlock(mc.player,mc.world,AT,hit.sideHit,hit.hitVec,EnumHand.MAIN_HAND)
                 ==EnumActionResult.SUCCESS,"tip use "+mc.player.getHeldItemMainhand());
         return true;
+    }
+    private static GuiButton control(GuiRobotArm gui,int id){
+        List<GuiButton> buttons=net.minecraftforge.fml.relauncher.ReflectionHelper.getPrivateValue(GuiScreen.class,gui,"buttonList","field_146292_n");
+        for(GuiButton b:buttons)if(b.id==id)return b;
+        throw new IllegalStateException("Robot Arm dialog missing control "+id);
+    }
+    private static void settings(GuiRobotArm gui)throws Exception{
+        GuiButton joints=control(gui,RobotArmDialog.JOINTS),style=control(gui,RobotArmDialog.STYLE),length=control(gui,RobotArmDialog.LENGTH);
+        gui.mouseClicked(joints.x+4,joints.y+4,1);
+        gui.mouseClicked(style.x+4,style.y+4,0);
+        int x=length.x+length.width-2,y=length.y+length.height/2;
+        gui.mouseClicked(x,y,0);length.mouseReleased(x,y);
     }
     static boolean tick(Minecraft mc,File dir)throws Exception{
         if(failure!=null)throw new IllegalStateException("Robot Arm server fixture",failure);
@@ -139,9 +165,56 @@ final class RobotArmLiveChecks {
                             e->e!=null&&e.getItem().getItem()==Items.DIAMOND_PICKAXE);
                     need(drops.size()==1&&drops.get(0).getItem().getItemDamage()==41&&p.getHeldItemMainhand().isEmpty(),"exactly one original tool on removal");
                 });stage++;return false;
-            default:
+            case 11:
                 if(!ready)return false;
-                System.out.println("[vandorlabs][reprolab] robot-arm PASS six mounting planes, clamped rigid links, placed block and item interaction packets, drag, save, retrieval, single break drop");
+                server(mc,(w,p)->{
+                    need(LiveGallery.place(w,p,new ItemStack(Block.getBlockFromName("vandorlabs:robot_arm")),AT.down(),EnumFacing.UP,.5f,1,.5f),"replace fresh arm");
+                    RobotArmTile fresh=(RobotArmTile)w.getTileEntity(AT);
+                    aim(p,fresh.pose().tip);hand(p,ItemStack.EMPTY);
+                });stage++;return false;
+            case 12:
+                if(!ready||arm==null||!mc.player.getHeldItemMainhand().isEmpty()||!click(mc,arm))return false;
+                stage++;return false;
+            case 13:
+                if(!(mc.currentScreen instanceof GuiRobotArm))return false;
+                settings((GuiRobotArm)mc.currentScreen);stage++;return false;
+            case 14:
+                if(arm==null||arm.joints()!=4||arm.length()!=16||arm.style()!=RobotArmPose.PRISM)return false;
+                javax.imageio.ImageIO.write(ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),"png",new File(dir,"robot-arm-dialog.png"));
+                mc.player.closeScreen();
+                server(mc,(w,p)->{
+                    RobotArmTile source=(RobotArmTile)w.getTileEntity(AT);
+                    source.move(new Vec(8,10,150));
+                    Vec end=source.pose().tip;
+                    need(end.z>64,"gripper reaches outside original two-block lookup");
+                    Vec3d tip=new Vec3d(AT).addVector(end.x/16,end.y/16,end.z/16);
+                    need(RobotArmBlock.trace(w,tip.addVector(1,0,0),tip.addVector(-1,0,0))!=null,"distant gripper clickable");
+                    NBTTagCompound data=source.writeToNBT(new NBTTagCompound());
+                    RobotArmTile reload=new RobotArmTile();reload.setWorld(w);reload.readFromNBT(data);
+                    need(reload.joints()==4&&reload.style()==1&&reload.length()==16&&end.subtract(reload.pose().tip).length()<1e-6,"four-block Prism reload");
+                    source.move(new Vec(9,18,52));aim(p,source.pose().tip);hand(p,new ItemStack(ModItems.CONFIGURIZER));
+                });
+                gallery=new LiveGallery("robot-arm",AT).shot("prism",4.75,1.1,3.9,119,17);
+                stage++;return false;
+            case 15:
+                if(!ready||!gallery.tick(mc,dir))return false;
+                server(mc,(w,p)->aim(p,((RobotArmTile)w.getTileEntity(AT)).pose().tip));
+                stage++;return false;
+            case 16:
+                if(!ready||arm==null||mc.player.posX>AT.getX()-1.9||mc.player.getHeldItemMainhand().getItem()!=ModItems.CONFIGURIZER||!click(mc,arm))return false;
+                stage++;return false;
+            case 17:
+                if(!(mc.currentScreen instanceof GuiRobotArm))return false;
+                GuiRobotArm gui=(GuiRobotArm)mc.currentScreen;
+                GuiButton range=control(gui,RobotArmDialog.LENGTH);
+                need(RobotArmDialog.length(16).equals(range.displayString),"Configurator sees persisted reach");
+                gui.mouseClicked(range.x+2,range.y+8,0);range.mouseReleased(range.x+2,range.y+8);
+                stage++;return false;
+            default:
+                if(!ready||arm==null||arm.length()!=4)return false;
+                need(arm.pose().wrist.subtract(arm.pose().shoulder).length()<=16.00001,"shortening clamps current target");
+                mc.player.closeScreen();
+                System.out.println("[vandorlabs][reprolab] robot-arm PASS six mounting planes, clamped rigid links, placed block and item interaction packets, drag, save, retrieval, single break drop, articulation, slider, Prism and both dialogs");
                 return true;
         }
     }
