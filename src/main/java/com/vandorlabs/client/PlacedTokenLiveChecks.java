@@ -89,6 +89,15 @@ final class PlacedTokenLiveChecks {
         List<EntityItem> drops=w.getEntitiesWithinAABB(EntityItem.class,new AxisAlignedBB(proof).grow(.5));
         check(drops.size()==1 && ItemStack.areItemStacksEqual(original,drops.get(0).getItem()),"support removal returns exact single programmed chip");
         drops.get(0).setDead();
+        w.setBlockState(proof.down(),Blocks.QUARTZ_BLOCK.getDefaultState());
+        check(LiveGallery.place(w,player,original.copy(),proof.down(),EnumFacing.UP,.5f,1,.5f),"transport fixture");
+        try (AutoCloseable move = VehicleTransfer.atomic(w)) {
+            w.setBlockToAir(proof.down());
+            check(w.getTileEntity(proof) instanceof PlacedTokenTile,"staged support change keeps the transfer owner");
+            w.setBlockToAir(proof);
+        }
+        check(w.getEntitiesWithinAABB(EntityItem.class,new AxisAlignedBB(proof).grow(.5)).stream().noneMatch(entity -> !entity.isDead),
+                "atomic transfer does not also drop a chip");
         player.setHeldItem(EnumHand.MAIN_HAND,ItemStack.EMPTY);
         player.setGameType(net.minecraft.world.GameType.CREATIVE);
         player.inventory.currentItem=0;

@@ -57,12 +57,12 @@ public final class PlacedTokenBlock extends Block {
         return true;
     }
     public void neighborChanged(IBlockState state, World world, BlockPos at, Block neighbor, BlockPos from) {
-        if (!world.isRemote && at.down().equals(from) && !world.isSideSolid(from, EnumFacing.UP)) world.setBlockToAir(at);
+        if (!world.isRemote && !com.vandorlabs.vehicle.VehicleTransfer.isMutating(world) && at.down().equals(from) && !world.isSideSolid(from, EnumFacing.UP)) world.setBlockToAir(at);
     }
     public int quantityDropped(java.util.Random random) { return 0; }
     public void breakBlock(World world, BlockPos pos, IBlockState state) {
         TileEntity tile = world.getTileEntity(pos);
-        if (!world.isRemote && tile instanceof PlacedTokenTile) spawnAsEntity(world, pos, ((PlacedTokenTile) tile).take());
+        if (!world.isRemote && !com.vandorlabs.vehicle.VehicleTransfer.isMutating(world) && tile instanceof PlacedTokenTile) spawnAsEntity(world, pos, ((PlacedTokenTile) tile).take());
         super.breakBlock(world, pos, state);
     }
     public boolean removedByPlayer(IBlockState state, World world, BlockPos at, EntityPlayer player, boolean harvest) {
