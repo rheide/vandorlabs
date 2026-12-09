@@ -7,6 +7,8 @@
 
 - Added the Forge 1.12.2 [Robot Arm](docs/robot-arm.md). Drag its articulated gripper with the Alignifier and fit a block or item at the tip.
 
+- Place Access Cards and Data Chips on solid surfaces in Forge 1.12.2. Written vehicle, catalog and circuit chips project their designs when activated.
+
 - Forge 1.12.2 aircraft can enter Overworld orbit above the existing High Flight ceiling and descend to return with their crew. See [Overworld orbit](docs/versions/version-3.2.md) for heights and world mapping settings.
 
 ## 3.1.0
