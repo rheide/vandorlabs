@@ -63,8 +63,10 @@ public final class VehicleNetwork {
             flightPhase=b.readUnsignedByte();flightPitch=b.readFloat();flightLanded=b.readBoolean();
             int drives=b.readInt(),fuel=b.readInt(),capacity=b.readInt();
             float mass=b.readFloat(),effective=b.readFloat(),thrust=b.readFloat(),rated=b.readFloat();boolean partial=b.readBoolean();int thrusters=b.readShort();
+            // Older Maxwell tanks retain fuel above their current fill capacity.
+            long savedFuelLimit=(long)drives*com.vandorlabs.drives.MaxwellEngine.maxSavedFuel();
             if(flightPhase>EntityGroundVehicle.GLIDING_FLIGHT||!com.vandorlabs.physics.AircraftAttitude.validPitch(flightPitch)||
-                drives<0||fuel<0||capacity<fuel||!Float.isFinite(mass)||mass<0||!Float.isFinite(effective)||effective<0||effective>mass||
+                drives<0||fuel<0||capacity<0||fuel>savedFuelLimit||!Float.isFinite(mass)||mass<0||!Float.isFinite(effective)||effective<0||effective>mass||
                 !Float.isFinite(thrust)||thrust<0||!Float.isFinite(rated)||rated<thrust||thrusters<0)return false;
             flightReadout=new VehicleFlightReadout(drives,fuel,capacity,mass,effective,thrust,rated,partial,thrusters);return true;
         }

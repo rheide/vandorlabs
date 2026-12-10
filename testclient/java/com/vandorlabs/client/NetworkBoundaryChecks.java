@@ -6,8 +6,26 @@ import io.netty.buffer.*;
 /** State fidelity and bounded malformed-packet behavior, without a network connection. */
 public final class NetworkBoundaryChecks {
     private static void require(boolean ok,String text){if(!ok)throw new IllegalStateException("network boundary: "+text);}
+    private static void checkSavedFuel(int fuel,int capacity,boolean valid){
+        VehicleNetwork.Packet sent=new VehicleNetwork.Packet(VehicleNetwork.STATE);
+        sent.flag=true;
+        sent.flightReadout=new com.vandorlabs.vehicle.VehicleFlightReadout(2,fuel,capacity,510,323,.16,2.16,false,2);
+        ByteBuf wire=Unpooled.buffer();
+        try{
+            sent.toBytes(wire);
+            VehicleNetwork.Packet received=new VehicleNetwork.Packet();
+            received.fromBytes(wire);
+            require(received.valid==valid,"saved Maxwell fuel "+fuel+" capacity "+capacity);
+            if(valid)require(received.flag&&received.flightReadout.fuel==fuel&&received.flightReadout.capacity==capacity,
+                    "Hover mode, retained fuel and current capacity survive together");
+        }finally{wire.release();}
+    }
     public static void main(String[] args){
         com.vandorlabs.network.TrackingPacketChecks.run();
+        checkSavedFuel(2000,500,true);
+        checkSavedFuel(2000,-1,false);
+        checkSavedFuel(-1,500,false);
+        checkSavedFuel(Integer.MAX_VALUE,500,false);
         VehicleNetwork.Packet sent=new VehicleNetwork.Packet(VehicleNetwork.STATE);
         sent.entity=73;sent.token=new java.util.UUID(123,456);sent.sequence=Integer.MAX_VALUE;
         sent.flag=true;sent.serverTick=987654321;sent.x=-12345.25;sent.y=120.75;sent.z=30985.5;
