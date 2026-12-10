@@ -1,5 +1,6 @@
 package com.vandorlabs.ports;
 
+import com.vandorlabs.tiles.TileEntityConstructorPart;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
@@ -30,10 +31,29 @@ public final class FluidPortTile extends ResourcePortTile {
         if(!(handler instanceof IFluidHandler))return false;IFluidTankProperties[] properties=((IFluidHandler)handler).getTankProperties();if(properties==null)return false;
         for(IFluidTankProperties tank:properties)if(tank!=null&&(receiving?tank.canFill():tank.canDrain()))return true;return false;
     }
+    /** A port feeding a single Maxwell inlet draws the outstanding engine demand from its source. */
+    private int pullAmount(FluidStack offer,int request){
+        int outlet=-1;
+        for(int side=0;side<6;side++)if(output(side)){
+            if(outlet>=0)return request;
+            outlet=side;
+        }
+        if(outlet<0)return request;
+        Object sink=neighbor(outlet);
+        if(!(sink instanceof IFluidHandler))return request;
+        EnumFacing face=EnumFacing.getFront(outlet);
+        TileEntity target=world.getTileEntity(pos.offset(face));
+        if(!(target instanceof TileEntityConstructorPart)
+                ||!((TileEntityConstructorPart)target).isMaxwellInlet(face.getOpposite()))return request;
+        int offered=boundedOutput(amount()+request);
+        int demand=((IFluidHandler)sink).fill(portion(offer,offered),false);
+        return Math.min(request,Math.max(0,demand-amount()));
+    }
     @Override protected void transferTick(){
         if(settings().pullInputs&&amount()<CAPACITY)for(int i=0;i<6&&amount()<CAPACITY;i++)if(input(i)){
             Object raw=neighbor(i);if(!(raw instanceof IFluidHandler))continue;IFluidHandler source=(IFluidHandler)raw;int room=CAPACITY-amount();
-            FluidStack offer=fluid==null?source.drain(room,false):source.drain(portion(fluid,room),false);if(!accepts(offer))continue;int request=Math.min(room,offer.amount);
+            FluidStack offer=fluid==null?source.drain(room,false):source.drain(portion(fluid,room),false);if(!accepts(offer))continue;int request=pullAmount(offer,Math.min(room,offer.amount));
+            if(request<=0)continue;
             FluidStack actual=source.drain(portion(offer,request),true);if(actual==null||actual.amount<=0)continue;
             if(!accepts(actual)||actual.amount>room){source.fill(actual,true);continue;}
             add(actual,actual.amount);transferred(i,actual.amount,false);

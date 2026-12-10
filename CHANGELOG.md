@@ -2,6 +2,8 @@
 
 ## 3.2.0 (in development)
 
+- Forge Fluid Ports feeding a single Maxwell inlet leave spare fuel in the supply tank.
+
 - The Forge Circuit Builder mounts redstone torches on miniature block faces, centers its chip reader between the rear ports, and marks configurable input, output and bidirectional edges on the board and printed plate. Wired power drives the builder directly and fluxducts reconnect when it reforms. The Production tab shows whether RF is arriving. Printed designs fit within their hotbar slots.
 - Added the Forge [Circuit Builder](docs/multiblocks/circuit-builder/README.md), Circuit Design Chips and directional miniature redstone circuits. A walkable deck carries a 1½-block editing grid, centered redstone contacts and an RF-driven etching head.
 

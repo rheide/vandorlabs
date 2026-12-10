@@ -50,6 +50,10 @@ public final class TileEntityConstructorPart extends TileEntity implements net.m
         restoreFrame(3);
     }
     TileEntityConstructor machineOwner(){if(world==null||isInvalid()||!world.isBlockLoaded(pos,false)||!world.isBlockLoaded(owner(),false)||world.getTileEntity(pos)!=this)return null;TileEntity raw=world.getTileEntity(owner());return raw instanceof TileEntityConstructor?(TileEntityConstructor)raw:null;}
+    public boolean isMaxwellInlet(EnumFacing side){
+        TileEntityConstructor root=machineOwner();
+        return root!=null && root.acceptsMaxwellFuel(this,side);
+    }
     private TileEntityConstructor observer;
     private net.minecraftforge.energy.IEnergyStorage observerInput;
     private TileEntityConstructor fuelOwner;

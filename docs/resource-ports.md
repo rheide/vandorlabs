@@ -41,6 +41,12 @@ Incoming resources wait in a bounded buffer. Power Ports hold 1,000,000 RF, Flui
 Ports hold 64,000 mB of one fluid and Matter Ports hold nine item stacks. Full
 buffers refuse additional input. Unaccepted output remains in the port.
 
+On Forge 1.12.2, a Fluid Port with its only Output face against a Maxwell Drive
+inlet pulls just the fuel needed to top up that drive. It uses fuel already in
+its buffer first. A port set to **ON activates** supplies the engine while its
+signal is on. A cockpit pulse refills it for one second. Use a toggle to keep
+refueling as the engine burns fuel.
+
 The **Battery Block** uses the same controls with a 100,000 RF store. Its Housing tab also shows the live charge and Block/Hexagon shape. See the [storage guide](matter-and-storage.md) for existing-battery compatibility.
 
 ## Housing

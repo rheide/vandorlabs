@@ -5,6 +5,9 @@ import com.vandorlabs.blocks.BlockVandorDirectional;
 import com.vandorlabs.blocks.ModBlocks;
 import com.vandorlabs.machines.CoreLayout;
 import com.vandorlabs.navigation.NavigationScreenSettings;
+import com.vandorlabs.ports.FluidPortTile;
+import com.vandorlabs.ports.ResourcePorts;
+import com.vandorlabs.ports.ResourcePortSettings;
 import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.tiles.TileEntityConstructor;
 import com.vandorlabs.vehicle.EntityGroundVehicle;
@@ -114,7 +117,10 @@ public final class MaxwellRuntimeChecks {
                     require(Math.abs(engine.maxwellDryMass() - MaxwellEngine.sizedDryMass(width)) < .001
                             && (width == 3 || engine.maxwellDryMass() / engine.maxwellThrustUnits() < 160), "larger drives weigh less per thrust unit");
                     require(engine.maxwellThrustLevel(false) == 0 && engine.maxwellThrustLevel(true) == 15, "automatic mode burns only on flight demand");
-                    if (i == 0 && facing == EnumFacing.NORTH) burnAndCarry(world, engine, front, ethanol);
+                    if (i == 0 && facing == EnumFacing.NORTH) {
+                        checkPortRefill(world,engine,ethanol);
+                        burnAndCarry(world, engine, front, ethanol);
+                    }
                     engine.dismantle();
                     require(front.fill(new FluidStack(ethanol, 1), true) == 0, "retired inlet refuses cached writes");
                     clear(world, engine, width);
@@ -125,6 +131,37 @@ public final class MaxwellRuntimeChecks {
         }
         System.out.println("[vandorlabs][reprolab] maxwell-runtime PASS assertions=" + checks
                 + " frame sizes/facings/corners shared tank/input sides/analog/digital/inverted timing/carried fuel; filled " + verifiedFuels);
+    }
+
+    private static void checkPortRefill(WorldServer world,TileEntityConstructor engine,Fluid fuel){
+        EnumFacing face=engine.facing();
+        BlockPos portPos=engine.maxwellPort(face).offset(face), tankPos=portPos.offset(face);
+        world.setBlockState(portPos,ResourcePorts.FLUID.getDefaultState(),3);
+        world.setBlockState(tankPos,Block.getBlockFromName("vandorlabs:hexagonal_fuel_tank").getDefaultState(),3);
+        com.vandorlabs.tiles.DeferredTileLoad.flush(world);
+        FluidPortTile port=(FluidPortTile)world.getTileEntity(portPos);
+        ResourcePortSettings layout=ResourcePortSettings.placed(face.getIndex());
+        port.configure(layout.withTransfer(0,true,layout.onTexture),0,ChannelList.EMPTY);
+        IFluidHandler supply=handler(world.getTileEntity(tankPos),face.getOpposite());
+        int cap=engine.maxwellCapacity(),reserve=4000;
+        require(supply.fill(new FluidStack(fuel,reserve),true)==reserve,"fill the connected hex tank");
+        port.update();
+        require(port.stored()==null && supply.drain(reserve,false).amount==reserve,"a full Maxwell drive leaves the reserve in its hex tank");
+        require(engine.purgeMaxwell(),"purge only the engine");
+        world.getWorldInfo().setWorldTotalTime(world.getTotalWorldTime()+1);
+        port.update();
+        require(engine.maxwellFuel()==cap && port.stored()==null && supply.drain(reserve,false).amount==reserve-cap,
+                "refilling pulls exactly one drive tank from the reserve");
+        // A port saved by an older build can already hold a substantial reserve.
+        int buffered=1000;
+        require(handler(port,face).fill(new FluidStack(fuel,buffered),true)==buffered,"seed the existing port buffer");
+        require(engine.purgeMaxwell(),"purge before refilling from the old buffer");
+        world.getWorldInfo().setWorldTotalTime(world.getTotalWorldTime()+1);
+        port.update();
+        require(engine.maxwellFuel()==cap && port.stored().amount==buffered-cap && supply.drain(reserve,false).amount==reserve-cap,
+                "stored port fuel feeds the engine before drawing more from the hex tank");
+        world.setBlockToAir(portPos);
+        world.setBlockToAir(tankPos);
     }
 
     private static void burnAndCarry(WorldServer world, TileEntityConstructor engine, IFluidHandler inlet, Fluid ethanol) {
