@@ -2,6 +2,7 @@
 
 ## 3.2.0 (in development)
 
+- Clicking Flight in a carried Forge vehicle now reports the takeoff requirement, including insufficient throttle on a fueled craft.
 - Forge Fluid Ports feeding a single Maxwell inlet leave spare fuel in the supply tank.
 
 - The Forge Circuit Builder mounts redstone torches on miniature block faces, centers its chip reader between the rear ports, and marks configurable input, output and bidirectional edges on the board and printed plate. Wired power drives the builder directly and fluxducts reconnect when it reforms. The Production tab shows whether RF is arriving. Printed designs fit within their hotbar slots.

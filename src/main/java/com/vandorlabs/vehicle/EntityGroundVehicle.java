@@ -164,15 +164,10 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
 
     void requestFlight(EntityPlayerMP pilot){
         if(flying()||takeoffRoll())return;
-        if(getControllingPassenger()!=pilot)throw new IllegalArgumentException("Sit in the Pilot Seat before selecting Flight.");
-        if(autopilot.enabled())throw new IllegalArgumentException("Turn off Autonavigation before selecting Flight.");
         if(VehicleCouplingTransfer.busy(this)||VehicleCouplings.preparingArmRelease(this))throw new IllegalArgumentException("Wait for the vehicle coupling transfer.");
         refreshFlightReadout();
-        if(flightReadout.drives==0&&flightReadout.thrusters==0)throw new IllegalArgumentException("Flight requires a Maxwell Drive or vehicle thrusters.");
-        if(flightReadout.thrust<=0)throw new IllegalArgumentException("Fuel and enable a Maxwell Drive before selecting Flight.");
-        if(!flightReadout.canFly())throw new IllegalArgumentException("Effective weight exceeds the available Maxwell takeoff limit.");
-        if(!hover&&(!hasGroundContact()||!VehicleLandingGear.extended(this)||!VehicleSkiTraction.allowed(this)))
-            throw new IllegalArgumentException("Takeoff requires ground contact and extended Taxi landing gear.");
+        String blocker=VehicleStatus.flightBlocker(this,pilot);
+        if(blocker!=null)throw new IllegalArgumentException(blocker);
         flightPhase=hover?POWERED_FLIGHT:TAKEOFF_ROLL;
         flightViewYaw=hover?MathHelper.wrapDegrees(rotationYaw):Float.NaN;
         flightPitch=flightBank=flightRollRate=flightElevatorRate=0;landedFromFlight=false;cruisingRecovery=false;initialClimb=0;driveSpeed=Math.max(0,driveSpeed);
@@ -180,7 +175,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         taxiReturnPending=false;
         if(hover)VehicleLandingGear.refreshSignals(this);
     }
-    private boolean hasGroundContact(){return onGround||VehicleFlight.clearance(this)<=.001;}
+    boolean hasGroundContact(){return onGround||(world.isRemote?groundClearance():VehicleFlight.clearance(this))<=.001;}
 
     void leaveFlight(int mode){
         if(VehicleStatus.highModeLocked(this,mode))

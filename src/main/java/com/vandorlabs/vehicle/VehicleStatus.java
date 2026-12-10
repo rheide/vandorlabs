@@ -128,7 +128,7 @@ public final class VehicleStatus {
                 if (craft!=null && highModeLocked(craft,mode))
                     throw new IllegalArgumentException("Descend to Y=256 or below before selecting Taxi or Hover.");
                 // A parked inspection may predate a cargo change. Always remeasure a Hover request.
-                if((craft!=null&&(mode==VehicleStatusLayout.TAXI||mode==VehicleStatusLayout.PARK))
+                if((craft!=null&&(mode==VehicleStatusLayout.TAXI||mode==VehicleStatusLayout.PARK||mode==VehicleStatusLayout.FLIGHT))
                         ||(craft==null&&mode==VehicleStatusLayout.HOVER)||(availableModes(world,screen,player)&(1<<mode))!=0)
                     VehicleService.screenMode(player,screen,craft,mode);
                 return;
@@ -182,12 +182,15 @@ public final class VehicleStatus {
         VehicleFlightReadout readout=craft.flightReadout();
         String blocker=com.vandorlabs.physics.FlightAdmission.blocker(readout.drives!=0||readout.thrusters!=0,readout.thrust,
                 readout.fuel,readout.effectiveMass,player!=null&&craft.getControllingPassenger()==player);
+        if(readout.drives>0 && readout.fuel>0 && readout.effectiveMass>0 && !readout.canFly()
+                && com.vandorlabs.physics.FlightEnvelope.canFly(readout.effectiveMass,readout.ratedThrust))
+            return "Flight: raise Maxwell throttle (lift "+(long)Math.floor(readout.takeoffMass())+" / weight "+Math.round(readout.effectiveMass)+")";
         if(blocker!=null)return blocker;
         if(craft.autopilot.enabled())return "Flight: turn off Autonav";
         if(craft.hover)return null;
         if(!VehicleSkiTraction.allowed(craft))return "Flight: needs wheels, or skis on ice";
         if(!VehicleLandingGear.extended(craft))return "Flight: extend the landing gear";
-        if(!craft.onGround&&craft.groundClearance()>.001)return "Flight: settle on the ground";
+        if(!craft.hasGroundContact())return "Flight: settle on the ground";
         return null;
     }
     public static boolean offersEmergencyPark(World world,net.minecraft.entity.player.EntityPlayer player){

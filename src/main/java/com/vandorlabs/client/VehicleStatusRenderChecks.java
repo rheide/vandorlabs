@@ -33,8 +33,8 @@ final class VehicleStatusRenderChecks {
     }
 
     static void airborneInstruments(Minecraft mc,File output,EntityGroundVehicle craft,BlockPos screen)throws Exception{
-        require(craft.flightReadout().projectedSpeed(com.vandorlabs.physics.FlightEnvelope.MAX_ALTITUDE)>5,
-                "flight fixture computes a live instrument speed range above 100 m/s");
+        require(craft.flightReadout().projectedSpeed(com.vandorlabs.physics.FlightEnvelope.MAX_ALTITUDE)==2.5,
+                "flight fixture reports the 50 m/s geographic speed limit to the instruments");
         for(VehicleInstrument gauge:VehicleInstrument.values()){
             if(VehicleInstrument.interactive(gauge.choice))continue;
             BufferedImage image=instrumentFrame(mc,128,()->VehicleInstrumentRenderer.draw(gauge,craft.view,screen,128));

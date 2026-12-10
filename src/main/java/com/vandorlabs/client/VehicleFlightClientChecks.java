@@ -47,6 +47,7 @@ final class VehicleFlightClientChecks {
     private static UUID id;
     private static int stage,frame,total,settled,impactWallZ,inversionShot;
     private static int lowGlideFrames;
+    private static boolean clickedBlockedFlight,raisedThrottle;
     private static double lastLowZ=Double.NaN;
     private static double runwayY,climbY,turnYaw,turnX,turnZ,priorPitch;
     private static float steepPitch,rollTravel,previousBank,heldBank;
@@ -581,9 +582,26 @@ final class VehicleFlightClientChecks {
         }
         if(stage==18&&frame>=14){
             need(frame<120,"hover-capable aircraft receives its seat and fueled snapshot");
-            if(!craft.hover||!craft.flightReadout().canFly())return false;
+            if(!craft.hover)return false;
             aim(mc,craft,3);
             if(!alignedServer(mc))return false;
+            if(!clickedBlockedFlight){
+                if(craft.flightReadout().fuel==0 || craft.flightReadout().canFly())return false;
+                useStatus(mc);
+                clickedBlockedFlight=true;
+                return false;
+            }
+            if(!raisedThrottle){
+                java.util.List<?> chat=(java.util.List<?>)ReflectionHelper.findField(net.minecraft.client.gui.GuiNewChat.class,
+                        "chatLines","field_146252_h").get(mc.ingameGUI.getChatGUI());
+                boolean explained=chat.stream().anyMatch(line->((net.minecraft.client.gui.ChatLine)line).getChatComponent()
+                        .getUnformattedText().contains("raise Maxwell throttle"));
+                if(!explained)return false;
+                mc.getIntegratedServer().addScheduledTask(()->configureAnalog((TileEntityConstructor)server(mc).view.getTileEntity(DRIVE),false,0));
+                raisedThrottle=true;
+                return false;
+            }
+            if(!craft.flightReadout().canFly())return false;
             useStatus(mc);
             next();return false;
         }
@@ -624,15 +642,15 @@ final class VehicleFlightClientChecks {
         }
         if(stage==22){
             need(frame<100,"pilot returns to powered Flight for runway approach");
-            if(!craft.flying()||craft.driveSpeed<1)return false;
+            if(!craft.flying()||craft.driveSpeed<1.4)return false;
             landingDeadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(45);
             runwayStep=mc.getIntegratedServer().addScheduledTask(()->{
                 EntityGroundVehicle actual=server(mc);
                 // Keep the pilot and aircraft in the same watched chunk. Lay fresh concrete
                 // just beneath their current height, clear of the earlier impact obstacle.
                 BlockPos here=actual.getPosition();
-                runwayY=here.getY()-2;
-                for(BlockPos p:BlockPos.getAllInBox(here.add(-3,-3,-80),here.add(15,-3,8))){
+                runwayY=here.getY()-5;
+                for(BlockPos p:BlockPos.getAllInBox(here.add(-3,-6,-80),here.add(15,-6,8))){
                     world(mc).getChunkFromBlockCoords(p);
                     world(mc).setBlockState(p,Blocks.CONCRETE.getDefaultState(),2);
                 }
@@ -811,6 +829,7 @@ final class VehicleFlightClientChecks {
         TileEntityConstructor drive=(TileEntityConstructor)craft.view.getTileEntity(DRIVE);
         if(drive.maxwellFuel()==0)need(MaxwellRuntimeChecks.inlet(drive,drive.facing())
                 .fill(new FluidStack(MaxwellRuntimeChecks.testFuel(),drive.maxwellCapacity()),true)==drive.maxwellCapacity(),"fuel the Hover aircraft");
+        configureAnalog(drive,true,0);
         grounded.setTransferInProgress(true);
         pilot.dismountRidingEntity();
         grounded.setDead();
