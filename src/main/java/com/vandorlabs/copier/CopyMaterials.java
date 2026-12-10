@@ -1,6 +1,7 @@
 package com.vandorlabs.copier;
 
 import com.vandorlabs.blocks.*;
+import com.vandorlabs.robot.RobotArmTile;
 import com.vandorlabs.tiles.*;
 import com.vandorlabs.vehicle.*;
 import java.util.*;
@@ -37,6 +38,10 @@ public final class CopyMaterials {
             return tier.equals(actual);
         }
         if(!supplied.hasTagCompound())return true;
+        if(supplied.getItem() instanceof ItemBlock&&((ItemBlock)supplied.getItem()).getBlock() instanceof com.vandorlabs.robot.RobotArmBlock){
+            NBTTagCompound arm=supplied.getSubCompound("BlockEntityTag");
+            if(arm!=null&&!new ItemStack(arm.getCompoundTag("Payload")).isEmpty())return false;
+        }
         if(supplied.getItem() instanceof ItemBlock&&((ItemBlock)supplied.getItem()).getBlock() instanceof com.vandorlabs.ports.ResourcePortBlock&&com.vandorlabs.ports.ResourcePortData.hasResources(supplied.getSubCompound("BlockEntityTag")))return false;
         // Empty configured building blocks remain valid base materials. Never consume a filled carrier as an empty block.
         String domain=supplied.getItem().getRegistryName().getResourceDomain();return (domain.equals("vandorlabs")||domain.equals("minecraft"))&&!retained(supplied.getTagCompound(),0);
@@ -106,6 +111,10 @@ public final class CopyMaterials {
     }
     private static void inventory(TileEntity tile,List<Need> needs){
         if(tile==null)return;
+        if(tile instanceof RobotArmTile){
+            ItemStack payload=((RobotArmTile)tile).payload();
+            add(needs,payload,payload.getCount());
+        }
         // Module racks deliberately expose no hopper inventory. Their physical
         // modules still have to be paid for, including each exact item's NBT.
         if(tile instanceof TileEntityModuleRack){for(int slot=0;slot<com.vandorlabs.rack.ModuleRackGeometry.SLOTS;slot++){ItemStack item=((TileEntityModuleRack)tile).getStackInSlot(slot);add(needs,item,item.getCount());}return;}

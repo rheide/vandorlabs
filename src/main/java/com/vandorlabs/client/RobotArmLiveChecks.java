@@ -2,12 +2,17 @@ package com.vandorlabs.client;
 
 import com.vandorlabs.display.DisplayArmGeometry.Vec;
 import com.vandorlabs.display.RobotArmPose;
+import com.vandorlabs.copier.CopyMaterials;
 import com.vandorlabs.items.ModItems;
 import com.vandorlabs.robot.*;
 import com.vandorlabs.ui.RobotArmDialog;
+import com.vandorlabs.vehicle.VehicleStructure;
+import com.vandorlabs.vehicle.VehicleTileData;
+import com.vandorlabs.vehicle.VehicleWorld;
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
 import java.io.File;
+import java.util.Collections;
 import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
@@ -92,6 +97,29 @@ final class RobotArmLiveChecks {
                         need(Math.abs(pose.pivots.get(i).subtract(pose.pivots.get(i-1)).length()-length*4.0/(joints+1))<1e-6,"equal rigid lengths");
                 }
     }
+    private static void copyCost(WorldServer world,RobotArmTile arm){
+        NBTTagCompound saved=arm.writeToNBT(new NBTTagCompound());
+        VehicleStructure snapshot=VehicleStructure.display(Collections.singletonList(
+                new VehicleStructure.Cell(BlockPos.ORIGIN,world.getBlockState(arm.getPos()),
+                        VehicleTileData.translated(saved,BlockPos.ORIGIN.subtract(arm.getPos())))));
+        VehicleWorld view=new VehicleWorld(world,snapshot);
+        List<CopyMaterials.Need> cost=CopyMaterials.forSnapshot(snapshot,view,false);
+        need(CopyMaterials.forSnapshot(snapshot,view,true).isEmpty(),"Creative copy is free");
+        need(cost.size()==(arm.payload().isEmpty()?1:2),"only arm and attached item charged");
+        for(CopyMaterials.Need material:cost){
+            need(material.count==1,"one of each arm material");
+            if(material.exact){
+                need(CopyMaterials.satisfies(material,arm.payload()),"actual held item funds the copy");
+                need(!CopyMaterials.satisfies(material,new ItemStack(arm.payload().getItem())),"unconfigured replacement rejected");
+            }else{
+                need(material.item.getItem()==net.minecraft.item.Item.getItemFromBlock(world.getBlockState(arm.getPos()).getBlock()),"arm body required");
+                ItemStack body=material.item.copy();
+                need(CopyMaterials.satisfies(material,body),"ordinary arm funds the body");
+                body.setTagInfo("BlockEntityTag",saved);
+                need(CopyMaterials.satisfies(material,body)==arm.payload().isEmpty(),"filled material arm cannot be spent as an empty body");
+            }
+        }
+    }
     private static boolean click(Minecraft mc,RobotArmTile arm){
         if(arm==null)return false;
         Vec tip=arm.pose().tip;
@@ -159,6 +187,7 @@ final class RobotArmLiveChecks {
                 net.minecraft.client.settings.KeyBinding.setKeyBindState(mc.gameSettings.keyBindUseItem.getKeyCode(),false);
                 server(mc,(w,p)->{
                     RobotArmTile source=(RobotArmTile)w.getTileEntity(AT);p.stopActiveHand();
+                    copyCost(w,source);
                     NBTTagCompound saved=source.writeToNBT(new NBTTagCompound());
                     RobotArmTile reload=new RobotArmTile();reload.setWorld(w);reload.readFromNBT(saved);
                     need(reload.pose().tip.subtract(source.pose().tip).length()<1e-8&&ItemStack.areItemStacksEqual(reload.payload(),source.payload()),"saved articulated payload");
@@ -188,6 +217,7 @@ final class RobotArmLiveChecks {
             case 10:
                 if(arm==null||arm.payload().getItemDamage()!=41)return false;
                 server(mc,(w,p)->{
+                    copyCost(w,(RobotArmTile)w.getTileEntity(AT));
                     w.setBlockToAir(AT);
                     List<EntityItem> drops=w.getEntitiesWithinAABB(EntityItem.class,new AxisAlignedBB(AT).grow(2),
                             e->e!=null&&e.getItem().getItem()==Items.DIAMOND_PICKAXE);
@@ -198,6 +228,7 @@ final class RobotArmLiveChecks {
                 server(mc,(w,p)->{
                     need(LiveGallery.place(w,p,new ItemStack(Block.getBlockFromName("vandorlabs:robot_arm")),AT.down(),EnumFacing.UP,.5f,1,.5f),"replace fresh arm");
                     RobotArmTile fresh=(RobotArmTile)w.getTileEntity(AT);
+                    copyCost(w,fresh);
                     aim(p,fresh.pose().tip);hand(p,ItemStack.EMPTY);
                 });stage++;return false;
             case 12:
