@@ -28,8 +28,13 @@ public final class TransferCheckpoint implements AutoCloseable {
     private Future<Set<ChunkPos>> verification;
     private int polls;
     private boolean closed;
+    private final java.util.function.BiPredicate<ChunkPos,NBTTagCompound> contents;
 
     public TransferCheckpoint(WorldServer world,Collection<Chunk> affected)throws IOException {
+        this(world,affected,(pos,level)->true);
+    }
+    TransferCheckpoint(WorldServer world,Collection<Chunk> affected,java.util.function.BiPredicate<ChunkPos,NBTTagCompound> contents)throws IOException {
+        this.contents=contents;
         if(!(world.getChunkProvider().chunkLoader instanceof AnvilChunkLoader))throw new IOException("Chunk loader does not support verified transfer checkpoints");
         this.world=world;directory=((AnvilChunkLoader)world.getChunkProvider().chunkLoader).chunkSaveLocation;
         Map<ChunkPos,Set<String>> watches=WATCHES.computeIfAbsent(world,w->new HashMap<>());
@@ -70,10 +75,12 @@ public final class TransferCheckpoint implements AutoCloseable {
         }
         return false;
     }
-    private static Set<ChunkPos> verify(File directory,String token,Set<ChunkPos> pending)throws IOException {
+    private Set<ChunkPos> verify(File directory,String token,Set<ChunkPos> pending)throws IOException {
         Set<ChunkPos> missing=new HashSet<>();
         for(ChunkPos at:pending)try(DataInputStream input=RegionFileCache.getChunkInputStream(directory,at.x,at.z)){
-            if(input==null||!CompressedStreamTools.read(input,new NBTSizeTracker(128L*1024*1024)).getCompoundTag(KEY).getBoolean(token))missing.add(at);
+            if(input==null){missing.add(at);continue;}
+            NBTTagCompound record=CompressedStreamTools.read(input,new NBTSizeTracker(128L*1024*1024));
+            if(!record.getCompoundTag(KEY).getBoolean(token)||!contents.test(at,record.getCompoundTag("Level")))missing.add(at);
         }
         return missing;
     }

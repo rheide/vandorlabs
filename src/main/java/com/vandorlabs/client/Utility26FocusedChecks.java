@@ -10,6 +10,7 @@ final class Utility26FocusedChecks {
     private static void check(java.util.List<Throwable> failures,String name,Check action){
         try{action.run();}catch(Exception|LinkageError failure){System.err.println("[vandorlabs][reprolab] utility26 fixture FAILED "+name);failure.printStackTrace();failures.add(failure);}
     }
+    private static java.util.concurrent.Future<Boolean> orbitCold;
     static boolean tick(Minecraft mc,java.io.File output)throws Exception{
         if(Boolean.getBoolean("vandorlabs.maxwellServoChecks"))return MaxwellServoChecks.tick(mc);
         if(System.getProperty("vandorlabs.parkedOwnershipPhase")!=null)return com.vandorlabs.vehicle.ParkedOwnershipChecks.tick(mc);
@@ -21,6 +22,18 @@ final class Utility26FocusedChecks {
         if("true".equals(System.getenv("VANDOR_RESOURCE_PORT_MODS_ONLY")))return ResourcePortModLiveChecks.tick(mc,output);
         if("true".equals(System.getenv("VANDOR_RESOURCE_PORTS_ONLY")))return ResourcePortLiveChecks.tick(mc,output);
         if("true".equals(System.getenv("VANDOR_DIALOG_GALLERY"))){if(++ticks<80)return false;SourceDialogGallery.run(mc,output);System.out.println("[vandorlabs][reprolab] utility26-focused PASS dialog gallery");return true;}
+        String orbitPhase=System.getenv("VANDOR_ORBIT_RECOVERY_PHASE");
+        if(orbitPhase!=null){
+            if(++ticks<80)return false;
+            if(orbitCold==null)orbitCold=mc.getIntegratedServer().callFromMainThread(()->{
+                if(com.vandorlabs.vehicle.OrbitRecoveryChecks.recovering())return false;
+                com.vandorlabs.vehicle.OrbitRecoveryChecks.run(mc.getIntegratedServer().getPlayerList().getPlayers().get(0),"write".equals(orbitPhase));
+                return true;
+            });
+            if(!orbitCold.isDone())return false;
+            if(!orbitCold.get()){orbitCold=null;return false;}
+            System.out.println("[vandorlabs][reprolab] utility26-focused PASS orbit partial saves "+orbitPhase);return true;
+        }
         if("true".equals(System.getenv("VANDOR_DRIVE_RENDER_ONLY"))){
             if(++ticks<80)return false;
             DriveClientChecks.run(mc,output);

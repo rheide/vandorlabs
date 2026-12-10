@@ -2,6 +2,9 @@
 
 ## 3.2.0 (in development)
 
+- Forge orbit crossings journal the hull and crew before moving them. A refused mount or interrupted handoff restores the departure craft. Minecarts and falling blocks can travel below the orbit build band.
+- Maxwell exhaust follows a climbing or turning craft. Circuits keep their terminal orientation when parking after a turn, and visible plates share identical artwork. Survival copies charge for the Robot Arm attachment, and dragging the arm sends only its pose.
+
 - Forge Fluid Ports store up to 1,000 mB. Connected sources and receivers can transfer multiple buckets per tick under the configured shared output limit. Older ports keep their saved fluid and supply it normally.
 
 - Clicking Flight in a carried Forge vehicle now reports the takeoff requirement, including insufficient throttle on a fueled craft.

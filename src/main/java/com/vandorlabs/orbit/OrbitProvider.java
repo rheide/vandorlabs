@@ -32,6 +32,9 @@ public final class OrbitProvider extends WorldProvider {
         if (world.isRemote) return super.getWorldTime();
         return world.getMinecraftServer().getWorld(0).getWorldTime();
     }
+    public static int fallingTimeoutHeight(int y,Entity entity){
+        return entity.world.provider instanceof OrbitProvider ? 64 : y;
+    }
     public static double voidFloor(Entity entity) {
         return entity.world.provider instanceof OrbitProvider ? Double.NEGATIVE_INFINITY : -64;
     }

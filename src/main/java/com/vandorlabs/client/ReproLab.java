@@ -637,6 +637,7 @@ public class ReproLab {
                 if(Boolean.getBoolean("vandorlabs.navigationVehicleChecksOnly"))saveName="navigation-vehicle";
                 if(!System.getProperty("vandorlabs.armRecoveryPhase","").isEmpty())saveName="arm-recovery";
                 if(!System.getProperty("vandorlabs.mekanismTankRestart","").isEmpty())saveName="mekanism-tank-restart";
+                if(System.getenv("VANDOR_ORBIT_RECOVERY_PHASE")!=null)saveName="orbit-recovery";
                 String suppliedWorld=System.getProperty("vandorlabs.testWorldName","");
                 if(!suppliedWorld.isEmpty()){
                     if(!suppliedWorld.matches("[A-Za-z0-9._-]+"))throw new IllegalArgumentException("Invalid isolated test world name");

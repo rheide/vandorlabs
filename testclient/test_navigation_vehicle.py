@@ -25,12 +25,14 @@ def run_phases(jar, heap, *, root=ROOT, launcher=None, focus='navigation-vehicle
                    VANDOR_LABS_TEST_RUN_ROOT=str(fixture / 'artifacts'),
                    VANDOR_LABS_TEST_JAR=str(jar), VANDOR_LABS_TEST_HEAP=heap)
         for phase in ('write', 'read'):
-            phase_name = 'VANDOR_LABS_CRUISE_PHASE' if focus == 'maxwell-cruise' else 'VANDOR_LABS_NAVIGATION_VEHICLE_PHASE'
+            phase_name = {'maxwell-cruise': 'VANDOR_LABS_CRUISE_PHASE',
+                          'orbit-recovery': 'VANDOR_ORBIT_RECOVERY_PHASE'}.get(focus, 'VANDOR_LABS_NAVIGATION_VEHICLE_PHASE')
+            client_focus = 'utility26' if focus == 'orbit-recovery' else focus
             env[phase_name] = phase
             command = launcher if launcher is not None else (
                 [sys.executable, 'testclient/run_windows.py', '--jar', str(jar),
-                 '--max-heap', heap, '--focus', focus] if os.name == 'nt'
-                else ['bash', 'testclient/test_viewscreen.sh', '--focus', focus])
+                 '--max-heap', heap, '--focus', client_focus] if os.name == 'nt'
+                else ['bash', 'testclient/test_viewscreen.sh', '--focus', client_focus])
             with (fixture / (phase + '.log')).open('w', encoding='utf-8') as log:
                 process = owner.track_process(subprocess.Popen(command, cwd=root, env=env,
                                                                stdout=log, stderr=subprocess.STDOUT))
@@ -48,7 +50,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jar', type=Path, default=os.environ.get('VANDOR_LABS_TEST_JAR'))
     parser.add_argument('--max-heap', default=os.environ.get('VANDOR_LABS_TEST_HEAP', '8G'))
-    parser.add_argument('--focus', choices=('navigation-vehicle', 'maxwell-cruise'), default='navigation-vehicle')
+    parser.add_argument('--focus', choices=('navigation-vehicle', 'maxwell-cruise', 'orbit-recovery'), default='navigation-vehicle')
     args = parser.parse_args()
     if args.jar is None:
         version = re.search(r"^version\s*=\s*['\"]([^'\"]+)['\"]", (ROOT / 'build.gradle').read_text(), re.M).group(1)

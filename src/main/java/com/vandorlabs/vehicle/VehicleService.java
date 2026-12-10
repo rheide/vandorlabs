@@ -532,7 +532,11 @@ public final class VehicleService {
         String key=player.getUniqueID()+":"+vehicle.getUniqueID();Long before=requests.get(key);
         if(before!=null && now-before<1500 || requests.size()>1024)return false;requests.put(key,now);return true;
     }
+    @SubscribeEvent public static void orbitLogin(net.minecraftforge.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent event){
+        if(event.player instanceof EntityPlayerMP)OrbitTransfer.login((EntityPlayerMP)event.player);
+    }
     @SubscribeEvent public static void unload(net.minecraftforge.event.world.WorldEvent.Unload event) {
+        if(event.getWorld() instanceof WorldServer)OrbitTransfer.unload((WorldServer)event.getWorld());
         VehicleLookup.unload(event.getWorld());VehicleAutopilot.unload(event.getWorld());
         if(event.getWorld() instanceof WorldServer)VehicleTransfer.unload((WorldServer)event.getWorld());
         jobs.values().removeIf(job->{if(job.world!=event.getWorld())return false;job.finish();return true;});previews.values().removeIf(preview->preview.world==event.getWorld());
@@ -559,6 +563,7 @@ public final class VehicleService {
         if(event.phase!=TickEvent.Phase.END || event.world.isRemote)return;
         WorldServer world=(WorldServer)event.world;
         if(recovered.add(world))try{VehicleTransfer.recover(world);}catch(Exception e){VandorLabs.logger.error("Vehicle recovery blocked; journal retained",e);}
+        OrbitTransfer.tick(world);
         VehicleTransfer.tick(world);
         for(EntityGroundVehicle craft:VehicleLookup.loaded(world))returnTaxi(world,craft);
         previews.entrySet().removeIf(e->e.getValue().world==world && e.getValue().expires<world.getTotalWorldTime());

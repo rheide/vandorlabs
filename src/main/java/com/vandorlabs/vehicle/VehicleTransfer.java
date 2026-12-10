@@ -240,8 +240,8 @@ public final class VehicleTransfer {
         writeFile(journal(world),tag);
         timing("journal",began);
     }
-    private static void deleteJournal(Path path)throws IOException{if(Files.deleteIfExists(path))com.vandorlabs.persistence.JournalFiles.syncDirectory(path.getParent());}
-    private static void writeFile(Path path,NBTTagCompound tag)throws IOException{
+    static void deleteJournal(Path path)throws IOException{if(Files.deleteIfExists(path))com.vandorlabs.persistence.JournalFiles.syncDirectory(path.getParent());}
+    static void writeFile(Path path,NBTTagCompound tag)throws IOException{
         Path temp=path.resolveSibling(path.getFileName()+".tmp");Files.createDirectories(path.getParent());
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();CompressedStreamTools.writeCompressed(tag,bytes);
         try(FileOutputStream stream=new FileOutputStream(temp.toFile())) {stream.write(bytes.toByteArray());stream.getFD().sync();}

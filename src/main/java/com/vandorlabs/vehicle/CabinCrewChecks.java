@@ -50,6 +50,19 @@ public final class CabinCrewChecks {
     private static java.util.UUID orbitCraft;
     private static double orbitGroundX, orbitGroundZ, orbitAnchorX, orbitAnchorZ;
     private static VehicleCouplingRuntimeChecks.Fixture docking;
+    private static void settleOrbit(EntityGroundVehicle previous){
+        // Drive the regular asynchronous journal and Anvil checkpoints while measuring the exact arrival pose.
+        long deadline=System.nanoTime()+15_000_000_000L;
+        while(OrbitTransfer.pending(previous.getUniqueID())&&System.nanoTime()<deadline){
+            net.minecraft.world.WorldServer overworld=previous.world.getMinecraftServer().getWorld(0);
+            overworld.getWorldInfo().setWorldTotalTime(overworld.getTotalWorldTime()+1);
+            OrbitTransfer.tick(overworld);
+            try{Thread.sleep(5);}catch(InterruptedException ex){Thread.currentThread().interrupt();throw new IllegalStateException(ex);}
+        }
+        need(!OrbitTransfer.pending(previous.getUniqueID()),"orbit checkpoints retired");
+    }
+    private static net.minecraft.entity.item.EntityMinecartEmpty orbitCart;
+    private static net.minecraft.entity.item.EntityFallingBlock orbitSand;
     private static net.minecraft.entity.item.EntityItem orbitItem;
     private static net.minecraft.entity.projectile.EntityArrow orbitArrow;
     private static double exitZ;
@@ -193,6 +206,7 @@ public final class CabinCrewChecks {
                     orbitCraft=craft.getUniqueID();
                     if(Boolean.getBoolean("vandorlabs.profileOrbitCrossing"))profileCrossing(Thread.currentThread());
                     need(craft.moveFlight(0,3,0,craft.rotationYaw,craft.flightPitch(),craft.flightBank())==VehicleFlightMotion.Result.MOVED,"cross upper boundary");
+                    settleOrbit(craft);
                     craft=(EntityGroundVehicle)peer.getRidingEntity();
                     need(craft!=null && craft.cruise.orbit() && Math.abs(craft.posY+125)<.001,"negative orbit entry with overshoot");
                     need(Math.abs(craft.cruise.x()-orbitGroundX)<.00001 && Math.abs(craft.cruise.z()-orbitGroundZ)<.00001,"geographic alignment at crossing");
@@ -201,12 +215,17 @@ public final class CabinCrewChecks {
                     orbitItem.motionX=orbitItem.motionY=orbitItem.motionZ=0;
                     orbitArrow=new net.minecraft.entity.projectile.EntityTippedArrow(craft.world);
                     orbitArrow.setPosition(craft.posX+8,-160,craft.posZ);
+                    orbitCart=new net.minecraft.entity.item.EntityMinecartEmpty(craft.world,craft.posX+9,-128,craft.posZ);
+                    orbitSand=new net.minecraft.entity.item.EntityFallingBlock(craft.world,craft.posX+10,-128,craft.posZ,net.minecraft.init.Blocks.SAND.getDefaultState());
+                    orbitSand.fallTime=101;
+                    craft.world.spawnEntity(orbitCart);craft.world.spawnEntity(orbitSand);
                     craft.world.spawnEntity(orbitItem);craft.world.spawnEntity(orbitArrow);
                 });next(20);return false;
             }
             CabinWalkChecks.chord(mc,true);next(4);
         }else if(stage==20 && vehicle!=null && vehicle.cruise.orbit() && ticks>30){
             pending=mc.getIntegratedServer().addScheduledTask(()->{
+                need(!orbitCart.isDead && orbitCart.ticksExisted>5 && !orbitSand.isDead && orbitSand.fallTime>106,"orbit preserves minecarts and falling blocks below -64");
                 need(!orbitItem.isDead && !orbitArrow.isDead && orbitItem.ticksExisted>5 && orbitArrow.ticksExisted>5,"void preserves ticking items and arrows");
                 need(Math.abs(orbitItem.posY+128)<.01 && Math.abs(orbitArrow.posY+160)<.01,"co-orbiting item and arrow remain in free fall: "+orbitItem.posY+", "+orbitArrow.posY);
                 need(Math.sqrt(craft.motionX*craft.motionX+craft.motionY*craft.motionY+craft.motionZ*craft.motionZ)<=VehicleFlightReadout.HIGH_FLIGHT_SPEED_LIMIT+.001,"powered orbit speed limit");
@@ -268,6 +287,7 @@ public final class CabinCrewChecks {
                 need(host.startRiding(craft,true),"dock operator returns to crew");
                 craft.setPosition(craft.posX,-128,craft.posZ);
                 need(craft.moveFlight(0,-4,0,craft.rotationYaw,craft.flightPitch(),craft.flightBank())==VehicleFlightMotion.Result.MOVED,"return descent");
+                settleOrbit(craft);
                 craft=(EntityGroundVehicle)peer.getRidingEntity();
                 need(craft!=null && craft.dimension==0 && craft.cruise.active() && Math.abs(craft.flightAltitude()-9996)<.01,"cruise return overshoot");
                 need(Math.abs(craft.posX-orbitAnchorX)<.01 && Math.abs(craft.posZ-orbitAnchorZ)<.01,"return uses existing surface tracking anchor");
@@ -275,7 +295,25 @@ public final class CabinCrewChecks {
                 next(22);
             });
         }else if(stage==22 && vehicle!=null && vehicle.dimension==0 && vehicle.getPassengers().size()==2 && ticks>30){
-            mc.getIntegratedServer().addScheduledTask(()->order("pass"));next(23);
+            pending=mc.getIntegratedServer().addScheduledTask(()->{
+                final EntityGroundVehicle before=craft;
+                final boolean[] refused={false};
+                Object veto=new Object(){
+                    @net.minecraftforge.fml.common.eventhandler.SubscribeEvent public void mount(net.minecraftforge.event.entity.EntityMountEvent event){
+                        if(event.isMounting() && event.getEntityMounting()==peer && event.getEntityBeingMounted() instanceof EntityGroundVehicle
+                                && event.getEntityBeingMounted().dimension!=0){refused[0]=true;event.setCanceled(true);}
+                    }
+                };
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.register(veto);
+                try{
+                    craft.cruise.move(0,10000-craft.flightAltitude(),0);
+                    craft.moveFlight(0,3,0,craft.rotationYaw,craft.flightPitch(),craft.flightBank());
+                    settleOrbit(craft);
+                    need(refused[0] && host.getRidingEntity()==before && peer.getRidingEntity()==before
+                            && !before.isDead && !before.transferInProgress,"late mount veto restored both crew to their original hull");
+                }finally{net.minecraftforge.common.MinecraftForge.EVENT_BUS.unregister(veto);}
+                order("pass");
+            });next(23);
         }else if(stage==23 && ticks>30){
             System.out.println("[vandorlabs] cruise-physical PASS orbit crew round trip, negative-Y item and arrow, altitude 1024");
             return true;
