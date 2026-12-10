@@ -21,6 +21,9 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.init.*;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagByteArray;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.network.play.server.SPacketUpdateTileEntity;
 import net.minecraft.util.*;
 import net.minecraft.util.math.*;
 import net.minecraft.world.*;
@@ -74,6 +77,9 @@ final class RobotArmLiveChecks {
         need(LiveGallery.place(w,p,new ItemStack(block),AT.down(),EnumFacing.UP,.5f,1,.5f),"place on pedestal");
         RobotArmTile arm=(RobotArmTile)w.getTileEntity(AT);aim(p,arm.pose().tip);
         ItemStack chest=new ItemStack(Blocks.CHEST);chest.setStackDisplayName(NAME);
+        byte[] attachmentData=new byte[32768];
+        new java.util.Random(75317L).nextBytes(attachmentData);
+        chest.setTagInfo("AssemblyArchive",new NBTTagByteArray(attachmentData));
         hand(p,chest);
     }
     private static void geometryChecks(){
@@ -119,6 +125,37 @@ final class RobotArmLiveChecks {
                 need(CopyMaterials.satisfies(material,body)==arm.payload().isEmpty(),"filled material arm cannot be spent as an empty body");
             }
         }
+    }
+    private static int packetBytes(SPacketUpdateTileEntity packet){
+        PacketBuffer bytes=new PacketBuffer(io.netty.buffer.Unpooled.buffer());
+        try{
+            packet.writePacketData(bytes);
+            return bytes.readableBytes();
+        }catch(java.io.IOException failure){
+            throw new IllegalStateException("Robot Arm packet encoding",failure);
+        }finally{
+            bytes.release();
+        }
+    }
+    private static void posePackets(WorldServer world,RobotArmTile source){
+        RobotArmTile lateViewer=new RobotArmTile();
+        lateViewer.setWorld(world);
+        lateViewer.handleUpdateTag(source.getUpdateTag());
+        need(ItemStack.areItemStacksEqual(lateViewer.payload(),source.payload()),"fresh chunk sync includes full held item");
+        NBTTagCompound withoutItem=source.getUpdateTag();
+        withoutItem.removeTag("Payload");
+        RobotArmTile empty=new RobotArmTile();
+        empty.setWorld(world);
+        empty.readFromNBT(withoutItem);
+        SPacketUpdateTileEntity delta=source.posePacket();
+        int full=packetBytes(source.getUpdatePacket()),pose=packetBytes(delta);
+        need(pose==packetBytes(empty.posePacket())&&pose<256&&full>=32768,"bounded robot pose packet full="+full+" pose="+pose);
+        lateViewer.onDataPacket(null,delta);
+        need(ItemStack.areItemStacksEqual(lateViewer.payload(),source.payload())
+                &&lateViewer.pose().tip.subtract(source.pose().tip).length()<1e-8,"pose packet preserves held item and orientation");
+        lateViewer.onDataPacket(null,empty.getUpdatePacket());
+        need(lateViewer.payload().isEmpty(),"detach packet clears old attachment");
+        System.out.println("[vandorlabs][reprolab] robot-arm full attachment bytes="+full+" pose bytes="+pose);
     }
     private static boolean click(Minecraft mc,RobotArmTile arm){
         if(arm==null)return false;
@@ -188,6 +225,7 @@ final class RobotArmLiveChecks {
                 server(mc,(w,p)->{
                     RobotArmTile source=(RobotArmTile)w.getTileEntity(AT);p.stopActiveHand();
                     copyCost(w,source);
+                    posePackets(w,source);
                     NBTTagCompound saved=source.writeToNBT(new NBTTagCompound());
                     RobotArmTile reload=new RobotArmTile();reload.setWorld(w);reload.readFromNBT(saved);
                     need(reload.pose().tip.subtract(source.pose().tip).length()<1e-8&&ItemStack.areItemStacksEqual(reload.payload(),source.payload()),"saved articulated payload");
