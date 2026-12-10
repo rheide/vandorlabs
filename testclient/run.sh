@@ -130,7 +130,7 @@ CAPTURE_JVM+=("-Dvandorlabs.bridgeMachineChecksOnly=${VANDOR_LABS_BRIDGE_MACHINE
 if [ "${VANDOR_LABS_DOCUMENTATION_ANIMATIONS:-false}" = true ] || [ "${VANDOR_LABS_DOCUMENTATION_DOOR_GIF:-false}" = true ]; then
   CAPTURE_JVM+=(-XX:+UseG1GC -XX:+PrintGCDetails -XX:+PrintGCTimeStamps "-Xloggc:$REPRO_OUT/gc.log")
 fi
-CLIENT_NAME=REPROBOT
+CLIENT_NAME=${VANDOR_LABS_TEST_USERNAME:-REPROBOT}
 if [ -n "${VANDOR_LABS_CABIN_PEER_PORT:-}" ]; then
   CLIENT_NAME=CrewPeer
   set -- "$@" --server 127.0.0.1 --port "$VANDOR_LABS_CABIN_PEER_PORT"
