@@ -65,6 +65,12 @@ public final class CircuitRuntimeChecks {
             item.placeBlockAt(product,player,world,p,face,.93f,.71f,.26f,state);CircuitTile plate=(CircuitTile)world.getTileEntity(p);
             check(plate.edge(0).getAxis()!=face.getAxis()&&plate.edge(1).getAxis()!=face.getAxis()&&plate.edge(0).getAxis()!=plate.edge(1).getAxis(),"placement frame "+face);
         }
+        com.vandorlabs.vehicle.VehicleStructure snapshot=com.vandorlabs.vehicle.VehicleStructure.display(
+                java.util.Collections.singletonList(new com.vandorlabs.vehicle.VehicleStructure.Cell(BlockPos.ORIGIN,world.getBlockState(mount),owner.writeToNBT(new NBTTagCompound()))));
+        for(int turns=1;turns<4;turns++){
+            com.vandorlabs.vehicle.VehicleStructure turned=com.vandorlabs.vehicle.VehicleRotation.rotate(snapshot,new com.vandorlabs.vehicle.VehicleWorld(world,snapshot),turns);
+            check(turned.cells.get(0).tileData().getByte("Top")==Rotation.values()[turns].rotate(owner.top).getIndex(),"parked circuit rotates its output edge");
+        }
         logic(owner);
         mechanics(owner,player);
         storageSignals(owner);

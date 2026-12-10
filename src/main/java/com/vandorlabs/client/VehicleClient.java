@@ -368,7 +368,7 @@ public final class VehicleClient {
         double z=-Math.sin(yaw)*direction.x+Math.cos(yaw)*direction.z;
         return new Vec3d(x,Math.cos(pitch)*direction.y-Math.sin(pitch)*z,Math.sin(pitch)*direction.y+Math.cos(pitch)*z);
     }
-    @SubscribeEvent public void frame(TickEvent.RenderTickEvent event){if(event.phase==TickEvent.Phase.START){cruisePilotDraws=0;drawnCrew.clear();GlazingRenderOrder.begin(Minecraft.getMinecraft().world);RenderGroundVehicle.beginFrame();RenderTurntable.beginFrame();VehicleDynamicLights.frame(Minecraft.getMinecraft(),event.renderTickTime);}else GlazingRenderOrder.end();}
+    @SubscribeEvent public void frame(TickEvent.RenderTickEvent event){if(event.phase==TickEvent.Phase.START){cruisePilotDraws=0;drawnCrew.clear();GlazingRenderOrder.begin(Minecraft.getMinecraft().world);com.vandorlabs.circuit.CircuitRenderer.beginFrame();RenderGroundVehicle.beginFrame();RenderTurntable.beginFrame();VehicleDynamicLights.frame(Minecraft.getMinecraft(),event.renderTickTime);}else GlazingRenderOrder.end();}
     @SubscribeEvent public void outline(RenderWorldLastEvent event) {
         RenderGroundVehicle.renderMissing(event.getPartialTicks());
         Minecraft mc=Minecraft.getMinecraft();

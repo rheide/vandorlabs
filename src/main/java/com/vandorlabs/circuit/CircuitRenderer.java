@@ -15,12 +15,46 @@ import java.util.*;
 
 @net.minecraftforge.fml.relauncher.SideOnly(net.minecraftforge.fml.relauncher.Side.CLIENT)
 public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile> {
-    private static final Map<CircuitDesign,Image> images=new LinkedHashMap<>(32,.75f,true);
+    private static final Map<CircuitDesign,Binding> bindings=new WeakHashMap<>();
+    private static final Map<Artwork,Image> images=new LinkedHashMap<>(32,.75f,true);
+    private static long frame;
+    private static final class Artwork {
+        final int[] pixels;
+        final int hash;
+        Artwork(int[] pixels){this.pixels=pixels;hash=Arrays.hashCode(pixels);}
+        @Override public int hashCode(){return hash;}
+        @Override public boolean equals(Object other){return other instanceof Artwork && Arrays.equals(pixels,((Artwork)other).pixels);}
+    }
+    @net.minecraftforge.fml.relauncher.SideOnly(net.minecraftforge.fml.relauncher.Side.CLIENT)
+    private static final class Binding {
+        final long revision;
+        final Image image;
+        Binding(long revision,Image image){this.revision=revision;this.image=image;}
+    }
     @net.minecraftforge.fml.relauncher.SideOnly(net.minecraftforge.fml.relauncher.Side.CLIENT)
     private static final class Image {
-        final DynamicTexture pixels=new DynamicTexture(128,128);
-        final ResourceLocation id=Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation("circuit",pixels);
-        long revision=-1;
+        final ResourceLocation id;
+        long used;
+        boolean disposed;
+        Image(Artwork art){
+            DynamicTexture texture=new DynamicTexture(128,128);
+            System.arraycopy(art.pixels,0,texture.getTextureData(),0,art.pixels.length);
+            id=Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation("circuit",texture);
+            texture.updateDynamicTexture();
+        }
+        void dispose(){
+            Minecraft.getMinecraft().getTextureManager().deleteTexture(id);
+            disposed=true;
+        }
+    }
+    public static void beginFrame(){
+        frame++;
+        if(images.size()<=64)return;
+        Iterator<Image> it=images.values().iterator();
+        while(it.hasNext() && images.size()>64){
+            Image image=it.next();
+            if(image.used<frame-1){image.dispose();it.remove();}
+        }
     }
     private static int[] raster(CircuitDesign design,int size) {
         int[] result=new int[size*size];Arrays.fill(result,0xff244331);
@@ -54,22 +88,37 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
         return result;
     }
     private static void bind(CircuitDesign design){
-        Image image=images.get(design);
-        if(image==null){
-            if(images.size()>=64){Iterator<Image> it=images.values().iterator();Minecraft.getMinecraft().getTextureManager().deleteTexture(it.next().id);it.remove();}
-            image=new Image();images.put(design,image);
+        Binding binding=bindings.get(design);
+        if(binding==null || binding.revision!=design.revision() || binding.image.disposed){
+            Artwork art=new Artwork(raster(design,128));
+            Image image=images.get(art);
+            if(image==null){image=new Image(art);images.put(art,image);}
+            binding=new Binding(design.revision(),image);
+            bindings.put(design,binding);
         }
-        if(image.revision!=design.revision()){
-            int[] pixels=raster(design,128);
-            System.arraycopy(pixels,0,image.pixels.getTextureData(),0,pixels.length);
-            image.pixels.updateDynamicTexture();image.revision=design.revision();
+        binding.image.used=frame;
+        Minecraft.getMinecraft().getTextureManager().bindTexture(binding.image.id);
+    }
+    public static void checkWorkingSet(){
+        clear();
+        CircuitDesign[] plates=new CircuitDesign[66];
+        for(int i=0;i<plates.length;i++){
+            plates[i]=new CircuitDesign();
+            plates[i].put(Math.min(i,64),Blocks.DIRT.getDefaultState(),net.minecraft.item.ItemStack.EMPTY);
+            bind(plates[i]);
         }
-        Minecraft.getMinecraft().getTextureManager().bindTexture(image.id);
+        if(images.size()!=65)throw new IllegalStateException("Identical circuit artwork was not shared");
+        Binding first=bindings.get(plates[0]);
+        for(int frame=0;frame<3;frame++){beginFrame();for(CircuitDesign plate:plates)bind(plate);}
+        if(first.image.disposed||bindings.get(plates[0])!=first)throw new IllegalStateException("Visible circuit textures were evicted");
+        beginFrame();beginFrame();
+        if(images.size()!=64)throw new IllegalStateException("Idle circuit textures were retained");
+        clear();
     }
     private static final Map<net.minecraft.item.ItemStack,CircuitDesign> items=new WeakHashMap<>();
     public static void clear(){
-        for(Image image:images.values())Minecraft.getMinecraft().getTextureManager().deleteTexture(image.id);
-        images.clear();items.clear();
+        for(Image image:images.values())image.dispose();
+        images.clear();bindings.clear();items.clear();
     }
     public static void installItem(){
         net.minecraft.item.Item item=net.minecraft.item.Item.getByNameOrId("vandorlabs:circuit");

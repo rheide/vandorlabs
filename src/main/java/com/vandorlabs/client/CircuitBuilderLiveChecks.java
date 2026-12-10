@@ -28,6 +28,7 @@ final class CircuitBuilderLiveChecks {
     static boolean tick(Minecraft mc,File output)throws Exception{
         if(mc.getIntegratedServer()==null||mc.getIntegratedServer().getPlayerList().getPlayers().isEmpty())return false;
         if(setup==null){
+            com.vandorlabs.circuit.CircuitRenderer.checkWorkingSet();
             setup=mc.getIntegratedServer().addScheduledTask(()->CircuitRuntimeChecks.run(mc.getIntegratedServer().getPlayerList().getPlayers().get(0)));
             return false;
         }
