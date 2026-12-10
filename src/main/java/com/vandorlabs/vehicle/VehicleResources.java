@@ -444,10 +444,11 @@ public final class VehicleResources {
         if(offered==null||offered.amount<=0||servo!=null&&!servo.allows(offered))return false;
         FluidStack request=offered.copy();request.amount=Math.min(limit,Math.min(offered.amount,sink.fill(offered.copy(),false)));
         if(request.amount<=0)return false;
+        int beforeDrain=source instanceof FluidPortTile?((FluidPortTile)source).bufferedAmount():0;
         FluidStack sent=supply.drain(request,true);
         if(sent==null||sent.amount<=0)return false;
         int delivered=sink.fill(sent.copy(),true);
-        if(delivered<sent.amount){FluidStack remaining=sent.copy();remaining.amount-=delivered;refundFluid(source,remaining);}
+        if(delivered<sent.amount){FluidStack remaining=sent.copy();remaining.amount-=delivered;refundFluid(source,remaining,beforeDrain);}
         if(servo!=null)servo.recordDelivery(delivered);
         saved(source);if(delivered>0)saved(target);
         return delivered>0;
@@ -490,8 +491,8 @@ public final class VehicleResources {
         }
         if(amount>0)throw new IllegalStateException("Carried energy handler changed its offer during one transfer");
     }
-    private static void refundFluid(TileEntity source,FluidStack remaining){
-        if(source instanceof FluidPortTile)remaining.amount-=((FluidPortTile)source).returnCarriedFluid(remaining.copy());
+    private static void refundFluid(TileEntity source,FluidStack remaining,int beforeDrain){
+        if(source instanceof FluidPortTile)remaining.amount-=((FluidPortTile)source).returnCarriedFluid(remaining,beforeDrain);
         for(EnumFacing face:EnumFacing.VALUES){
             if(remaining.amount<=0)return;
             IFluidHandler tank=endpoint(source,face,CapabilityFluidHandler.FLUID_HANDLER_CAPABILITY);

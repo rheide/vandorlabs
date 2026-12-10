@@ -153,15 +153,63 @@ public final class MaxwellRuntimeChecks {
         require(engine.maxwellFuel()==cap && port.stored()==null && supply.drain(reserve,false).amount==reserve-cap,
                 "refilling pulls exactly one drive tank from the reserve");
         // A port saved by an older build can already hold a substantial reserve.
-        int buffered=1000;
-        require(handler(port,face).fill(new FluidStack(fuel,buffered),true)==buffered,"seed the existing port buffer");
+        int buffered=62680;
+        NBTTagCompound oldPort=port.writeToNBT(new NBTTagCompound());
+        oldPort.setTag("PortFluid",new FluidStack(fuel,buffered).writeToNBT(new NBTTagCompound()));
+        port.readFromNBT(oldPort);
+        require(!port.inert() && port.writeToNBT(new NBTTagCompound()).equals(oldPort),"legacy fluid owner round-trips exactly");
+        IFluidHandler input=handler(port,face);
+        require(input.getTankProperties()[0].getCapacity()==1000 && input.fill(new FluidStack(fuel,1),false)==0
+                && input.fill(new FluidStack(fuel,1),true)==0,"a legacy overfull port declines new input");
         require(engine.purgeMaxwell(),"purge before refilling from the old buffer");
         world.getWorldInfo().setWorldTotalTime(world.getTotalWorldTime()+1);
         port.update();
         require(engine.maxwellFuel()==cap && port.stored().amount==buffered-cap && supply.drain(reserve,false).amount==reserve-cap,
                 "stored port fuel feeds the engine before drawing more from the hex tank");
+        NBTTagCompound after=port.writeToNBT(new NBTTagCompound());
+        FluidPortTile reloaded=(FluidPortTile)TileEntity.create(world,after);
+        require(reloaded!=null && !reloaded.inert() && reloaded.stored().amount==buffered-cap,"legacy port saves its remaining balance");
+        checkFluidThroughput(world,port,tankPos,portPos,face,fuel);
         world.setBlockToAir(portPos);
         world.setBlockToAir(tankPos);
+    }
+
+    private static void checkFluidThroughput(WorldServer world,FluidPortTile port,BlockPos tankPos,BlockPos portPos,EnumFacing inputSide,Fluid fuel){
+        // Point the port at a second, independent Hex Tank and start with the stored fuel from the old save.
+        EnumFacing outlet=inputSide.rotateY();
+        BlockPos targetPos=portPos.offset(outlet);
+        world.setBlockState(targetPos,world.getBlockState(tankPos).withProperty(
+                com.vandorlabs.blocks.BlockAnimatedScreenSelector.FACING,outlet),3);
+        ResourcePortSettings layout=ResourcePortSettings.placed(inputSide.getIndex())
+                .withFace(inputSide.getOpposite().getIndex(),ResourcePortSettings.Face.DISABLED)
+                .withFace(outlet.getIndex(),ResourcePortSettings.Face.OUTPUT);
+        port.configure(layout.withTransfer(4000,true,layout.onTexture),0,ChannelList.EMPTY);
+        world.getWorldInfo().setWorldTotalTime(world.getTotalWorldTime()+1);
+        int old=port.bufferedAmount();
+        port.update();
+        require(port.bufferedAmount()==old-4000,"legacy owner delivers 4000 mB under the shared rate");
+        IFluidHandler target=handler(world.getTileEntity(targetPos),outlet.getOpposite());
+        IFluidHandler source=handler(world.getTileEntity(tankPos),inputSide.getOpposite());
+        require(target.drain(4000,true).amount==4000,"legacy output received in full");
+        NBTTagCompound empty=port.writeToNBT(new NBTTagCompound());empty.removeTag("PortFluid");port.readFromNBT(empty);
+        source.drain(Integer.MAX_VALUE,true);
+        require(source.fill(new FluidStack(fuel,9000),true)==9000,"fill supply for transfer test");
+        world.getWorldInfo().setWorldTotalTime(world.getTotalWorldTime()+1);
+        port.update();port.update();
+        require(target.drain(10000,true).amount==4000 && port.bufferedAmount()<=1000 &&
+                source.drain(10000,false).amount+port.bufferedAmount()==5000,"active pull moves 4000 in one tick with a one-bucket buffer");
+        world.getWorldInfo().setWorldTotalTime(world.getTotalWorldTime()+1);
+        IFluidHandler pipe=handler(port,outlet);
+        require(pipe.drain(9000,false).amount==4000 && pipe.drain(9000,true).amount==4000 && pipe.drain(1,true)==null,
+                "external pipe pulls 4000 using the same tick budget");
+        port.configure(layout.withTransfer(4000,false,layout.onTexture),0,ChannelList.EMPTY);
+        world.getWorldInfo().setWorldTotalTime(world.getTotalWorldTime()+1);
+        IFluidHandler input=handler(port,inputSide);
+        FluidStack incoming=new FluidStack(fuel,9000);
+        require(input.fill(incoming,false)==5000 && target.drain(9000,false)==null && port.bufferedAmount()==0,"passive push simulation leaves both owners unchanged");
+        require(input.fill(incoming,true)==5000 && port.bufferedAmount()==1000 && target.drain(9000,true).amount==4000 &&
+                input.fill(incoming,true)==0,"passive push buffers one bucket and routes 4000 to the sink");
+        world.setBlockToAir(targetPos);
     }
 
     private static void burnAndCarry(WorldServer world, TileEntityConstructor engine, IFluidHandler inlet, Fluid ethanol) {

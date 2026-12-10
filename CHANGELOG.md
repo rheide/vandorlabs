@@ -2,6 +2,8 @@
 
 ## 3.2.0 (in development)
 
+- Forge Fluid Ports store up to 1,000 mB. Connected sources and receivers can transfer multiple buckets per tick under the configured shared output limit. Older ports keep their saved fluid and supply it normally.
+
 - Clicking Flight in a carried Forge vehicle now reports the takeoff requirement, including insufficient throttle on a fueled craft.
 - Forge Fluid Ports feeding a single Maxwell inlet leave spare fuel in the supply tank.
 

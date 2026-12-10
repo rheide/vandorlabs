@@ -22,7 +22,7 @@ public abstract class ResourcePortTile extends TileEntity implements ITickable,R
     /** 0 = always active; 1 = ON activates; 2 = OFF activates. */
     private int redstoneMode;
     private boolean channelPowered,loaded;
-    private long budgetTick=Long.MIN_VALUE,spent;
+    private long budgetTick=Long.MIN_VALUE,spent,fairVolume;
     private boolean fairPrepared;
     private final long[] faceSpent=new long[6],fairLimits=new long[6],fairCapacities=new long[6];
     private final long[] pullRequests={Long.MIN_VALUE,Long.MIN_VALUE,Long.MIN_VALUE,Long.MIN_VALUE,Long.MIN_VALUE,Long.MIN_VALUE};
@@ -70,9 +70,16 @@ public abstract class ResourcePortTile extends TileEntity implements ITickable,R
     protected final int boundedOutput(int maximum){return (int)Math.min(Math.max(0,maximum),Math.min(Integer.MAX_VALUE,availableOutput()));}
     /** Passive pipe extraction and active pushes consume the same per-face fair allocation. */
     protected final int boundedOutput(int side,int maximum){prepareFairOutput(side);return (int)Math.min(boundedOutput(maximum),Math.max(0,fairLimits[side]-faceSpent[side]));}
+    protected final void offerOutputSupply(int amount,boolean differentFluid){
+        long volume=Math.min(amount,availableOutput());
+        if(differentFluid || volume>Math.max(0,fairVolume-spent))fairPrepared=false;
+    }
     private void prepareFairOutput(int requestedSide){
-        long tick=world.getTotalWorldTime();availableOutput();if(requestedSide>=0)pullRequests[requestedSide]=tick;if(fairPrepared)return;
-        int content=storedUnits(),mask=0;for(int i=0;i<6;i++){
+        long tick=world.getTotalWorldTime();availableOutput();if(requestedSide>=0)pullRequests[requestedSide]=tick;
+        if(fairPrepared)return;
+        int content=storedUnits();
+        fairVolume=spent+Math.min(content,availableOutput());
+        int mask=0;for(int i=0;i<6;i++){
             fairCapacities[i]=0;if(!output(i))continue;int capacity=simulateOutputCapacity(i,content);
             // Some pipes expose no receiving capability but actively extract from us.
             if(i==requestedSide||pullRequests[i]!=Long.MIN_VALUE&&tick-pullRequests[i]<40)capacity=Math.max(capacity,content);

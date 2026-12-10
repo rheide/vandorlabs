@@ -42,7 +42,7 @@ public final class VehicleResourceLiveChecks {
     private static final String[] POWER={"TileDuctEnergy$Basic","TileEntityUniversalCable","TileEntityAluminumWire"};
     private static final String[] FLUID={"TileDuctFluid$Basic$","TileEntityMechanicalPipe","TileEntityFluidPipe"};
     private static final ArmPipeRoute RF_ARM=new ArmPipeRoute(ROOT.add(8,1,7),true,3000);
-    private static final ArmPipeRoute FLUID_ARM=new ArmPipeRoute(ROOT.add(8,1,11),false,700);
+    private static final ArmPipeRoute FLUID_ARM=new ArmPipeRoute(ROOT.add(8,1,11),false,FluidPortTile.CAPACITY/2);
     private static Future<Boolean> pending;
     private static int stage,ticks;
     private static boolean configured;
@@ -140,7 +140,7 @@ public final class VehicleResourceLiveChecks {
                 FluidStack fluid=((FluidPortTile)local(point(4,i*4+3))).stored();int amount=fluid==null?0:fluid.amount;
                 require(from.stored()+to.stored()==6400,"conserved RF for "+DOMAINS[i]);
                 require(tank.tank.getFluidAmount()+amount==1500,"conserved fluid for "+DOMAINS[i]);
-                full&=to.stored()==6400&&amount==1500;
+                full&=to.stored()==6400&&amount==FluidPortTile.CAPACITY;
                 summary.append(' ').append(DOMAINS[i]).append('=').append(to.stored()).append('/').append(amount);
             }
             TileEntityConstructor drive=(TileEntityConstructor)local(engine),dish=(TileEntityConstructor)local(observer);

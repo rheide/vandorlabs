@@ -37,9 +37,17 @@ remainders keep small limits useful across multiple outputs.
 
 On NeoForge, Mekanism 10.7 uses whole Joules. At its default 2.5 J/FE conversion, 2 FE converts exactly to 5 J; an offer of 1 FE cannot make an exact round trip. Very small shared limits can stall or leave budget unused; a shared limit of 4 permits 2 FE on each of two outputs. Leaving the field blank permits larger offers. Unaccepted energy remains in the port.
 
-Incoming resources wait in a bounded buffer. Power Ports hold 1,000,000 RF, Fluid
-Ports hold 64,000 mB of one fluid and Matter Ports hold nine item stacks. Full
-buffers refuse additional input. Unaccepted output remains in the port.
+Power Ports hold 1,000,000 RF and Matter Ports hold nine item stacks. A Forge
+1.12.2 Fluid Port stores **1,000 mB** of one fluid. For example, with a shared
+output limit of 4,000 mB/t and a connected receiver that accepts it, the port
+can deliver four buckets in a tick. If the receiver stops accepting fluid, the
+port can keep one bucket. Any additional fluid stays with the sender. When
+pulling more than 64 buckets automatically, the port checks its processing
+time every 64 buckets and can continue on the next tick.
+
+Older Forge ports keep their saved contents, including amounts above 1,000 mB.
+They accept new stored fluid once the level drops below 1,000 mB. The NeoForge
+1.21.1 Fluid Port holds 64,000 mB.
 
 On Forge 1.12.2, a Fluid Port with its only Output face against a Maxwell Drive
 inlet pulls just the fuel needed to top up that drive. It uses fuel already in
