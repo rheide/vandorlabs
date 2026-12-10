@@ -57,16 +57,28 @@ public final class DriveClientChecks {
         }}finally{mc.player.openContainer=old;org.lwjgl.input.Keyboard.enableRepeatEvents(false);}
     }
     private static final class ProbeProxy extends CommonProxy {
-        int count; Vec3d point,direction; World world;
-        @Override public void spawnMaxwellExhaust(World world,Vec3d point,Vec3d direction,int width){
-            count++;this.world=world;this.point=point;this.direction=direction;
+        int count; Vec3d point,direction; World world; ParticleMaxwellExhaust particle;
+        @Override public void spawnMaxwellExhaust(World world,Vec3d point,Vec3d direction,int width,EntityGroundVehicle craft,BlockPos core){
+            count++;this.world=world;
+            this.point=craft==null?point:craft.toWorld(point,core);
+            this.direction=craft==null?direction:craft.toWorld(point.add(direction),core).subtract(this.point);
+            particle=new ParticleMaxwellExhaust(world,point,direction,width,craft,core);
         }
     }
     private static void particles(Minecraft mc,TileEntityConstructor template,String design){
         CommonProxy old=VandorLabs.proxy;ProbeProxy probe=new ProbeProxy();BlockPos pos=new BlockPos(mc.player.posX+4,Math.min(220,mc.player.posY+30),mc.player.posZ);EntityGroundVehicle craft=null;boolean fixture=false;
         try{VandorLabs.proxy=probe;require(mc.world.isAirBlock(pos),"isolated world particle fixture has empty cell");require(mc.world.setBlockState(pos,template.getWorld().getBlockState(template.getPos()),2),"loaded isolated particle fixture installs");fixture=true;TileEntityConstructor placed=(TileEntityConstructor)mc.world.getTileEntity(pos);NBTTagCompound saved=template.writeToNBT(new NBTTagCompound());saved.setInteger("x",pos.getX());saved.setInteger("y",pos.getY());saved.setInteger("z",pos.getZ());saved.setInteger("DriveParticles",!design.equals("longburn_drive")?3:1);placed.readFromNBT(saved);placed.update();require(probe.count==(design.equals("longburn_drive")?4:0),"placed drive particle policy including legacy Heavy non-Maxwell NBT");if(!design.equals("longburn_drive"))require(placed.driveSettings().particles==0&&placed.writeToNBT(new NBTTagCompound()).getInteger("DriveParticles")==0,"legacy non-Maxwell particles normalize to Off on save");if(design.equals("longburn_drive"))require(probe.world==mc.world&&probe.direction.equals(new Vec3d(DriveParticles.direction(placed).getDirectionVec())),"centered axial Maxwell plume");
-            probe.count=0;NBTTagCompound legacy=template.writeToNBT(new NBTTagCompound());legacy.setInteger("DriveParticles",!design.equals("longburn_drive")?3:1);VehicleStructure shape=DriveRuntimeChecks.withCrew(Collections.singletonList(new VehicleStructure.Cell(BlockPos.ORIGIN,template.getWorld().getBlockState(template.getPos()),legacy)),EnumFacing.NORTH);craft=new EntityGroundVehicle(mc.world);craft.install(shape);craft.setPosition(pos.getX()+20,pos.getY()+10,pos.getZ());craft.rotationYaw=90;TileEntityConstructor carried=(TileEntityConstructor)craft.view.getTileEntity(BlockPos.ORIGIN);carried.update();if(!design.equals("longburn_drive")){require(probe.count==0&&carried.driveSettings().particles==0,"legacy carried non-Maxwell Heavy settings never emit particles");return;}require(probe.count==4&&probe.world==mc.world&&probe.direction.squareDistanceTo(new Vec3d(-1,0,0))<1e-12,"carried Maxwell uses the parent world and rotated nozzle output");Vec3d expected=craft.toWorld(DriveParticles.center(carried));require(expected.squareDistanceTo(probe.point)<1e-12,"emission center and native facing follow actual craft pose");NBTTagCompound off=carried.writeToNBT(new NBTTagCompound());off.setInteger("MaxwellActiveLevel",0);carried.readFromNBT(off);probe.count=0;carried.update();require(probe.count==0,"inactive carried drive emits no cosmetic particles");
+            probe.count=0;NBTTagCompound legacy=template.writeToNBT(new NBTTagCompound());legacy.setInteger("DriveParticles",!design.equals("longburn_drive")?3:1);VehicleStructure shape=DriveRuntimeChecks.withCrew(Collections.singletonList(new VehicleStructure.Cell(BlockPos.ORIGIN,template.getWorld().getBlockState(template.getPos()),legacy)),EnumFacing.NORTH);craft=new EntityGroundVehicle(mc.world);craft.install(shape);craft.setPosition(pos.getX()+20,pos.getY()+10,pos.getZ());craft.rotationYaw=90;TileEntityConstructor carried=(TileEntityConstructor)craft.view.getTileEntity(BlockPos.ORIGIN);carried.update();if(!design.equals("longburn_drive")){require(probe.count==0&&carried.driveSettings().particles==0,"legacy carried non-Maxwell Heavy settings never emit particles");return;}require(probe.count==4&&probe.world==mc.world&&probe.direction.squareDistanceTo(new Vec3d(-1,0,0))<1e-12,"carried Maxwell uses the parent world and rotated nozzle output");Vec3d expected=craft.toWorld(DriveParticles.center(carried));require(expected.squareDistanceTo(probe.point)<1e-12,"emission center and native facing follow actual craft pose");Vec3d before=particleCenter(probe.particle);
+            craft.setPosition(craft.posX+3,craft.posY+8,craft.posZ-4);probe.particle.onUpdate();
+            Vec3d relative=particleCenter(probe.particle).subtract(before).subtract(new Vec3d(3,8,-4));
+            require(relative.dotProduct(probe.direction)>0 && relative.crossProduct(probe.direction).lengthSquared()<1e-8,
+                    "an emitted Maxwell plume stays axial on a climbing, translating craft");
+            NBTTagCompound off=carried.writeToNBT(new NBTTagCompound());off.setInteger("MaxwellActiveLevel",0);carried.readFromNBT(off);probe.count=0;carried.update();require(probe.count==0,"inactive carried drive emits no cosmetic particles");
         }finally{VandorLabs.proxy=old;if(craft!=null){craft.signals.close();craft.setDead();}if(fixture)mc.world.setBlockToAir(pos);}
+    }
+    private static Vec3d particleCenter(ParticleMaxwellExhaust particle){
+        net.minecraft.util.math.AxisAlignedBB box=particle.getBoundingBox();
+        return new Vec3d((box.minX+box.maxX)/2,box.minY,(box.minZ+box.maxZ)/2);
     }
     private DriveClientChecks(){}
 }

@@ -21,6 +21,12 @@ final class Utility26FocusedChecks {
         if("true".equals(System.getenv("VANDOR_RESOURCE_PORT_MODS_ONLY")))return ResourcePortModLiveChecks.tick(mc,output);
         if("true".equals(System.getenv("VANDOR_RESOURCE_PORTS_ONLY")))return ResourcePortLiveChecks.tick(mc,output);
         if("true".equals(System.getenv("VANDOR_DIALOG_GALLERY"))){if(++ticks<80)return false;SourceDialogGallery.run(mc,output);System.out.println("[vandorlabs][reprolab] utility26-focused PASS dialog gallery");return true;}
+        if("true".equals(System.getenv("VANDOR_DRIVE_RENDER_ONLY"))){
+            if(++ticks<80)return false;
+            DriveClientChecks.run(mc,output);
+            System.out.println("[vandorlabs][reprolab] utility26-focused PASS drive rendering and climbing exhaust");
+            return true;
+        }
         if("true".equals(System.getenv("VANDOR_MACHINE_DIALOGS_ONLY"))){if(++ticks<80)return false;MachineDialogVisualChecks.run(mc,output);SurfaceClientChecks.dialogs(mc,output);System.out.println("[vandorlabs][reprolab] utility26-focused PASS machine-dialogs-only actualSourcePort+Surface");return true;}
         if("true".equals(System.getenv("VANDOR_BATTERY_POLICY_ONLY"))){
             if(batteryPolicyDone)return true;if(++ticks<80)return false;

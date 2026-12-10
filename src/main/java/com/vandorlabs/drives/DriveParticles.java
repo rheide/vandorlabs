@@ -29,14 +29,9 @@ public final class DriveParticles {
                 || !craft.structure.isActive(tile.getPos()))) return;
         Vec3d point = center(tile);
         EnumFacing face = direction(tile);
-        Vec3d direction = null;
-        if (craft != null) {
-            Vec3d origin = craft.toWorld(point, tile.getPos());
-            direction = craft.toWorld(point.add(new Vec3d(face.getDirectionVec())), tile.getPos()).subtract(origin).normalize();
-            point = origin;
-            world = craft.world;
-        }
-        Vec3d axis = direction == null ? new Vec3d(face.getDirectionVec()) : direction;
-        for (int i = 0; i < 4; i++) VandorLabs.proxy.spawnMaxwellExhaust(world, point, axis, tile.structureWidth());
+        World physical = craft == null ? world : craft.world;
+        Vec3d axis = new Vec3d(face.getDirectionVec());
+        for (int i = 0; i < 4; i++)
+            VandorLabs.proxy.spawnMaxwellExhaust(physical, point, axis, tile.structureWidth(), craft, tile.getPos());
     }
 }

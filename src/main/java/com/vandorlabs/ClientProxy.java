@@ -132,10 +132,11 @@ public class ClientProxy extends CommonProxy {
         minecraft.effectRenderer.addEffect(particle);
     }
 
-    @Override public void spawnMaxwellExhaust(World world,net.minecraft.util.math.Vec3d point,net.minecraft.util.math.Vec3d axis,int width){
+    @Override public void spawnMaxwellExhaust(World world,net.minecraft.util.math.Vec3d point,net.minecraft.util.math.Vec3d axis,int width,com.vandorlabs.vehicle.EntityGroundVehicle craft,net.minecraft.util.math.BlockPos core){
         net.minecraft.client.Minecraft mc=net.minecraft.client.Minecraft.getMinecraft();
-        if(allowThrusterParticle(mc,world,point.x,point.y,point.z))
-            mc.effectRenderer.addEffect(new com.vandorlabs.client.ParticleMaxwellExhaust(world,point,axis,width));
+        net.minecraft.util.math.Vec3d mouth=craft==null?point:craft.toWorld(point,core);
+        if(allowThrusterParticle(mc,world,mouth.x,mouth.y,mouth.z))
+            mc.effectRenderer.addEffect(new com.vandorlabs.client.ParticleMaxwellExhaust(world,point,axis,width,craft,core));
     }
 
     @Override public void spawnPosedThrusterParticle(World world, net.minecraft.util.math.Vec3d center,
