@@ -5,6 +5,8 @@ import com.vandorlabs.tiles.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
+import net.minecraft.init.Blocks;
+import net.minecraft.item.Item;
 import net.minecraft.util.*;
 import net.minecraft.util.math.*;
 import net.minecraft.world.GameType;
@@ -32,11 +34,18 @@ final class SegmentedDoorInteractionChecks {
         }).get();if(!closed)return false;System.out.println("[vandorlabs][reprolab] segmented-moving-click PASS actual client packet five-by-four independent top windows straight slide one-pixel exposed edge visible middle panel closes");mc.getIntegratedServer().addScheduledTask(()->{actor.setHeldItem(EnumHand.MAIN_HAND,new ItemStack(net.minecraft.init.Items.WATER_BUCKET));actor.connection.setPlayerLocation(PART.getX()+.5,BASE.getY()+1.5-actor.getEyeHeight(),BASE.getZ()-2,0,0);actor.sendContainerToPlayer(actor.inventoryContainer);}).get();stage=3;ticks=0;return false;}
         SegmentedDoorTile tile=SegmentedDoorTile.at(mc.world,PART);
         if(stage==3){if(tile==null||com.vandorlabs.client.segmented.SegmentedDoorVisuals.pose(tile.root(),1)>.001||mc.player.getHeldItemMainhand().getItem()!=net.minecraft.init.Items.WATER_BUCKET||mc.player.getDistanceSq(PART.getX()+.5,BASE.getY()+1.5-mc.player.getEyeHeight(),BASE.getZ()-2)>.05)return false;click(mc,tile);stage=4;ticks=0;return false;}
-        if(stage==4){boolean stored=mc.getIntegratedServer().callFromMainThread(()->{SegmentedDoorTile part=SegmentedDoorTile.at(actor.world,PART);return part.fluids.any()&&part.waterOutlets==0;}).get();if(!stored||tile==null||!tile.fluids.any())return false;require(tile.shouldRenderInPass(1)&&!tile.hasFastRenderer(),"wet middle segment participates in liquid rendering");mc.getIntegratedServer().addScheduledTask(()->{actor.setHeldItem(EnumHand.MAIN_HAND,ItemStack.EMPTY);actor.sendContainerToPlayer(actor.inventoryContainer);}).get();stage=5;ticks=0;return false;}
-        if(stage==5){if(tile==null||!mc.player.getHeldItemMainhand().isEmpty())return false;click(mc,tile);stage=6;ticks=0;return false;}
+        if(stage==4){boolean stored=mc.getIntegratedServer().callFromMainThread(()->{SegmentedDoorTile part=SegmentedDoorTile.at(actor.world,PART);return part.fluids.any()&&part.waterOutlets==0;}).get();if(!stored||tile==null||!tile.fluids.any())return false;require(tile.shouldRenderInPass(1)&&!tile.hasFastRenderer(),"wet middle segment participates in liquid rendering");mc.getIntegratedServer().addScheduledTask(()->{actor.setHeldItem(EnumHand.MAIN_HAND,new ItemStack(Blocks.STONE,3));
+                actor.setSneaking(true);
+                try{require(!SegmentedDoorBlock.handlesClick(actor,EnumHand.MAIN_HAND),"sneaking preserves placement");}
+                finally{actor.setSneaking(false);}
+                actor.sendContainerToPlayer(actor.inventoryContainer);
+            }).get();stage=5;ticks=0;return false;}
+        if(stage==5){if(tile==null||mc.player.getHeldItemMainhand().getItem()!=Item.getItemFromBlock(Blocks.STONE))return false;click(mc,tile);stage=6;ticks=0;return false;}
         if(stage==6){boolean supplying=mc.getIntegratedServer().callFromMainThread(()->SegmentedDoorTile.at(actor.world,PART).waterOutlets!=0).get();boolean flowing=false;for(EnumFacing side:EnumFacing.HORIZONTALS)flowing|=mc.world.getBlockState(PART.offset(side)).getMaterial()==net.minecraft.block.material.Material.WATER;if(!supplying||!flowing)return false;mc.getIntegratedServer().addScheduledTask(()->actor.connection.setPlayerLocation(BASE.getX()+7.4375,BASE.getY()+1.5-actor.getEyeHeight(),BASE.getZ()-2,0,0)).get();stage=7;ticks=0;return false;}
         if(stage==7){if(tile==null||com.vandorlabs.client.segmented.SegmentedDoorVisuals.pose(tile.root(),1)<.999||mc.player.getDistanceSq(BASE.getX()+7.4375,BASE.getY()+1.5-mc.player.getEyeHeight(),BASE.getZ()-2)>.05)return false;click(mc,tile);stage=8;ticks=0;return false;}
-        if(stage==8){boolean drained=mc.getIntegratedServer().callFromMainThread(()->{SegmentedDoorTile part=SegmentedDoorTile.at(actor.world,PART);return part.closed()&&part.waterOutlets==0&&part.fluids.any();}).get();if(!drained)return false;System.out.println("[vandorlabs][reprolab] segmented-water-packets PASS actual bucket and moved-panel clicks contained water client liquid pass native flow and closing outlet drain stored source retained");return true;}
+        if(stage==8){boolean drained=mc.getIntegratedServer().callFromMainThread(()->{SegmentedDoorTile part=SegmentedDoorTile.at(actor.world,PART);require(actor.getHeldItemMainhand().getItem()==Item.getItemFromBlock(Blocks.STONE)&&actor.getHeldItemMainhand().getCount()==3,"held block stack unchanged");
+                for(EnumFacing side:EnumFacing.values())require(actor.world.getBlockState(PART.offset(side)).getBlock()!=Blocks.STONE,"door click did not place stone");
+                return part.closed()&&part.waterOutlets==0&&part.fluids.any();}).get();if(!drained)return false;System.out.println("[vandorlabs][reprolab] segmented-water-packets PASS actual bucket and moved-panel clicks with held blocks contained water client liquid pass native flow and closing outlet drain stored source retained");return true;}
         return false;
     }
     private static void click(Minecraft mc,SegmentedDoorTile tile){Vec3d eye=mc.player.getPositionEyes(1);RayTraceResult hit=SegmentedDoorInteractions.hit(tile,eye,eye.addVector(0,0,5));require(hit!=null,"visible wet panel ray");mc.playerController.processRightClickBlock(mc.player,mc.world,PART,hit.sideHit,hit.hitVec,EnumHand.MAIN_HAND);}

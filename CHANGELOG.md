@@ -2,6 +2,8 @@
 
 ## 3.2.0 (in development)
 
+- Right-click a Forge Segmented Door while holding a block to open or close it. Sneak and right-click to place the block instead.
+
 - Forge Extender and Rotating Arms, including Large variants, now support [analog redstone travel](docs/modular-landing-gear.md#analog-arm-travel-on-forge-1122). Choose **Deployment** on the Redstone tab. Grid-aligned loads become editable blocks at settled analog stops. Existing arms keep digital activation.
 - Both Outdoor AC colours now use standard held-block sizes in first and third person.
 

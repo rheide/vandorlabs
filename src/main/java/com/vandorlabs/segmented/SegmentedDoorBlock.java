@@ -33,8 +33,15 @@ public final class SegmentedDoorBlock extends BlockVandorDirectional {
     @Override public void breakBlock(World world,BlockPos pos,IBlockState state){com.vandorlabs.blocks.DoorWaterGush.stop(world,pos);super.breakBlock(world,pos,state);changed(world,pos.up());changed(world,pos.down());}
     public static boolean configure(EntityPlayer player,World world,BlockPos pos){if(!com.vandorlabs.items.ConfigurationAccess.canEditDialog(player,world,pos))return false;if(!world.isRemote)player.openGui(com.vandorlabs.VandorLabs.instance,com.vandorlabs.GuiHandler.GUI_SEGMENTED_DOOR,world,pos.getX(),pos.getY(),pos.getZ());return true;}
     @Override public ItemStack getPickBlock(IBlockState state,RayTraceResult hit,World world,BlockPos pos,EntityPlayer player){ItemStack stack=new ItemStack(this);SegmentedDoorTile tile=SegmentedDoorTile.at(world,pos);if(tile!=null)stack.setTagInfo("BlockEntityTag",tile.itemSettings());return stack;}
+    /** The moving-panel packet and native block click must agree on placement priority. */
+    public static boolean handlesClick(EntityPlayer player,EnumHand hand){
+        if(hand!=EnumHand.MAIN_HAND)return false;
+        ItemStack held=player.getHeldItem(hand);
+        if(com.vandorlabs.compat.BetterBuildersWandsCompat.isBbwWand(held))return false;
+        return !player.isSneaking()||!(held.getItem() instanceof net.minecraft.item.ItemBlock);
+    }
     @Override public boolean onBlockActivated(World world,BlockPos pos,IBlockState state,EntityPlayer player,EnumHand hand,EnumFacing face,float x,float y,float z){
-        if(hand!=EnumHand.MAIN_HAND||player.getHeldItem(hand).getItem() instanceof net.minecraft.item.ItemBlock||com.vandorlabs.compat.BetterBuildersWandsCompat.isBbwWand(player.getHeldItem(hand)))return false;
+        if(!handlesClick(player,hand))return false;
         if(player.isSneaking()||player.getHeldItem(hand).getItem()==com.vandorlabs.items.ModItems.CONFIGURIZER)return configure(player,world,pos);
         TileEntity tile=world.getTileEntity(pos);if(!world.isRemote&&tile instanceof SegmentedDoorTile&&world.isBlockModifiable(player,pos))try{((SegmentedDoorTile)tile).toggle(player);}catch(IllegalArgumentException denied){player.sendStatusMessage(new net.minecraft.util.text.TextComponentString(denied.getMessage()),true);}return true;
     }
