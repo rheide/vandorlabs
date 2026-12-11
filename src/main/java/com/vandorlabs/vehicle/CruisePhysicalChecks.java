@@ -278,6 +278,14 @@ final class CruisePhysicalChecks {
         craft.readFlightMode(restoredFlight);
         craft.setPosition(startX,511.9,startZ);
         require(craft.cruise.move(0,1,0),"enter high flight");
+        if(!com.vandorlabs.orbit.OrbitPlanet.enabled()){
+            require(com.vandorlabs.orbit.OrbitPlanet.type==null,"orbit dimension type not registered");
+            double altitude=craft.flightAltitude();
+            craft.moveFlight(0,FlightEnvelope.MAX_ALTITUDE,0,craft.rotationYaw,0,0);
+            require(craft.dimension==0 && !craft.isDead && pilot.getRidingEntity()==craft
+                    && craft.flightAltitude()==FlightEnvelope.MAX_ALTITUDE,"High Flight stops at the Overworld ceiling");
+            require(craft.cruise.move(0,altitude-craft.flightAltitude(),0),"descend from High Flight ceiling");
+        }
         require(craft.cruise.move(FAR,640,0),"advance geographic route");
         startingTicks=craft.ticksExisted;
         world.getMinecraftServer().getPlayerList().serverUpdateMovingPlayer(pilot);

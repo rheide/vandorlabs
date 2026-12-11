@@ -43,6 +43,7 @@ final class OrbitTransfer {
         return active.containsKey(craft.getUniqueID()) || cooldown.getOrDefault(craft,Long.MIN_VALUE)>craft.world.getTotalWorldTime();
     }
     static void begin(EntityGroundVehicle craft,EntityGroundVehicle next,OrbitMapping map){
+        if(!OrbitPlanet.enabled())return;
         WorldServer from=(WorldServer)craft.world,to=(WorldServer)next.world;
         if(from.disableLevelSaving||to.disableLevelSaving||craft.transferInProgress||craft.ownershipBlocked){next.setDead();return;}
         NBTTagCompound record=new NBTTagCompound();
@@ -104,6 +105,7 @@ final class OrbitTransfer {
         return world.getChunkProvider().provideChunk(p.getX()>>4,p.getZ()>>4);
     }
     static void tick(WorldServer overworld){
+        if(!OrbitPlanet.enabled())return;
         if(overworld.provider.getDimension()!=0)return;
         if(loaded!=overworld){
             loaded=overworld;
@@ -339,6 +341,7 @@ final class OrbitTransfer {
         VehicleTransfer.writeFile(directory(source).resolve("rider-"+player+".return"),ticket);
     }
     static void login(EntityPlayerMP player){
+        if(!OrbitPlanet.enabled())return;
         Path file=directory(player.getServerWorld()).resolve("rider-"+player.getUniqueID()+".return");
         if(!Files.isRegularFile(file))return;
         try(InputStream in=Files.newInputStream(file)){

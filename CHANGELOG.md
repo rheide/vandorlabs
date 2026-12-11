@@ -2,8 +2,8 @@
 
 ## 3.2.0 (in development)
 
+- Overworld orbit is temporarily disabled. High Flight stays in the Overworld at the Y=10,000 ceiling.
 - Fixed the Forge Segmented Door texture list crashing when file-based artwork was installed. A saved texture missing from the client now appears as **Missing texture** until replaced or restored.
-- Forge orbit crossings journal the hull and crew before moving them. A refused mount or interrupted handoff restores the departure craft. Minecarts and falling blocks can travel below the orbit build band.
 - Maxwell exhaust follows a climbing or turning craft. Circuits keep their terminal orientation when parking after a turn, and visible plates share identical artwork. Survival copies charge for the Robot Arm attachment, and dragging the arm sends only its pose.
 
 - Forge Fluid Ports store up to 1,000 mB. Connected sources and receivers can transfer multiple buckets per tick under the configured shared output limit. Older ports keep their saved fluid and supply it normally.
@@ -24,7 +24,6 @@
 
 - Place Access Cards and Data Chips on solid surfaces in Forge 1.12.2. Written vehicle, catalog and circuit chips project their designs just above the chip with a translucent blue tint.
 
-- Forge 1.12.2 aircraft can enter Overworld orbit above the existing High Flight ceiling and descend to return with their crew. Orbit supports Hover, parking and releasing Couplers inside the build band, and preserves unmodified void space without writing empty chunk records. See [Overworld orbit](docs/versions/version-3.2.md) for heights and world mapping settings.
 
 ## 3.1.0
 

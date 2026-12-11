@@ -9,6 +9,7 @@ import net.minecraft.world.WorldServer;
 /** Handoff at the top of geographic flight. Stage the destination before releasing the old hull. */
 final class OrbitCrossing {
     static boolean move(EntityGroundVehicle craft, double dx, double dy, double dz, float yaw, float pitch, float bank) {
+        if (!OrbitPlanet.enabled()) return false;
         boolean orbit = craft.world.provider instanceof OrbitProvider;
         if (!orbit && (!craft.cruise.active() || craft.dimension != 0 || dy <= 0 ||
                 craft.flightAltitude() + dy <= FlightEnvelope.MAX_ALTITUDE)) return false;

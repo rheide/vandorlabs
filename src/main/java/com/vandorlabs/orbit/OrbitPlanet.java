@@ -16,7 +16,11 @@ public final class OrbitPlanet extends WorldSavedData {
     private int savedDimension = dimension;
 
     public OrbitPlanet(String key) { super(key); mapping = defaults; }
+    // Orbit is temporarily disabled for 3.2.0. Keep registration and transfers in sync.
+    public static boolean enabled() { return false; }
+
     public static void register(File directory) {
+        if (!enabled()) return;
         Configuration config = new Configuration(new File(directory, "vandorlabs/orbit.cfg"));
         dimension = config.getInt("dimensionId", "overworld", 132, 2, Integer.MAX_VALUE, "Orbit dimension ID");
         double scale = config.get("overworld", "horizontalScale", 1.0).getDouble();

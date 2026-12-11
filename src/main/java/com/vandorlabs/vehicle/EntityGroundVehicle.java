@@ -1026,7 +1026,7 @@ public final class EntityGroundVehicle extends Entity implements net.minecraftfo
         // Thruster-only craft never reach the seed-view handoff, whatever the server configures.
         if(flightReadout.thrusterOnly())ceiling=Math.min(ceiling,cruise.handoffAltitude()-2);
         boolean gliding=flightPhase==GLIDING_FLIGHT;
-        if(cruise.orbit() || dimension==0 && ceiling>=FlightEnvelope.MAX_ALTITUDE)ceiling=Double.POSITIVE_INFINITY;
+        if(com.vandorlabs.orbit.OrbitPlanet.enabled() && (cruise.orbit() || dimension==0 && ceiling>=FlightEnvelope.MAX_ALTITUDE))ceiling=Double.POSITIVE_INFINITY;
         boolean limited=altitude>ceiling+.02;
         double hullLength=structure.facing.getAxis()==EnumFacing.Axis.X?structure.bounds.maxX:structure.bounds.maxZ;
         boolean flare=false;
