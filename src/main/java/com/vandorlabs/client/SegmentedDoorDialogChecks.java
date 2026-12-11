@@ -19,6 +19,24 @@ final class SegmentedDoorDialogChecks {
     static void run(Minecraft mc,GuiSegmentedDoor gui,File output)throws Exception{
         @SuppressWarnings("unchecked") List<GuiButton> controls=(List<GuiButton>)net.minecraftforge.fml.relauncher.ReflectionHelper.findField(net.minecraft.client.gui.GuiScreen.class,"buttonList","field_146292_n").get(gui);for(GuiButton b:controls){require(b.id!=3&&b.id!=4&&b.id!=90,"no obsolete mechanism/open/close buttons");if(b.id<90){require(b.width<=154,"compact controls do not stretch vanilla button UVs");require(b.y+b.height<=gui.getGuiTop()+gui.getYSize(),"control within short dialog");}}
         HousingTextureList initial=(HousingTextureList)field(gui,"textures");require((Integer)field(initial,"x")==gui.getGuiLeft()+12&&button(gui,6).x>=(Integer)field(initial,"x")+(Integer)field(initial,"width")+12,"texture list left and controls right without overlap");
+        int fileChoice=FilesystemTextures.identifier("Reference/portrait.png");
+        HousingTextureList.Option file=(HousingTextureList.Option)((Map<?,?>)field(initial,"options")).get(fileChoice);
+        require(file!=null&&file.label.equals("portrait")&&file.texture.equals(ScreenHousingTextures.fullTexture(fileChoice)),
+                "filesystem artwork listed with its persistent choice, label and thumbnail");
+        int absent=FilesystemTextures.identifier("Reference/absent.png");
+        Field cell=GuiSegmentedDoor.class.getDeclaredField("cellTexture");cell.setAccessible(true);
+        cell.setInt(gui,absent);
+        click(gui,91,0);click(gui,92,0);
+        HousingTextureList missing=gui.materialPicker();
+        HousingTextureList.Option placeholder=(HousingTextureList.Option)((Map<?,?>)field(missing,"options")).get(absent);
+        require(missing.selected()==absent&&placeholder!=null&&placeholder.label.equals("Missing texture"),
+                "absent artwork retains its saved identity across tab changes");
+        save(mc,gui,output,"missing");
+        missing.focusCategory(file.category);
+        int row=((List<?>)field(missing,"rows")).indexOf(fileChoice)-(Integer)field(missing,"scroll");
+        require(row>0&&row<(Integer)field(missing,"count"),"filesystem replacement visible");
+        gui.mouseClicked((Integer)field(missing,"x")+8,(Integer)field(missing,"y")+row*HousingTextureList.ROW_HEIGHT+8,0);
+        require(cell.getInt(gui)==fileChoice&&gui.materialPicker().selected()==fileChoice,"replace absent artwork with filesystem texture");
         for(GuiButton control:controls)require(control.id!=15&&control.id!=16,"artwork scope and reset removed; Copifier handles sharing");
         click(gui,17,0);require(((SegmentedDoorSettings)field(gui,"settings")).treadPixels==8,"Ramp-style minus halves tread size");click(gui,18,0);require(((SegmentedDoorSettings)field(gui,"settings")).treadPixels==16,"Ramp-style plus restores tread size");
         click(gui,14,1);require(((SegmentedDoorSettings)field(gui,"settings")).position==2,"right click previous placement");click(gui,14,0);

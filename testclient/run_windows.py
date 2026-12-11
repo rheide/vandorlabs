@@ -102,7 +102,7 @@ def main():
         parser.error('Read phase requires the saved write-phase fixture for '+args.focus)
     game.mkdir(parents=True, exist_ok=resume_world)
     (output/'artifact.sha256').write_text(hashlib.sha256(jar.read_bytes()).hexdigest()+'  '+str(jar)+'\n')
-    if args.focus in ('glass-appearance','cube-reference','filesystem-discovery'):
+    if args.focus in ('glass-appearance','cube-reference','filesystem-discovery','segmented-door'):
         from prepare_cube_reference import prepare
         prepare(game)
     if args.focus == 'connection-acceptance':

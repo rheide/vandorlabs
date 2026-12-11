@@ -2,6 +2,7 @@
 
 ## 3.2.0 (in development)
 
+- Fixed the Forge Segmented Door texture list crashing when file-based artwork was installed. A saved texture missing from the client now appears as **Missing texture** until replaced or restored.
 - Forge orbit crossings journal the hull and crew before moving them. A refused mount or interrupted handoff restores the departure craft. Minecarts and falling blocks can travel below the orbit build band.
 - Maxwell exhaust follows a climbing or turning craft. Circuits keep their terminal orientation when parking after a turn, and visible plates share identical artwork. Survival copies charge for the Robot Arm attachment, and dragging the arm sends only its pose.
 

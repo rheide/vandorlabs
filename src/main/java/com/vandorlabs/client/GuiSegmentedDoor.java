@@ -30,8 +30,20 @@ public final class GuiSegmentedDoor extends GuiMaterialPicker {
                     break;
                 case PICKER:
                     if(page==2){
-                        java.util.List<HousingTextureList.Option> options=new java.util.ArrayList<>();options.add(new HousingTextureList.Option(-1,"Dark Segmented Panel",SegmentedArtworkPolicy.CATEGORY,"vandorlabs:blocks/segmented/segmented_panel"));for(int i=0;i<ScreenHousingTextures.IDS.length;i++){int choice=ScreenHousingTextures.choiceAt(i);if(SegmentedDoorTile.validTexture(choice)&&!"segmented_door_panel".equals(ScreenHousingTextures.IDS[choice]))options.add(new HousingTextureList.Option(choice,HousingTextureList.name(choice),ScreenHousingTextures.menuCategory(choice),ScreenHousingTextures.fullTexture(choice)));}
-                        textures=new HousingTextureList(c.x,c.y,c.width,selectedArtwork(),8,options)
+                        java.util.List<HousingTextureList.Option> options=new java.util.ArrayList<>();
+                        options.add(new HousingTextureList.Option(-1,"Dark Segmented Panel",SegmentedArtworkPolicy.CATEGORY,"vandorlabs:blocks/segmented/segmented_panel"));
+                        for(int index=0;index<ScreenHousingTextures.IDS.length;index++){
+                            if("segmented_door_panel".equals(ScreenHousingTextures.IDS[index]))continue;
+                            int choice=ScreenHousingTextures.choiceAt(index);
+                            if(SegmentedDoorTile.validTexture(choice))options.add(new HousingTextureList.Option(choice,
+                                    HousingTextureList.name(choice),ScreenHousingTextures.menuCategory(choice),ScreenHousingTextures.fullTexture(choice)));
+                        }
+                        int selected=selectedArtwork();
+                        // A remote door can reference a file absent from this client's startup catalog.
+                        if(selected>=FilesystemTextures.ID_BASE&&ScreenHousingTextures.localIndex(selected)==0){
+                            options.add(new HousingTextureList.Option(selected,"Missing texture",SegmentedArtworkPolicy.CATEGORY,"minecraft:missingno"));
+                        }
+                        textures=new HousingTextureList(c.x,c.y,c.width,selected,8,options)
                                 .visibleRows(c.height/22).keepView(textures).custom(this::selectedTexture);
                     }else glassTextures=HousingTextureList.forGlassMaterials(0,c.x,c.y,c.width,settings.glass.shade,settings.glass.material)
                             .visibleRows(c.height/22).keepView(glassTextures).custom(this::glass);
