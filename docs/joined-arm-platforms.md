@@ -4,6 +4,8 @@ An unjoined Extender moves the block at its tip. When that block is a Programmab
 joined platforms across two axes; Rotating Arms join along their hinge axis. Use
 one arm type and size within each group, with matching section counts and settings.
 
+In Vandor Labs 3.2.0 for Forge, [analog redstone](modular-landing-gear.md#analog-arm-travel-on-forge-1122) also lets you edit a platform at an intermediate stop. The entire load must fit safely on the grid and the arms must have reached the requested position. Passing through that position during travel leaves the load attached.
+
 ## Joined motion in game
 
 Four Extenders move this hollow 3×4 frame together. The chest rides within the

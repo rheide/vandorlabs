@@ -1,6 +1,6 @@
 # Vandor Labs
 
-**[Player handbook](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/index.html) · [3.1 showcase](https://github.com/rheide/vandorlabs/blob/master/docs/versions/version-3.1.md) · [Flight calculator](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/flight-calculator.html) · [Mod compatibility](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.html)**
+**[Player handbook](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/index.html) · [3.2 preview](https://github.com/rheide/vandorlabs/blob/master/docs/versions/version-3.2.md) · [Flight calculator](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/flight-calculator.html) · [Mod compatibility](https://htmlpreview.github.io/?https://github.com/rheide/vandorlabs/blob/master/docs/mod-compatibility.html)**
 
 [![Watch the Vandor Labs demo](https://raw.githubusercontent.com/rheide/vandorlabs/master/docs/images/demo-preview.jpg)](https://github.com/rheide/vandorlabs#readme)
 
@@ -13,6 +13,16 @@ redstone-controlled lighting and effects. Start with a hull and Pilot Seat, then
 [Download on CurseForge](https://www.curseforge.com/minecraft/mc-mods/vandor-labs).
 Version **3.1.0** also has an experimental NeoForge **1.21.1** build. You can pilot a craft in Taxi, Hover or Flight, carry passengers and tow an articulated trailer. See the [NeoForge vehicle guide](https://github.com/rheide/vandorlabs/blob/master/docs/vehicles-1.21.md).
 
+## Coming in 3.2.0 for Forge 1.12.2
+
+- Build a miniature redstone circuit on the [Circuit Builder](https://github.com/rheide/vandorlabs/blob/master/docs/multiblocks/circuit-builder/README.md), save it to a chip and print a plate that mounts on any face.
+- Pose a [Robot Arm](https://github.com/rheide/vandorlabs/blob/master/docs/robot-arm.md) with the Alignifier and fit a block or item to its gripper. Lay a written vehicle, catalog or circuit chip on a solid surface and right-click it to project a hologram.
+- Set regular or Large Extender and Rotating Arms to [Analog](https://github.com/rheide/vandorlabs/blob/master/docs/modular-landing-gear.md#analog-arm-travel-on-forge-1122). Once the arm settles at the requested signal level, you can edit the load if it fits safely on the block grid.
+- Mount canopies horizontally or vertically and choose Cool or Gold Vehicle Status instruments. Aim at a mode button from the pilot seat to see its name.
+- Right-click a Segmented Door to open or close it even with a block in hand. Sneak and right-click to place the block.
+
+## Explore Vandor Labs
+
 - **Navigate:** pan and zoom a [Navigation Table](https://github.com/rheide/vandorlabs/blob/master/docs/navigation-displays.md), mark locations on a chip and take surveyed coverage with you on a Navigation Data Module.
 - **Print and scan:** make books and maps from Data Chips, scan originals back into chips, and furnish the room with [Printer, Scanner and AC presets](https://github.com/rheide/vandorlabs/blob/master/docs/appliances.md).
 - **Slide a gate:** build [Segmented Doors](https://github.com/rheide/vandorlabs/blob/master/docs/segmented-doors.md) with Picket, Industrial or Lattice models. Choose upward, downward or sideways travel, straight or bending motion, and a separate finish for each section. The Copifier shares chosen settings across a build.
@@ -23,7 +33,7 @@ Version **3.1.0** also has an experimental NeoForge **1.21.1** build. You can pi
 - **Open:** [configurable doors, including large double doors](https://github.com/rheide/vandorlabs/blob/master/docs/gallery/doors.md), [trapdoors](https://github.com/rheide/vandorlabs/blob/master/docs/gallery/programmable-trapdoor.md) and [diagonal hatches](https://github.com/rheide/vandorlabs/blob/master/docs/gallery/programmable-diagonal-trapdoor.md), with sliding/rotating motion and joined groups.
 - **Drive and hover:** [Pilot Seat vehicle modes](https://github.com/rheide/vandorlabs/blob/master/docs/pilot-seat-taxi.md) turn a connected craft into a Taxi or equipped Hover vehicle, preserving blocks and settings when parking. Add [Autopilot and Waypoints](https://github.com/rheide/vandorlabs/blob/master/docs/vehicle-autopilot.md) for planned routes; sprint accelerates hover travel with engine-specific exhaust.
 - **Deploy landing gear:** combine standard or Large [fixed Mounts, Extenders and folding Swing Arms](https://github.com/rheide/vandorlabs/blob/master/docs/modular-landing-gear.md) with Plates, Skis or Wheels. Wheels roll and steer in Taxi mode; ski-only craft can Taxi on ice. Nearby trapdoor covers open for deployment.
-- **Join and move:** regular and Large [Extender and Rotating Arms](https://github.com/rheide/vandorlabs/blob/master/docs/joined-arm-platforms.md) move connected platforms on floor, wall or ceiling mounts. Extenders support rectangles with air holes and intermediate supports; rotating rows share their hinge axis. Vertically moving Extenders can carry a connected load. At native endpoints, remove or replace platform blocks before the next move. See the guide for construction stages and animations.
+- **Join and move:** regular and Large [Extender and Rotating Arms](https://github.com/rheide/vandorlabs/blob/master/docs/joined-arm-platforms.md) move connected platforms on floor, wall or ceiling mounts. Extenders support rectangles with air holes and intermediate supports; rotating rows share their hinge axis. Vertically moving Extenders can carry a connected load. At grid-aligned endpoints, remove or replace platform blocks before the next move. See the guide for construction stages and animations.
 - **Copy and program:** use a [Copy Controller](https://github.com/rheide/vandorlabs/blob/master/docs/copy-controller.md) with input/output surfaces and Survival materials; configure [Programmable Surfaces](https://github.com/rheide/vandorlabs/blob/master/docs/turntables.md), [pressure plates](https://github.com/rheide/vandorlabs/blob/master/docs/programmable-pressure-plate.md), and [Programmers](https://github.com/rheide/vandorlabs/blob/master/docs/card-chip-programmer.md).
 - **Rotate:** [Turntables](https://github.com/rheide/vandorlabs/blob/master/docs/turntables.md) display builds on floor, wall or ceiling platforms. Redstone controls rotation, direction and Restore; angle and speed sliders set the motion. Adjustable autosnap returns editable blocks when stopped near a quarter turn.
 - **Assemble:** build the [Assembly Press, Synthesis Tower and Enclosed Gantry](https://github.com/rheide/vandorlabs/blob/master/docs/universal-constructors.md) from a Core and Programmable Matter frame. Fabricate Cores, electronics and mechanical parts on Forge, and use the Tower’s Digitize mode to turn an eligible block into a Catalog design.
@@ -35,7 +45,7 @@ Version **3.1.0** also has an experimental NeoForge **1.21.1** build. You can pi
 - **Control:** [buttons, switches, levers, sliders, aircraft throttles, screen controls and triggers](https://github.com/rheide/vandorlabs/blob/master/docs/gallery/controls.md), linked by redstone channels carrying levels 0-15. Transmitting blocks have a built-in [range slider and independent local redstone setting](https://github.com/rheide/vandorlabs/blob/master/docs/redstone-transmitters.md); no inserted transmitter item is needed. Screen and cockpit controls share their host range while keeping separate channel targets.
 - **Customise:** edit settings with the [Configurizer](https://github.com/rheide/vandorlabs/blob/master/docs/CONFIGURIZER.md), copy them with the [Duplifier](https://github.com/rheide/vandorlabs/blob/master/docs/DUPLIFIER.md), and choose [materials or custom artwork](https://github.com/rheide/vandorlabs/blob/master/docs/unified-materials.md). Company logos, murals and backgrounds have their own Corp category.
 
-See [what's new in 3.1.0](https://github.com/rheide/vandorlabs/blob/master/docs/versions/version-3.1.md)
+See the [3.2.0 preview](https://github.com/rheide/vandorlabs/blob/master/docs/versions/version-3.2.md), [3.1.0 highlights](https://github.com/rheide/vandorlabs/blob/master/docs/versions/version-3.1.md)
 and the [full changelog](https://github.com/rheide/vandorlabs/blob/master/CHANGELOG.md).
 
 Browse the [illustrated block guide](https://github.com/rheide/vandorlabs/blob/master/docs/gallery/README.md)

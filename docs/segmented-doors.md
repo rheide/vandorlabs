@@ -16,11 +16,11 @@ Segmented Door sections form a sliding door with configurable travel. The defaul
 
    ![Completed nine by five segmented door](images/segmented-legacy-build-3-closed.png)
 
-4. Right-click a section to toggle the linked door. The panels rise, turn over the header and retract overhead. Once open, right-click any visible panel to close the door. The narrow border follows the selected slide edge.
+4. Right-click a section to toggle the linked door. In Vandor Labs 3.2.0 for Forge, this also works while holding a block. Sneak and right-click to place the block. The panels rise, turn over the header and retract overhead. Once open, right-click any visible panel to close the door. The narrow border follows the selected slide edge.
 
    ![Door raised overhead](images/segmented-legacy-open.png)
 
-5. Use the Configurizer, or sneak-right-click, to open the dedicated configuration dialog. **Door** selects **Slide: Up / Down / Left / Right**, **Angle: Perpendicular / Straight**, **Speed: Slow / Medium / Fast**, and **Pos: Middle / Near / Far**, to the right of the artwork picker. Perpendicular turns the panels behind the opening; Straight keeps them in the door plane and leaves a one-pixel edge exposed when open. **Tread Px** uses the Ramp Controller's numeric field and minus/plus controls to choose 1, 2, 4, 8 or 16 pixels per bending strip. It is disabled for Straight travel. Existing doors default to 16. Travel, position, tread size, texture layout and activation settings apply to the linked door. Artwork changes the selected section; use the Copifier to share settings. Right-click an option to cycle backwards.
+5. Use the Configurizer, or sneak-right-click with an empty hand, to open the dedicated configuration dialog. **Door** selects **Slide: Up / Down / Left / Right**, **Angle: Perpendicular / Straight**, **Speed: Slow / Medium / Fast**, and **Pos: Middle / Near / Far**, to the right of the artwork picker. Perpendicular turns the panels behind the opening; Straight keeps them in the door plane and leaves a one-pixel edge exposed when open. **Tread Px** uses the Ramp Controller's numeric field and minus/plus controls to choose 1, 2, 4, 8 or 16 pixels per bending strip. It is disabled for Straight travel. Existing doors default to 16. Travel, position, tread size, texture layout and activation settings apply to the linked door. Artwork changes the selected section; use the Copifier to share settings. Right-click an option to cycle backwards.
 
    ![Segmented Door mechanism settings](images/segmented-mechanism-settings.png)
 
