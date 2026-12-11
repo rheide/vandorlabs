@@ -501,7 +501,7 @@ public final class ArmPayload {
         private static BlockPos minimum(BlockPos a,BlockPos b){return a==null?b:new BlockPos(Math.min(a.getX(),b.getX()),Math.min(a.getY(),b.getY()),Math.min(a.getZ(),b.getZ()));}
     }
     static Endpoint endpoint(GearTileEntity arm,double progress){
-        if(progress!=0&&progress!=1)return null;
+        if(progress!=0&&progress!=1&&(progress!=arm.progress()||arm.payload()==null||!arm.payload().materialized()))return null;
         BlockPos tip=arm.localCell(0,-arm.assembly().columnHeight(),0).subtract(arm.getPos());
         ArmPayload mapping=new ArmPayload(VehicleStructure.display(Collections.singletonList(new VehicleStructure.Cell(BlockPos.ORIGIN,Blocks.STONE.getDefaultState(),null))),tip,false,tip);
         if(arm.payload()!=null)mapping.gridAligned=arm.payload().gridAligned;

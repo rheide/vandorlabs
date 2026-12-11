@@ -16,7 +16,7 @@ import net.minecraft.world.World;
 /** Live-world signal levels, native stationary door support and saved intermediate deployment. */
 final class RampAnalogRuntimeChecks {
     private static void require(boolean ok,String text){if(!ok)throw new IllegalStateException("analog ramp: "+text);}
-    private static final class Source extends TileEntity implements RedstoneChannelMember {
+    static final class Source extends TileEntity implements RedstoneChannelMember {
         int level;
         public TileEntity channelTile(){return this;}
         public boolean isChannelMemberActive(){return world!=null&&!isInvalid();}

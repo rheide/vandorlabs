@@ -36,7 +36,7 @@ public final class RampDialog {
    out.add(new Control(16,216,compact?142:153,36,18,"Tread pixels",false,!s.elevator,Kind.FIELD,1,16,s.tread));out.add(c(14,260,compact?142:152,20,h,"-",!s.elevator));out.add(c(15,282,compact?142:152,20,h,"+",!s.elevator));
    out.add(c(19,14,compact?164:176,292,h,"Interpolation: "+new String[]{"Linear","Curve In","Curve Out"}[s.interpolation],!s.elevator));out.add(c(18,14,compact?186:200,142,h,"Match textures: "+(s.match?"On":"Off"),true));
   }else{
-   out.add(new Control(8,14,68,292,18,"Receive channels",false,true,Kind.FIELD,0,0,0));out.add(c(3,14,96,292,20,"Activation: "+RedstoneActivation.label(s.power?1:2),true));out.add(c(22,14,120,292,20,"Deployment: "+(s.analog?"Analog (0-15)":"Digital (on/off)"),s.escalator==0));
+   out.add(new Control(8,14,68,292,18,"Receive channels",false,true,Kind.FIELD,0,0,0));out.add(c(3,14,96,292,20,"Activation: "+RedstoneActivation.label(s.power?1:2),true));out.add(c(22,14,120,292,20,RedstoneActivation.deployment(s.analog),s.escalator==0));
   }
   out.add(c(7,164,compact?186:200,142,h,"Done",true));return Collections.unmodifiableList(out);
  }

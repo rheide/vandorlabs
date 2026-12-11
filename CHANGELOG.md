@@ -2,6 +2,9 @@
 
 ## 3.2.0 (in development)
 
+- Forge Extender and Rotating Arms, including Large variants, now support [analog redstone travel](docs/modular-landing-gear.md#analog-arm-travel-on-forge-1122). Choose **Deployment** on the Redstone tab. Grid-aligned loads become editable blocks at settled analog stops. Existing arms keep digital activation.
+- Both Outdoor AC colours now use standard held-block sizes in first and third person.
+
 - Overworld orbit is temporarily disabled. High Flight stays in the Overworld at the Y=10,000 ceiling.
 - Fixed the Forge Segmented Door texture list crashing when file-based artwork was installed. A saved texture missing from the client now appears as **Missing texture** until replaced or restored.
 - Maxwell exhaust follows a climbing or turning craft. Circuits keep their terminal orientation when parking after a turn, and visible plates share identical artwork. Survival copies charge for the Robot Arm attachment, and dragging the arm sends only its pose.

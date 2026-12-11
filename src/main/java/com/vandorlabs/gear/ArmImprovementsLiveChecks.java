@@ -1,6 +1,7 @@
 package com.vandorlabs.gear;
 
 import com.vandorlabs.blocks.BlockTurntableSurface;
+import com.vandorlabs.client.GearActivationLiveChecks;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -31,10 +32,11 @@ public final class ArmImprovementsLiveChecks {
     private static BlockPos placed(GearTileEntity arm,BlockPos construction){BlockPos local=construction.subtract(arm.getPos()).subtract(arm.payload().offset);return new BlockPos(arm.payload().transform(arm,0,local.getX()+.5,local.getY()+.5,local.getZ()+.5).add(new net.minecraft.util.math.Vec3d(arm.getPos())));}
     private static EntityPlayerMP actor(Minecraft mc){return mc.getIntegratedServer().getPlayerList().getPlayers().get(0);}
     public static boolean tick(Minecraft mc)throws Exception{
-        if(!com.vandorlabs.client.GearActivationLiveChecks.tick(mc))return false;
+        if(!GearActivationLiveChecks.tick(mc))return false;
         if(++ticks<60)return false;
         if(!matricesDone){mc.getIntegratedServer().callFromMainThread(()->{com.vandorlabs.client.Mechanism27RuntimeChecks.server(actor(mc).getServerWorld(),actor(mc));return null;}).get();matricesDone=true;return false;}
-        if(fixture>=16){com.vandorlabs.client.Mechanism27RuntimeChecks.client(mc,new java.io.File(System.getProperty("vandorlabs.reprolab")));System.out.println("[vandorlabs][reprolab] arm-improvements PASS exhaustive-mechanism-matrices analog-ramp stationary-doors tank-storage-cache rendered-tanks tabs angle four-horizontal-push-return-original Surface-layer-real-async-journals reload reversal mining");return true;}
+        if(fixture>16)return true;
+        if(fixture==16){fixture++;com.vandorlabs.client.Mechanism27RuntimeChecks.client(mc,new java.io.File(System.getProperty("vandorlabs.reprolab")));System.out.println("[vandorlabs][reprolab] arm-improvements PASS exhaustive-mechanism-matrices analog-ramp stationary-doors tank-storage-cache rendered-tanks tabs angle four-horizontal-push-return-original Surface-layer-real-async-journals reload reversal mining");return true;}
         BlockPos root=root(),source=root.offset(face(),2),across=source.add(ArmOrientation.vector(face(),new BlockPos(1,0,0)));
         if(stage==0){mc.displayGuiScreen(null);mc.getIntegratedServer().callFromMainThread(()->{
             EntityPlayerMP p=actor(mc);WorldServer world=p.getServerWorld();p.setGameType(GameType.CREATIVE);p.capabilities.isFlying=true;p.sendPlayerAbilities();p.inventory.currentItem=0;
@@ -55,7 +57,30 @@ public final class ArmImprovementsLiveChecks {
             }
             GearTileEntity arm=(GearTileEntity)world.getTileEntity(root);arm.operator(p);require(arm.rebuild(),"normal stack forms");if(joined())require(arm.columns().size()==(fixture>=10?2:4),"all compatible support columns share one assembly");NBTTagCompound settings=arm.settings();settings.setBoolean("PushBlocks",push());settings.setBoolean("RotatePayload",fixture==7);arm.configure(settings);
             p.setHeldItem(EnumHand.MAIN_HAND,ItemStack.EMPTY);p.inventoryContainer.detectAndSendChanges();return null;
-        }).get();stage=1;started=ticks;return false;}
+        }).get();stage=push()?1:10;started=ticks;return false;}
+        if(stage>=10){
+            mc.getIntegratedServer().callFromMainThread(()->{
+                WorldServer world=actor(mc).getServerWorld();
+                GearTileEntity arm=(GearTileEntity)world.getTileEntity(root);
+                require(ticks-started<400,"analog progress="+arm.progress()+" error="+arm.error());
+                if(ArmTransactions.locked(world,root))return null;
+                if(stage==10){GearActivationLiveChecks.drive(arm,5,joined());stage++;return null;}
+                if(stage==11){
+                    if(arm.progress()!=arm.nextProgress()||arm.progress()==1)return null;
+                    double fraction=joined()?2/3D:1/3D;
+                    double travel=arm.isSwingArmController()?arm.pose(arm.progress()).angleDegrees()/90:arm.pose(arm.progress()).footOffsetY();
+                    require(Math.abs(travel-fraction)<1e-7,"physical travel follows signal "+travel);
+                    require(arm.payload()!=null&&!arm.payload().materialized()&&arm.payload().blocks.cells.size()==payloadCount(),"fractional payload retained");
+                    GearActivationLiveChecks.manualStart(arm);stage++;return null;
+                }
+                if(arm.progress()==1&&world.getBlockState(source).getBlock()==payload()){
+                    require(world.getBlockState(across).getBlock()==payload(),"native platform restored before manual stroke");
+                    stage=1;started=ticks;
+                }
+                return null;
+            }).get();
+            return false;
+        }
         if(stage==1||stage==3||stage==5||stage==7){
             require(ticks-started<240,"client sync mode="+mc.playerController.getCurrentGameType()+" slot="+mc.player.inventory.currentItem+" held="+mc.player.getHeldItemMainhand()+" position="+mc.player.getPosition());
             if(mc.playerController.getCurrentGameType()!=GameType.CREATIVE||mc.player.inventory.currentItem!=0||!mc.player.getHeldItemMainhand().isEmpty()||mc.player.getDistanceSq(root.getX()+(joined()?-2.5:3.5),root.getY()+2,root.getZ()+(joined()?-2.5:3.5))>1||mc.world.getBlockState(root).getBlock()!=block())return false;

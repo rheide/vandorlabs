@@ -84,6 +84,8 @@ public final class GearDialogChecks {
                 GuiButton activation=buttons.stream().filter(b->b.id==0).findFirst().get();
                 require(activation.x==gui.getGuiLeft()+12&&activation.width==gui.getXSize()-24
                         &&text.x==activation.x&&text.width==activation.width,"Redstone controls use the full content width for "+block.getRegistryName());
+                GuiButton deployment=buttons.stream().filter(b->b.id==com.vandorlabs.ui.GearDialog.DEPLOYMENT).findFirst().get();
+                require(deployment.visible==(!tile.isFixedMount()&&!tile.isLandingAssembly()),"deployment only for moving arms without landing feet");
                 require(activation.enabled!=tile.isFixedMount(),"only fixed arms disable activation");
                 require(buttons.stream().filter(b->b.id==4).findFirst().get().y+20<=gui.getGuiTop()+gui.getYSize()-20,"Done clears the two-line status footer");
                 require(buttons.stream().noneMatch(b->b.id==15),"input-only arm does not expose a transmitter inventory");

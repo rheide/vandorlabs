@@ -24,7 +24,7 @@ public final class ArmStoredSections {
     NBTTagCompound write(){NBTTagCompound tag=new NBTTagCompound();tag.setLong("Offset",offset.toLong());tag.setTag("Blocks",normalized.write());return tag;}
 
     static boolean canStore(GearTileEntity arm,BlockPos at){
-        if(arm.mode()!=com.vandorlabs.gear.core.GearMotion.Mode.EXTEND||arm.isLandingAssembly()||arm.progress()!=0||!arm.members().contains(at))return false;
+        if(arm.mode()!=com.vandorlabs.gear.core.GearMotion.Mode.EXTEND||arm.isLandingAssembly()||(arm.progress()!=0&&!arm.settledAnalogStop())||!arm.members().contains(at))return false;
         for(BlockPos column:arm.columns())if(arm.getPos().add(column).equals(at))return false;
         World world=arm.getWorld();TileEntity raw=world.getTileEntity(at);
         return world.getBlockState(at).getBlock()==arm.getBlockType()&&raw instanceof GearTileEntity

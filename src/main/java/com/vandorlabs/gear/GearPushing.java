@@ -11,10 +11,10 @@ import java.util.*;
 /** Native, journalled one-block contacts; empty space never becomes a pushed attachment. */
 final class GearPushing {
     static void preflight(GearTileEntity arm){
-        if(!arm.pushBlocks()||!arm.canPushBlocks()||!arm.target()||arm.progress()!=0||arm.payload()==null||!arm.payload().materialized())return;
+        if(!arm.pushBlocks()||!arm.canPushBlocks()||!arm.target()||arm.payload()==null||!arm.payload().materialized())return;
         World world=arm.getWorld();Set<BlockPos> own=arm.payload().placedCells(arm),originals=new HashSet<>();
         Map<BlockPos,VehicleStructure.Cell> virtual=new HashMap<>();
-        int distance=(int)Math.ceil(Math.abs(arm.pose(0).footOffsetY()-arm.pose(1).footOffsetY()));
+        int distance=(int)Math.ceil(Math.abs(arm.pose(arm.progress()).footOffsetY()-arm.pose(arm.requestedPhase()).footOffsetY())-1e-8);
         if((long)own.size()*distance>ArmPayload.MAX_BLOCKS)throw new IllegalArgumentException("Push path exceeds the bounded arm scan");
         EntityPlayerMP actor=com.vandorlabs.tiles.WorldActionAuthorization.actor(arm);
         try(ArmTransactions.Scope scope=ArmTransactions.authorizing(arm)){

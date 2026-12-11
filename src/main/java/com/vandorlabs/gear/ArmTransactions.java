@@ -123,6 +123,11 @@ public final class ArmTransactions {
     }
     static void applied(GearTileEntity arm){if(MATRIX.get()||!(arm.getWorld() instanceof WorldServer))return;Map<BlockPos,Hold> holds=HOLDS.get(arm.getWorld());Hold hold=holds==null?null:holds.get(arm.getPos());if(hold!=null){hold.applied=true;for(BlockPos pos:hold.cells)if(!pos.equals(hold.root))freeze(hold,pos);fault(hold.record.getString("Operation"));}}
     static void failed(GearTileEntity arm){if(MATRIX.get())return;Map<BlockPos,Hold> holds=HOLDS.get(arm.getWorld());Hold hold=holds==null?null:holds.get(arm.getPos());if(hold!=null){hold.recovering=true;hold.applied=false;}}
+    static boolean preparingRestore(GearTileEntity arm){
+        Map<BlockPos,Hold> holds=HOLDS.get(arm.getWorld());
+        Hold hold=holds==null?null:holds.get(arm.getPos());
+        return hold!=null&&!hold.applied&&!hold.recovering&&"restore".equals(hold.record.getString("Operation"));
+    }
     public static boolean blocked(GearTileEntity arm){if(MATRIX.get()||!(arm.getWorld() instanceof WorldServer))return false;WorldServer world=(WorldServer)arm.getWorld();if(!load(world))return true;Map<BlockPos,Hold> holds=HOLDS.get(world);Hold hold=holds==null?null:holds.get(arm.getPos());return hold!=null&&(hold.applied||hold.recovering||hold.retiring||hold.record.getString("Operation").equals("harvest"));}
     private static void recover(Hold hold)throws Exception{
         if(hold.record.getBoolean("HarvestCommitted")){hold.applied=true;hold.recovering=false;return;}

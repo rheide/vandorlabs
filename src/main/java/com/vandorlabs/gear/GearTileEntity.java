@@ -124,13 +124,13 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
     public int loadHeight(){return loadHeight;}
     public boolean canCarryLoad(){return !isSwingArmController()&&!isFixedMount()&&mountDirection.getAxis()==EnumFacing.Axis.Y;}
     void awaitPayloadJournal(){payloadPreparationPending=true;}
-    void preparationRejected(String reason){payloadPreparationPending=false;if(progress==0||progress==1)deployedTarget=progress==1;motionBlocked=false;lastError=reason;sync();}
+    void preparationRejected(String reason){payloadPreparationPending=false;signalGoal=-1;if(progress==0||progress==1)deployedTarget=progress==1;motionBlocked=false;lastError=reason;sync();}
     private NBTTagCompound failedPayload,failedStoredSections;
     ArmStoredSections storedSections;
     public boolean hasStoredSections(){return storedSections!=null||failedStoredSections!=null;}
     public java.util.List<com.vandorlabs.vehicle.VehicleStructure.Cell> storedSectionCells(){return storedSections==null?java.util.Collections.emptyList():storedSections.cells;}
     public boolean validVacantStoredSections(){
-        if(storedSections==null||hasFailedArmSnapshot()||payload!=null||progress!=0||mode!=GearMotion.Mode.EXTEND
+        if(storedSections==null||hasFailedArmSnapshot()||payload!=null||(progress!=0&&!settledAnalogStop())||mode!=GearMotion.Mode.EXTEND
                 ||!isOperational()||isLandingAssembly()||loadedController()!=this||world==null)return false;
         for(com.vandorlabs.vehicle.VehicleStructure.Cell section:storedSections.cells){
             BlockPos at=pos.add(section.pos);
@@ -189,13 +189,15 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
             if(failedStoredSections!=null)throw new IllegalArgumentException("Stored arm sections are unavailable; recovery retained");
             // The original attachment stays owned by this arm in push mode.
             // Only blocks met during the stroke are left in the native world.
-            if(mode==GearMotion.Mode.EXTEND&&(progress==0||progress==1)&&(payload==null||(joinEnabled&&columns.size()>1||payload.isSurfaceLayer())&&payload.materialized())&&!ArmTransactions.locked(world,pos)){
+            // Re-scan edits at a published stop, never a grid crossing in transit.
+            boolean nativeStop=progress==0||progress==1||storedSections!=null||payload!=null&&payload.materialized();
+            if(mode==GearMotion.Mode.EXTEND&&nativeStop&&(payload==null||(joinEnabled&&columns.size()>1||payload.isSurfaceLayer())&&payload.materialized())&&!ArmTransactions.locked(world,pos)){
                 net.minecraft.util.math.Vec3d shift=ArmOrientation.vector(mountDirection,0,pose(progress).footOffsetY(),0);
                 if(Math.abs(shift.x-Math.rint(shift.x))+Math.abs(shift.y-Math.rint(shift.y))+Math.abs(shift.z-Math.rint(shift.z))<1e-8){payload=ArmPayload.discover(this,com.vandorlabs.tiles.WorldActionAuthorization.actor(this),new BlockPos(Math.rint(shift.x),Math.rint(shift.y),Math.rint(shift.z)));sync();
                     if(payload==null){if(!ArmStoredSections.restoreEmpty(this)){payloadPreparationPending=true;return false;}return true;}}
             }
             if(payload==null&&storedSections!=null){if(!ArmStoredSections.restoreEmpty(this)){payloadPreparationPending=true;return false;}}
-            if(isSwingArmController()&&(progress==0||progress==1)&&!ArmTransactions.locked(world,pos)
+            if(isSwingArmController()&&nativeStop&&!ArmTransactions.locked(world,pos)
                     &&(payload==null||payload.materialized()&&(joinEnabled&&columns.size()>1||payload.blocks.cells.size()==1||payload.isSurfaceLayer()))){
                 ArmPayload.Endpoint endpoint=ArmPayload.endpoint(this,progress);
                 if(endpoint!=null){payload=endpoint.capture(com.vandorlabs.tiles.WorldActionAuthorization.actor(this));sync();if(payload==null)return true;}
@@ -234,7 +236,29 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
         if(authoritativeAngleHost())for(BlockPos at:members){TileEntity tile=world.getTileEntity(at);if(tile instanceof GearTileEntity&&tile!=this){GearTileEntity member=(GearTileEntity)tile;if(!pos.equals(member.owner))continue;member.startAngle=startAngle;member.activeAngle=activeAngle;member.landingAnglesVersion=landingAnglesVersion;member.adjustingStart=false;member.progress=member.previousProgress=progress;member.deployedTarget=deployedTarget;member.signalKnown=false;member.sync();}}
         sync();
     }
-    private void restorePayloadEndpoint(){if(progress!=(deployedTarget?1:0))return;try{if(payload!=null&&(progress==0||progress==1)&&!payload.materialized()&&payload.restore(this,progress))sync();}catch(RuntimeException | LinkageError failure){motionBlocked=true;lastError="Attachment snapshot retained: "+failure.getMessage();if(payload!=null&&payload.hasOwnershipJournal()){operational=false;sync();}else markDirty();}}
+    boolean settledAnalogStop(){
+        return analogDeployment&&triggerMode!=0&&signalKnown&&supportsAnalogDeployment()
+                &&!adjustingStart&&!parkingHold&&!couplerPassive&&!motionBlocked
+                &&progress>0&&progress<1&&progress==signalGoal;
+    }
+
+    private void restorePayloadEndpoint(){
+        if(payload==null||payload.materialized())return;
+        if(progress!=(deployedTarget?1:0)){
+            if(!settledAnalogStop())return;
+            if(mode==GearMotion.Mode.EXTEND){
+                double offset=pose(progress).footOffsetY();
+                if(Math.abs(offset-Math.rint(offset))>1e-8)return;
+            }else if(payload.gridMapping(this,progress)==null)return;
+        }
+        try{
+            if(payload.restore(this,progress))sync();
+        }catch(RuntimeException | LinkageError failure){
+            motionBlocked=true;
+            lastError="Attachment snapshot retained: "+failure.getMessage();
+            if(payload!=null&&payload.hasOwnershipJournal()){operational=false;sync();}else markDirty();
+        }
+    }
     private EnumFacing mountDirection=EnumFacing.DOWN;
     private EnumFacing componentFrame=EnumFacing.DOWN,sourceFootComponentFrame=EnumFacing.DOWN;
     private boolean componentFrameExplicit;
@@ -305,7 +329,7 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
     public double configuredActiveExtension(){return activeExtension;}
     public boolean armRetractionStroke(){return armRetractingStroke;}
     public boolean trackRetractionStroke(){return trackRetractingStroke;}
-    boolean sameJoinConfiguration(GearTileEntity other){return triggerMode==other.triggerMode&&direction==other.direction
+    boolean sameJoinConfiguration(GearTileEntity other){return analogDeployment==other.analogDeployment&&triggerMode==other.triggerMode&&direction==other.direction
             &&hingeMode==other.hingeMode&&kinkDirection()==other.kinkDirection()&&pushBlocks==other.pushBlocks&&rotatePayload==other.rotatePayload&&activeAngle==other.activeAngle&&startAngle==other.startAngle&&activeExtension==other.activeExtension
             &&joinEnabled==other.joinEnabled&&joinRange==other.joinRange&&carryLoad==other.carryLoad&&loadHeight==other.loadHeight
             &&legacyAnyChannels==other.legacyAnyChannels&&channels.equals(other.channels);}
@@ -446,6 +470,25 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
     private boolean releasing;
     private com.vandorlabs.redstone.ChannelList channels=com.vandorlabs.redstone.ChannelList.EMPTY;
     public int triggerMode;
+    private boolean analogDeployment;
+    private int lastLevel = -1;
+    // Negative means a normal endpoint command (including manual overrides).
+    private double signalGoal = -1;
+
+    public boolean analogDeployment(){return analogDeployment;}
+    public boolean supportsAnalogDeployment(){return !isFixedMount()&&!isLandingAssembly();}
+
+    double requestedPhase(){
+        if(signalGoal>=0&&triggerMode!=0&&supportsAnalogDeployment()&&!adjustingStart)return signalGoal;
+        return target()?1:0;
+    }
+
+    public double nextProgress(){
+        double goal=requestedPhase();
+        if(progress==goal)return progress;
+        double next=GearMotion.advance(progress,goal>progress,1,ANIMATION_TICKS);
+        return goal>progress?Math.min(next,goal):Math.max(next,goal);
+    }
     public String error(){return motionBlocked&&(lastError==null||lastError.isEmpty())?"Motion blocked; clear the stroke":lastError==null?"Arm motion unavailable":lastError;}
     public java.util.Set<BlockPos> members(){return java.util.Collections.unmodifiableSet(members);}
     public java.util.List<BlockPos> columns(){return java.util.Collections.unmodifiableList(columns);}
@@ -458,19 +501,53 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
     public void setRedstoneChannels(com.vandorlabs.redstone.ChannelList value){if(parkingQuarantine!=null||parkingHoldNeedsGeometry&&!validateParkingHoldInstalled())return;if(!channels.equals(value)){clearCouplerPassive();releaseParkingHold();signalKnown=false;}channels=value;sync();}
     public boolean hasLocalRedstoneSignal(){return false;}
     public void setChannelSignal(boolean powered){}
-    public void target(boolean value){if(parkingQuarantine!=null||parkingHoldNeedsGeometry&&!validateParkingHoldInstalled())return;boolean held=parkingHold,passive=clearCouplerPassive();releaseParkingHold();if(isFixedMount())return;if(deployedTarget==value){if(held||passive)sync();return;}deployedTarget=value;sync();if(world!=null)com.vandorlabs.tiles.LandingGearCovers.refresh(world,pos);}
-    private boolean localPower(){
+    public void target(boolean value){commandTarget(value,-1);}
+    private void commandTarget(boolean value,double goal){
+        if(parkingQuarantine!=null||parkingHoldNeedsGeometry&&!validateParkingHoldInstalled())return;
+        boolean held=parkingHold,passive=clearCouplerPassive();
+        releaseParkingHold();
+        if(isFixedMount())return;
+        if(deployedTarget==value&&signalGoal==goal){
+            if(held||passive)sync();
+            return;
+        }
+        signalGoal=goal;
+        deployedTarget=value;
+        sync();
+        if(world!=null)com.vandorlabs.tiles.LandingGearCovers.refresh(world,pos);
+    }
+    private int localLevel(){
+        int level=0;
         java.util.List<BlockPos> roots=columns.isEmpty()?java.util.Collections.singletonList(BlockPos.ORIGIN):columns;
         for(BlockPos column:roots){BlockPos at=pos.add(column);if(!GearAssembly.loaded(world,at))continue;net.minecraft.block.state.IBlockState state=world.getBlockState(at);
-            if(state.getBlock() instanceof GearBlock){for(BlockPos cell:((GearBlock)state.getBlock()).componentCells(world,at))if(GearAssembly.loaded(world,cell)&&com.vandorlabs.redstone.LoadedRedstonePower.isPowered(world,cell))return true;}
-            else if(com.vandorlabs.redstone.LoadedRedstonePower.isPowered(world,at))return true;
-        }return false;
+            if(state.getBlock() instanceof GearBlock){
+                for(BlockPos cell:((GearBlock)state.getBlock()).componentCells(world,at))
+                    level=Math.max(level,com.vandorlabs.redstone.LoadedRedstonePower.level(world,cell));
+            }else level=Math.max(level,com.vandorlabs.redstone.LoadedRedstonePower.level(world,at));
+            if(level==15)break;
+        }
+        return level;
+    }
+    private void sampleAnalog(){
+        int level=localLevel();
+        for(int i=0;i<channels.size()&&level<15;i++){
+            int channel=channels.get(i);
+            if(channel>0)level=Math.max(level,com.vandorlabs.redstone.RedstoneChannels.level(world,pos,channel));
+        }
+        if(signalKnown&&level==lastLevel)return;
+        boolean baseline=parkingHold&&!signalKnown;
+        signalKnown=true;
+        lastLevel=level;
+        lastSignal=level>0;
+        if(baseline){signalGoal=-1;return;}
+        double goal=GearMotion.signalPhase(level,triggerMode==1);
+        commandTarget(goal>progress||goal==1,goal);
     }
     public void input(){if(parkingQuarantine!=null||parkingHoldNeedsGeometry&&!validateParkingHoldInstalled()||adjustingStart)return;if(triggerMode!=0&&world!=null){
         // Detached preflight preserves saved fields; only a live input sample arms the fresh baseline.
         if(parkingSignalBaseline){signalKnown=false;parkingSignalBaseline=false;}
-        net.minecraft.world.World bus=world instanceof com.vandorlabs.vehicle.VehicleWorld?((com.vandorlabs.vehicle.VehicleWorld)world).parent:world;
-        boolean powered;if(legacyAnyChannels){powered=localPower();for(int i=0;i<channels.size();i++)powered|=com.vandorlabs.redstone.RedstoneChannels.level(world,pos,channels.get(i))>0;}else powered=channels.isEmpty()?localPower():com.vandorlabs.redstone.RedstoneChannels.allPowered(world,pos,channels);
+        if(analogDeployment&&assembly!=null&&supportsAnalogDeployment()){sampleAnalog();return;}
+        boolean powered;if(legacyAnyChannels){powered=localLevel()>0;for(int i=0;i<channels.size();i++)powered|=com.vandorlabs.redstone.RedstoneChannels.level(world,pos,channels.get(i))>0;}else powered=channels.isEmpty()?localLevel()>0:com.vandorlabs.redstone.RedstoneChannels.allPowered(world,pos,channels);
         if(parkingHold&&!signalKnown){signalKnown=true;lastSignal=powered;return;}
         if(!signalKnown||powered!=lastSignal){signalKnown=true;lastSignal=powered;boolean on=triggerMode==1?powered:!powered;/* Unformed legacy tiles retain deployment input semantics until topology explicitly selects a generic arm. */target(assembly!=null&&(assembly.kind()==GearTopology.FootKind.NONE||isExtendedTrackStroke())?!on:on);}
     }}
@@ -629,13 +706,23 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
             // Return along the already traversed path before clearing the setting.
             if(adjustingStart&&motionBlocked&&progress>0&&progress<1&&!deployedTarget){deployedTarget=true;sync();}
             finishStartAdjustment();
-            restorePayloadEndpoint();
+            // Finish a prepared publication under its original journal before sampling again.
+            if(progress==0||progress==1)restorePayloadEndpoint();
+            else if(settledAnalogStop()&&ArmTransactions.preparingRestore(this)){
+                restorePayloadEndpoint();
+                if(ArmTransactions.locked(world,pos))return;
+            }
             input();
             if(parkingHold){motionBlocked=false;return;}
             // Older in-flight snapshots finish their original stroke before adopting retraction.
             latchRetractionStroke();
             double before = progress;
-            double next=GearMotion.advance(progress,deployedTarget,1,ANIMATION_TICKS);
+            double next=nextProgress();
+            // Only a stationary tick after a fresh input sample may publish a partial pose.
+            if(next==before&&settledAnalogStop()){
+                restorePayloadEndpoint();
+                return;
+            }
             boolean hadPayload=payload!=null,wasMaterialized=hadPayload&&payload.materialized();
             boolean prepared=next==before||preparePayloadMotion();
             if(prepared&&next!=before)try{prepared=GearPushing.prepare(this,next);}catch(RuntimeException|LinkageError refused){lastError=refused.getMessage();prepared=false;}
@@ -647,7 +734,7 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
                 String reason=lastError;
                 boolean restored=payload==null||payload.materialized()||hadPayload&&!wasMaterialized;
                 if(!restored&&payload!=null&&!payload.hasOwnershipJournal())try{restored=payload.restore(this,before);}catch(RuntimeException | LinkageError failure){lastError="Attachment restore blocked; original snapshot retained";}
-                deployedTarget=before==1;
+                signalGoal=-1;deployedTarget=before==1;
                 if(restored){
                     finishStartAdjustment();motionBlocked=false;
                     lastError=prepared||reason==null||reason.isEmpty()?"Motion blocked; returned to the previous position":reason;
@@ -656,7 +743,7 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
                 motionBlocked=true;lastError="Motion blocked; attachment snapshot retained for recovery";sync();com.vandorlabs.network.MessageGearMotion.send(this);return;
             }
             if(blocked!=motionBlocked){motionBlocked=blocked;sync();com.vandorlabs.network.MessageGearMotion.send(this);}
-            if(!blocked&&next!=before){lastError="";boolean riders=riderPlan!=null&&!riderPlan.riders.isEmpty();rememberSurfaceEndpoint();surfaceDepartureSaved=true;progress=next;rememberSurfaceEndpoint();boxesAt=Double.NaN;if(riders)com.vandorlabs.network.MessageGearMotion.send(this);GearGeometry.pushEntities(this);markDirty();if(progress==0||progress==1){if(progress==1)scheduleRebuild();restorePayloadEndpoint();finishStartAdjustment();com.vandorlabs.network.MessageGearMotion.send(this);if(world!=null)com.vandorlabs.tiles.LandingGearCovers.refresh(world,pos);}else if(!riders&&(before==0||before==1||world.getTotalWorldTime()%3==0))com.vandorlabs.network.MessageGearMotion.send(this);}
+            if(!blocked&&next!=before){lastError="";boolean riders=riderPlan!=null&&!riderPlan.riders.isEmpty();rememberSurfaceEndpoint();surfaceDepartureSaved=true;progress=next;rememberSurfaceEndpoint();boxesAt=Double.NaN;if(riders)com.vandorlabs.network.MessageGearMotion.send(this);GearGeometry.pushEntities(this);markDirty();if(progress==0||progress==1){if(progress==1)scheduleRebuild();restorePayloadEndpoint();finishStartAdjustment();com.vandorlabs.network.MessageGearMotion.send(this);if(world!=null)com.vandorlabs.tiles.LandingGearCovers.refresh(world,pos);}else if(!riders&&(progress==signalGoal||before==0||before==1||world.getTotalWorldTime()%3==0))com.vandorlabs.network.MessageGearMotion.send(this);}
         }
     }
 
@@ -774,7 +861,7 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
         for(BlockPos column:scan.columns){TileEntity raw=world.getTileEntity(column);if(raw instanceof GearTileEntity&&raw!=this&&((GearTileEntity)raw).assembly!=null&&!((GearTileEntity)raw).releaseAssembly())return false;}
         if(isFixedMount()){deployedTarget=true;progress=previousProgress=1;}
         assembly = scan.assembly;
-        if(genericBefore!=(assembly.kind()==GearTopology.FootKind.NONE))signalKnown=false;
+        if(genericBefore!=(assembly.kind()==GearTopology.FootKind.NONE)){signalKnown=false;signalGoal=-1;}
         columns.clear();columns.addAll(relativeColumns(scan.columns));
         operational = true;
         footFacing = scannedFoot;sourceFootFacing=scan.footFacing;
@@ -879,13 +966,16 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
         }
     }
 
-    public NBTTagCompound settings(){NBTTagCompound tag=new NBTTagCompound();if(landingAnglesVersion>=0)tag.setInteger(com.vandorlabs.gear.core.ArmLandingAngles.CHOICE,landingAnglesVersion);tag.setInteger(ArmResource.CHOICE,resourceTransfer.ordinal());tag.setBoolean(ArmResource.OUT,resourceOut);tag.setInteger("Trigger",triggerMode);tag.setInteger("FootFacing",footFacing.getHorizontalIndex());tag.setInteger("Direction",direction.ordinal());tag.setBoolean("Deployed",deployedTarget);tag.setString("Channels",channels.toString());tag.setBoolean("LegacyAnyChannels",legacyAnyChannels);tag.setBoolean("PushBlocks",pushBlocks);tag.setBoolean("RotatePayload",rotatePayload);tag.setBoolean("MiddleHinge",middleHinge);tag.setInteger("HingeMode",hingeMode.ordinal());tag.setInteger("KinkDirection",kinkDirection().ordinal());tag.setBoolean("JoinArms",joinEnabled);tag.setInteger("JoinRange",joinRange);tag.setBoolean("CarryLoad",carryLoad);tag.setInteger("LoadHeight",loadHeight);tag.setDouble("ActiveAngle",configuredEndAngle());tag.setDouble("StartAngle",startAngle());tag.setDouble("ActiveExtension",activeExtension);int trackStyle=com.vandorlabs.gear.track.TrackStyles.style(this);if(trackStyle>=0)tag.setInteger("TrackStyle",trackStyle);return tag;}
+    public NBTTagCompound settings(){NBTTagCompound tag=new NBTTagCompound();if(landingAnglesVersion>=0)tag.setInteger(com.vandorlabs.gear.core.ArmLandingAngles.CHOICE,landingAnglesVersion);tag.setInteger(ArmResource.CHOICE,resourceTransfer.ordinal());tag.setBoolean(ArmResource.OUT,resourceOut);tag.setInteger("Trigger",triggerMode);tag.setBoolean("AnalogDeployment",analogDeployment);tag.setInteger("FootFacing",footFacing.getHorizontalIndex());tag.setInteger("Direction",direction.ordinal());tag.setBoolean("Deployed",deployedTarget);tag.setString("Channels",channels.toString());tag.setBoolean("LegacyAnyChannels",legacyAnyChannels);tag.setBoolean("PushBlocks",pushBlocks);tag.setBoolean("RotatePayload",rotatePayload);tag.setBoolean("MiddleHinge",middleHinge);tag.setInteger("HingeMode",hingeMode.ordinal());tag.setInteger("KinkDirection",kinkDirection().ordinal());tag.setBoolean("JoinArms",joinEnabled);tag.setInteger("JoinRange",joinRange);tag.setBoolean("CarryLoad",carryLoad);tag.setInteger("LoadHeight",loadHeight);tag.setDouble("ActiveAngle",configuredEndAngle());tag.setDouble("StartAngle",startAngle());tag.setDouble("ActiveExtension",activeExtension);int trackStyle=com.vandorlabs.gear.track.TrackStyles.style(this);if(trackStyle>=0)tag.setInteger("TrackStyle",trackStyle);return tag;}
     public void configure(NBTTagCompound tag){configure(tag,true);}
     private void configure(NBTTagCompound tag,boolean command){
         if(parkingQuarantine!=null||parkingHoldNeedsGeometry&&!validateParkingHoldInstalled())return;
         ArmResource resource=tag.hasKey(ArmResource.CHOICE)?readResource(tag,ArmResource.CHOICE):resourceTransfer;
         boolean output=tag.hasKey(ArmResource.OUT)?ArmResource.output(true,tag.hasKey(ArmResource.OUT,1),tag.getByte(ArmResource.OUT)):resourceOut;
         boolean resourceChanged=resource!=resourceTransfer||output!=resourceOut;
+        if(tag.hasKey("AnalogDeployment")&&(!tag.hasKey("AnalogDeployment",1)||(tag.getByte("AnalogDeployment")&~1)!=0))
+            throw new IllegalArgumentException("Invalid arm deployment mode");
+        boolean analog=tag.hasKey("AnalogDeployment")?tag.getBoolean("AnalogDeployment"):analogDeployment;
         int trigger=tag.getInteger("Trigger"),dir=tag.getInteger("Direction");
         com.vandorlabs.redstone.ChannelList values=com.vandorlabs.redstone.ChannelList.parse(tag.getString("Channels"));
         if(trigger<0||trigger>2||dir<0||dir>3||values==null)throw new IllegalArgumentException("Invalid gear settings");
@@ -934,13 +1024,18 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
         if(tag.hasKey("TrackStyle",3)){if(assembly!=null&&!fullyDeployed()&&com.vandorlabs.gear.track.TrackStyles.style(this)!=tag.getInteger("TrackStyle"))throw new IllegalArgumentException("Deploy fully before changing track style");com.vandorlabs.gear.track.TrackStyles.apply(this,tag.getInteger("TrackStyle"));}
         // An unformed/releasing arm accepts its starting angle directly, but a
         // later validation failure must still leave every setting unchanged.
-        boolean commandChanged=hingeChanged||changeFoot||triggerMode!=trigger||!channels.equals(values)||dir!=direction.ordinal()||push!=pushBlocks||join!=joinEnabled||range!=joinRange||load!=carryLoad||height!=loadHeight||rotate!=rotatePayload||angle!=activeAngle||extension!=activeExtension||requestedStart!=startAngle()||tag.hasKey("LegacyAnyChannels",1)&&legacyAnyChannels!=tag.getBoolean("LegacyAnyChannels")||trigger==0&&deployedTarget!=(isFixedMount()||tag.getBoolean("Deployed"));
+        boolean commandChanged=analog!=analogDeployment||hingeChanged||changeFoot||triggerMode!=trigger||!channels.equals(values)||dir!=direction.ordinal()||push!=pushBlocks||join!=joinEnabled||range!=joinRange||load!=carryLoad||height!=loadHeight||rotate!=rotatePayload||angle!=activeAngle||extension!=activeExtension||requestedStart!=startAngle()||tag.hasKey("LegacyAnyChannels",1)&&legacyAnyChannels!=tag.getBoolean("LegacyAnyChannels")||trigger==0&&deployedTarget!=(isFixedMount()||tag.getBoolean("Deployed"));
         if(command&&commandChanged)clearCouplerPassive();
         if(adoptLegacyLanding)startAngle=0;
         if(installStart)startAngle=requestedStart;
         landingAnglesVersion=nextLandingVersion;
         if(changeFoot){configuredFootFacing=requestedFoot;footFacing=requestedFoot;}
-        if(triggerMode!=trigger||!channels.equals(values))signalKnown=false;if(tag.hasKey("LegacyAnyChannels",1)&&legacyAnyChannels!=tag.getBoolean("LegacyAnyChannels")){legacyAnyChannels=tag.getBoolean("LegacyAnyChannels");signalKnown=false;}releaseParkingHold();configured=true;middleHinge=middle;hingeMode=hinge;configuredKink=kink;pushBlocks=push;resourceTransfer=resource;resourceOut=output;joinEnabled=join;joinRange=range;carryLoad=load;loadHeight=height;rotatePayload=rotate;activeAngle=angle;activeExtension=extension;if(changeStart){savedEndAngle=angle;activeAngle=requestedStart;adjustingStart=true;}if(isSwingArmController())mode=rotate?GearMotion.Mode.ROTATE:GearMotion.Mode.ROTATE_LEVEL;triggerMode=trigger;channels=values;direction=GearMotion.Direction.values()[dir];boxesAt=Double.NaN;if(triggerMode==0)deployedTarget=isFixedMount()||tag.getBoolean("Deployed");if(changeStart)deployedTarget=false;if(command)input();sync();if(world!=null)com.vandorlabs.tiles.LandingGearCovers.refresh(world,pos);
+        if(triggerMode!=trigger||analog!=analogDeployment||!channels.equals(values)||changeStart){
+            signalKnown=false;
+            signalGoal=-1;
+        }
+        analogDeployment=analog;
+        if(tag.hasKey("LegacyAnyChannels",1)&&legacyAnyChannels!=tag.getBoolean("LegacyAnyChannels")){legacyAnyChannels=tag.getBoolean("LegacyAnyChannels");signalKnown=false;}releaseParkingHold();configured=true;middleHinge=middle;hingeMode=hinge;configuredKink=kink;pushBlocks=push;resourceTransfer=resource;resourceOut=output;joinEnabled=join;joinRange=range;carryLoad=load;loadHeight=height;rotatePayload=rotate;activeAngle=angle;activeExtension=extension;if(changeStart){savedEndAngle=angle;activeAngle=requestedStart;adjustingStart=true;}if(isSwingArmController())mode=rotate?GearMotion.Mode.ROTATE:GearMotion.Mode.ROTATE_LEVEL;triggerMode=trigger;channels=values;direction=GearMotion.Direction.values()[dir];boxesAt=Double.NaN;if(triggerMode==0)deployedTarget=isFixedMount()||tag.getBoolean("Deployed");if(changeStart)deployedTarget=false;if(command)input();sync();if(world!=null)com.vandorlabs.tiles.LandingGearCovers.refresh(world,pos);
         if((groupChanged||pushChanged)&&world!=null&&!world.isRemote){for(BlockPos column:new ArrayList<>(columns)){TileEntity raw=world.getTileEntity(pos.add(column));if(raw instanceof GearTileEntity&&raw!=this){GearTileEntity member=(GearTileEntity)raw;member.joinEnabled=join;member.joinRange=range;member.carryLoad=load;member.loadHeight=height;member.direction=direction;member.middleHinge=middleHinge;member.hingeMode=hingeMode;member.configuredKink=configuredKink;member.pushBlocks=pushBlocks;member.rotatePayload=rotatePayload;member.activeAngle=activeAngle;member.startAngle=startAngle;member.landingAnglesVersion=landingAnglesVersion;member.activeExtension=activeExtension;member.mode=mode;member.sync();}}if(groupChanged)scheduleRebuild();}
         if(resourceChanged&&world instanceof net.minecraft.world.WorldServer)for(BlockPos column:columns){
             BlockPos at=pos.add(column);
@@ -993,9 +1088,18 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
         NBTTagCompound result=original.copy();for(String key:new String[]{"GearParkingHold","GearCouplerPassive","ArmOperatorMost","ArmOperatorLeast","ArmStoredSections","ArmPayload",GearTaxiState.KEY,"ArmJoinEnabled","ArmJoinRange","ArmCarryLoad","ArmLoadHeight","TrackRetractingStroke","ArmRetractingStroke","GearOwnerOffset","GearHeight","GearKind","GearFootFacing","GearSourceFootFacing","GearFeet","GearTrackContact"})result.removeTag(key);
         result.setInteger("x",pos.getX());result.setInteger("y",pos.getY());result.setInteger("z",pos.getZ());return writeOwnData(result);
     }
+    private void writeSignalPose(NBTTagCompound tag){
+        if(analogDeployment){
+            tag.setInteger("GearLastLevel",lastLevel);
+            tag.setBoolean("GearTrackingSignal",signalGoal>=0);
+        }else{
+            tag.removeTag("GearLastLevel");
+            tag.removeTag("GearTrackingSignal");
+        }
+    }
     /** Small current pose projection; retained payloads and capability trees are deliberately absent. */
     public NBTTagCompound currentPoseData(){
-        NBTTagCompound tag=new NBTTagCompound();if(couplerPassive)tag.setBoolean("GearCouplerPassive",true);if(parkingHold)tag.setBoolean("GearParkingHold",true);tag.setInteger("GearRevision",motionRevision);tag.setBoolean("GearBlocked",motionBlocked);tag.setBoolean("GearTargetDeployed",deployedTarget);tag.setBoolean("GearSignalKnown",signalKnown);tag.setBoolean("GearLastSignal",lastSignal);tag.setDouble("GearProgress",progress);
+        NBTTagCompound tag=new NBTTagCompound();writeSignalPose(tag);if(couplerPassive)tag.setBoolean("GearCouplerPassive",true);if(parkingHold)tag.setBoolean("GearParkingHold",true);tag.setInteger("GearRevision",motionRevision);tag.setBoolean("GearBlocked",motionBlocked);tag.setBoolean("GearTargetDeployed",deployedTarget);tag.setBoolean("GearSignalKnown",signalKnown);tag.setBoolean("GearLastSignal",lastSignal);tag.setDouble("GearProgress",progress);
         rememberSurfaceEndpoint();if(surfaceDepartureSaved&&progress>0&&progress<1)tag.setBoolean("SurfaceDepartureActive",surfaceDepartureActive);return tag;
     }
     private NBTTagCompound writeOwnData(NBTTagCompound tag){
@@ -1015,6 +1119,8 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
         if(joinedSettingsPresent||joinEnabled||carryLoad||joinRange!=32||loadHeight!=1){tag.setBoolean("ArmJoinEnabled",joinEnabled);tag.setInteger("ArmJoinRange",joinRange);tag.setBoolean("ArmCarryLoad",carryLoad);tag.setInteger("ArmLoadHeight",loadHeight);}
         if(landingAnglesVersion>=0)tag.setInteger(com.vandorlabs.gear.core.ArmLandingAngles.SAVED,landingAnglesVersion);else tag.removeTag(com.vandorlabs.gear.core.ArmLandingAngles.SAVED);tag.setBoolean("TrackExtensionStroke",trackExtensionStroke);if(trackRetractingStroke)tag.setBoolean("TrackRetractingStroke",true);if(armRetractingStroke)tag.setBoolean("ArmRetractingStroke",true);tag.setString("ArmMountDirection",mountDirection.name());if(pushBlocks)tag.setBoolean("ArmPushBlocks",true);else tag.removeTag("ArmPushBlocks");tag.setBoolean("ArmRotatePayload",rotatePayload);if(middleHinge)tag.setBoolean("ArmMiddleHinge",true);else tag.removeTag("ArmMiddleHinge");if(hingeMode==ArmHinge.Mode.DOUBLE)tag.setInteger("ArmHingeMode",hingeMode.ordinal());else tag.removeTag("ArmHingeMode");if(configuredKink!=null)tag.setString("ArmKinkDirection",configuredKink.name());else tag.removeTag("ArmKinkDirection");tag.setDouble("ArmActiveAngle",activeAngle);if(startAngle!=0)tag.setDouble("ArmStartAngle",startAngle);else tag.removeTag("ArmStartAngle");if(adjustingStart){tag.setBoolean("ArmAdjustingStart",true);tag.setDouble("ArmSavedEndAngle",savedEndAngle);}else{tag.removeTag("ArmAdjustingStart");tag.removeTag("ArmSavedEndAngle");}tag.setDouble("ArmActiveExtension",activeExtension);
         if (owner != null) tag.setLong("GearOwnerOffset", owner.subtract(pos).toLong());
+        if(analogDeployment)tag.setBoolean("GearAnalogDeployment",true);else tag.removeTag("GearAnalogDeployment");
+        writeSignalPose(tag);
         tag.setInteger("GearTrigger",triggerMode);tag.setString("GearChannels",channels.toString());
         NBTTagList columnList=new NBTTagList();
         // The reader's legacy empty-list fallback is the controller's own column.
@@ -1109,6 +1215,10 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
         direction = parseEnum(GearMotion.Direction.class, tag.getString("GearDirection"), GearMotion.Direction.NORTH);
         couplerPassive=tag.getBoolean("GearCouplerPassive");
         deployedTarget = !tag.hasKey("GearTargetDeployed") || tag.getBoolean("GearTargetDeployed");signalKnown=tag.getBoolean("GearSignalKnown");lastSignal=tag.getBoolean("GearLastSignal");legacyAnyChannels=tag.getBoolean("GearLegacyAnyChannels");
+        analogDeployment=tag.getBoolean("GearAnalogDeployment");
+        lastLevel=analogDeployment&&tag.hasKey("GearLastLevel",3)?tag.getInteger("GearLastLevel"):-1;
+        if(lastLevel<0||lastLevel>15)lastLevel=-1;
+        signalGoal=lastLevel>=0&&triggerMode!=0&&tag.getBoolean("GearTrackingSignal")?GearMotion.signalPhase(lastLevel,triggerMode==1):-1;
         double savedProgress = tag.hasKey("GearProgress") ? tag.getDouble("GearProgress") : 1.0;
         progress = previousProgress = Double.isFinite(savedProgress) ? Math.max(0, Math.min(1, savedProgress)) : 1.0;
         surfaceDepartureTarget=deployedTarget;surfaceDepartureSaved=tag.hasKey("SurfaceDepartureActive",1);surfaceDepartureActive=surfaceDepartureSaved?tag.getBoolean("SurfaceDepartureActive"):progress>=1||progress>0&&!deployedTarget;rememberSurfaceEndpoint();

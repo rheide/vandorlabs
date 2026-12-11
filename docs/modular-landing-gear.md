@@ -187,6 +187,30 @@ their section count. Arms never extend beyond their placed length. Redstone mode
 select ON activates or OFF activates. Previously saved mechanisms already moving
 through an older extension stroke retain that stroke until they return to Off.
 The existing landing-foot deployment semantics remain available on landing assemblies.
+
+### Analog arm travel on Forge 1.12.2
+
+Open a regular or Large Extender or Rotating Arm with the Configurizer.
+On **Redstone**, select **Redstone ON** or **Redstone OFF** for **Activation**.
+Click **Deployment** to switch from **Digital (on/off)** to **Analog (0-15)**.
+Manual activation ignores signal levels. Existing arms keep their digital setting.
+
+With **Redstone ON**, level 0 selects Start and 15 selects End. Each level
+moves the arm by one fifteenth of its travel. For example, level 5 retracts
+an Extender by one third of its stroke or turns a 0° to 90° arm to 30°.
+Choose **Redstone OFF** to reverse the direction. This makes higher levels
+extend an Extender farther.
+
+As on the Ramp Controller, the strongest local input or received channel wins
+in Analog mode. When the arm stops at the requested level, attached blocks
+that line up with the world grid snap into place if the whole payload can be
+placed safely. You can edit them there. For example, a four-section Extender
+retracts one block at level 5 and two at level 10 with Redstone ON.
+
+Blocks stay attached while the arm passes through a grid position, stops
+between blocks, or is obstructed before reaching the target. This extra
+placement step applies only to Analog mode.
+Fixed mounts and landing assemblies retain their existing controls.
 Edit the column at its construction pose; stationary Track feet can be removed and replaced without rebuilding the arm.
 
 At the construction pose, click the arm's outward tip to place a block directly

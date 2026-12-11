@@ -1,7 +1,6 @@
 package com.vandorlabs.vehicle;
 
 import com.vandorlabs.gear.*;
-import com.vandorlabs.gear.core.GearMotion;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.math.*;
@@ -29,7 +28,7 @@ public final class ModularGearVehicles {
     private static boolean captureAttachment(EntityGroundVehicle craft){
         for(TileEntity raw:new ArrayList<TileEntity>(craft.view.tiles.values()))if(raw instanceof GearTileEntity&&craft.structure.isActive(raw.getPos())){
             GearTileEntity arm=(GearTileEntity)raw;if(!arm.isOperational()||arm.isLandingAssembly()||arm.isFixedMount())continue;
-            if(!arm.validateParkingHoldInstalled())continue;arm.input();if(arm.parkingHeld())continue;if(arm.latchRetractionStroke())craft.signals.persist();if(GearMotion.advance(arm.progress(),arm.target(),1,GearTileEntity.ANIMATION_TICKS)==arm.progress())continue;
+            if(!arm.validateParkingHoldInstalled())continue;arm.input();if(arm.parkingHeld())continue;if(arm.latchRetractionStroke())craft.signals.persist();if(arm.nextProgress()==arm.progress())continue;
             com.vandorlabs.gear.ArmPayload payload=arm.payload();
             if(payload!=null&&!payload.materialized())continue;
             try{
@@ -96,7 +95,9 @@ public final class ModularGearVehicles {
         Map<BlockPos,Correction> corrected=craft.world.isRemote?corrections.get(craft):null;
         for(TileEntity raw:craft.view.tiles.values())if(raw instanceof GearTileEntity&&craft.structure.isActive(raw.getPos())){GearTileEntity gear=(GearTileEntity)raw;if(!gear.isOperational()||gear.taxiPhase()==1)continue;double before=gear.progress();
             if(!gear.validateParkingHoldInstalled())continue;if(!craft.world.isRemote)gear.input();if(gear.parkingHeld())continue;
-            if(!craft.world.isRemote&&!craft.hover&&!craft.flying()&&gear.isLandingAssembly()&&gear.isSwingArmController()&&gear.landingAnglesVersion()==1){int safe=gear.taxiSafeTarget();if(safe>=0&&gear.target()!=(safe==1)){gear.target(safe==1);notify.add(gear.getPos());}}if(!craft.world.isRemote&&gear.latchRetractionStroke())craft.signals.persist();double next=gear.couplerPassive()?before:GearMotion.advance(before,gear.target(),1,GearTileEntity.ANIMATION_TICKS);
+            if(!craft.world.isRemote&&!craft.hover&&!craft.flying()&&gear.isLandingAssembly()&&gear.isSwingArmController()&&gear.landingAnglesVersion()==1){int safe=gear.taxiSafeTarget();if(safe>=0&&gear.target()!=(safe==1)){gear.target(safe==1);notify.add(gear.getPos());}}if(!craft.world.isRemote&&gear.latchRetractionStroke())craft.signals.persist();// Carried motion packets publish the actual phase, not a predicted analog endpoint.
+            boolean authoritativeOnly=craft.world.isRemote&&gear.analogDeployment()&&gear.triggerMode!=0&&gear.supportsAnalogDeployment();
+            double next=gear.couplerPassive()||authoritativeOnly?before:gear.nextProgress();
             if(craft.world.isRemote&&craft.articulation.constrainsArm(gear.getPos()))next=before;
             if(craft.world.isRemote){Correction correction=corrected==null?null:corrected.get(gear.getPos());if(correction!=null&&correction.revision==gear.motionRevision()&&correction.current(craft,gear.getPos()))next=correction.progress;else if(gear.motionBlocked())next=before;}
             if(gear.isLandingAssembly()&&!craft.hover&&!craft.flying()){

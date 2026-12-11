@@ -344,6 +344,13 @@ public final class GearMotion {
         return new Pose(mode,direction,height,clampUnit(progress),stowedFootY,hingeDrop,socketOffset,activeAngle,startAngle,hinge==ArmHinge.Mode.LEGACY_CENTER,hinge,kink,width);
     }
 
+    /** Arm Start is phase 1. Invert the pose easing so each level moves the same distance or angle. */
+    public static double signalPhase(int level, boolean activateOnPower) {
+        double travel = com.vandorlabs.ramp.RampLifecycle.signalTarget(true, false, activateOnPower, level, 0);
+        if (travel == 0 || travel == 1) return 1 - travel;
+        return 0.5 + Math.sin(Math.asin(1 - 2 * travel) / 3);
+    }
+
     /** Ease a raw position; finite overshoot is clamped to the end states. */
     public static double smoothstep(double progress) {
         double p = clampUnit(progress);
