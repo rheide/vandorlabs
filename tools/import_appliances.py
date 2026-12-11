@@ -7,6 +7,14 @@ ROOT=Path(__file__).resolve().parents[1]
 IDS=['indoor_ac_slab_dark_cyan','indoor_ac_slab_silver','outdoor_ac_dark_cyan','outdoor_ac_silver','printer','scanner']
 LABELS=['Indoor AC (Dark Cyan)','Indoor AC (Silver)','Outdoor AC (Dark Cyan)','Outdoor AC (Silver)','Printer','Scanner']
 FACES=['bottom','top','front','back','left','right']
+def item_model(identifier):
+ display={'gui':{'rotation':[30,225,0],'scale':[.5]*3}}
+ if identifier.startswith('outdoor_ac_'):
+  for hand,yaw in [('righthand',45),('lefthand',225)]:
+   display['firstperson_'+hand]={'rotation':[0,yaw,0],'scale':[.4]*3}
+   display['thirdperson_'+hand]={'rotation':[75,yaw,0],'translation':[0,2.5,0],'scale':[.375]*3}
+ return {'parent':'vandorlabs:block/appliances/'+identifier,'display':display}
+
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('source',type=Path);a=p.parse_args()
  assets=ROOT/'src/main/resources/assets/vandorlabs';catalog=ROOT/'generated-resources/assets/vandorlabs/data/unified_textures.json';entries=json.loads(catalog.read_text());existing={e['id']:e for e in entries}
@@ -24,7 +32,7 @@ def main():
    else:entries.append(entry)
   tex['particle']=tex['front'];faces={direction:{'texture':'#'+face,'uv':[0,0,16,16]} for direction,face in zip(['down','up','north','south','west','east'],FACES)}
   write(assets/'models/block/appliances'/f'{identifier}.json',{'textures':tex,'elements':[{'from':[0,0,0],'to':[16,8 if index<2 else 16,16],'faces':faces}]})
-  write(assets/'models/item/appliances'/f'{identifier}.json',{'parent':'vandorlabs:block/appliances/'+identifier,'display':{'gui':{'rotation':[30,225,0],'scale':[.5,.5,.5]}}})
+  write(assets/'models/item/appliances'/f'{identifier}.json',item_model(identifier))
   if index>=4:
    write(assets/'blockstates'/f'{identifier}.json',{'variants':{'facing='+face:{'model':'vandorlabs:appliances/'+identifier,'y':turn*90} for turn,face in enumerate(['north','east','south','west'])}})
    write(assets/'models/item'/f'{identifier}.json',{'parent':'vandorlabs:item/appliances/'+identifier})
