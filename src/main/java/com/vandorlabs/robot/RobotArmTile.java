@@ -4,6 +4,8 @@ import com.vandorlabs.blocks.DisplayArmShape;
 import com.vandorlabs.display.DisplayArmGeometry.Box;
 import com.vandorlabs.display.DisplayArmGeometry.Vec;
 import com.vandorlabs.display.RobotArmPose;
+import com.vandorlabs.display.RobotJoints;
+import com.vandorlabs.redstone.ChannelList;
 import com.vandorlabs.items.ConfigurationAccess;
 import com.vandorlabs.world.LoadedTileIndex;
 import java.util.ArrayList;
@@ -24,17 +26,86 @@ import net.minecraft.util.EnumHand;
 import net.minecraft.util.math.AxisAlignedBB;
 import net.minecraft.world.WorldServer;
 
-public final class RobotArmTile extends TileEntity {
+public final class RobotArmTile extends TileEntity implements net.minecraft.util.ITickable {
     public static final LoadedTileIndex<RobotArmTile> INDEX=new LoadedTileIndex<>(RobotArmTile.class);
     private Vec target;
     private int joints=RobotArmPose.MIN_JOINTS,length=RobotArmPose.DEFAULT_LENGTH,style=RobotArmPose.FOUNDRY;
     private double[] manual;
     private final int[] payloadAngles=new int[3];
 
+    private final RobotJoints types=new RobotJoints();
+    private final RobotArmDrive drive=new RobotArmDrive();
+    public int kind(int i){return types.type[i];}
+    public int activation(){return drive.mode;}
+    public boolean analog(){return drive.analog;}
+    public boolean saved(int index){return drive.saved[index]!=null;}
+    public ChannelList channels(){return drive.channels;}
+    public void channels(ChannelList value){drive.channels=value;settingsChanged();}
+    @Override public void update(){
+        if(world!=null&&!world.isRemote&&drive.mode!=0)drive.tick(this);
+    }
+
+    double[] capture(){
+        double[] frame=new double[RobotArmDialog.AXES+joints];
+        System.arraycopy(pose().angles(),0,frame,0,joints+2);
+        for(int i=0;i<3;i++)frame[RobotArmDialog.PAYLOAD_YAW+i]=payloadAngles[i];
+        System.arraycopy(types.extra,0,frame,RobotArmDialog.AXES,joints);
+        return frame;
+    }
+    void apply(double[] frame){
+        manual=java.util.Arrays.copyOf(frame,joints+2);
+        for(int i=0;i<3;i++)payloadAngles[i]=(int)Math.round(frame[RobotArmDialog.PAYLOAD_YAW+i]);
+        System.arraycopy(frame,RobotArmDialog.AXES,types.extra,0,joints);
+        rebuildPose();
+    }
+    private void rebuildPose(){
+        pose();
+        pose=new RobotArmPose(poseFace,target,joints,length,style,manual,types);
+        target=pose.tip;shape=null;poseChanged();
+    }
+    boolean validExtra(int i,double value){
+        return kind(i)==RobotJoints.ACTUATOR?value>=0&&value<=100:
+                kind(i)==RobotJoints.BALL?Math.abs(value)<=90:value==0;
+    }
+    void select(int i,int kind){
+        if(drive.mode!=0||kind(i)==kind)return;
+        manual=pose().angles();
+        types.select(i,kind);
+        if(kind==RobotJoints.ACTUATOR)manual[i+2]=0;
+        drive.reset();
+        rebuildPose();settingsChanged();
+    }
+    boolean control(int action){
+        if(action==RobotArmContainer.SAVE_START||action==RobotArmContainer.SAVE_END){
+            if(drive.mode!=0)return false;
+            drive.saved[action-RobotArmContainer.SAVE_START]=capture();
+        }else if(action==RobotArmContainer.RECALL_START||action==RobotArmContainer.RECALL_END){
+            int index=action-RobotArmContainer.RECALL_START;
+            if(drive.mode!=0||!saved(index))return false;
+            apply(drive.saved[index]);return true;
+        }else if(action>=RobotArmContainer.ACTIVATION&&action<=RobotArmContainer.ACTIVATION+2){
+            if(action!=RobotArmContainer.ACTIVATION&&!drive.ready())return false;
+            drive.mode=action-RobotArmContainer.ACTIVATION;
+            drive.stop();
+        }else if(action==RobotArmContainer.DEPLOYMENT)drive.analog=!drive.analog;
+        else return false;
+        settingsChanged();return true;
+    }
+
     public int angle(int axis){
+        if(axis>=RobotArmDialog.AXES)return (int)Math.round(types.extra[axis-RobotArmDialog.AXES]);
         return axis>=RobotArmDialog.PAYLOAD_YAW?payloadAngles[axis-RobotArmDialog.PAYLOAD_YAW]:(int)Math.round(pose().angle(axis));
     }
     public void setAngle(int axis,int degrees){
+        if(drive.mode!=0)return;
+        if(axis>=RobotArmDialog.AXES){
+            int i=axis-RobotArmDialog.AXES;
+            if(i>=joints||kind(i)==RobotJoints.CIRCULAR||!validExtra(i,degrees))return;
+            types.extra[i]=degrees;
+            manual=pose().angles();
+            rebuildPose();return;
+        }
+        if(axis>=2&&axis<joints+2&&kind(axis-2)==RobotJoints.ACTUATOR)return;
         if(!RobotArmDialog.validAxis(axis,joints)||degrees< -180||degrees>180||angle(axis)==degrees)return;
         if(axis>=RobotArmDialog.PAYLOAD_YAW){
             payloadAngles[axis-RobotArmDialog.PAYLOAD_YAW]=degrees;
@@ -42,7 +113,7 @@ public final class RobotArmTile extends TileEntity {
             RobotArmPose current=pose();
             manual=current.angles();
             manual[axis]=degrees;
-            pose=new RobotArmPose(poseFace,current.tip,joints,length,style,manual);
+            pose=new RobotArmPose(poseFace,current.tip,joints,length,style,manual,types);
             target=pose.tip;
         }
         shape=null;poseChanged();
@@ -54,10 +125,20 @@ public final class RobotArmTile extends TileEntity {
     void configure(int nextJoints,int nextLength,int nextStyle){
         if(joints==nextJoints&&length==nextLength&&style==nextStyle)return;
         Vec previous=pose().tip;
-        if(nextJoints!=joints)manual=null;
+        boolean resized=nextJoints!=joints;
+        if(resized){
+            drive.reset();
+            for(int i=nextJoints;i<types.type.length;i++)types.select(i,RobotJoints.CIRCULAR);
+            manual=null;
+        }
         joints=nextJoints;length=nextLength;style=nextStyle;
-        pose=new RobotArmPose(poseFace,previous,joints,length,style,manual);
+        if(resized&&types.custom(joints)){
+            RobotArmPose seed=new RobotArmPose(poseFace,previous,joints,length,style);
+            manual=types.fit(seed,seed.wrist,length);
+        }
+        pose=new RobotArmPose(poseFace,previous,joints,length,style,manual,types);
         target=pose.tip;shape=null;poseChanged();
+        if(resized)settingsChanged();
     }
     private RobotArmPose pose;
     private DisplayArmShape shape;
@@ -69,7 +150,7 @@ public final class RobotArmTile extends TileEntity {
         int face=state.getBlock() instanceof RobotArmBlock?state.getValue(RobotArmBlock.FACE).getIndex():1;
         if(pose==null||poseFace!=face){
             poseFace=face;
-            pose=new RobotArmPose(face,target==null?RobotArmPose.home(face):target,joints,length,style,manual);
+            pose=new RobotArmPose(face,target==null?RobotArmPose.home(face):target,joints,length,style,manual,types);
             shape=null;
         }
         return pose;
@@ -94,11 +175,23 @@ public final class RobotArmTile extends TileEntity {
     }
 
     public void move(Vec goal){
+        if(drive.mode!=0)return;
         if(!Double.isFinite(goal.x)||!Double.isFinite(goal.y)||!Double.isFinite(goal.z))return;
         // Quantizing only the input avoids useless saves and packets from idle hand movement.
         Vec next=new Vec(Math.rint(goal.x*4)/4,Math.rint(goal.y*4)/4,Math.rint(goal.z*4)/4);
         if(target!=null&&next.subtract(target).length()<1e-8)return;
-        RobotArmPose before=pose(),after=manual==null?new RobotArmPose(poseFace,next,joints,length,style):before.dragged(poseFace,next,joints,length,style);
+        RobotArmPose before=pose();
+        if(types.custom(joints)){
+            Vec wrist=new RobotArmPose(poseFace,next,joints,length,style).wrist;
+            double[] old=types.extra.clone();
+            double[] fitted=types.fit(before,wrist,length);
+            RobotArmPose candidate=new RobotArmPose(poseFace,next,joints,length,style,fitted,types);
+            if(before.tip.subtract(candidate.tip).length()<.01){
+                System.arraycopy(old,0,types.extra,0,old.length);return;
+            }
+            manual=fitted;pose=candidate;target=pose.tip;shape=null;poseChanged();return;
+        }
+        RobotArmPose after=manual==null?new RobotArmPose(poseFace,next,joints,length,style):before.dragged(poseFace,next,joints,length,style);
         if(before.tip.subtract(after.tip).length()<.01)return;
         if(manual!=null)manual=after.angles();
         pose=after;target=after.tip;shape=null;poseChanged();
@@ -125,11 +218,13 @@ public final class RobotArmTile extends TileEntity {
     private void changed(){
         markDirty();IBlockState state=world.getBlockState(pos);world.notifyBlockUpdate(pos,state,state,2);
     }
-    private void poseChanged(){
+    private void settingsChanged(){sendPose(true);}
+    private void poseChanged(){sendPose(false);}
+    private void sendPose(boolean settings){
         markDirty();
         if(world instanceof WorldServer){
             PlayerChunkMapEntry watchers=((WorldServer)world).getPlayerChunkMap().getEntry(pos.getX()>>4,pos.getZ()>>4);
-            if(watchers!=null&&watchers.isSentToPlayers())watchers.sendPacket(posePacket());
+            if(watchers!=null&&watchers.isSentToPlayers())watchers.sendPacket(posePacket(settings));
         }
     }
 
@@ -141,11 +236,18 @@ public final class RobotArmTile extends TileEntity {
             for(double degrees:manual)angles.appendTag(new NBTTagDouble(degrees));
             tag.setTag("JointAngles",angles);
         }
+        if(types.custom(joints)){
+            tag.setIntArray("RobotTypes",types.type.clone());
+            NBTTagList values=new NBTTagList();
+            for(double value:types.extra)values.appendTag(new NBTTagDouble(value));
+            tag.setTag("RobotExtra",values);
+        }else{tag.removeTag("RobotTypes");tag.removeTag("RobotExtra");}
         tag.setIntArray("PayloadAngles",payloadAngles.clone());
     }
     @Override public NBTTagCompound writeToNBT(NBTTagCompound tag){
         super.writeToNBT(tag);
         writePose(tag);
+        drive.write(tag);
         if(!payload.isEmpty())tag.setTag("Payload",payload.writeToNBT(new NBTTagCompound()));
         return tag;
     }
@@ -163,6 +265,14 @@ public final class RobotArmTile extends TileEntity {
                 manual[i]=degrees;
             }
         }
+        int[] kinds=tag.getIntArray("RobotTypes");
+        NBTTagList values=tag.getTagList("RobotExtra",6);
+        for(int i=0;i<types.type.length;i++){
+            int kind=manual!=null&&i<joints&&i<kinds.length?kinds[i]:0;
+            types.select(i,kind>=0&&kind<RobotJoints.COUNT?kind:0);
+            if(i<values.tagCount()&&validExtra(i,values.getDoubleAt(i)))types.extra[i]=values.getDoubleAt(i);
+            if(kind(i)==RobotJoints.ACTUATOR)manual[i+2]=0;
+        }
         int[] stored=tag.getIntArray("PayloadAngles");
         for(int i=0;i<3;i++)payloadAngles[i]=stored.length==3?net.minecraft.util.math.MathHelper.clamp(stored[i],-180,180):0;
         double x=tag.getDouble("TipX"),y=tag.getDouble("TipY"),z=tag.getDouble("TipZ");
@@ -172,20 +282,22 @@ public final class RobotArmTile extends TileEntity {
     }
     @Override public void readFromNBT(NBTTagCompound tag){
         super.readFromNBT(tag);
-        readPose(tag);
+        readPose(tag);drive.read(tag,this);
         payload=tag.hasKey("Payload",10)?new ItemStack(tag.getCompoundTag("Payload")):ItemStack.EMPTY;
     }
-    public SPacketUpdateTileEntity posePacket(){
+    public SPacketUpdateTileEntity posePacket(){return posePacket(false);}
+    private SPacketUpdateTileEntity posePacket(boolean settings){
         NBTTagCompound tag=new NBTTagCompound();
         tag.setBoolean("PoseOnly",true);
         writePose(tag);
+        if(settings)drive.write(tag);
         return new SPacketUpdateTileEntity(pos,0,tag);
     }
     @Override public NBTTagCompound getUpdateTag(){return writeToNBT(new NBTTagCompound());}
     @Override public SPacketUpdateTileEntity getUpdatePacket(){return new SPacketUpdateTileEntity(pos,0,getUpdateTag());}
     @Override public void onDataPacket(NetworkManager network,SPacketUpdateTileEntity packet){
         NBTTagCompound tag=packet.getNbtCompound();
-        if(tag.getBoolean("PoseOnly"))readPose(tag);
+        if(tag.getBoolean("PoseOnly")){readPose(tag);if(tag.hasKey("RobotActivation"))drive.read(tag,this);}
         else readFromNBT(tag);
     }
     @Override public AxisAlignedBB getRenderBoundingBox(){return shape().bounds.offset(pos).grow(.2);}

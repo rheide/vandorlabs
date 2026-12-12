@@ -7,10 +7,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Equal-length links sweep a planar arc from the swivelling shoulder to the wrist. Model units are pixels. */
+/** Articulated links run from the swivelling shoulder to the wrist. Model units are pixels. */
 public final class RobotArmPose {
     public static final int BODY=4, JOINT=5, STEEL=6, STRIPE=7;
-    public static final int SHELL=8, GRAPHITE=9, FILAMENT=10, OBSIDIAN=11, VIOLET=12, PLASMA=13;
+    public static final int SHELL=8, GRAPHITE=9, FILAMENT=10, OBSIDIAN=11, VIOLET=12, PLASMA=13, PIN=14;
     public static final int MIN_JOINTS=1, MAX_JOINTS=4, MIN_LENGTH=4, MAX_LENGTH=16, DEFAULT_LENGTH=5;
     public static final int FOUNDRY=0, PRISM=1, CYBER=2;
     public static final Vec X=new Vec(1,0,0), Y=new Vec(0,1,0), Z=new Vec(0,0,1);
@@ -36,6 +36,10 @@ public final class RobotArmPose {
     }
 
     public RobotArmPose(int face,Vec target,int joints,int length,int style,double[] manual){
+        this(face,target,joints,length,style,manual,null);
+    }
+
+    public RobotArmPose(int face,Vec target,int joints,int length,int style,double[] manual,RobotJoints settings){
         int links=joints+1;
         double total=4.0*length;
         normal=NORMALS[face];
@@ -59,17 +63,8 @@ public final class RobotArmPose {
             angles=manual.clone();
             double yaw=Math.toRadians(angles[0]);
             radial=front.scale(Math.cos(yaw)).add(side.scale(Math.sin(yaw)));
-            List<Vec> chain=new ArrayList<>(links+1);
-            Vec pivot=shoulder;
-            chain.add(pivot);
-            double pitch=0;
-            for(int i=1;i<angles.length;i++){
-                pitch+=Math.toRadians(angles[i]);
-                Vec direction=radial.scale(Math.cos(pitch)).add(normal.scale(Math.sin(pitch)));
-                pivot=pivot.add(direction.scale(total/links));
-                chain.add(pivot);
-            }
-            pivots=Collections.unmodifiableList(chain);
+            RobotJoints types=settings==null?new RobotJoints():settings;
+            pivots=Collections.unmodifiableList(types.chain(shoulder,normal,radial,angles,total/links,null));
         }
         Vec axle=normal.cross(radial);
         wrist=pivots.get(links);
@@ -80,6 +75,13 @@ public final class RobotArmPose {
         if(style==CYBER)cyber(parts,base,radial,axle);
         else if(style==PRISM)prism(parts,base,radial,axle);
         else foundry(parts,base,radial,axle);
+        if(settings!=null)for(int i=0;i<joints;i++){
+            Vec pivot=pivots.get(i+1),link=pivots.get(i+2).subtract(pivot);
+            if(settings.type[i]==RobotJoints.ACTUATOR)
+                parts.add(DisplayArmGeometry.beam(pivot,pivot.add(link.unit().scale(total/links*.45)),1.52,STEEL));
+            if(settings.type[i]==RobotJoints.BALL)
+                plate(parts,STEEL,pivot,radial.add(normal).unit(),axle,normal.subtract(radial).unit(),1.55,1.7,1.55);
+        }
         parts.add(DisplayArmGeometry.beam(wrist,tip.add(normal.scale(1)),.55,STEEL));
         for(int s:new int[]{-1,1}){
             Vec finger=axle.scale(.7*s);
@@ -236,7 +238,7 @@ public final class RobotArmPose {
         }
     }
 
-    /** Split violet link shells frame a magenta core. Cyan pins run through diamond-shaped bearings. */
+    /** Slate shells frame a muted violet core with brushed metal pins. */
     private void cyber(List<Box> parts,Vec base,Vec radial,Vec axle){
         plate(parts,OBSIDIAN,base.add(normal.scale(.8)),radial,axle,normal,5,4,.8);
         plate(parts,PLASMA,base.add(normal.scale(1.8)),radial,axle,normal,4.2,3.3,.3);
@@ -244,7 +246,7 @@ public final class RobotArmPose {
         for(int i=1;i<pivots.size();i++){
             Vec a=pivots.get(i-1),b=pivots.get(i),link=b.subtract(a);
             double width=2.2-.25*(i-1);
-            parts.add(DisplayArmGeometry.beam(a,b,.5,PLASMA));
+            parts.add(DisplayArmGeometry.beam(a,b,.36,PLASMA));
             for(int sign:new int[]{-1,1}){
                 Vec crown=a.add(link.scale(.40)).add(axle.scale(width*sign));
                 parts.add(DisplayArmGeometry.beam(a.add(link.scale(.06)),crown,.72,VIOLET));
@@ -255,7 +257,7 @@ public final class RobotArmPose {
         for(Vec joint:pivots){
             plate(parts,OBSIDIAN,joint,diagonal,axle,other,1.55,1.75,1.55);
             for(int sign:new int[]{-1,1})
-                plate(parts,FILAMENT,joint.add(axle.scale(1.84*sign)),diagonal,axle,other,.82,.15,.82);
+                plate(parts,PIN,joint.add(axle.scale(1.84*sign)),diagonal,axle,other,.66,.15,.66);
         }
     }
 

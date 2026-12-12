@@ -5,6 +5,7 @@ import com.vandorlabs.display.RobotArmPose;
 import com.vandorlabs.copier.CopyMaterials;
 import com.vandorlabs.items.ModItems;
 import com.vandorlabs.robot.*;
+import static com.vandorlabs.robot.RobotArmContainer.*;
 import com.vandorlabs.ui.RobotArmDialog;
 import com.vandorlabs.vehicle.VehicleStructure;
 import com.vandorlabs.vehicle.VehicleTileData;
@@ -191,6 +192,35 @@ final class RobotArmLiveChecks {
         return slider.getValueInt();
     }
 
+    private static void driveChecks(WorldServer w,EntityPlayerMP player){
+        RobotArmTile arm=(RobotArmTile)w.getTileEntity(AT);
+        RobotArmContainer editor=(RobotArmContainer)player.openContainer;
+        List<Vec> links=arm.pose().pivots;
+        need(Math.abs(links.get(2).subtract(links.get(1)).length()-4.8)<1e-5,"half-length actuator");
+        need(Math.abs(links.get(3).x-links.get(2).x)>3,"ball swing leaves bend plane");
+        int initial=arm.angle(10);
+        arm.setAngle(9,100);arm.setAngle(10,initial-90);arm.setAngle(0,90);
+        need(editor.enchantItem(player,SAVE_END)&&editor.enchantItem(player,DEPLOYMENT),"store End and select analog");
+        RampAnalogRuntimeChecks.Source input=new RampAnalogRuntimeChecks.Source();
+        input.setWorld(w);input.setPos(AT.west(4));input.level(5);
+        arm.channels(com.vandorlabs.redstone.ChannelList.of(8190));
+        try{
+            need(editor.enchantItem(player,ACTIVATION+1),"power on");
+            for(int i=0;i<25;i++)arm.update();
+            need(arm.angle(0)==30&&arm.angle(9)==33&&arm.angle(10)==initial-30,"analog interpolates every joint");
+            RobotArmTile restored=new RobotArmTile();restored.setWorld(w);restored.readFromNBT(arm.getUpdateTag());
+            need(restored.saved(0)&&restored.saved(1)&&restored.activation()==1&&restored.analog()&&restored.pose().tip.subtract(arm.pose().tip).length()<1e-6,"mixed pose reload");
+            editor.enchantItem(player,ACTIVATION+2);
+            for(int i=0;i<25;i++)arm.update();
+            need(arm.angle(0)==60,"analog inversion");
+            editor.enchantItem(player,ACTIVATION);
+            Vec goal=arm.pose().tip.add(new Vec(2,1,1));
+            double distance=arm.pose().tip.subtract(goal).length();
+            arm.move(goal);
+            need(arm.pose().tip.subtract(goal).length()<distance&&arm.angle(2)==0,"mixed drag respects actuator");
+        }finally{com.vandorlabs.redstone.RedstoneChannels.unregister(input);}
+    }
+
     static boolean tick(Minecraft mc,File dir)throws Exception{
         if(failure!=null)throw new IllegalStateException("Robot Arm server fixture",failure);
         if(++ticks>1100)throw new IllegalStateException("robot-arm stage="+stage+" ready="+ready+" pos="+mc.player.getPosition()+" mode="+mc.playerController.getCurrentGameType()+" slot="+mc.player.inventory.currentItem+" held="+mc.player.getHeldItemMainhand().getDisplayName()+" tile="+mc.world.getTileEntity(AT)+" eye="+mc.player.getPositionEyes(1));
@@ -353,8 +383,43 @@ final class RobotArmLiveChecks {
             case 23:
                 if(!ready||arm==null||arm.angle(1)!=0||mc.player.posX>AT.getX()-1.9||!click(mc,arm))return false;
                 stage++;return false;
-            default:
+            case 24:
                 if(arm==null||!arm.payload().isEmpty()||mc.player.getHeldItemMainhand().getItem()!=net.minecraft.item.Item.getItemFromBlock(Blocks.CHEST))return false;
+                server(mc,(w,p)->{
+                    hand(p,new ItemStack(ModItems.CONFIGURIZER));
+                    aim(p,((RobotArmTile)w.getTileEntity(AT)).pose().tip);
+                });stage++;return false;
+            case 25:
+                if(!ready||arm==null||mc.player.getHeldItemMainhand().getItem()!=ModItems.CONFIGURIZER||!click(mc,arm))return false;
+                stage++;return false;
+            case 26:
+                if(!(mc.currentScreen instanceof GuiRobotArm))return false;
+                GuiRobotArm mixed=(GuiRobotArm)mc.currentScreen;
+                for(int i=0;i<2;i++){
+                    GuiButton type=control(mixed,RobotArmDialog.FIRST_TYPE+i);
+                    mixed.mouseClicked(type.x+3,type.y+4,i);
+                }
+                stage++;return false;
+            case 27:
+                if(arm.kind(0)!=1||arm.kind(1)!=2||++delay<6)return false;
+                GuiRobotArm panel=(GuiRobotArm)mc.currentScreen;
+                panel.updateScreen();
+                setSlider(panel,RobotArmDialog.FIRST_ANGLE+9,0);
+                setSlider(panel,RobotArmDialog.FIRST_ANGLE+10,.75);
+                stage++;delay=0;return false;
+            case 28:
+                if(arm.angle(9)!=0||arm.angle(10)<40||++delay<4)return false;
+                javax.imageio.ImageIO.write(ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),"png",new File(dir,"robot-joints.png"));
+                GuiRobotArm screen=(GuiRobotArm)mc.currentScreen;
+                GuiButton tab=control(screen,81);screen.mouseClicked(tab.x+3,tab.y+5,0);
+                GuiButton save=control(screen,SAVE_START);screen.mouseClicked(save.x+4,save.y+4,0);
+                stage++;delay=0;return false;
+            case 29:
+                if(!arm.saved(0)||++delay<4)return false;
+                javax.imageio.ImageIO.write(ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),"png",new File(dir,"robot-redstone.png"));
+                server(mc,RobotArmLiveChecks::driveChecks);stage++;return false;
+            default:
+                if(!ready)return false;
                 System.out.println("[vandorlabs][reprolab] robot-arm PASS six mounts, survival drag, preserved item and block, rigid bends, saved sliders, independent swivel/shoulder/elbows and payload yaw/pitch/roll, Foundry Prism Cyber, ordinary and Configurizer dialogs");
                 return true;
         }

@@ -90,8 +90,9 @@ public final class DisplayArmMesh {
         Part(Box box) {
             housing = box.kind == DisplayArmGeometry.HOUSING;
             int color = box.kind == com.vandorlabs.display.RobotArmPose.OBSIDIAN ? 0x202135
-                    : box.kind == com.vandorlabs.display.RobotArmPose.VIOLET ? 0x885be9
-                    : box.kind == com.vandorlabs.display.RobotArmPose.PLASMA ? 0xff54cf
+                    : box.kind == com.vandorlabs.display.RobotArmPose.VIOLET ? 0x615f78
+                    : box.kind == com.vandorlabs.display.RobotArmPose.PLASMA ? 0x9585b1
+                    : box.kind == com.vandorlabs.display.RobotArmPose.PIN ? 0x93acbb
                     : box.kind == com.vandorlabs.display.RobotArmPose.SHELL ? 0xe2ebee
                     : box.kind == com.vandorlabs.display.RobotArmPose.GRAPHITE ? 0x29394c
                     : box.kind == com.vandorlabs.display.RobotArmPose.FILAMENT ? 0x23e2dc

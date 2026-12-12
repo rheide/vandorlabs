@@ -42,7 +42,7 @@ Clicking bare cockpit casing keeps the pilot’s view open. If Flight is unavail
 
 ## Robot Arm
 
-Mount a [Robot Arm](../robot-arm.md) on any face. Hold Use with the Alignifier to pose its elbow and gripper. Fit a block or item to the gripper and use an empty hand to retrieve it. The pedestal dialog controls elbow count, 1–4 block reach, base swivel, shoulder and each elbow. Set yaw, pitch and roll for the held object. Choose Foundry, Prism or Cyber construction. In Survival, copying the arm also costs the block or item fitted to its gripper.
+Mount a [Robot Arm](../robot-arm.md) on any face. Hold Use with the Alignifier to pose its elbow and gripper. Fit a block or item to the gripper and use an empty hand to retrieve it. The pedestal dialog controls elbow count, 1–4 block reach, base swivel, shoulder and each elbow. Set yaw, pitch and roll for the held object. Choose Foundry, Prism or the more subdued Cyber finish. Mix Circular hinges, linear Actuators and Ball joints. Save Start and End poses on the Redstone tab to switch between them digitally or move proportionally with analog power. In Survival, copying the arm also costs the block or item fitted to its gripper.
 
 ## Placeable Access Cards and Data Chips
 
