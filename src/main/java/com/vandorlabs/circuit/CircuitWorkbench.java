@@ -8,13 +8,22 @@ import net.minecraft.entity.player.EntityPlayer;
 
 /** Coordinates in the authored NORTH-facing machine, in world blocks. */
 public final class CircuitWorkbench {
-    public static final double X=.75, Z=1, WIDTH=1.5, CELL=WIDTH/16;
+    public static final double X=.625, Z=1, WIDTH=1.75, CELL=WIDTH/16;
 
     public static int pixel(TileEntityConstructor tile, BlockPos part, EnumFacing side, double hitX, double hitZ) {
         if(!tile.circuitBuilder() || side!=EnumFacing.UP)return -1;
         BlockPos center=tile.cell(1,0,1);
         if(part.getY()!=center.getY())return -1;
         return CircuitWorld.index(new BlockPos(boardPoint(tile,new Vec3d(part).addVector(hitX,1,hitZ))));
+    }
+
+    public static double buttonX(int side){return X+WIDTH/2+(side==1?1:side==3?-1:0)*(WIDTH/2+.147);}
+    public static double buttonZ(int side){return Z+WIDTH/2+(side==2?1:side==0?-1:0)*(WIDTH/2+.147);}
+    public static int button(TileEntityConstructor tile,BlockPos part,double hitX,double hitZ){
+        Vec3d point=boardPoint(tile,new Vec3d(part).addVector(hitX,1,hitZ));
+        for(int i=0;i<4;i++)if(Math.abs(X+point.x*CELL-buttonX(i))<=.105
+                &&Math.abs(Z+point.z*CELL-buttonZ(i))<=.105)return i;
+        return -1;
     }
 
     private static Vec3d boardPoint(TileEntityConstructor tile,Vec3d at){

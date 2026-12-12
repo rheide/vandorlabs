@@ -22,8 +22,8 @@ final class OffsetTrapdoorController extends PlayerControllerMP {
         miningPayload=(com.vandorlabs.gear.ArmPayloadHarvest.Target)hit.hitInfo;
         com.vandorlabs.network.PacketHandler.INSTANCE.sendToServer(new com.vandorlabs.network.MessageArmPayloadDig(miningPayload.root,miningPayload.cell,false));return true;
     }
-    @Override public boolean clickBlock(net.minecraft.util.math.BlockPos pos,net.minecraft.util.EnumFacing face){return minePayload()||super.clickBlock(pos,face);}
-    @Override public boolean onPlayerDamageBlock(net.minecraft.util.math.BlockPos pos,net.minecraft.util.EnumFacing face){return minePayload()||super.onPlayerDamageBlock(pos,face);}
+    @Override public boolean clickBlock(net.minecraft.util.math.BlockPos pos,net.minecraft.util.EnumFacing face){return minePayload()||com.vandorlabs.circuit.CircuitEditing.protectedInCreative(Minecraft.getMinecraft().player,pos)||super.clickBlock(pos,face);}
+    @Override public boolean onPlayerDamageBlock(net.minecraft.util.math.BlockPos pos,net.minecraft.util.EnumFacing face){return minePayload()||com.vandorlabs.circuit.CircuitEditing.protectedInCreative(Minecraft.getMinecraft().player,pos)||super.onPlayerDamageBlock(pos,face);}
     @Override public void resetBlockRemoving(){if(miningPayload!=null){com.vandorlabs.network.PacketHandler.INSTANCE.sendToServer(new com.vandorlabs.network.MessageArmPayloadDig(miningPayload.root,miningPayload.cell,true));miningPayload=null;}super.resetBlockRemoving();}
     @Override public void updateController() {
         super.updateController();OffsetTrapdoorSelection.updateTarget(1);

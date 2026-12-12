@@ -40,7 +40,15 @@ public final class GuiSynthesisTower extends GuiContainer {
         return activationButton.y+activationButton.height<=guiTop+inventoryY()-10;
     }
     private GuiButton productionTab,redstoneTab,modeButton,activationButton;
-    private GuiTextField receive;
+    private GuiTextField receive,circuitName;
+    private GuiButton designTab;
+    private String originalName;
+    private void saveName(){
+        if(page==2&&!originalName.equals(circuitName.getText())){
+            originalName=circuitName.getText();
+            PacketHandler.INSTANCE.sendToServer(new MessageSynthesisTower(inventorySlots.windowId,container.tile.getPos(),originalName));
+        }
+    }
     private DialogPage signalsPage;
     private ChannelList channels;
     public GuiSynthesisTower(InventoryPlayer inventory,TileEntityConstructor tile){super(new ContainerSynthesisTower(inventory,tile));container=(ContainerSynthesisTower)inventorySlots;xSize=420;ySize=306;activation=tile.synthesisActivation();channels=tile.getRedstoneChannels();}
@@ -61,6 +69,13 @@ public final class GuiSynthesisTower extends GuiContainer {
         modeButton=tower?ForgeDialogWidgets.button(production.control(SynthesisDialog.MODE)):null;
         if(modeButton!=null)buttonList.add(modeButton);
         if(container.tile.circuitBuilder()){
+            int span=(xSize-22)/3;
+            productionTab.width=redstoneTab.width=span-2;
+            redstoneTab.x=guiLeft+12+span*2;
+            designTab=new DialogTabButton(SynthesisDialog.DESIGN,guiLeft+12+span,guiTop+32,span-2,20,"Design");
+            buttonList.add(designTab);
+            circuitName=new GuiTextField(1,fontRenderer,guiLeft+14,guiTop+73,xSize-28,18);
+            circuitName.setMaxStringLength(com.vandorlabs.circuit.CircuitDesign.NAME_LIMIT);
             DialogPage ports=SynthesisDialog.circuitPorts(layout,guiLeft,guiTop);
             for(DialogControl control:ports.controls())buttonList.add(ForgeDialogWidgets.button(control));
             DialogPage chip=SynthesisDialog.circuitChip(layout,guiLeft,guiTop);
@@ -80,9 +95,15 @@ public final class GuiSynthesisTower extends GuiContainer {
             slot.yPos=hidden?-10000:layout.slotY(container.layoutSlot(i));
         }
         productionTab.enabled=page!=0;
-        redstoneTab.enabled=page==0;
-        activationButton.visible=page!=0;
-        receive.setVisible(page!=0);
+        redstoneTab.enabled=page!=1;
+        if(designTab!=null){
+            designTab.enabled=page!=2;
+            circuitName.setFocused(false);
+            originalName=container.tile.circuitBoard.name();
+            circuitName.setText(originalName);
+        }
+        activationButton.visible=page==1;
+        receive.setVisible(page==1);
         if(page==0)receive.setFocused(false);
         if(modeButton!=null){
             modeButton.visible=page==0;
@@ -97,7 +118,7 @@ public final class GuiSynthesisTower extends GuiContainer {
             com.vandorlabs.circuit.CircuitDesign.Port mode=container.tile.circuitBoard.port(side);
             button.displayString=PORT_SIDES[side]+" - "+mode.label;
             button.packedFGColour=mode.color;
-            button.visible=page==1;
+            button.visible=page==2;
             button.enabled=!container.tile.processing();
         }
     }
@@ -108,9 +129,10 @@ public final class GuiSynthesisTower extends GuiContainer {
     @Override protected void actionPerformed(GuiButton button){
         if(button.id>=92 && button.id<96){mc.playerController.sendEnchantPacket(inventorySlots.windowId,button.id+(GuiOptionCycle.direction()<0?4:0));return;}
         if(button.id==90||button.id==91){mc.playerController.sendEnchantPacket(inventorySlots.windowId,button.id);return;}
-        if(button.id==SynthesisDialog.PRODUCTION||button.id==SynthesisDialog.REDSTONE){
+        if(button.id==SynthesisDialog.PRODUCTION||button.id==SynthesisDialog.REDSTONE||button.id==SynthesisDialog.DESIGN){
+            saveName();
             if(page==1&&!saveRedstone())return;
-            page=button.id==SynthesisDialog.PRODUCTION?0:1;
+            page=button.id==SynthesisDialog.PRODUCTION?0:button.id==SynthesisDialog.DESIGN?2:1;
             updatePage();
         }else if(button.id==SynthesisDialog.MODE)mc.playerController.sendEnchantPacket(inventorySlots.windowId,digitize()?0:1);
         else if(button.id==SynthesisDialog.ACTIVATION){
@@ -119,11 +141,21 @@ public final class GuiSynthesisTower extends GuiContainer {
             saveRedstone();
         }
     }
-    @Override protected void keyTyped(char c,int key)throws IOException{if(page==1&&receive.textboxKeyTyped(c,key)){saveRedstone();return;}super.keyTyped(c,key);}
-    @Override public void onGuiClosed(){if(page==1&&receive!=null)saveRedstone();org.lwjgl.input.Keyboard.enableRepeatEvents(false);super.onGuiClosed();}
-    @Override public void updateScreen(){super.updateScreen();refreshPorts();if(displayedMode!=container.values[6])updatePage();if(receive!=null)receive.updateCursorCounter();}
+    @Override protected void keyTyped(char c,int key)throws IOException{if(page==2&&!container.tile.processing()){
+            if(key==1)saveName();
+            if(key==28){saveName();circuitName.setFocused(false);return;}
+            if(circuitName.textboxKeyTyped(c,key))return;
+        }
+        if(page==1&&receive.textboxKeyTyped(c,key)){saveRedstone();return;}super.keyTyped(c,key);}
+    @Override public void onGuiClosed(){saveName();if(page==1&&receive!=null)saveRedstone();org.lwjgl.input.Keyboard.enableRepeatEvents(false);super.onGuiClosed();}
+    @Override public void updateScreen(){super.updateScreen();refreshPorts();if(displayedMode!=container.values[6])updatePage();if(receive!=null)receive.updateCursorCounter();if(page==2)circuitName.updateCursorCounter();}
     @Override public void drawScreen(int x,int y,float partial){
         drawDefaultBackground();super.drawScreen(x,y,partial);
+        if(page==2){
+            GlStateManager.disableLighting();GlStateManager.disableDepth();
+            circuitName.setEnabled(!container.tile.processing());circuitName.drawTextBox();
+            GlStateManager.enableDepth();
+        }
         if(page==1){GlStateManager.disableLighting();GlStateManager.disableDepth();receive.drawTextBox();GlStateManager.enableDepth();}
         if(page==0&&isPointInRegion(layout.slotX(0,digitize()),layout.slotY(0),16,16,x,y))drawHoveringText(digitize()?"One supported block to digitize":com.vandorlabs.ui.SynthesisDialog.inputTooltip(container.tile.builderMachine()),x,y);
         else if(page==0&&isPointInRegion(layout.slotX(3,digitize()),layout.slotY(3),16,16,x,y))drawHoveringText(container.tile.circuitBuilder()?"Insert a blank Data Chip or Circuit Design Chip":com.vandorlabs.ui.SynthesisDialog.CATALOG_CHIP_TOOLTIP,x,y);
@@ -179,6 +211,12 @@ public final class GuiSynthesisTower extends GuiContainer {
             String cost=String.format(java.util.Locale.ROOT,digitize()?"Scan: %,d RF":"Cost: %,d RF",container.values[7]);
             fontRenderer.drawString(cost,layout.previewLeft+4,layout.previewTop+3,0xA9E6D4);
             fontRenderer.drawString("Designs",layout.listLeft,layout.listHeadingY(),0xD4DFE9);fontRenderer.drawString(fontRenderer.trimStringToWidth(selectedLabel(),layout.previewRight-layout.previewLeft),layout.previewLeft,layout.previewTop-12,0xD4DFE9);}
+        if(page==2){
+            fontRenderer.drawString("Circuit name",12,60,0xDAE8F0);
+            fontRenderer.drawString("Redstone contacts",12,111,0xDAE8F0);
+            fontRenderer.drawString("Right-click to cycle backwards.",12,179,0xA7B3C0);
+            fontRenderer.drawString("Test inputs with the buttons beside the grid.",12,195,0xA7B3C0);
+        }
         if(page==1)for(DialogControl control:signalsPage.controls())if(control.kind==DialogControl.Kind.LABEL)
             fontRenderer.drawString(control.label,control.x-guiLeft,control.y-guiTop,control.id==SynthesisDialog.RECEIVE_LABEL?0xDAE8F0:0xA7B3C0);
         if(page==0){fontRenderer.drawString(digitize()?"Input":com.vandorlabs.ui.SynthesisDialog.inputLabel(container.tile.builderMachine()),layout.slotX(0,digitize())-6,machineY()-12,0xC3CFDB);if(!digitize())fontRenderer.drawString("Output",layout.machineX(1)-4,machineY()-12,0xC3CFDB);
@@ -192,7 +230,12 @@ public final class GuiSynthesisTower extends GuiContainer {
     }
     @Override protected void mouseClicked(int x,int y,int button)throws IOException{
         if(page==0&&GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,SynthesisDialog.MODE))return;
-        if(page==1){receive.mouseClicked(x,y,button);if(GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,SynthesisDialog.ACTIVATION,92,93,94,95))return;}
+        if(page==2){
+            circuitName.mouseClicked(x,y,button);
+            if(!circuitName.isFocused())saveName();
+            if(GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,92,93,94,95))return;
+        }
+        if(page==1){receive.mouseClicked(x,y,button);if(GuiOptionCycle.rightClick(mc,buttonList,x,y,button,this::actionPerformed,SynthesisDialog.ACTIVATION))return;}
         if(page==0&&button==0&&recipes().size()>rows()&&x>=guiLeft+layout.listRight-6&&x<guiLeft+layout.listRight&&y>=guiTop+layout.listTop&&y<guiTop+layout.listBottom){draggingRecipes=true;scrollAt(y);return;}
         if(page==0&&container.tile.circuitBuilder()&&y>=guiTop+layout.listBottom-40){super.mouseClicked(x,y,button);return;}
         if(page==0&&(button==0||button==1)&&x>=guiLeft+layout.listLeft&&x<guiLeft+layout.listRight-6&&y>=guiTop+layout.listTop&&y<guiTop+layout.listTop+rows()*layout.rowHeight){

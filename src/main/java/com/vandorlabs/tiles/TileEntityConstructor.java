@@ -220,6 +220,7 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
     // Old captured Cores and recovery receipts compare their own NBT exactly.
     // Preserve absent 2.10 fields until the corresponding state is actually edited.
     private boolean synthesisDataPresent=true,synthesisSequencesPresent=true,synthesisActivationPresent=true;
+    public final com.vandorlabs.circuit.CircuitTestBench circuitTest=new com.vandorlabs.circuit.CircuitTestBench();
     public final com.vandorlabs.circuit.CircuitDesign circuitBoard=new com.vandorlabs.circuit.CircuitDesign();
     public boolean circuitBuilder(){return core()!=null && "circuit_builder".equals(core().design);}
     public boolean exchangeCircuit(boolean write){
@@ -324,8 +325,8 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
     }
     @Override public boolean hasCapability(net.minecraftforge.common.capabilities.Capability<?> cap,EnumFacing side){return machineCapability(cap,pos,side)!=null||super.hasCapability(cap,side);}
     @Override public <T>T getCapability(net.minecraftforge.common.capabilities.Capability<T> cap,EnumFacing side){T result=machineCapability(cap,pos,side);return result!=null?result:super.getCapability(cap,side);}
-    @Override public void invalidate(){com.vandorlabs.navigation.NavigationSources.remove(this);super.invalidate();}
-    @Override public void onChunkUnload(){com.vandorlabs.navigation.NavigationSources.remove(this);super.onChunkUnload();}
+    @Override public void invalidate(){circuitTest.close();com.vandorlabs.navigation.NavigationSources.remove(this);super.invalidate();}
+    @Override public void onChunkUnload(){circuitTest.close();com.vandorlabs.navigation.NavigationSources.remove(this);super.onChunkUnload();}
     public TileEntityConstructor(){super();}
     @Override public boolean chip(){return true;}
     @Override protected boolean displayBlock(Block block){return block instanceof BlockConstructorCore;}
@@ -357,7 +358,9 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
         super.setRedstoneChannels(channels);
         if(clearMaxwellInput)setChannelLevel(0);
     }
-    @Override public void update(){if(world!=null&&!world.isRemote&&formed()&&builder()){if(!com.vandorlabs.gear.ArmTransactions.locked(world,pos))synthesisRuntime.tick();if(synthesisSync&&world.getTotalWorldTime()%5==0){synthesisSync=false;publish();}}
+    @Override public void update(){
+        if(world!=null&&!world.isRemote&&circuitBuilder())circuitTest.tick(this);
+        if(world!=null&&!world.isRemote&&formed()&&builder()){if(!com.vandorlabs.gear.ArmTransactions.locked(world,pos))synthesisRuntime.tick();if(synthesisSync&&world.getTotalWorldTime()%5==0){synthesisSync=false;publish();}}
         if (maxwell()) {
             if (world.isRemote && maxwellActiveLevel == 15) com.vandorlabs.drives.DriveParticles.emit(this);
             else if (!world.isRemote) tickMaxwell(false);
@@ -613,8 +616,8 @@ public final class TileEntityConstructor extends TileEntitySecuredDisplay implem
         if(tag.hasKey("NavigationScreenOn",1))readScreenState(tag);
         carriedObserverScreenOn=screenOn();
     }
-    @Override public NBTTagCompound getUpdateTag(){NBTTagCompound tag=writeToNBT(new NBTTagCompound());tag.getCompoundTag("Synthesis").removeTag("Ingredient");if(!getStackInSlot(0).isEmpty())tag.setTag("InsertedToken",com.vandorlabs.navigation.NavigationChip.summary(getStackInSlot(0)).writeToNBT(new NBTTagCompound()));tag.setInteger("SynthesisConnections",synthesisConnections);tag.setBoolean("SynthesisWorking",working());if(observer()){tag.setBoolean("ObserverPowered",observerPowered());tag.setBoolean("ObserverScanning",observerScanning());}tag.setBoolean("CoreRenderReady",renderAppearance);tag.setUniqueId("CoreRenderIdentity",renderIdentity());if(renderEpoch!=null){tag.setUniqueId("CoreRenderEpoch",renderEpoch);tag.setLong("CoreRenderOwner",renderOwner.toLong());tag.setInteger("CoreRenderCell",renderCell);}return tag;}
-    @Override public void handleUpdateTag(NBTTagCompound tag){readFromNBT(tag);synthesisRuntime.visualWorking(tag.getBoolean("SynthesisWorking"));observerPowerVisual=tag.getBoolean("ObserverPowered");observerScanningVisual=tag.getBoolean("ObserverScanning");renderPacket(tag);}
+    @Override public NBTTagCompound getUpdateTag(){NBTTagCompound tag=writeToNBT(new NBTTagCompound());circuitTest.writePreview(tag);tag.getCompoundTag("Synthesis").removeTag("Ingredient");if(!getStackInSlot(0).isEmpty())tag.setTag("InsertedToken",com.vandorlabs.navigation.NavigationChip.summary(getStackInSlot(0)).writeToNBT(new NBTTagCompound()));tag.setInteger("SynthesisConnections",synthesisConnections);tag.setBoolean("SynthesisWorking",working());if(observer()){tag.setBoolean("ObserverPowered",observerPowered());tag.setBoolean("ObserverScanning",observerScanning());}tag.setBoolean("CoreRenderReady",renderAppearance);tag.setUniqueId("CoreRenderIdentity",renderIdentity());if(renderEpoch!=null){tag.setUniqueId("CoreRenderEpoch",renderEpoch);tag.setLong("CoreRenderOwner",renderOwner.toLong());tag.setInteger("CoreRenderCell",renderCell);}return tag;}
+    @Override public void handleUpdateTag(NBTTagCompound tag){readFromNBT(tag);circuitTest.readPreview(tag,circuitBoard);synthesisRuntime.visualWorking(tag.getBoolean("SynthesisWorking"));observerPowerVisual=tag.getBoolean("ObserverPowered");observerScanningVisual=tag.getBoolean("ObserverScanning");renderPacket(tag);}
     @Override public SPacketUpdateTileEntity getUpdatePacket(){return new SPacketUpdateTileEntity(pos,0,getUpdateTag());}
-    @Override public void onDataPacket(NetworkManager manager,SPacketUpdateTileEntity packet){readFromNBT(packet.getNbtCompound());synthesisRuntime.visualWorking(packet.getNbtCompound().getBoolean("SynthesisWorking"));observerPowerVisual=packet.getNbtCompound().getBoolean("ObserverPowered");observerScanningVisual=packet.getNbtCompound().getBoolean("ObserverScanning");renderPacket(packet.getNbtCompound());}
+    @Override public void onDataPacket(NetworkManager manager,SPacketUpdateTileEntity packet){readFromNBT(packet.getNbtCompound());circuitTest.readPreview(packet.getNbtCompound(),circuitBoard);synthesisRuntime.visualWorking(packet.getNbtCompound().getBoolean("SynthesisWorking"));observerPowerVisual=packet.getNbtCompound().getBoolean("ObserverPowered");observerScanningVisual=packet.getNbtCompound().getBoolean("ObserverScanning");renderPacket(packet.getNbtCompound());}
 }

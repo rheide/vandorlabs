@@ -31,8 +31,30 @@ public final class CircuitRuntimeChecks {
         player.connection.setPlayerLocation(ROOT.getX()+1.5,ROOT.getY()+2,ROOT.getZ()-1,0,40);
         player.setHeldItem(EnumHand.MAIN_HAND,new ItemStack(Blocks.DIRT));
         BlockPos board=tile.cell(0,0,1);
-        world.getBlockState(board).getBlock().onBlockActivated(world,board,world.getBlockState(board),player,EnumHand.MAIN_HAND,EnumFacing.UP,.78f,1,.02f);
+        world.getBlockState(board).getBlock().onBlockActivated(world,board,world.getBlockState(board),player,EnumHand.MAIN_HAND,EnumFacing.UP,.66f,1,.02f);
         check(tile.circuitBoard.state(0).getBlock()==Blocks.DIRT,"dirt at corner through top-face interaction");
+        player.setGameType(net.minecraft.world.GameType.CREATIVE);
+        check(CircuitEditing.protectedInCreative(player,board),"creative guard covers the deck");
+        player.setSneaking(true);
+        check(!CircuitEditing.protectedInCreative(player,board),"intentional removal");
+        player.setSneaking(false);
+        for(int side=0;side<4;side++){
+            double x=CircuitWorkbench.buttonX(side),z=CircuitWorkbench.buttonZ(side);
+            int cell=new int[]{7,127,247,112}[side];
+            tile.circuitBoard.put(cell,Blocks.REDSTONE_WIRE.getDefaultState(),ItemStack.EMPTY);
+            NBTTagCompound before=tile.circuitBoard.write();
+            BlockPos part=tile.cell((int)x,0,(int)z);
+            for(int press=0;press<2;press++){
+                check(CircuitEditing.click(tile,player,EnumHand.MAIN_HAND,part,EnumFacing.UP,(float)(x-(int)x),(float)(z-(int)z)),"test button "+side);
+                check(tile.circuitTest.pressed(side)==(press==0),"toggle "+side);
+                CircuitTestBench preview=new CircuitTestBench();
+                preview.readPreview(tile.getUpdateTag(),tile.circuitBoard);
+                check(preview.display(tile.circuitBoard).state(cell).getValue(BlockRedstoneWire.POWER)==(press==0?15:0),"simulated dust "+side);
+                check(before.equals(tile.circuitBoard.write()),"test signal stays out of design");
+            }
+            tile.circuitBoard.erase(cell);
+        }
+        tile.circuitBoard.rename("Demo");
         tile.circuitBoard.put(7,Blocks.REDSTONE_BLOCK.getDefaultState(),ItemStack.EMPTY);
         tile.circuitBoard.put(15,Blocks.REDSTONE_BLOCK.getDefaultState(),ItemStack.EMPTY);
         tile.setInventorySlotContents(0,new ItemStack(ModItems.DATA_CHIP));
@@ -49,9 +71,15 @@ public final class CircuitRuntimeChecks {
         tile.synthesisInventory().insertItem(0,new ItemStack(ModItems.PROGRAMMABLE_MATTER_INGOT),false);
         net.minecraftforge.energy.IEnergyStorage energy=tile.synthesisCapability(CapabilityEnergy.ENERGY,tile.synthesisPowerPort(),EnumFacing.DOWN);
         check(energy!=null && energy.receiveEnergy(20,true)>0 && !tile.circuitPowered(),"RF simulation does not light the indicator");
-        for(int i=0;i<402;i++){world.getWorldInfo().setWorldTotalTime(world.getTotalWorldTime()+1);tile.update();energy.receiveEnergy(20,false);}
+        for(int i=0;i<200;i++){
+            world.getWorldInfo().setWorldTotalTime(world.getTotalWorldTime()+1);tile.update();
+            check(energy.receiveEnergy(80,false)==40,"40 RF per tick "+i);
+            if(i<199)check(tile.synthesisInventory().getStackInSlot(1).isEmpty(),"no early output");
+        }
         ItemStack product=tile.synthesisInventory().getStackInSlot(1);
         check(!product.isEmpty()&&product.getItem() instanceof CircuitItem&&product.getTagCompound().hasKey(CircuitDesign.KEY),"powered output with design");
+        check("Demo".equals(product.getDisplayName()),"chip name reaches finished circuit");
+        tile.circuitBoard.rename("");
         BlockPos mount=ROOT.east(5);
         CircuitItem item=(CircuitItem)product.getItem();
         check(item.placeBlockAt(product,player,world,mount,EnumFacing.UP,.5f,1,.03f,((CircuitBlock)item.getBlock()).getDefaultState()),"place plate");
@@ -71,6 +99,7 @@ public final class CircuitRuntimeChecks {
             com.vandorlabs.vehicle.VehicleStructure turned=com.vandorlabs.vehicle.VehicleRotation.rotate(snapshot,new com.vandorlabs.vehicle.VehicleWorld(world,snapshot),turns);
             check(turned.cells.get(0).tileData().getByte("Top")==Rotation.values()[turns].rotate(owner.top).getIndex(),"parked circuit rotates its output edge");
         }
+        verticalSignals(world,player,item,mount.up(13));
         logic(owner);
         mechanics(owner,player);
         storageSignals(owner);
@@ -89,6 +118,11 @@ public final class CircuitRuntimeChecks {
         for(int i=0;i<256;i++)if(i%16<7||i%16>8)show.put(i,(i%16<7?Blocks.GOLD_BLOCK:Blocks.LAPIS_BLOCK).getDefaultState(),ItemStack.EMPTY);
         show.cyclePort(0,1);show.cyclePort(1,-1);
         show.put(7,Blocks.DIRT.getDefaultState(),ItemStack.EMPTY);
+        CircuitDesign inner=new CircuitDesign();
+        inner.put(80,Blocks.REDSTONE_BLOCK.getDefaultState(),ItemStack.EMPTY);
+        CircuitDesign insert=new CircuitDesign();
+        insert.put(100,item.getBlock().getDefaultState(),inner.product());
+        for(int i=7;i<=8;i++)show.put(128+i,item.getBlock().getDefaultState(),insert.product());
         BlockPos sample=ROOT.east(9);world.setBlockState(sample.down(),Blocks.STONE.getDefaultState());
         item.placeBlockAt(show.product(),player,world,sample,EnumFacing.UP,.5f,1,.03f,item.getBlock().getDefaultState());
         world.setWorldTime(6000);
@@ -115,6 +149,38 @@ public final class CircuitRuntimeChecks {
         player.connection.setPlayerLocation(ROOT.getX()+2.15,ROOT.getY()+1,ROOT.getZ()+2.45,0,90);
         world.notifyBlockUpdate(ROOT,world.getBlockState(ROOT),world.getBlockState(ROOT),3);
     }
+    private static void verticalSignals(World world,EntityPlayerMP player,CircuitItem item,BlockPos pos){
+        CircuitDesign wire=new CircuitDesign();
+        for(int i=0;i<=7;i++){
+            wire.put(i*16+7,Blocks.REDSTONE_WIRE.getDefaultState(),ItemStack.EMPTY);
+            wire.put(7*16+i,Blocks.REDSTONE_WIRE.getDefaultState(),ItemStack.EMPTY);
+        }
+        wire.cyclePort(0,1);wire.cyclePort(3,-1);
+        for(EnumFacing normal:EnumFacing.Plane.HORIZONTAL)for(EnumFacing up:EnumFacing.values()){
+            if(up.getAxis()==normal.getAxis())continue;
+            EnumFacing out=CircuitTile.rightEdge(normal,up).getOpposite();
+            IBlockState state=item.getBlock().getDefaultState().withProperty(CircuitBlock.NORMAL,normal);
+            BlockPos source=pos.offset(up),receiver=pos.offset(out);
+            String label="wall "+normal+" top "+up+" output "+out;
+            world.setBlockState(pos.offset(normal.getOpposite()),Blocks.STONE.getDefaultState());
+            check(item.placeBlockAt(wire.product(),player,world,pos,normal,.5f+.4f*up.getFrontOffsetX(),
+                    .5f+.4f*up.getFrontOffsetY(),.5f+.4f*up.getFrontOffsetZ(),state),label);
+            CircuitTile tile=(CircuitTile)world.getTileEntity(pos);
+            DeferredTileLoad.flush(world);tile.update();
+            check(tile.top==up&&tile.edge(3)==out,label+" rotation");
+            world.setBlockState(receiver,Blocks.REDSTONE_LAMP.getDefaultState());
+            world.setBlockState(source,Blocks.REDSTONE_BLOCK.getDefaultState());
+            tile.update();
+            check(world.getRedstonePower(pos,out.getOpposite())==1&&world.getBlockState(receiver).getBlock()==Blocks.LIT_REDSTONE_LAMP,label+" powered");
+            for(EnumFacing side:EnumFacing.values())if(side!=out)
+                check(world.getRedstonePower(pos,side.getOpposite())==0,label+" isolation "+side);
+            world.setBlockToAir(source);tile.update();
+            check(world.getRedstonePower(pos,out.getOpposite())==0,label+" unpowered");
+            world.setBlockToAir(receiver);world.setBlockToAir(pos);world.setBlockToAir(pos.offset(normal.getOpposite()));
+        }
+        System.out.println("[vandorlabs] circuit vertical signals PASS 4 walls x 4 rolls, powered lamps, isolation, removal");
+    }
+
     private static void ticks(CircuitWorld board,World host,int count){
         for(int i=0;i<count;i++){host.getWorldInfo().setWorldTotalTime(host.getTotalWorldTime()+1);board.advance();}
     }

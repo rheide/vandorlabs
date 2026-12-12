@@ -39,9 +39,23 @@ public final class CircuitEditing {
         TileEntityConstructor tile=machine(event.getWorld(),below);
         if(tile!=null&&below.equals(tile.cell(1,0,1)))event.setCanceled(true);
     }
+    public static boolean protectedInCreative(EntityPlayer player,BlockPos pos){
+        return player!=null&&player.capabilities.isCreativeMode&&!player.isSneaking()&&machine(player.world,pos)!=null;
+    }
+    @net.minecraftforge.fml.common.eventhandler.SubscribeEvent
+    public static void protectBuilder(net.minecraftforge.event.world.BlockEvent.BreakEvent event){
+        if(protectedInCreative(event.getPlayer(),event.getPos()))event.setCanceled(true);
+    }
     private CircuitEditing(){}
     public static boolean click(TileEntityConstructor tile,EntityPlayer player,EnumHand hand,BlockPos part,EnumFacing face,float hitX,float hitZ){
         if(face!=EnumFacing.UP || part.getY()!=tile.getPos().getY())return false;
+        int button=CircuitWorkbench.button(tile,part,hitX,hitZ);
+        if(button>=0){
+            if(!tile.getWorld().isRemote&&!tile.processing()&&tile.isUsableByPlayer(player)
+                    &&ConfigurationAccess.canEditDialog(player,tile.getWorld(),tile.getPos()))
+                tile.circuitTest.toggle(tile,button);
+            return true;
+        }
         int index=CircuitWorkbench.pixel(tile,part,face,hitX,hitZ);
         boolean torch=Block.getBlockFromItem(player.getHeldItem(hand).getItem()) instanceof net.minecraft.block.BlockRedstoneTorch;
         RayTraceResult hit=torch?CircuitWorkbench.componentHit(tile,player,new Vec3d(part).addVector(hitX,1,hitZ)):null;

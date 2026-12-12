@@ -4,7 +4,7 @@ The Forge 1.12.2 Circuit Builder prints one 16 × 16 circuit from a Programmable
 
 ## 1. Build the base
 
-Place the Core facing you in a corner of a solid 3 × 3 floor. Fill the eight remaining floor positions with Programmable Matter Blocks. Print the Core in a Synthesis Tower with a Master Catalog Chip, one Programmable Matter Block and 16,000 RF. The Core is also available in Creative and in the crafting table. Put redstone dust in the four corners, comparators above and below the central Programmable Matter Block, and Programmable Matter Ingots on its left and right.
+Place the Core facing you in a corner of a solid 3 × 3 floor. Fill the eight remaining floor positions with Programmable Matter Blocks. Print the Core in a Synthesis Tower with a Master Catalog Chip, one Programmable Matter Block and 16,000 RF. The Core is also available in Creative and in the crafting table. Put redstone dust in the two bottom corners, comparators above and below the central Programmable Matter Block, and Programmable Matter Ingots on its left and right.
 
 ![Core and eight frame blocks in the bottom layer](step-1.png)
 
@@ -22,7 +22,9 @@ Place two more blocks beside it to make a single straight row of three. Leave th
 
 ## 4. Assemble and edit
 
-Right-click the Core to form the workbench. Stand on the deck and aim at the green grid. Its 16 × 16 cells span **1½ × 1½ blocks**. Right-click an empty cell with a block to copy it there. Right-click an occupied cell with an empty hand or a building block to erase it. To mount a redstone torch, aim the torch at the vertical face of the miniature support and right-click. The torch occupies the neighboring cell. The held sample stays in your hotbar.
+Right-click the Core to form the workbench. Stand on the deck and aim at the two-tone golden grid. Its 16 × 16 cells span **1¾ × 1¾ blocks**. Right-click an empty cell with a block to copy it there. Right-click an occupied cell with an empty hand or a building block to erase it. To mount a redstone torch, aim the torch at the vertical face of the miniature support and right-click. The torch occupies the neighboring cell. The held sample stays in your hotbar.
+
+In Creative, ordinary left-clicks leave the formed machine intact. Sneak and left-click a frame block to dismantle it.
 
 An already assembled full-rim builder gains the new board and walkable deck. Dismantling it restores its original frame blocks. Remove the five surplus upper blocks before reassembling.
 
@@ -36,13 +38,25 @@ An already assembled full-rim builder gains the new board and walkable deck. Dis
 
 ![Components occupying individual pixels in the workbench](pixels.png)
 
+## Name and test a circuit
+
+Open **Design** and type a circuit name of up to 48 characters. Press Enter or change tabs to save. A blank field restores the default name. The name travels with the design chip and appears on the finished Circuit, including after picking it back up.
+
+The middle two cells of each edge share a redstone contact. Click its direction button on **Design** to select **Input** (cyan), **Output** (amber) or **Both** (red). Right-click to cycle backwards. The **Redstone** tab controls the builder itself.
+
+![Circuit name and four contact settings on the Design tab](port-dialog.png)
+
+Right-click a miniature Push Button beside the grid to apply level 15 to that input. Click again to release it. You can combine inputs. Output-only edges ignore test power. The small lamp beside each button lights amber for a powered output.
+
+The test runs a separate copy of the redstone wiring, including dust, repeaters, comparators, torches, lamps and observers. It leaves inventories, wireless devices and nested machinery inactive. Test power clears when printing starts or the workbench unloads. Test changes never enter a chip or printed plate.
+
 ## Save and print
 
 The center of the rear face holds the chip mount between the item and RF ports. Use it to insert a blank unbranded Data Chip or a Circuit Design Chip. Open the machine's Production dialog and choose **Write chip** to save the board or **Read chip** to restore a saved board. An empty board can be saved. The chip is optional for printing.
 
 ![Rear chip mount between the item port and the RF port](rear-ports.png)
 
-Insert one Programmable Matter Ingot and supply **8,000 RF**. At 20 RF per tick the print takes at least 20 seconds. Rear-right and underside power connections accept RF. The rear-left item port takes input from the back and provides output at the side or underneath. The dialog shows **Powered** while the port receives RF. An idle builder samples its supply with 1 RF per second. Fluxducts can stay in place when the frame is dismantled and reformed. Any Battery Modules in a builder from an earlier test build drop at its Core. The etching head follows the components in alternating rows and checks each contact at the end. Its position follows the RF spent. Take the finished plate from Output.
+Insert one Programmable Matter Ingot and supply **8,000 RF**. At 40 RF per tick a print takes 200 ticks (10 seconds at normal game speed). Rear-right and underside power connections accept RF. The rear-left item port takes input from the back and provides output at the side or underneath. The dialog shows **Powered** while the port receives RF. An idle builder samples its supply with 1 RF per second. Fluxducts can stay in place when the frame is dismantled and reformed. Any Battery Modules in a builder from an earlier test build drop at its Core. The etching head extends from the sliding socket and follows the components in alternating rows before checking each contact. The center panel shows print progress. The side panels animate during printing and turn amber when a print pauses. Take the finished plate from Output.
 
 ![Etching head scanning the circuit during a powered print](etch.png)
 
@@ -50,9 +64,7 @@ Insert one Programmable Matter Ingot and supply **8,000 RF**. At 20 RF per tick 
 
 Place the plate against the floor, ceiling or a wall. The edge of the mounting face nearest your click becomes the top of the design. A click near the center uses your look direction.
 
-The middle two cells of each side form its redstone contact (cells 8 and 9 when counting from 1). Open the Circuit Builder’s **Redstone** tab to set each edge. **Input** is cyan, **Output** is amber, and **Both** is red. Top, Right, Bottom and Left are relative to the printed design. Each pair of contacts shares one analog input and the stronger output on that edge. The settings travel with the chip, printed item and nested design. Connect dust or directional redstone to the corresponding side. Empty-hand right-click on a fitted manual control operates it. Pistons, inventories and dispensed entities operate inside the plate. Wireless components use the channel network at the plate's location. The placed plate needs no RF.
-
-![Redstone tab with separate settings for the four contacts](port-dialog.png)
+The four contacts and any directly embedded circuits stand one pixel above the plate. Deeper circuits appear as flat artwork within their parent. Top, Right, Bottom and Left follow the printed design as you rotate it. On a wall, wire the corresponding edges above, below or beside the plate. Each pair of contact cells shares one analog input and the stronger output on that edge. Empty-hand right-click on a fitted manual control operates it. Pistons, inventories and dispensed entities operate inside the plate. Wireless components use the channel network at the plate's location. The placed plate needs no RF.
 
 ![A placed Circuit with its component colors retained on the face](plate.png)
 

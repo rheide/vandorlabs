@@ -15,8 +15,8 @@ Version **3.1.0** also has an experimental NeoForge **1.21.1** build. You can pi
 
 ## Coming in 3.2.0 for Forge 1.12.2
 
-- Build a miniature redstone circuit on the [Circuit Builder](https://github.com/rheide/vandorlabs/blob/master/docs/multiblocks/circuit-builder/README.md), save it to a chip and print a plate that mounts on any face.
-- Pose a [Robot Arm](https://github.com/rheide/vandorlabs/blob/master/docs/robot-arm.md) with the Alignifier and fit a block or item to its gripper. Lay a written vehicle, catalog or circuit chip on a solid surface and right-click it to project a hologram.
+- Build a miniature redstone circuit on the [Circuit Builder](https://github.com/rheide/vandorlabs/blob/master/docs/multiblocks/circuit-builder/README.md), name it, test the inputs with miniature Push Buttons and print a plate that mounts on any face.
+- Pose a [Robot Arm](https://github.com/rheide/vandorlabs/blob/master/docs/robot-arm.md) with the Alignifier. Mix circular joints, actuators and ball joints, then save two poses for analog redstone control. Lay a written vehicle, catalog or circuit chip on a solid surface and right-click it to project a hologram.
 - Set regular or Large Extender and Rotating Arms to [Analog](https://github.com/rheide/vandorlabs/blob/master/docs/modular-landing-gear.md#analog-arm-travel-on-forge-1122). Once the arm settles at the requested signal level, you can edit the load if it fits safely on the block grid.
 - Mount canopies horizontally or vertically and choose Cool or Gold Vehicle Status instruments. Aim at a mode button from the pilot seat to see its name.
 - Right-click a Segmented Door to open or close it even with a block in hand. Sneak and right-click to place the block.

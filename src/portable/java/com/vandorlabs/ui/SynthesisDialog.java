@@ -39,10 +39,10 @@ public final class SynthesisDialog {
   page.add(WRITE_CIRCUIT,BUTTON,left+layout.listLeft,top+layout.listBottom-20,76,18,"Write chip",true);
   return page.build();
  }
- public static final int FIRST_PORT=92;
+ public static final int DESIGN=103,FIRST_PORT=92;
  public static DialogPage circuitPorts(Layout layout,int left,int top){
   DialogPage.Builder page=new DialogPage.Builder();
-  int w=(layout.receiverWidth()-4)/2,y=top+layout.receiverY()+(layout.compact?69:111);
+  int w=(layout.width-28)/2,y=top+127;
   for(int side=0;side<4;side++)page.add(FIRST_PORT+side,BUTTON,left+layout.listLeft+(side%2)*(w+4),y+side/2*21,w,20,"",true);
   return page.build();
  }

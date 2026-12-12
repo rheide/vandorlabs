@@ -52,7 +52,11 @@ Right-click a written Vehicle Chip, Catalog Chip or Circuit Design Chip to turn 
 
 ## Circuit Builder
 
-A 3 × 3 deck and a single upper row of three form the workbench. Right-click the enlarged green grid with a block to add or remove a component. The etching head follows the design as the machine spends RF. The Forge Circuit Builder uses 8,000 RF and one Programmable Matter Ingot to print a 16 × 16 component board onto a two-pixel plate. Mount the plate on any face, wire the two central cells of each edge, or use it inside another design. The Redstone tab sets each edge to input (cyan), output (amber) or both (red). Place wall torches by clicking the miniature support face. The chip mount sits between the rear ports. Store layouts on Circuit Design Chips.
+A 3 × 3 deck and a single upper row of three form the workbench. Right-click the enlarged golden grid with a block to add or remove a component. The etching head follows the design as the machine spends RF. The Forge Circuit Builder uses 8,000 RF and one Programmable Matter Ingot to print a 16 × 16 component board onto a two-pixel plate. Mount the plate on any face, wire the two central cells of each edge, or use it inside another design. The **Design** tab names the circuit and sets each edge to input (cyan), output (amber) or both (red). Place wall torches by clicking the miniature support face. The chip mount sits between the rear ports. Store layouts on Circuit Design Chips.
+
+Right-click the small Push Buttons beside the 1¾-block grid to test inputs. In Creative, sneak and left-click to dismantle the builder. The Core recipe uses two redstone dust. The telescoping etching head and animated panels show the print advancing. At 40 RF/t a print takes ten seconds.
+
+The four contacts and first-level circuit inserts stand one pixel above the plate. The name survives saving to a chip, printing and picking up the plate.
 
 Wired power feeds the builder directly, and fluxducts reconnect when the structure reforms. Check **Production** to see whether RF is arriving. Printed circuits fit within their hotbar slots and keep their terminals aligned with the craft when you park after a turn.
 

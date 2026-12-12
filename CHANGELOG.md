@@ -2,6 +2,8 @@
 
 ## 3.2.0 (in development)
 
+- Name circuits and configure contacts on **Design**. The enlarged workbench has miniature Push Buttons for testing inputs, a telescoping etching head and animated status panels. Sneak to dismantle it in Creative. The Core recipe uses two redstone dust. Printing takes 10 seconds at 40 RF/t. The four contacts and first-level inserts stand one pixel above the printed plate.
+
 - The Forge Robot Arm supports different joint types at each elbow and two saved poses for digital or analog redstone. Cyber now uses muted violet and steel accents.
 
 - Right-click a Forge Segmented Door while holding a block to open or close it. Sneak and right-click to place the block instead.
@@ -19,7 +21,7 @@
 - Forge Fluid Ports feeding a single Maxwell inlet leave spare fuel in the supply tank.
 
 - The Forge Circuit Builder mounts redstone torches on miniature block faces, centers its chip reader between the rear ports, and marks configurable input, output and bidirectional edges on the board and printed plate. Wired power drives the builder directly and fluxducts reconnect when it reforms. The Production tab shows whether RF is arriving. Printed designs fit within their hotbar slots.
-- Added the Forge [Circuit Builder](docs/multiblocks/circuit-builder/README.md), Circuit Design Chips and directional miniature redstone circuits. A walkable deck carries a 1½-block editing grid, centered redstone contacts and an RF-driven etching head.
+- Added the Forge [Circuit Builder](docs/multiblocks/circuit-builder/README.md), Circuit Design Chips and directional miniature redstone circuits. A walkable deck carries a 1¾-block editing grid, centered redstone contacts and an RF-driven etching head.
 
 - Fixed frozen Forge vehicles with older Maxwell drives holding more fuel than their current tank capacity. The pilot now receives movement and mode updates while the drives retain their saved fuel.
 - On Forge, rejoining a mounted Hover craft synchronizes its position and mode before client-side driving begins. Delayed updates no longer let the client drive or sink away from the saved craft.

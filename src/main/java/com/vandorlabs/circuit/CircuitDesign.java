@@ -16,6 +16,13 @@ public final class CircuitDesign {
     private final IBlockState[] states=new IBlockState[256];
     private long revision;
     private final byte[] ports=new byte[4];
+    public static final int NAME_LIMIT=48;
+    private String name="";
+    public String name(){return name;}
+    public void rename(String value){
+        String clean=net.minecraft.util.ChatAllowedCharacters.filterAllowedCharacters(value).trim();
+        name=clean.substring(0,Math.min(clean.length(),NAME_LIMIT));
+    }
     public enum Port {
         BOTH("Both",0xc64035), INPUT("Input",0x39c6e5), OUTPUT("Output",0xf3ae42);
         public final String label;
@@ -92,10 +99,12 @@ public final class CircuitDesign {
             NBTTagCompound entry=cells[i].copy();entry.setByte("Pixel",(byte)i);list.appendTag(entry);
         }
         tag.setTag("Cells",list);
+        if(!name.isEmpty())tag.setString("Name",name);
         if(hasPortSettings())tag.setByteArray("Ports",ports.clone());
         return tag;
     }
     public void read(NBTTagCompound tag){
+        rename(tag.getString("Name"));
         revision++;java.util.Arrays.fill(cells,null);java.util.Arrays.fill(states,null);
         byte[] saved=tag.getByteArray("Ports");
         for(int i=0;i<ports.length;i++)ports[i]=i<saved.length&&saved[i]>=0&&saved[i]<MODES.length?saved[i]:0;
@@ -105,7 +114,10 @@ public final class CircuitDesign {
             int index=entry.getByte("Pixel")&255;cells[index]=entry.copy();states[index]=NBTUtil.readBlockState(entry);
         }
     }
-    public void store(ItemStack stack){stack.setTagInfo(KEY,write());}
+    public void store(ItemStack stack){
+        stack.setTagInfo(KEY,write());
+        if(!name.isEmpty()&&stack.getItem() instanceof CircuitItem)stack.setStackDisplayName(name);
+    }
     public ItemStack product(){
         if(empty())return ItemStack.EMPTY;
         ItemStack stack=new ItemStack(Item.REGISTRY.getObject(new ResourceLocation("vandorlabs:circuit")));

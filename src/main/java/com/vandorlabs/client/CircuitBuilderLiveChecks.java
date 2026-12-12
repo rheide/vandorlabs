@@ -20,7 +20,7 @@ import javax.imageio.ImageIO;
 
 final class CircuitBuilderLiveChecks {
     private static Future<?> setup;
-    private static int ticks,clicks;
+    private static int ticks,clicks,testButton;
     private static LiveGallery gallery;
     private static boolean etching;
     private static int powerStage;
@@ -81,17 +81,23 @@ final class CircuitBuilderLiveChecks {
                 });
                 return false;
             }
-            if(!tile.processing()||!tile.working()||tile.buildProgress()<.04)return false;
+            if(!tile.processing()||!tile.working()||tile.buildProgress()<.42)return false;
             gallery=new LiveGallery("circuit-builder",CircuitRuntimeChecks.ROOT);
-            gallery.shot("etch",3.5,2.8,3.6,134,36);
+            gallery.shot("etch",3.45,1.45,4.3,143,29);
             return false;
         }
         if(clicks<2){
             if(mc.playerController.getCurrentGameType()!=net.minecraft.world.GameType.SURVIVAL||mc.player.inventory.currentItem!=0
                     ||mc.player.getHeldItemMainhand().getCount()!=3||Math.abs(mc.player.posX-(tile.getPos().getX()+2.15))>.01)return false;
+            if(testButton<2){
+                if(testButton==1&&!tile.circuitTest.pressed(3))return false;
+                clickBoard(mc,com.vandorlabs.circuit.CircuitWorkbench.buttonX(3),1,com.vandorlabs.circuit.CircuitWorkbench.buttonZ(3));
+                testButton++;return false;
+            }
+            if(tile.circuitTest.pressed(3))return false;
             if(clicks==1&&tile.circuitBoard.state(255).getBlock()!=Blocks.DIRT)return false;
             Vec3d eye=mc.player.getPositionEyes(1);
-            Vec3d aim=new Vec3d(tile.getPos()).addVector(2.203125,1,2.453125).subtract(eye).normalize();
+            Vec3d aim=new Vec3d(tile.getPos()).addVector(2.3203125,1,2.6953125).subtract(eye).normalize();
             net.minecraft.util.math.RayTraceResult hit=mc.world.rayTraceBlocks(eye,eye.add(aim.scale(4)));
             CircuitRuntimeChecks.check(hit!=null&&hit.sideHit==EnumFacing.UP,"corner pixel visible from walkable deck");
             CircuitRuntimeChecks.check(mc.playerController.processRightClickBlock(mc.player,mc.world,hit.getBlockPos(),hit.sideHit,hit.hitVec,EnumHand.MAIN_HAND)==net.minecraft.util.EnumActionResult.SUCCESS,"real Survival hotbar click");
@@ -100,7 +106,7 @@ final class CircuitBuilderLiveChecks {
         if(tile.circuitBoard.state(255).getBlock()!=Blocks.AIR)return false;
         CircuitRuntimeChecks.check(mc.player.getHeldItemMainhand().getCount()==3&&mc.world.isAirBlock(tile.cell(2,1,2)),"sample retained and corner deck walkable");
         if(clicks==2){
-            clickBoard(mc,1.921875,1,2.171875);
+            clickBoard(mc,1.9921875,1,2.3671875);
             clicks++;
             return false;
         }
@@ -116,7 +122,7 @@ final class CircuitBuilderLiveChecks {
         }
         if(clicks==4){
             if(mc.player.getHeldItemMainhand().getItem()!=net.minecraft.item.Item.getItemFromBlock(Blocks.REDSTONE_TORCH))return false;
-            clickBoard(mc,1.921875,1.045,2.21875);
+            clickBoard(mc,1.9921875,1.053,2.421875);
             clicks++;
             return false;
         }
@@ -136,6 +142,9 @@ final class CircuitBuilderLiveChecks {
             GuiSynthesisTower screen=(GuiSynthesisTower)mc.currentScreen;
             com.vandorlabs.ui.SynthesisDialog.Layout layout=com.vandorlabs.ui.SynthesisDialog.layout(screen.width,screen.height);
             screen.mouseClicked(screen.dialogLeft()+layout.secondTabX()+8,screen.dialogTop()+39,0);
+            screen.mouseClicked(screen.dialogLeft()+19,screen.dialogTop()+82,0);
+            for(char key:"Line A".toCharArray())screen.keyTyped(key,0);
+            screen.keyTyped('\r',28);
             com.vandorlabs.ui.DialogPage controls=com.vandorlabs.ui.SynthesisDialog.circuitPorts(layout,screen.dialogLeft(),screen.dialogTop());
             for(int side=0;side<2;side++){
                 com.vandorlabs.ui.DialogControl port=controls.control(com.vandorlabs.ui.SynthesisDialog.FIRST_PORT+side);
@@ -144,6 +153,7 @@ final class CircuitBuilderLiveChecks {
             clicks++;return false;
         }
         if(clicks==7){
+            if(!tile.circuitBoard.name().endsWith("Line A"))return false;
             if(tile.circuitBoard.port(0)!=com.vandorlabs.circuit.CircuitDesign.Port.INPUT || tile.circuitBoard.port(1)!=com.vandorlabs.circuit.CircuitDesign.Port.OUTPUT)return false;
             GuiSynthesisTower screen=(GuiSynthesisTower)mc.currentScreen;
             SynthesisTowerLiveChecks.captureGui(mc,screen,output,"circuit-builder-port-dialog.png");
@@ -157,10 +167,10 @@ final class CircuitBuilderLiveChecks {
         gallery=new LiveGallery("circuit-builder",CircuitRuntimeChecks.ROOT);
         for(int stage=1;stage<=3;stage++)gallery.shot("step-"+stage,4.4,3.4,-1.7-stage*8,42,37);
         gallery.shot("step-4",4.4,3.4,-1.7,42,37);
-        gallery.shot("plate",9.5,.68,-.3,0,69);
+        gallery.shot("plate",9.5,-.35,-.68,0,44);
         gallery.shot("wall-torch",1.98,1.14,3.25,177,58);
         gallery.shot("rear-ports",1.5,-.1,5.5,180,20);
-        gallery.shot("pixels",1.5,2.5,3.25,180,62);
+        gallery.shot("pixels",1.5,1.85,3.25,180,61);
         return false;
     }
     private static void clickBoard(Minecraft mc,double x,double y,double z){

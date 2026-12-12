@@ -1,6 +1,6 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["rcr","imi","rcr"],
+  "pattern": [" c ","imi","rcr"],
   "key": {
     "r":{"item":"minecraft:redstone"},
     "c":{"item":"minecraft:comparator"},

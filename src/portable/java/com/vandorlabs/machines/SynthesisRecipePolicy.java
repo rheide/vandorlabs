@@ -25,7 +25,7 @@ public final class SynthesisRecipePolicy {
         }
     }
     public static int minimumTicks(String machine,String recipe){return 1+(requiredRf(machine,recipe)-1)/rfPerTick(machine);}
-    public static int minimumTicks(String machine){return "assembly_press".equals(machine)||"enclosed_gantry".equals(machine)?200:MINIMUM_TICKS;}
+    public static int minimumTicks(String machine){return "circuit_builder".equals(machine)||"assembly_press".equals(machine)||"enclosed_gantry".equals(machine)?200:MINIMUM_TICKS;}
     public static int rfPerTick(String machine){return REQUIRED_RF/minimumTicks(machine);}
     private SynthesisRecipePolicy() {}
 }

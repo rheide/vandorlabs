@@ -57,7 +57,11 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
         }
     }
     private static int[] raster(CircuitDesign design,int size) {
-        int[] result=new int[size*size];Arrays.fill(result,0xff244331);
+        int[] result=new int[size*size];
+        for(int y=0;y<size;y++)for(int x=0;x<size;x++){
+            int band=x+y;
+            result[y*size+x]=band>size*3/4&&band<size*5/4?0xffbb8121:0xffd6a538;
+        }
         int stampSize=Math.max(1,size/16);
         CircuitBoardAccess access=new CircuitBoardAccess(design);
         Map<IBlockState,int[]> stamps=new IdentityHashMap<>();
@@ -144,9 +148,20 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
         GlStateManager.pushMatrix();
         GlStateManager.translate(CircuitWorkbench.X,1,CircuitWorkbench.Z);
         GlStateManager.scale(CircuitWorkbench.WIDTH,CircuitWorkbench.WIDTH,CircuitWorkbench.WIDTH);
-        renderCells(tile.circuitBoard);
+        renderCells(tile.circuitTest.display(tile.circuitBoard));
         contacts(tile.circuitBoard,EnumFacing.UP,EnumFacing.NORTH,.5,.001,.5,1./24,true,15728880);
         GlStateManager.popMatrix();
+        BlockRendererDispatcher dispatcher=Minecraft.getMinecraft().getBlockRendererDispatcher();
+        net.minecraft.block.Block button=net.minecraft.block.Block.getBlockFromName("vandorlabs:push_button");
+        for(int i=0;i<4;i++){
+            IBlockState state=button.getDefaultState().withProperty(com.vandorlabs.blocks.BlockVandorSwitch.FACING,EnumFacing.UP)
+                    .withProperty(com.vandorlabs.blocks.BlockVandorSwitch.ON,tile.circuitTest.pressed(i));
+            GlStateManager.pushMatrix();
+            GlStateManager.translate(CircuitWorkbench.buttonX(i),1.002,CircuitWorkbench.buttonZ(i));
+            GlStateManager.scale(.5,.5,.5);GlStateManager.translate(-.5,0,-.5);
+            dispatcher.getBlockModelRenderer().renderModelBrightnessColor(state,dispatcher.getModelForState(state),1,1,1,1);
+            GlStateManager.popMatrix();
+        }
     }
     public static void renderCells(CircuitDesign design){
         GlStateManager.pushMatrix();
@@ -178,6 +193,49 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
         buffer.pos(x,y,z).color(255,255,255,255).tex(u,v).lightmap(light&65535,light>>>16)
                 .normal(normal.getFrontOffsetX(),normal.getFrontOffsetY(),normal.getFrontOffsetZ()).endVertex();
     }
+    /** Face-local coordinates keep the artwork and the relief aligned on all six mounts. */
+    @net.minecraftforge.fml.relauncher.SideOnly(net.minecraftforge.fml.relauncher.Side.CLIENT)
+    private static final class Relief {
+        final BufferBuilder b;
+        final EnumFacing normal,top,right;
+        final double x,y,z;
+        final int light;
+        static final double PIXEL=1./16;
+        Relief(BufferBuilder b,EnumFacing normal,EnumFacing top,double x,double y,double z,int light){
+            this.b=b;this.normal=normal;this.top=top;right=CircuitTile.rightEdge(normal,top);
+            this.x=x;this.y=y;this.z=z;this.light=light;
+        }
+        void point(double u,double v,double depth,double texU,double texV,EnumFacing face){
+            vertex(b,x+(u-.5)*right.getFrontOffsetX()+(.5-v)*top.getFrontOffsetX()+depth*normal.getFrontOffsetX(),
+                    y+(u-.5)*right.getFrontOffsetY()+(.5-v)*top.getFrontOffsetY()+depth*normal.getFrontOffsetY(),
+                    z+(u-.5)*right.getFrontOffsetZ()+(.5-v)*top.getFrontOffsetZ()+depth*normal.getFrontOffsetZ(),
+                    texU,texV,face,light);
+        }
+        void wall(double u,double v,double endU,double endV,EnumFacing face){
+            double a=(u+endU)/2-(face==right?1:face==right.getOpposite()?-1:0)/256.,
+                    c=(v+endV)/2+(face==top?1:face==top.getOpposite()?-1:0)/256.;
+            point(u,v,0,a,c,face);point(endU,endV,0,a,c,face);
+            point(endU,endV,PIXEL,a,c,face);point(u,v,PIXEL,a,c,face);
+        }
+        void pad(double u,double v,double w,double h){
+            point(u,v,PIXEL,u,v,normal);point(u,v+h,PIXEL,u,v+h,normal);
+            point(u+w,v+h,PIXEL,u+w,v+h,normal);point(u+w,v,PIXEL,u+w,v,normal);
+            wall(u,v,u,v+h,right.getOpposite());wall(u,v+h,u+w,v+h,top.getOpposite());
+            wall(u+w,v+h,u+w,v,right);wall(u+w,v,u,v,top);
+        }
+        void draw(CircuitDesign design){
+            // An insert includes any contact artwork beneath it. Children remain part of its flat raster.
+            for(int cell:design.etchPath())if(design.nested(cell)!=null)
+                pad((cell%16)*PIXEL,(cell/16)*PIXEL,PIXEL,PIXEL);
+            for(int i=7;i<=8;i++){
+                if(design.nested(i)==null)pad(i*PIXEL,0,PIXEL,PIXEL/2);
+                if(design.nested(240+i)==null)pad(i*PIXEL,1-PIXEL/2,PIXEL,PIXEL/2);
+                if(design.nested(i*16)==null)pad(0,i*PIXEL,PIXEL/2,PIXEL);
+                if(design.nested(i*16+15)==null)pad(1-PIXEL/2,i*PIXEL,PIXEL/2,PIXEL);
+            }
+        }
+    }
+
     /** Sample the same colored edge texel as the face, including on walls and in the item renderer. */
     private static void contacts(CircuitDesign design,EnumFacing normal,EnumFacing top,double cx,double cy,double cz,
                                  double extension,boolean board,int light){
@@ -186,6 +244,7 @@ public final class CircuitRenderer extends TileEntitySpecialRenderer<CircuitTile
         EnumFacing[] edges={top,right,top.getOpposite(),right.getOpposite()};
         BufferBuilder b=Tessellator.getInstance().getBuffer();
         b.begin(7,com.vandorlabs.client.BlockSurfaceFormat.get());
+        if(!board)new Relief(b,normal,top,cx,cy,cz,light).draw(design);
         for(int side=0;side<4;side++){
             EnumFacing edge=edges[side],tangent=edges[(side+1)%4];
             double u=side==1?127.5/128:side==3?.5/128:.5;
