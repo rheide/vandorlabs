@@ -8,6 +8,8 @@ Open a regular or Large Extender or Rotating Arm with the Configurizer. On **Red
 
 With **Redstone ON**, a four-section Extender starts fully extended at level 0. Levels 5, 10 and 15 retract it by one, two and three blocks respectively. A Rotating Arm set to 0°–90° turns to 30° at level 5. Choose **Redstone OFF** to reverse the direction.
 
+Each analog move starts gently and slows down as it reaches the target. A one-level adjustment takes eight ticks (0.4 seconds at normal game speed). Full travel takes 24 ticks. If the signal changes during motion, the arm heads to the new target from its current position.
+
 At an intermediate level, the load snaps back into editable blocks only once the arm settles at its target and the whole load fits safely on the grid. It stays attached while crossing a block boundary, at fractional positions or when an obstacle stops the arm short. These [analog controls](../modular-landing-gear.md#analog-arm-travel-on-forge-1122) work on individual arms and [joined platforms](../joined-arm-platforms.md). Landing gear keeps its existing controls.
 
 ## Segmented Doors and Outdoor AC units

@@ -13,6 +13,7 @@ import net.minecraft.world.WorldServer;
 public final class GearActivationLiveChecks {
     private static final BlockPos ROOT=new BlockPos(8,130,8);
     private static int stage,ticks;
+    private static long shortMoveStart;
     private static GuiModularGear screen;
     private static RampAnalogRuntimeChecks.Source source;
     private static void require(boolean value,String message){if(!value)throw new IllegalStateException("arm-activation stage="+stage+" tick="+ticks+": "+message);}
@@ -78,8 +79,15 @@ public final class GearActivationLiveChecks {
             if(stage==5){
                 if(ticks<30)return false;
                 require(arm.payload()!=null&&!arm.payload().materialized(),"fractional payload belongs to arm");
+                shortMoveStart=w.getTotalWorldTime();
                 source.level(5);
+                arm.input();
+                double first=arm.nextProgress();
+                require(first==arm.nextProgress(),"previewing movement cannot consume a tick");
+                double distance=arm.pose(arm.progress()).footOffsetY()-arm.pose(first).footOffsetY();
+                require(distance>0&&distance<0.05,"level 6 to 5 eases in, first step="+distance);
             }else if(stage==6){
+                require(w.getTotalWorldTime()-shortMoveStart>=8,"one level takes at least eight ticks");
                 if(ticks<20)return false;
                 require(w.getBlockState(ROOT.up(5)).getBlock()==Blocks.STONE&&arm.payload().materialized(),"level 5 snaps two blocks into a six-block stroke");
                 net.minecraft.nbt.NBTTagCompound saved=arm.writeToNBT(new net.minecraft.nbt.NBTTagCompound());

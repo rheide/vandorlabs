@@ -474,20 +474,32 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
     private int lastLevel = -1;
     // Negative means a normal endpoint command (including manual overrides).
     private double signalGoal = -1;
+    private GearMotion.AnalogStroke analogStroke;
 
     public boolean analogDeployment(){return analogDeployment;}
     public boolean supportsAnalogDeployment(){return !isFixedMount()&&!isLandingAssembly();}
 
+    private boolean trackingSignal(){
+        return signalGoal>=0&&triggerMode!=0&&supportsAnalogDeployment()&&!adjustingStart;
+    }
+
     double requestedPhase(){
-        if(signalGoal>=0&&triggerMode!=0&&supportsAnalogDeployment()&&!adjustingStart)return signalGoal;
+        if(trackingSignal())return signalGoal;
         return target()?1:0;
     }
 
     public double nextProgress(){
-        double goal=requestedPhase();
-        if(progress==goal)return progress;
-        double next=GearMotion.advance(progress,goal>progress,1,ANIMATION_TICKS);
-        return goal>progress?Math.min(next,goal):Math.max(next,goal);
+        if(!trackingSignal()){
+            analogStroke=null;
+            return GearMotion.advance(progress,target(),1,ANIMATION_TICKS);
+        }
+        if(progress==signalGoal){
+            analogStroke=null;
+            return progress;
+        }
+        if(analogStroke==null||!analogStroke.matches(progress,signalGoal))
+            analogStroke=new GearMotion.AnalogStroke(progress,signalGoal,ANIMATION_TICKS);
+        return analogStroke.next(progress);
     }
     public String error(){return motionBlocked&&(lastError==null||lastError.isEmpty())?"Motion blocked; clear the stroke":lastError==null?"Arm motion unavailable":lastError;}
     public java.util.Set<BlockPos> members(){return java.util.Collections.unmodifiableSet(members);}
@@ -743,7 +755,7 @@ public class GearTileEntity extends TileEntity implements ITickable,com.vandorla
                 motionBlocked=true;lastError="Motion blocked; attachment snapshot retained for recovery";sync();com.vandorlabs.network.MessageGearMotion.send(this);return;
             }
             if(blocked!=motionBlocked){motionBlocked=blocked;sync();com.vandorlabs.network.MessageGearMotion.send(this);}
-            if(!blocked&&next!=before){lastError="";boolean riders=riderPlan!=null&&!riderPlan.riders.isEmpty();rememberSurfaceEndpoint();surfaceDepartureSaved=true;progress=next;rememberSurfaceEndpoint();boxesAt=Double.NaN;if(riders)com.vandorlabs.network.MessageGearMotion.send(this);GearGeometry.pushEntities(this);markDirty();if(progress==0||progress==1){if(progress==1)scheduleRebuild();restorePayloadEndpoint();finishStartAdjustment();com.vandorlabs.network.MessageGearMotion.send(this);if(world!=null)com.vandorlabs.tiles.LandingGearCovers.refresh(world,pos);}else if(!riders&&(progress==signalGoal||before==0||before==1||world.getTotalWorldTime()%3==0))com.vandorlabs.network.MessageGearMotion.send(this);}
+            if(!blocked&&next!=before){lastError="";boolean riders=riderPlan!=null&&!riderPlan.riders.isEmpty();rememberSurfaceEndpoint();surfaceDepartureSaved=true;progress=next;rememberSurfaceEndpoint();boxesAt=Double.NaN;if(riders)com.vandorlabs.network.MessageGearMotion.send(this);GearGeometry.pushEntities(this);markDirty();if(progress==0||progress==1){if(progress==1)scheduleRebuild();restorePayloadEndpoint();finishStartAdjustment();com.vandorlabs.network.MessageGearMotion.send(this);if(world!=null)com.vandorlabs.tiles.LandingGearCovers.refresh(world,pos);}else if(!riders&&(trackingSignal()||before==0||before==1||world.getTotalWorldTime()%3==0))com.vandorlabs.network.MessageGearMotion.send(this);}
         }
     }
 

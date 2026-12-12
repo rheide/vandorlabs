@@ -201,6 +201,10 @@ an Extender by one third of its stroke or turns a 0° to 90° arm to 30°.
 Choose **Redstone OFF** to reverse the direction. This makes higher levels
 extend an Extender farther.
 
+Each move accelerates and slows down over the requested distance. Moving
+one level takes eight ticks and a full stroke takes 24 ticks. Changing the
+signal mid-stroke starts a new move from the current position.
+
 As on the Ramp Controller, the strongest local input or received channel wins
 in Analog mode. When the arm stops at the requested level, attached blocks
 that line up with the world grid snap into place if the whole payload can be

@@ -348,7 +348,47 @@ public final class GearMotion {
     public static double signalPhase(int level, boolean activateOnPower) {
         double travel = com.vandorlabs.ramp.RampLifecycle.signalTarget(true, false, activateOnPower, level, 0);
         if (travel == 0 || travel == 1) return 1 - travel;
-        return 0.5 + Math.sin(Math.asin(1 - 2 * travel) / 3);
+        return phaseForPosition(1 - travel);
+    }
+
+    private static double phaseForPosition(double position) {
+        return 0.5 + Math.sin(Math.asin(2 * clampUnit(position) - 1) / 3);
+    }
+
+    /** Ease in physical space. Pose construction will apply smoothstep to the returned phase. */
+    public static final class AnalogStroke {
+        private final double start, end, goal;
+        private final int duration;
+        private int tick;
+        private double phase, proposed;
+
+        public AnalogStroke(double current, double goal, int fullTicks) {
+            this.goal = goal;
+            phase = proposed = current;
+            start = smoothstep(current);
+            end = smoothstep(goal);
+            // Square-root scaling keeps peak acceleration bounded on short strokes.
+            duration = Math.max(8, (int)Math.ceil(fullTicks * Math.sqrt(Math.abs(end - start))));
+        }
+
+        public boolean matches(double current, double target) {
+            return goal == target && (current == phase || current == proposed);
+        }
+
+        /** Advance only after the previous proposal passed collision and ownership checks. */
+        public double next(double current) {
+            if (current == goal) return goal;
+            if (current != phase) {
+                phase = current;
+                tick++;
+            }
+            if (tick + 1 >= duration) return proposed = goal;
+            double fraction = smoothstep((tick + 1) / (double)duration);
+            proposed = phaseForPosition(start + (end - start) * fraction);
+            if (goal > phase ? proposed <= phase || proposed >= goal : proposed >= phase || proposed <= goal)
+                proposed = goal; // No representable intermediate phase remains.
+            return proposed;
+        }
     }
 
     /** Ease a raw position; finite overshoot is clamped to the end states. */

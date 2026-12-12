@@ -4,7 +4,7 @@
 
 - Right-click a Forge Segmented Door while holding a block to open or close it. Sneak and right-click to place the block instead.
 
-- Forge Extender and Rotating Arms, including Large variants, now support [analog redstone travel](docs/modular-landing-gear.md#analog-arm-travel-on-forge-1122). Choose **Deployment** on the Redstone tab. Grid-aligned loads become editable blocks at settled analog stops. Existing arms keep digital activation.
+- Forge Extender and Rotating Arms, including Large variants, now support [analog redstone travel](docs/modular-landing-gear.md#analog-arm-travel-on-forge-1122). Choose **Deployment** on the Redstone tab. Each analog move accelerates and slows down over its own travel, with a minimum of eight ticks for small adjustments. Grid-aligned loads become editable blocks at settled analog stops. Existing arms keep digital activation.
 - Both Outdoor AC colours now use standard held-block sizes in first and third person.
 
 - Overworld orbit is temporarily disabled. High Flight stays in the Overworld at the Y=10,000 ceiling.

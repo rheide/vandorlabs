@@ -3,7 +3,36 @@ import java.util.*;import com.vandorlabs.ui.*;
 public final class ArmAnglePolicyChecks {
  private static int checks;private static void need(boolean yes,String message){checks++;if(!yes)throw new AssertionError(message);}
  private static boolean same(double a,double b){return Double.doubleToLongBits(a)==Double.doubleToLongBits(b);}
+ private static void checkAnalogMotion(){
+  for(int from=0;from<=15;from++)for(int to=0;to<=15;to++){
+   if(from==to)continue;
+   double start=GearMotion.signalPhase(from,true),goal=GearMotion.signalPhase(to,true);
+   GearMotion.AnalogStroke move=new GearMotion.AnalogStroke(start,goal,24);
+   double current=start,first=0,peak=0,last=0;
+   int ticks=0;
+   while(current!=goal){
+    need(++ticks<=24,"analog stroke completes");
+    need(move.matches(current,goal),"accepted step continues the same stroke");
+    double next=move.next(current);
+    need(next==move.next(current),"blocked or repeated preview holds phase");
+    need((next-current)*(goal-current)>0&&Math.abs(goal-next)<Math.abs(goal-current),"monotone analog motion");
+    last=Math.abs(GearMotion.smoothstep(next)-GearMotion.smoothstep(current));
+    if(ticks==1)first=last;
+    peak=Math.max(peak,last);
+    current=next;
+    if(ticks==4){
+     need(!move.matches(current,start),"reversal needs a new stroke");
+     double reversed=new GearMotion.AnalogStroke(current,start,24).next(current);
+     need((reversed-current)*(start-current)>0&&Math.abs(reversed-current)<Math.abs(start-current),"reverse from current pose");
+    }
+   }
+   need(ticks>=8&&first<peak&&last<peak&&Math.abs(first-last)<1e-12,"ease in and out over at least eight ticks");
+   if(Math.abs(from-to)==15)need(ticks==24,"preserve full stroke timing");
+   if(Math.abs(from-to)==1)need(ticks==8,"one-level timing");
+  }
+ }
  public static void main(String[] args){
+  checkAnalogMotion();
   for(int level=0;level<=15;level++)for(boolean on:new boolean[]{false,true}){
    double phase=GearMotion.signalPhase(level,on),fraction=(on?level:15-level)/15D;
    need(Math.abs(1-GearMotion.smoothstep(phase)-fraction)<1e-12,"linear travel at level "+level);
