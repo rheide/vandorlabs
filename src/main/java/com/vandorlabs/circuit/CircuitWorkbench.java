@@ -19,10 +19,19 @@ public final class CircuitWorkbench {
 
     public static double buttonX(int side){return X+WIDTH/2+(side==1?1:side==3?-1:0)*(WIDTH/2+.147);}
     public static double buttonZ(int side){return Z+WIDTH/2+(side==2?1:side==0?-1:0)*(WIDTH/2+.147);}
+    public static double buttonX(CircuitDesign design,int side,int pin){
+        return design.mux(side)&&side%2==0?X+CELL*(CircuitBus.cell(side,pin)+.5):buttonX(side);
+    }
+    public static double buttonZ(CircuitDesign design,int side,int pin){
+        return design.mux(side)&&side%2==1?Z+CELL*(CircuitBus.cell(side,pin)+.5):buttonZ(side);
+    }
     public static int button(TileEntityConstructor tile,BlockPos part,double hitX,double hitZ){
         Vec3d point=boardPoint(tile,new Vec3d(part).addVector(hitX,1,hitZ));
-        for(int i=0;i<4;i++)if(Math.abs(X+point.x*CELL-buttonX(i))<=.105
-                &&Math.abs(Z+point.z*CELL-buttonZ(i))<=.105)return i;
+        CircuitDesign design=tile.circuitBoard;
+        for(int i=0;i<4;i++)for(int pin=0;pin<design.pins(i);pin++){
+            if(Math.abs(X+point.x*CELL-buttonX(design,i,pin))<=.105
+                &&Math.abs(Z+point.z*CELL-buttonZ(design,i,pin))<=.105)return i+4*pin;
+        }
         return -1;
     }
 

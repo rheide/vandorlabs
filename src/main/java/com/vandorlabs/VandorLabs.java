@@ -104,6 +104,7 @@ public class VandorLabs {
         GameRegistry.registerTileEntity(com.vandorlabs.tiles.TileEntityConstructorPart.class,"vandorlabs:constructor_part");
         GameRegistry.registerTileEntity(com.vandorlabs.tiles.TileEntitySkiLandingGear.class,"vandorlabs:ski_landing_gear");
         GameRegistry.registerTileEntity(com.vandorlabs.circuit.CircuitTile.class,new ResourceLocation(MODID,"circuit"));
+        GameRegistry.registerTileEntity(com.vandorlabs.circuit.MultiplexerTile.class,new ResourceLocation(MODID,"multiplexer"));
         PacketHandler.register();
         logger.info("Vandor Labs pre-initialization: engaging warp drive...");
     }

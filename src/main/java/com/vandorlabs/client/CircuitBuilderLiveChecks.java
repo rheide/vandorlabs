@@ -154,9 +154,30 @@ final class CircuitBuilderLiveChecks {
         }
         if(clicks==7){
             if(!tile.circuitBoard.name().endsWith("Line A"))return false;
-            if(tile.circuitBoard.port(0)!=com.vandorlabs.circuit.CircuitDesign.Port.INPUT || tile.circuitBoard.port(1)!=com.vandorlabs.circuit.CircuitDesign.Port.OUTPUT)return false;
+            if(tile.circuitBoard.port(0)!=com.vandorlabs.circuit.CircuitDesign.Port.INPUT || tile.circuitBoard.port(1)!=com.vandorlabs.circuit.CircuitDesign.Port.MULTIPLEXED)return false;
             GuiSynthesisTower screen=(GuiSynthesisTower)mc.currentScreen;
             SynthesisTowerLiveChecks.captureGui(mc,screen,output,"circuit-builder-port-dialog.png");
+            mc.player.closeScreen();clicks++;
+            setup=mc.getIntegratedServer().addScheduledTask(()->{
+                EntityPlayerMP actor=mc.getIntegratedServer().getPlayerList().getPlayers().get(0);
+                BlockPos p=CircuitRuntimeChecks.MUX;
+                actor.world.getBlockState(p).getBlock().onBlockActivated(actor.world,p,actor.world.getBlockState(p),actor,EnumHand.MAIN_HAND,EnumFacing.UP,.5f,1,.5f);
+            });
+            return false;
+        }
+        if(clicks==8){
+            if(!(mc.currentScreen instanceof GuiMultiplexer))return false;
+            GuiMultiplexer dialog=(GuiMultiplexer)mc.currentScreen;
+            mc.getFramebuffer().bindFramebuffer(true);mc.entityRenderer.setupOverlayRendering();mc.entityRenderer.disableLightmap();
+            dialog.drawScreen(-1,-1,0);GL11.glFinish();
+            ImageIO.write(net.minecraft.util.ScreenShotHelper.createScreenshot(mc.displayWidth,mc.displayHeight,mc.getFramebuffer()),
+                    "png",new File(output,"multiplexer-dialog.png"));
+            dialog.mouseClicked((dialog.width-316)/2+32,(dialog.height-234)/2+39+21*7+4,1);
+            clicks++;return false;
+        }
+        if(clicks==9){
+            com.vandorlabs.circuit.MultiplexerTile mux=(com.vandorlabs.circuit.MultiplexerTile)mc.world.getTileEntity(CircuitRuntimeChecks.MUX);
+            if(mux.settings.mode[7]!=com.vandorlabs.circuit.MultiplexerTile.RIGHT)return false;
             mc.player.closeScreen();clicks++;
         }
         checkIcon(mc,output,tile.circuitBoard.product());
@@ -167,6 +188,7 @@ final class CircuitBuilderLiveChecks {
         gallery=new LiveGallery("circuit-builder",CircuitRuntimeChecks.ROOT);
         for(int stage=1;stage<=3;stage++)gallery.shot("step-"+stage,4.4,3.4,-1.7-stage*8,42,37);
         gallery.shot("step-4",4.4,3.4,-1.7,42,37);
+        gallery.shot("multiplexer",6,-.48,4.06,180,62);
         gallery.shot("plate",9.5,-.35,-.68,0,44);
         gallery.shot("wall-torch",1.98,1.14,3.25,177,58);
         gallery.shot("rear-ports",1.5,-.1,5.5,180,20);
@@ -212,7 +234,7 @@ final class CircuitBuilderLiveChecks {
         }
     }
     private static boolean finished(){
-        System.out.println("[vandorlabs] circuit-builder PASS Survival packet place/remove on enlarged corner, clear deck, fabrication chip transfer six mounts passive analog propagation torch chain saved delay and burnout");
+        System.out.println("[vandorlabs] circuit-builder PASS 32 buttons, wired and channel routing, nested pins, six multiplexer mounts, Survival packet place/remove on enlarged corner, clear deck, fabrication chip transfer six mounts passive analog propagation torch chain saved delay and burnout");
         return true;
     }
 }

@@ -24,6 +24,7 @@ import net.minecraftforge.fml.common.network.IGuiHandler;
 public class GuiHandler implements IGuiHandler {
     public static final int GUI_MAXWELL_DRIVE=34;
     public static final int GUI_APU = 35;
+    public static final int GUI_MULTIPLEXER=37;
     public static final int GUI_ROBOT_ARM = 36;
     public static final int GUI_SYNTHESIS_TOWER=33;
     public static final int GUI_MODULE_RACK=32;
@@ -76,6 +77,7 @@ public class GuiHandler implements IGuiHandler {
     @Override
     public Object getServerGuiElement(int ID,EntityPlayer player,World world,int x,int y,int z){Object result=createServerGuiElement(ID,player,world,x,y,z);if(result instanceof net.minecraft.inventory.Container)com.vandorlabs.redstone.InlineTransmitters.attach((net.minecraft.inventory.Container)result,player);return result;}
     private Object createServerGuiElement(int ID, EntityPlayer player, World world, int x, int y, int z) {
+        if(ID==GUI_MULTIPLEXER)return com.vandorlabs.circuit.MultiplexerContainer.at(player,world,new BlockPos(x,y,z));
         if(ID==GUI_ROBOT_ARM)return com.vandorlabs.robot.RobotArmContainer.at(player,world,new BlockPos(x,y,z));
         if(ID==GUI_MAXWELL_DRIVE)return com.vandorlabs.container.ContainerMaxwellDrive.resolve(player,world,x,y,z);
         if(ID==GUI_APU){BlockPos at=new BlockPos(x,y,z);if(!world.isBlockLoaded(at)||!com.vandorlabs.items.ConfigurationAccess.canEditDialog(player,world,at))return null;TileEntity raw=world.getTileEntity(at);return raw instanceof com.vandorlabs.tiles.TileEntityAPU?new com.vandorlabs.container.ContainerAPU((com.vandorlabs.tiles.TileEntityAPU)raw):null;}
@@ -185,6 +187,10 @@ public class GuiHandler implements IGuiHandler {
     public Object getClientGuiElement(int ID,EntityPlayer player,World world,int x,int y,int z){Object result=createClientGuiElement(ID,player,world,x,y,z);if(result instanceof net.minecraft.client.gui.inventory.GuiContainer)com.vandorlabs.redstone.InlineTransmitters.attach(((net.minecraft.client.gui.inventory.GuiContainer)result).inventorySlots,player);return result;}
     @net.minecraftforge.fml.relauncher.SideOnly(net.minecraftforge.fml.relauncher.Side.CLIENT)
     private Object createClientGuiElement(int ID, EntityPlayer player, World world, int x, int y, int z) {
+        if(ID==GUI_MULTIPLEXER){
+            com.vandorlabs.circuit.MultiplexerContainer c=com.vandorlabs.circuit.MultiplexerContainer.at(player,world,new BlockPos(x,y,z));
+            return c==null?null:new com.vandorlabs.client.GuiMultiplexer(c);
+        }
         if(ID==GUI_ROBOT_ARM){
             com.vandorlabs.robot.RobotArmContainer c=com.vandorlabs.robot.RobotArmContainer.at(player,world,new BlockPos(x,y,z));
             return c==null?null:new com.vandorlabs.client.GuiRobotArm(c);

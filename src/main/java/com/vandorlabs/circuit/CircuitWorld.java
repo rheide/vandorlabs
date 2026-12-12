@@ -14,7 +14,7 @@ import net.minecraft.world.chunk.*;
 import net.minecraft.world.storage.WorldInfo;
 import java.util.*;
 
-/** A one-layer board. Native redstone callbacks see only local positions and four edge terminals. */
+/** A one-layer board. Native redstone callbacks see only local positions and the configured edge terminals. */
 final class CircuitWorld extends World {
     static final EnumFacing[] SIDES={EnumFacing.NORTH,EnumFacing.EAST,EnumFacing.SOUTH,EnumFacing.WEST};
     private static final EnumFacing[] NOTIFY={EnumFacing.WEST,EnumFacing.EAST,EnumFacing.DOWN,EnumFacing.UP,EnumFacing.NORTH,EnumFacing.SOUTH};
@@ -28,6 +28,8 @@ final class CircuitWorld extends World {
     private final Map<BlockPos,CircuitWireless> wireless=new HashMap<>();
     private final Map<BlockPos,ArrayDeque<Long>> torchHistory=new HashMap<>();
     private final List<BlockEventData> events=new ArrayList<>();
+    private CircuitDesign layout;
+    private final int[] buses=new int[4];
     private final int[] inputs=new int[4];
     private final boolean[] dustNeighbor=new boolean[4],diodeNeighbor=new boolean[4];
     private boolean outputsDirty=true;
@@ -42,6 +44,7 @@ final class CircuitWorld extends World {
         Arrays.fill(states,Blocks.AIR.getDefaultState());
     }
     void initialize(CircuitDesign design,NBTTagCompound saved){
+        layout=design;
         boolean restore=saved.hasKey("States",9);
         for(int i=0;i<256;i++)states[i]=restore?Blocks.AIR.getDefaultState():design.state(i);
         NBTTagList cells=saved.getTagList("States",10);
@@ -78,6 +81,8 @@ final class CircuitWorld extends World {
             if(t!=null && tag.getString("id").equals(String.valueOf(TileEntity.getKey(t.getClass()))))t.readFromNBT(tag);
         }
         int[] old=saved.getIntArray("Inputs");
+        int[] prior=saved.getIntArray("Buses");
+        if(prior.length==4)System.arraycopy(prior,0,buses,0,4);
         if(old.length==4)System.arraycopy(old,0,inputs,0,4);
         NBTTagList pending=saved.getTagList("Ticks",10);
         for(int i=0;i<pending.tagCount();i++){
@@ -118,11 +123,37 @@ final class CircuitWorld extends World {
     static BlockPos edge(int side,int i){return side==0?position(i):side==1?position(i*16+15):side==2?position(240+i):position(i*16);}
     static final int FIRST_CONTACT=7, LAST_CONTACT=8;
     static boolean contact(int pixel){return pixel>=FIRST_CONTACT && pixel<=LAST_CONTACT;}
-    static int terminal(BlockPos p) {
-        if(p.getY()!=64)return -1;
-        if(contact(p.getX())){if(p.getZ()==-1)return 0;if(p.getZ()==16)return 2;}
-        if(contact(p.getZ())){if(p.getX()==16)return 1;if(p.getX()==-1)return 3;}
-        return -1;
+    private static int coordinate(BlockPos p,int side){return side%2==0?p.getX():p.getZ();}
+    static int terminal(BlockPos p,CircuitDesign design){
+        if(p.getY()!=64||design==null)return -1;
+        int side=p.getZ()==-1?0:p.getX()==16?1:p.getZ()==16?2:p.getX()==-1?3:-1;
+        if(side<0)return -1;
+        int i=coordinate(p,side);
+        return (design.mux(side)?CircuitBus.pin(side,i)>=0:contact(i))?side:-1;
+    }
+    private int terminal(BlockPos p){return terminal(p,layout);}
+    private int strength(BlockPos p,int side){
+        return layout.mux(side)?CircuitBus.level(buses[side],CircuitBus.pin(side,coordinate(p,side))):inputs[side];
+    }
+    void busInput(int side,int bus){
+        int diff=buses[side]^bus;
+        if(diff==0)return;
+        buses[side]=bus;
+        for(int pin=0;pin<8;pin++)if(CircuitBus.level(diff,pin)!=0)
+            notifyContact(side,CircuitBus.cell(side,pin));
+        changed();
+    }
+    int busOutput(int side){
+        int bus=0;
+        for(int pin=0;pin<8;pin++){
+            BlockPos p=edge(side,CircuitBus.cell(side,pin));
+            IBlockState state=getBlockState(p);
+            boolean dust=state.getBlock()==Blocks.REDSTONE_WIRE;
+            int value=dust?state.getValue(BlockRedstoneWire.POWER):getRedstonePower(p,SIDES[side].getOpposite());
+            // Never reflect a received level straight back into the driving plate.
+            if(!dust||value>CircuitBus.level(buses[side],pin))bus|=CircuitBus.signal(pin,value);
+        }
+        return bus;
     }
     public IBlockState getBlockState(BlockPos p){
         int i=index(p);
@@ -138,13 +169,13 @@ final class CircuitWorld extends World {
             if(side!=SIDES[edge])return 0;
             boolean attenuate=dustNeighbor[edge] && !Blocks.REDSTONE_WIRE.canProvidePower(Blocks.REDSTONE_WIRE.getDefaultState())
                     && getBlockState(p.offset(side.getOpposite())).getBlock()==Blocks.REDSTONE_WIRE;
-            return Math.max(0,inputs[edge]-(attenuate?1:0));
+            return Math.max(0,strength(p,edge)-(attenuate?1:0));
         }
         CircuitWireless w=wireless.get(p);if(w!=null)return w.power(side);
         return super.getRedstonePower(p,side);
     }
     public int getStrongPower(BlockPos p,EnumFacing side){
-        int edge=terminal(p);if(edge>=0)return side==SIDES[edge]?inputs[edge]:0;
+        int edge=terminal(p);if(edge>=0)return side==SIDES[edge]?strength(p,edge):0;
         CircuitWireless w=wireless.get(p);return w==null?super.getStrongPower(p,side):w.power(side);
     }
     void input(int side,int value){input(side,value,false,false);}
@@ -152,13 +183,14 @@ final class CircuitWorld extends World {
         if(inputs[side]==value&&dustNeighbor[side]==dust&&diodeNeighbor[side]==diode)return;
         dustNeighbor[side]=dust;diodeNeighbor[side]=diode;
         inputs[side]=value;
-        for(int i=FIRST_CONTACT;i<=LAST_CONTACT;i++){
-            BlockPos p=edge(side,i),from=p.offset(SIDES[side]);
-            neighborChanged(p,Blocks.REDSTONE_BLOCK,from);
-            observedNeighborChanged(p,Blocks.REDSTONE_BLOCK,from);
-            if(getBlockState(p).isNormalCube())notifyNeighborsOfStateChange(p,Blocks.REDSTONE_BLOCK,false);
-        }
+        for(int i=FIRST_CONTACT;i<=LAST_CONTACT;i++)notifyContact(side,i);
         changed();
+    }
+    private void notifyContact(int side,int i){
+        BlockPos p=edge(side,i),from=p.offset(SIDES[side]);
+        neighborChanged(p,Blocks.REDSTONE_BLOCK,from);
+        observedNeighborChanged(p,Blocks.REDSTONE_BLOCK,from);
+        if(getBlockState(p).isNormalCube())notifyNeighborsOfStateChange(p,Blocks.REDSTONE_BLOCK,false);
     }
     int output(int side){
         int level=0;
@@ -332,7 +364,7 @@ final class CircuitWorld extends World {
         }
         tag.setTag("Events",eventList);
         tag.setTag("TorchHistory",toggles);
-        tag.setTag("States",cells);tag.setTag("Tiles",data);tag.setTag("Ticks",pending);tag.setTag("Entities",entities);tag.setIntArray("Inputs",inputs);
+        tag.setTag("States",cells);tag.setTag("Tiles",data);tag.setTag("Ticks",pending);tag.setTag("Entities",entities);tag.setIntArray("Inputs",inputs);tag.setIntArray("Buses",buses);
         return tag;
     }
     void close(){

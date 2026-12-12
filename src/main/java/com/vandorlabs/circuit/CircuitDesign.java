@@ -24,13 +24,16 @@ public final class CircuitDesign {
         name=clean.substring(0,Math.min(clean.length(),NAME_LIMIT));
     }
     public enum Port {
-        BOTH("Both",0xc64035), INPUT("Input",0x39c6e5), OUTPUT("Output",0xf3ae42);
+        BOTH("Both",0xc64035), INPUT("Input",0x39c6e5), OUTPUT("Output",0xf3ae42), MULTIPLEXED("Multiplexed",0xa878ed);
         public final String label;
         public final int color;
         Port(String label,int color){this.label=label;this.color=color;}
     }
     private static final Port[] MODES=Port.values();
     public Port port(int side){return MODES[ports[side]];}
+    public boolean mux(int side){return port(side)==Port.MULTIPLEXED;}
+    public int pins(int side){return mux(side)?8:1;}
+    public boolean hasBus(){return mux(0)||mux(1)||mux(2)||mux(3);}
     public boolean hasPortSettings(){for(byte port:ports)if(port!=0)return true;return false;}
     public void cyclePort(int side,int step){
         ports[side]=(byte)Math.floorMod(ports[side]+step,MODES.length);

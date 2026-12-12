@@ -16,7 +16,23 @@ public final class CircuitTile extends TileEntity implements net.minecraft.util.
     public final CircuitDesign design=new CircuitDesign();
     public EnumFacing top=EnumFacing.NORTH;
     private int[] outputs=new int[4];
+    private final int[] buses=new int[4];
     private CircuitWorld simulation;
+    boolean accepts(EnumFacing direction){
+        for(int i=0;i<4;i++)if(design.mux(i)&&edge(i)==direction)return true;
+        return false;
+    }
+    int bus(EnumFacing direction){
+        for(int i=0;i<4;i++)if(design.mux(i)&&edge(i)==direction)return buses[i];
+        return 0;
+    }
+    private int incoming(net.minecraft.util.math.BlockPos neighbor,EnumFacing side){
+        TileEntity peer=world.getTileEntity(neighbor);
+        if(peer instanceof CircuitTile && ((CircuitTile)peer).normal()==normal())
+            return ((CircuitTile)peer).bus(side.getOpposite());
+        if(peer instanceof MultiplexerTile)return ((MultiplexerTile)peer).input(normal(),side.getOpposite());
+        return 0;
+    }
     private PassiveCircuit passive;
     private final int[] inputs=new int[4];
     private boolean sampling;
@@ -32,23 +48,29 @@ public final class CircuitTile extends TileEntity implements net.minecraft.util.
         if(world==null||world.isRemote||(!ready&&!(world instanceof CircuitWorld)))return;
         if(passive==null && simulation==null){
             if(design.empty())return;
-            passive=PassiveCircuit.compile(design);
+            passive=design.hasBus()?null:PassiveCircuit.compile(design);
             if(passive==null){simulation=new CircuitWorld(this);simulation.initialize(design,pending);}
             pending=new NBTTagCompound();dirty=true;
         }
-        if(dirty)sample();
+        if(dirty||design.hasBus())sample();
         if(passive!=null)return;
         simulation.advance();
         if(simulation.takeChanges())publishOutputs();
     }
     private void sample(){
         if(sampling)return;
+        boolean ordinary=dirty;
         sampling=true;dirty=false;
         try{
             for(int i=0;i<4;i++){
+                if(!ordinary&&!design.mux(i))continue;
                 EnumFacing side=edge(i);readingEdge=side;
                 net.minecraft.util.math.BlockPos neighbor=pos.offset(side);
                 boolean available=world instanceof CircuitWorld||world.isBlockLoaded(neighbor);
+                if(design.mux(i)){
+                    simulation.busInput(i,available?incoming(neighbor,side):0);
+                    continue;
+                }
                 dustNeighbor[i]=available&&world.getBlockState(neighbor).getBlock()==net.minecraft.init.Blocks.REDSTONE_WIRE;
                 int level=available && design.port(i)!=CircuitDesign.Port.OUTPUT?world.getRedstonePower(neighbor,side):0;
                 inputs[i]=dustNeighbor[i]?Math.max(0,level-1):level;
@@ -60,7 +82,9 @@ public final class CircuitTile extends TileEntity implements net.minecraft.util.
     }
     private void publishOutputs(){
         boolean changed=false;
-        for(int i=0;i<4;i++){int next=design.port(i)==CircuitDesign.Port.INPUT?0:passive==null?simulation.output(i):passive.output(i,inputs,dustNeighbor[i]);if(next!=outputs[i]){outputs[i]=next;changed=true;}}
+        for(int i=0;i<4;i++){
+            if(design.mux(i)){buses[i]=simulation.busOutput(i);continue;}
+            int next=design.port(i)==CircuitDesign.Port.INPUT?0:passive==null?simulation.output(i):passive.output(i,inputs,dustNeighbor[i]);if(next!=outputs[i]){outputs[i]=next;changed=true;}}
         if(changed){markDirty();world.notifyNeighborsOfStateChange(pos,getBlockType(),true);}
     }
     public EnumFacing normal(){return world.getBlockState(pos).getValue(CircuitBlock.NORMAL);}
@@ -73,7 +97,7 @@ public final class CircuitTile extends TileEntity implements net.minecraft.util.
         Vec3i right=top.getDirectionVec().crossProduct(normal.getDirectionVec());
         return EnumFacing.getFacingFromVector(right.getX(),right.getY(),right.getZ());
     }
-    public int power(EnumFacing side){if(readingEdge==side)return 0;for(int i=0;i<4;i++)if(edge(i)==side && design.port(i)!=CircuitDesign.Port.INPUT)return outputs[i];return 0;}
+    public int power(EnumFacing side){if(readingEdge==side)return 0;for(int i=0;i<4;i++)if(edge(i)==side && !design.mux(i) && design.port(i)!=CircuitDesign.Port.INPUT)return outputs[i];return 0;}
     public void changed(){dirty=true;if((passive!=null||simulation!=null)&&!world.isRemote&&!sampling){sample();if(simulation!=null&&simulation.takeChanges())publishOutputs();}}
     void place(EnumFacing facing,ItemStack stack){
         top=facing;
@@ -83,13 +107,13 @@ public final class CircuitTile extends TileEntity implements net.minecraft.util.
     boolean activate(double x,double y,double z,net.minecraft.entity.player.EntityPlayer player){
         if(simulation==null)return false;
         net.minecraft.util.math.Vec3d d=new net.minecraft.util.math.Vec3d(x-.5,y-.5,z-.5);
-        double col=Math.max(0,Math.min(15.999999,16*(.5+d.dotProduct(new net.minecraft.util.math.Vec3d(edge(1).getDirectionVec())))));
-        double row=Math.max(0,Math.min(15.999999,16*(.5+d.dotProduct(new net.minecraft.util.math.Vec3d(edge(2).getDirectionVec())))));
+        double col=Math.max(0,Math.min(15.999999,16*(.5+8./7*d.dotProduct(new net.minecraft.util.math.Vec3d(edge(1).getDirectionVec())))));
+        double row=Math.max(0,Math.min(15.999999,16*(.5+8./7*d.dotProduct(new net.minecraft.util.math.Vec3d(edge(2).getDirectionVec())))));
         boolean used=simulation.activate((int)row*16+(int)col,col-(int)col,row-(int)row,player);
         if(used&&simulation.takeChanges())publishOutputs();return used;
     }
     public void readFromNBT(NBTTagCompound tag){
-        super.readFromNBT(tag);close();pending=tag.getCompoundTag("Runtime");dirty=true;top=EnumFacing.getFront(tag.getByte("Top"));design.read(tag.getCompoundTag(CircuitDesign.KEY));
+        super.readFromNBT(tag);close();java.util.Arrays.fill(buses,0);pending=tag.getCompoundTag("Runtime");dirty=true;top=EnumFacing.getFront(tag.getByte("Top"));design.read(tag.getCompoundTag(CircuitDesign.KEY));
         int[] saved=tag.getIntArray("Outputs");outputs=saved.length==4?saved:new int[4];
     }
     public NBTTagCompound writeToNBT(NBTTagCompound tag){

@@ -942,6 +942,7 @@ tile.vandorlabs.programmable_corner_wall.name=Programmable Corner Wall
 tile.vandorlabs.programmable_diagonal_corner_wall.name=Programmable Diagonal Corner Wall
 
 tile.vandorlabs.circuit.name=Circuit
+tile.vandorlabs.multiplexer.name=Multiplexer
 tile.vandorlabs.circuit_builder_core.name=Circuit Builder Core
 
 tile.vandorlabs.robot_arm.name=Robot Arm

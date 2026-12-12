@@ -88,10 +88,11 @@ final class CircuitEtcher {
             box(x,surface,z,.053,.006,.053,0xccfff9);
         }
         panels(now,cutting,light);
-        for(int i=0;i<4;i++){
-            double bx=CircuitWorkbench.buttonX(i),bz=CircuitWorkbench.buttonZ(i);
+        for(int side=0;side<4;side++)for(int pin=0;pin<tile.circuitBoard.pins(side);pin++){
+            int i=side+4*pin;
+            double bx=CircuitWorkbench.buttonX(tile.circuitBoard,side,pin),bz=CircuitWorkbench.buttonZ(tile.circuitBoard,side,pin);
             int lamp=tile.circuitTest.powered(i)?0xffb948:tile.circuitTest.pressed(i)?0x48eed5:0x475360;
-            box(bx+(i%2==0?.126:0),1.009,bz+(i%2==1?.126:0),.041,.017,.041,lamp);
+            box(bx+(i%2==0?(tile.circuitBoard.mux(side)?.083:.126):0),1.009,bz+(i%2==1?(tile.circuitBoard.mux(side)?.083:.126):0),.041,.017,.041,lamp);
         }
         Tessellator.getInstance().draw();
         mc.getTextureManager().bindTexture(SOCKET);

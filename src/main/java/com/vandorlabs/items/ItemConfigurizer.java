@@ -150,6 +150,7 @@ public final class ItemConfigurizer extends Item {
         else if (tile instanceof com.vandorlabs.tiles.TileEntityHexTank) gui=GuiHandler.GUI_STORAGE_STATUS;
         else if (tile instanceof TileEntityAnimatedScreenSelector)
             gui = GuiHandler.GUI_ANIMATED_SCREEN_SELECTOR;
+        else if(tile instanceof com.vandorlabs.circuit.MultiplexerTile)gui=GuiHandler.GUI_MULTIPLEXER;
         else if (tile instanceof RedstoneChannelMember) gui = GuiHandler.GUI_REDSTONE_CHANNEL;
         else return;
         event.setCanceled(true);

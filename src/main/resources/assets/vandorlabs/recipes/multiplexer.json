@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["GGG", "TRT", "AAA"],
+  "key": {
+    "G": {"item": "minecraft:gold_nugget"},
+    "T": {"item": "vandorlabs:redstone_transmitter_block"},
+    "R": {"item": "vandorlabs:redstone_receiver_block"},
+    "A": {"item": "vandorlabs:industrial_alloy_ingot"}
+  },
+  "result": {"item": "vandorlabs:multiplexer"}
+}

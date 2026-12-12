@@ -20,7 +20,7 @@ public final class CircuitTestBench {
     public CircuitDesign display(CircuitDesign design){return display==null?design:display;}
 
     void toggle(TileEntityConstructor tile,int edge){
-        if(tile.circuitBoard.port(edge)==CircuitDesign.Port.OUTPUT)return;
+        if(tile.circuitBoard.port(edge%4)==CircuitDesign.Port.OUTPUT)return;
         inputs^=1<<edge;
         // Let repeaters and inverted outputs respond to the final falling edge.
         if(inputs==0)releaseUntil=tile.getWorld().getTotalWorldTime()+200;
@@ -40,17 +40,32 @@ public final class CircuitTestBench {
         owner.setWorld(tile.getWorld());owner.setPos(tile.getPos());
         world=new CircuitWorld(owner);
         revision=tile.circuitBoard.revision();
-        for(int side=0;side<4;side++)if(tile.circuitBoard.port(side)==CircuitDesign.Port.OUTPUT)inputs&=~(1<<side);
-        for(int cell:tile.circuitBoard.etchPath()){
-            IBlockState state=tile.circuitBoard.state(cell);
+        for(int side=0;side<4;side++){
+            if(!tile.circuitBoard.mux(side))inputs&=~(0x11111110<<side);
+            if(tile.circuitBoard.port(side)==CircuitDesign.Port.OUTPUT)inputs&=~(1<<side);
+        }
+        sanitize(tile.circuitBoard,owner.design);
+        world.initialize(owner.design,new NBTTagCompound());
+    }
+    private static void sanitize(CircuitDesign source,CircuitDesign target){
+        for(int side=0;side<4;side++)target.cyclePort(side,source.port(side).ordinal());
+        for(int cell:source.etchPath()){
+            IBlockState state=source.state(cell);
+            if(state.getBlock() instanceof CircuitBlock && source.nested(cell)!=null){
+                CircuitDesign child=new CircuitDesign(),safe=new CircuitDesign();
+                child.read(source.nested(cell));
+                sanitize(child,safe);
+                target.put(cell,state,safe.product());
+                target.orient(cell,source.top(cell));
+                continue;
+            }
             Block b=state.getBlock();
             if(!(b==Blocks.REDSTONE_WIRE||b==Blocks.REDSTONE_BLOCK||b instanceof BlockRedstoneTorch
                     ||b instanceof BlockRedstoneDiode||b instanceof BlockRedstoneLight||b instanceof BlockObserver
                     ||b instanceof BlockLever||b instanceof BlockButton))
                 state=state.isNormalCube()?Blocks.STONE.getDefaultState():Blocks.GLASS.getDefaultState();
-            owner.design.put(cell,state,ItemStack.EMPTY);
+            target.put(cell,state,ItemStack.EMPTY);
         }
-        world.initialize(owner.design,new NBTTagCompound());
     }
     public void tick(TileEntityConstructor tile){
         if(inputs==0&&world==null)return;
@@ -61,12 +76,19 @@ public final class CircuitTestBench {
         CircuitDesign design=tile.circuitBoard;
         if(world==null||revision!=design.revision())start(tile);
         for(int side=0;side<4;side++)
-            world.input(side,pressed(side)&&design.port(side)!=CircuitDesign.Port.OUTPUT?15:0);
+            if(design.mux(side)){
+                int bus=0;
+                for(int pin=0;pin<8;pin++)if(pressed(side+4*pin))bus|=CircuitBus.signal(pin,15);
+                world.busInput(side,bus);
+            }else world.input(side,pressed(side)&&design.port(side)!=CircuitDesign.Port.OUTPUT?15:0);
         world.advance();
         if(!world.takeChanges())return;
         outputs=0;
         for(int i=0;i<4;i++)
-            if(design.port(i)!=CircuitDesign.Port.INPUT&&world.output(i)>0)outputs|=1<<i;
+            if(design.mux(i)){
+                int bus=world.busOutput(i);
+                for(int pin=0;pin<8;pin++)if(CircuitBus.level(bus,pin)>0)outputs|=1<<(i+4*pin);
+            }else if(design.port(i)!=CircuitDesign.Port.INPUT&&world.output(i)>0)outputs|=1<<i;
         int[] stateIds=new int[256];
         int n=0;
         for(int cell:design.etchPath()){
@@ -80,11 +102,11 @@ public final class CircuitTestBench {
 
     public void writePreview(NBTTagCompound tag){
         if(world==null)return;
-        tag.setByte("TestInputs",(byte)inputs);tag.setByte("TestOutputs",(byte)outputs);
+        tag.setInteger("TestInputs",inputs);tag.setInteger("TestOutputs",outputs);
         tag.setIntArray("TestCells",changes);
     }
     public void readPreview(NBTTagCompound tag,CircuitDesign design){
-        inputs=tag.getByte("TestInputs");outputs=tag.getByte("TestOutputs");
+        inputs=tag.getInteger("TestInputs");outputs=tag.getInteger("TestOutputs");
         display=null;
         if(!tag.hasKey("TestCells"))return;
         display=new CircuitDesign();display.read(design.write());

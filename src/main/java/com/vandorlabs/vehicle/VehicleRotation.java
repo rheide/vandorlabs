@@ -190,7 +190,7 @@ public final class VehicleRotation {
                 if(domain.equals("vandorlabs")) {
                     // Display pose is relative to FACING, which state() rotates below. Only
                     // the independently clicked support face needs a private-data rotation.
-                    if(before.state.getBlock() instanceof com.vandorlabs.circuit.CircuitBlock && data.hasKey("Top",1)){
+                    if((before.state.getBlock() instanceof com.vandorlabs.circuit.CircuitBlock || before.state.getBlock() instanceof com.vandorlabs.circuit.MultiplexerBlock) && data.hasKey("Top",1)){
                         int top=data.getByte("Top");
                         if(top<0||top>=EnumFacing.values().length)throw new IllegalArgumentException("Invalid circuit orientation");
                         data.setByte("Top",(byte)rotation.rotate(EnumFacing.getFront(top)).getIndex());

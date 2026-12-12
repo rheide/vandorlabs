@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "normal=up": {
+      "model": "vandorlabs:multiplexer",
+      "x": 0,
+      "y": 0
+    },
+    "normal=down": {
+      "model": "vandorlabs:multiplexer",
+      "x": 180,
+      "y": 0
+    },
+    "normal=north": {
+      "model": "vandorlabs:multiplexer",
+      "x": 90,
+      "y": 0
+    },
+    "normal=east": {
+      "model": "vandorlabs:multiplexer",
+      "x": 90,
+      "y": 90
+    },
+    "normal=south": {
+      "model": "vandorlabs:multiplexer",
+      "x": 90,
+      "y": 180
+    },
+    "normal=west": {
+      "model": "vandorlabs:multiplexer",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

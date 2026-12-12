@@ -54,6 +54,20 @@ public final class CircuitRuntimeChecks {
             }
             tile.circuitBoard.erase(cell);
         }
+        for(int side=0;side<4;side++)tile.circuitBoard.cyclePort(side,-1);
+        for(int side=0;side<4;side++)for(int pin=0;pin<8;pin++){
+            double x=CircuitWorkbench.buttonX(tile.circuitBoard,side,pin);
+            double z=CircuitWorkbench.buttonZ(tile.circuitBoard,side,pin);
+            BlockPos part=tile.cell((int)x,0,(int)z);
+            check(CircuitEditing.click(tile,player,EnumHand.MAIN_HAND,part,EnumFacing.UP,
+                    (float)(x-(int)x),(float)(z-(int)z)),"pin click");
+            check(tile.circuitTest.pressed(side+4*pin),"button mapping "+side+"/"+pin);
+        }
+        CircuitTestBench allPressed=new CircuitTestBench();
+        allPressed.readPreview(tile.getUpdateTag(),tile.circuitBoard);
+        for(int i=0;i<32;i++)check(allPressed.pressed(i),"preview bit "+i);
+        tile.circuitTest.close();
+        for(int side=0;side<4;side++)tile.circuitBoard.cyclePort(side,1);
         tile.circuitBoard.rename("Demo");
         tile.circuitBoard.put(7,Blocks.REDSTONE_BLOCK.getDefaultState(),ItemStack.EMPTY);
         tile.circuitBoard.put(15,Blocks.REDSTONE_BLOCK.getDefaultState(),ItemStack.EMPTY);
@@ -101,6 +115,7 @@ public final class CircuitRuntimeChecks {
         }
         verticalSignals(world,player,item,mount.up(13));
         logic(owner);
+        multiplex(owner,player,item);
         mechanics(owner,player);
         storageSignals(owner);
         screenControl(owner,player);
@@ -149,13 +164,104 @@ public final class CircuitRuntimeChecks {
         player.connection.setPlayerLocation(ROOT.getX()+2.15,ROOT.getY()+1,ROOT.getZ()+2.45,0,90);
         world.notifyBlockUpdate(ROOT,world.getBlockState(ROOT),world.getBlockState(ROOT),3);
     }
+    public static final BlockPos MUX=ROOT.add(6,0,3);
+    private static void multiplex(CircuitTile owner,EntityPlayerMP player,CircuitItem item){
+        World world=owner.getWorld();
+        CircuitDesign source=new CircuitDesign(),sink=new CircuitDesign();
+        source.cyclePort(1,-1);sink.cyclePort(3,-1);
+        source.put(15+16*8,Blocks.REDSTONE_BLOCK.getDefaultState(),ItemStack.EMPTY);
+        // Right pin 5 meets left pin 5, feeding the second board's ordinary north terminal.
+        for(int x=0;x<=7;x++)sink.put(112+x,Blocks.REDSTONE_WIRE.getDefaultState(),ItemStack.EMPTY);
+        for(int z=0;z<7;z++)sink.put(z*16+7,Blocks.REDSTONE_WIRE.getDefaultState(),ItemStack.EMPTY);
+        CircuitDesign parent=new CircuitDesign();
+        parent.put(6,item.getBlock().getDefaultState(),source.product());
+        parent.put(7,item.getBlock().getDefaultState(),sink.product());
+        CircuitWorld nested=new CircuitWorld(owner);nested.initialize(parent,new NBTTagCompound());
+        for(int t=0;t<4;t++)nested.advance();
+        check(nested.output(0)==1,"nested pin 5 feeds adjacent plate, level "+nested.output(0));
+        nested.close();
+
+        CircuitDesign all=new CircuitDesign();
+        for(int side=0;side<4;side++){
+            all.cyclePort(side,-1);
+            for(int pin=0;pin<8;pin++)check(all.put(CircuitWorld.index(CircuitWorld.edge(side,CircuitBus.cell(side,pin))),
+                    Blocks.REDSTONE_WIRE.getDefaultState(),ItemStack.EMPTY),"distinct contact");
+        }
+        CircuitWorld isolated=new CircuitWorld(owner);isolated.initialize(all,new NBTTagCompound());
+        for(int level=0;level<16;level++){
+            int bus=0;
+            for(int i=0;i<8;i++)bus|=CircuitBus.signal(i,(level+i)%16);
+            isolated.busInput(0,bus);
+            for(int i=0;i<8;i++)check(isolated.getBlockState(CircuitWorld.edge(0,2*i)).getValue(BlockRedstoneWire.POWER)==(level+i)%16,"analog pin "+i);
+            check(isolated.busOutput(0)==0,"no echo");
+        }
+        isolated.close();
+
+        // Exercise the guide's corner wire through the fifth pin on every mount.
+        CircuitDesign corner=new CircuitDesign();
+        corner.cyclePort(0,-1);corner.cyclePort(1,2);
+        for(int i=0;i<=7;i++){
+            corner.put(i*16+8,Blocks.REDSTONE_WIRE.getDefaultState(),ItemStack.EMPTY);
+            corner.put(120+i,Blocks.REDSTONE_WIRE.getDefaultState(),ItemStack.EMPTY);
+        }
+        Block mux=Block.getBlockFromName("vandorlabs:multiplexer");
+        for(EnumFacing normal:EnumFacing.values()){
+            BlockPos at=ROOT.up(22),port=at.offset(normal.getAxis()==EnumFacing.Axis.Y?EnumFacing.NORTH:EnumFacing.UP);
+            EnumFacing top=normal.getAxis()==EnumFacing.Axis.Y?EnumFacing.NORTH:EnumFacing.UP;
+            world.setBlockState(at,item.getBlock().getDefaultState().withProperty(CircuitBlock.NORMAL,normal));
+            CircuitTile wire=(CircuitTile)world.getTileEntity(at);wire.place(top,corner.product());
+            world.setBlockState(port,mux.getDefaultState().withProperty(MultiplexerBlock.NORMAL,normal));
+            MultiplexerTile adapter=(MultiplexerTile)world.getTileEntity(port);
+            MultiplexerTile.Settings config=new MultiplexerTile.Settings();
+            config.top=top.getOpposite();config.mode[4]=MultiplexerTile.BACK;
+            adapter.configure(config);DeferredTileLoad.flush(world);
+            world.setBlockState(port.offset(top),Blocks.REDSTONE_BLOCK.getDefaultState());
+            adapter.update();wire.update();
+            check(wire.power(wire.edge(1))==1,"corner guide pin 5 on "+normal);
+            world.setBlockToAir(port);wire.update();
+            check(wire.power(wire.edge(1))==0,"removed adapter clears "+normal);
+            world.setBlockToAir(port.offset(top));world.setBlockToAir(at);
+        }
+        for(int i=0;i<12;i++)source.put(131+i,Blocks.REDSTONE_WIRE.getDefaultState(),ItemStack.EMPTY);
+        source.put(130,Blocks.REDSTONE_LAMP.getDefaultState(),ItemStack.EMPTY);
+        for(int x=-2;x<=1;x++)for(int z=-1;z<=1;z++)world.setBlockState(MUX.add(x,-1,z),Blocks.DOUBLE_STONE_SLAB.getDefaultState());
+        item.placeBlockAt(source.product(),player,world,MUX.west(),EnumFacing.UP,.5f,1,.03f,item.getBlock().getDefaultState());
+        world.setBlockState(MUX,mux.getDefaultState());
+        MultiplexerTile bridge=(MultiplexerTile)world.getTileEntity(MUX);
+        bridge.attach(EnumFacing.NORTH);
+        DeferredTileLoad.flush(world);
+        MultiplexerTile.Settings settings=new MultiplexerTile.Settings();
+        settings.top=bridge.settings.top;
+        check(settings.top==EnumFacing.WEST,"automatically locate connector");
+        settings.mode[0]=MultiplexerTile.LEFT;settings.mode[1]=MultiplexerTile.BACK;settings.mode[2]=MultiplexerTile.RIGHT;
+        settings.mode[4]=MultiplexerTile.OUT;settings.channel[4]=8931;settings.label[4]="Ready";
+        settings.mode[6]=MultiplexerTile.IN;settings.channel[6]=8931;settings.label[6]="Monitor";
+        bridge.configure(settings);
+        CircuitTile plate=(CircuitTile)world.getTileEntity(MUX.west());plate.update();
+        EnumFacing[] wires={EnumFacing.SOUTH,EnumFacing.EAST,EnumFacing.NORTH};
+        for(int i=0;i<3;i++){
+            world.setBlockState(MUX.offset(wires[i]),Blocks.REDSTONE_BLOCK.getDefaultState());
+            bridge.update();plate.update();
+            for(int j=0;j<3;j++)check(bridge.level(j)==(i==j?15:0),"wired side "+i+" pin "+j);
+            world.setBlockToAir(MUX.offset(wires[i]));
+        }
+        bridge.update();
+        check(bridge.linked&&bridge.level(4)==15&&bridge.level(6)==15,"output channel reaches independent input");
+        check(plate.power(EnumFacing.EAST)==0,"multiplexed edge isolates vanilla");
+        bridge.test(2);bridge.update();check(bridge.level(2)==15,"pulse");
+        for(int i=0;i<20;i++)bridge.update();
+        check(bridge.level(2)==0,"pulse ends");
+        settings.channel[6]=8932;
+        bridge.configure(settings);bridge.update();
+        check(bridge.level(6)==0,"channel remap clears signal");
+    }
     private static void verticalSignals(World world,EntityPlayerMP player,CircuitItem item,BlockPos pos){
         CircuitDesign wire=new CircuitDesign();
         for(int i=0;i<=7;i++){
             wire.put(i*16+7,Blocks.REDSTONE_WIRE.getDefaultState(),ItemStack.EMPTY);
             wire.put(7*16+i,Blocks.REDSTONE_WIRE.getDefaultState(),ItemStack.EMPTY);
         }
-        wire.cyclePort(0,1);wire.cyclePort(3,-1);
+        wire.cyclePort(0,1);wire.cyclePort(3,2);
         for(EnumFacing normal:EnumFacing.Plane.HORIZONTAL)for(EnumFacing up:EnumFacing.values()){
             if(up.getAxis()==normal.getAxis())continue;
             EnumFacing out=CircuitTile.rightEdge(normal,up).getOpposite();
@@ -273,8 +379,8 @@ public final class CircuitRuntimeChecks {
             CircuitDesign gated=new CircuitDesign();gated.read(dust.write());
             if(dynamic)gated.put(190,Blocks.STONE.getDefaultState(),ItemStack.EMPTY);
             for(int mode=0;mode<4;mode++){
-                if(mode==0)gated.cyclePort(3,-1); // West is output-only.
-                if(mode==1)gated.cyclePort(3,1);
+                if(mode==0)gated.cyclePort(3,2); // West is output-only.
+                if(mode==1)gated.cyclePort(3,2); // Back to Both, skipping Multiplexed.
                 if(mode==2)gated.cyclePort(0,1); // North is input-only.
                 if(mode==3){gated.cyclePort(3,1);gated.cyclePort(0,1);}
                 BlockPos at=ROOT.east(15+mode*3).up(dynamic?2:0);

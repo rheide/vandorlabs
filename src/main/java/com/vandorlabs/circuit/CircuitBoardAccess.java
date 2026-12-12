@@ -23,7 +23,7 @@ final class CircuitBoardAccess implements IBlockAccess {
         int i=CircuitWorld.index(pos);
         if(i>=0)return design.state(i);
         if(pos.getY()==63)return Blocks.OBSIDIAN.getDefaultState();
-        if(CircuitWorld.terminal(pos)>=0)return Blocks.LEVER.getDefaultState();
+        if(CircuitWorld.terminal(pos,design)>=0)return Blocks.LEVER.getDefaultState();
         return Blocks.AIR.getDefaultState();
     }
     public TileEntity getTileEntity(BlockPos p){return null;}

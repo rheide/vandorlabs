@@ -206,6 +206,7 @@ public class ModBlocks {
         addNoItem(new com.vandorlabs.exhibits.PlacedTokenBlock());
         addNoItem(new BlockConstructorPart());
         add(new com.vandorlabs.circuit.CircuitBlock());
+        add(new com.vandorlabs.circuit.MultiplexerBlock());
         add(new BlockBattery());
         add(new BlockAPU());
         add(new BlockHexTank());
