@@ -2,6 +2,8 @@
 
 ## 3.2.0 (in development)
 
+- [Multiplexed edges](docs/circuits/README.md) carry eight analog signals each. The Multiplexer maps three wired sides and Redstone Channels to individual pins. Adjacent Circuits connect pin for pin, including inside a design. Printed boards have open corners and stepped gold leads.
+
 - Name circuits and configure contacts on **Design**. The enlarged workbench has miniature Push Buttons for testing inputs, a telescoping etching head and animated status panels. Sneak to dismantle it in Creative. The Core recipe uses two redstone dust. Printing takes 10 seconds at 40 RF/t. The four contacts and first-level inserts stand one pixel above the printed plate.
 
 - The Forge Robot Arm supports different joint types at each elbow and two saved poses for digital or analog redstone. Cyber now uses muted violet and steel accents.

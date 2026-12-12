@@ -1,5 +1,7 @@
 # Circuit Builder
 
+**[Circuit building guide](../../circuits/README.md)** · Wire a lamp, add a Multiplexer and nest two Circuits.
+
 The Forge 1.12.2 Circuit Builder prints one 16 × 16 circuit from a Programmable Matter Ingot. Its frame measures **3 wide × 3 deep × 2 high** and uses **11 Programmable Matter Blocks** and one Circuit Builder Core.
 
 ## 1. Build the base
@@ -42,13 +44,13 @@ An already assembled full-rim builder gains the new board and walkable deck. Dis
 
 Open **Design** and type a circuit name of up to 48 characters. Press Enter or change tabs to save. A blank field restores the default name. The name travels with the design chip and appears on the finished Circuit, including after picking it back up.
 
-The middle two cells of each edge share a redstone contact. Click its direction button on **Design** to select **Input** (cyan), **Output** (amber) or **Both** (red). Right-click to cycle backwards. The **Redstone** tab controls the builder itself.
+The middle two cells of each edge share a redstone contact. Click its direction button on **Design** to select **Input** (cyan), **Output** (amber) or **Both** (red). **Multiplexed** (violet) replaces the pair with eight independent pins and matching test buttons. Connect a Multiplexer or another multiplexed edge. Right-click to cycle backwards. The **Redstone** tab controls the builder itself.
 
 ![Circuit name and four contact settings on the Design tab](port-dialog.png)
 
 Right-click a miniature Push Button beside the grid to apply level 15 to that input. Click again to release it. You can combine inputs. Output-only edges ignore test power. The small lamp beside each button lights amber for a powered output.
 
-The test runs a separate copy of the redstone wiring, including dust, repeaters, comparators, torches, lamps and observers. It leaves inventories, wireless devices and nested machinery inactive. Test power clears when printing starts or the workbench unloads. Test changes never enter a chip or printed plate.
+The test runs a separate copy of the redstone wiring, including dust, repeaters, comparators, torches, lamps and observers. It also tests basic wiring inside nested Circuits. Inventories and wireless devices remain inactive. Test power clears when printing starts or the workbench unloads. Test changes never enter a chip or printed plate.
 
 ## Save and print
 
@@ -64,12 +66,12 @@ Insert one Programmable Matter Ingot and supply **8,000 RF**. At 40 RF per tick 
 
 Place the plate against the floor, ceiling or a wall. The edge of the mounting face nearest your click becomes the top of the design. A click near the center uses your look direction.
 
-The four contacts and any directly embedded circuits stand one pixel above the plate. Deeper circuits appear as flat artwork within their parent. Top, Right, Bottom and Left follow the printed design as you rotate it. On a wall, wire the corresponding edges above, below or beside the plate. Each pair of contact cells shares one analog input and the stronger output on that edge. Empty-hand right-click on a fitted manual control operates it. Pistons, inventories and dispensed entities operate inside the plate. Wireless components use the channel network at the plate's location. The placed plate needs no RF.
+Gold leads project from the inset plate. The contacts and any directly embedded circuits stand one pixel above the plate. Deeper circuits appear as flat artwork within their parent. Top, Right, Bottom and Left follow the printed design as you rotate it. On a wall, wire the corresponding edges above, below or beside the plate. Each pair of contact cells shares one analog input and the stronger output on that edge. Empty-hand right-click on a fitted manual control operates it. Pistons, inventories and dispensed entities operate inside the plate. Wireless components use the channel network at the plate's location. The placed plate needs no RF.
 
 ![A placed Circuit with its component colors retained on the face](plate.png)
 
 A configured Battery or Hexagonal Fuel Tank can report its stored amount over a wired edge or its configured wireless channel. The builder copies the settings and contents carried by the held block item. A Programmable Screen can also carry its configured redstone controls. Aim at a row on an upward-facing miniature screen to operate it.
 
-The plate saves its running state with the chunk. The fabricated item and a saved chip carry the construction design for a fresh instance. Dust-only boards compile their paths and attenuation when placed. Timed boards retain component delays and torch burnout.
+The plate saves its running state with the chunk. The fabricated item and a saved chip carry the construction design for a fresh instance. Dust-only boards with ordinary contacts compile their paths and attenuation when placed. Timed boards retain component delays and torch burnout.
 
 The simulation runs in one layer. Server commands and machines that require a physical vehicle or an assembled manufacturing frame have no host to operate on inside the plate.

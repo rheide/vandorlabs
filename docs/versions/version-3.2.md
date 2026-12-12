@@ -52,12 +52,22 @@ Right-click a written Vehicle Chip, Catalog Chip or Circuit Design Chip to turn 
 
 ## Circuit Builder
 
-A 3 × 3 deck and a single upper row of three form the workbench. Right-click the enlarged golden grid with a block to add or remove a component. The etching head follows the design as the machine spends RF. The Forge Circuit Builder uses 8,000 RF and one Programmable Matter Ingot to print a 16 × 16 component board onto a two-pixel plate. Mount the plate on any face, wire the two central cells of each edge, or use it inside another design. The **Design** tab names the circuit and sets each edge to input (cyan), output (amber) or both (red). Place wall torches by clicking the miniature support face. The chip mount sits between the rear ports. Store layouts on Circuit Design Chips.
+[Assemble the workbench](../multiblocks/circuit-builder/README.md) from a 3 × 3 deck and a single upper row of three. The Core recipe uses two redstone dust. In Creative, sneak and left-click to dismantle the builder.
 
-Right-click the small Push Buttons beside the 1¾-block grid to test inputs. In Creative, sneak and left-click to dismantle the builder. The Core recipe uses two redstone dust. The telescoping etching head and animated panels show the print advancing. At 40 RF/t a print takes ten seconds.
+Right-click the golden 16 × 16 grid with a block to add or remove a component. Aim at a miniature support face to mount a wall torch. On **Design**, name the circuit and choose **Input** (cyan), **Output** (amber), **Both** (red) or **Multiplexed** (violet) for each edge. Right-click the small Push Buttons beside the grid to test inputs. Save layouts on Circuit Design Chips at the mount between the rear ports.
 
-The four contacts and first-level circuit inserts stand one pixel above the plate. The name survives saving to a chip, printing and picking up the plate.
+A print uses one Programmable Matter Ingot and 8,000 RF. At 40 RF/t it takes ten seconds. Wired power feeds the builder directly and fluxducts reconnect when the structure reforms. Check **Production** for incoming RF. The telescoping etching head follows the layout while the panels show progress.
 
-Wired power feeds the builder directly, and fluxducts reconnect when the structure reforms. Check **Production** to see whether RF is arriving. Printed circuits fit within their hotbar slots and keep their terminals aligned with the craft when you park after a turn.
+The finished Circuit keeps its name and fits inside a hotbar slot. Mount it on any face. The inset board exposes stepped gold leads. Contacts and first-level circuit inserts rise one pixel above the board. The terminals rotate with a craft when you park after a turn.
 
-[Construction and operating guide](../multiblocks/circuit-builder/README.md)
+## Multiplexer and nested Circuits
+
+![Eight gold contacts linking a Circuit on the left to a Multiplexer on the right](../circuits/multiplexer.png)
+
+Ordinary edges share one signal across the center two cells. A violet edge has eight independent pins, each with its own test button and a strength from 0 to 15. That gives a Circuit up to 32 signals.
+
+Place a **Multiplexer** against a violet edge. Feed vanilla redstone into its left, back and right sides. Assign each pin to a wired side or choose a Redstone Channel to receive or transmit. The dialog shows live levels. **Test** sends a one-second pulse.
+
+Two Circuits with touching violet edges connect directly, pin 1 to pin 1 through pin 8. The same connection works between two printed Circuits placed inside a larger design.
+
+[Start with a lever and a lamp, then build an eight-pin circuit](../circuits/README.md)

@@ -4,7 +4,7 @@
 
 Build, furnish and fly science-fiction ships in Minecraft. Version **3.1.0** is available for Forge **1.12.2** and experimental NeoForge **1.21.1**. Both builds support Taxi, Hover and Flight. See the [NeoForge vehicle guide](docs/vehicles-1.21.md) for the supported blocks and controls.
 
-**[In development for Forge 1.12.2](docs/versions/version-3.2.md)** — In 3.2.0, print miniature redstone circuits with the [Circuit Builder](docs/multiblocks/circuit-builder/README.md), pose a [Robot Arm](docs/robot-arm.md) or use [analog redstone](docs/modular-landing-gear.md#analog-arm-travel-on-forge-1122) to stop a moving platform between its endpoints.
+**[In development for Forge 1.12.2](docs/versions/version-3.2.md)** — In 3.2.0, print miniature redstone circuits with the [Circuit Builder](docs/multiblocks/circuit-builder/README.md), [route eight signals per edge](docs/circuits/README.md), pose a [Robot Arm](docs/robot-arm.md) or use [analog redstone](docs/modular-landing-gear.md#analog-arm-travel-on-forge-1122) to stop a moving platform between its endpoints.
 
 https://github.com/user-attachments/assets/79555d3d-ffe0-4c12-aef1-74007e17762a
 
